@@ -1,0 +1,109 @@
+---
+title: The Problems dock
+description: Every problem in the project, on the right line, with what it means and how to fix it.
+---
+
+The **Problems** dock lists what [formatting](/formatting),
+[linting](/linting), the [compile check](/type-checking) and [code
+health](/code-health) found, by script, including scripts you haven't opened:
+a broken reference in a scene, a script loading a file that was renamed.
+
+```text
+⚠  1 script not formatted  ·  double-click to format it
+v player/player.gd    1 ×  ·  1 ⚠  ·  not formatted
+   ⚠   8  The local variable "dir" is declared but never used…   unused-variable · compile
+   ×   9  Identifier "sped" not declared in the current scope.                 compile
+v enemies/glow.gdshader    1 ×
+   ×   4  Invalid arguments for the built-in function: "vec4(float,float,float)".  compile
+```
+
+The script you're editing comes first, then the scripts with errors, then the
+others. Click a script to fold or unfold it. Each problem says:
+
+- whether it's an **error** (red ×) or a **warning** (yellow ⚠). A code
+  health **info**, such as a cycle Godot 4 loads fine, is a grey • and counts
+  as neither;
+- its **line**, and the column when the tool knows it;
+- the **message**;
+- its **code** and the **tool** that found it. The code is the lint rule
+  (`max-line-length`) or Godot's warning (`unused-variable`, which is
+  `UNUSED_VARIABLE` in Project Settings); Godot's errors have no code. The
+  tool is `format`, `lint`, `compile` (Godot's own compiler, which also reads
+  shaders, scenes and resources) or `health`.
+
+Scripts that formatting would change are one row at the top: double-click it
+to format them all (scripts with unsaved changes are left as they are).
+
+For a syntax error, Godot reports only the first one of a script: fix it and
+save to see what follows.
+
+## Act on a problem
+
+- **Double-click** a problem to open the script at its line.
+- **Select** it to see, under the list, all of its message, what its code
+  means, and buttons: **Open**, **Fix** (a lint problem that can be fixed),
+  **Ignore on this line**, **Turn off** its rule for the project (written in
+  `gdsuite.toml`), **What does it mean?** and **Copy**. **Right-click** shows
+  the same actions.
+- **Copy** gives the line as a compiler prints it:
+  `enemies/math.gd:5: warning[integer-division]: … (compile)`.
+- **Alt+F8** opens the next problem after the caret, **Shift+Alt+F8** the one
+  before (plain F8 stops the running project in Godot). Change them in
+  **Editor Settings → Shortcuts**; the command palette has **Next Problem**
+  and **Previous Problem**.
+
+In the script editor, a line with a problem gets a red × or a yellow ⚠ in the
+margin and a light tint. Click the mark to read the problem.
+
+## Filter
+
+- The error and warning icons count what the project has, and hide or show
+  those problems.
+- **Format**, **Lint**, **Compile** and **Health** count what each tool
+  found, and hide or show its problems. A spinner turns next to a tool while
+  it checks.
+- **Project | Current**: the whole project, or only the script you're
+  editing.
+
+A filter that is off is faded, as in the Output dock.
+
+## Is it up to date?
+
+- The bar says when the last check reported: "Checked 3 min ago".
+- A script you edited since it was checked has its problems faded, and says
+  "edited since checked", until it's checked again.
+- The compile check and code health look at the whole project at once: any
+  file saved or changed since they ran makes all they found out of date.
+  Files changed outside the editor (a checkout, a pull) count once the editor
+  sees them; nothing runs for them until you check.
+- **Check** looks at the whole project again.
+
+## Code health and the graph
+
+Code health findings are listed with the other problems: a function too long
+or too complex, scripts that use each other in a cycle. Critical findings are
+errors, the others warnings; they don't fail `gdsuite check` unless the
+project says so (see [the check](/check#code-health)). Select one for what it
+means, the scripts it involves, and **What to do**, with the place to start:
+"line 122: a match with 16 branches". Click a line to go to it.
+
+**List | Graph** switches to a graph of which script uses which: the scripts
+that use others on the left, what they use on the right, cycles in red. Each
+script shows its problems' count. With **Current**, the graph shows the script
+you're editing and its neighbours.
+
+- Scroll to zoom, drag to move, double-click empty space to see it all.
+- Click a script to see what it uses and what uses it, and how (`extends`,
+  `preload`, class name, autoload, scene). Double-click it to open it.
+- A health problem's **Show in the graph** selects its script there.
+
+Health in the editor is a quick look: it skips what needs Git history. **⚙ →
+Open the full health report** runs [`gdsuite health`](/code-health) and opens
+its report in your browser, ordered by how often each script changes.
+
+## Layout
+
+The details under the list fold to one line, or move beside the list, with
+the buttons in their corner. Drag a column's edge to resize it; **⚙ →
+Columns** shows or hides columns and resets their widths. These are kept for
+the project. Like any dock, it can move to a side or become a window.

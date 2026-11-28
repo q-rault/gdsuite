@@ -1,0 +1,45 @@
+---
+title: Editor settings
+description: What each setting of the GDSuite addon does, and how to choose one for the whole team.
+---
+
+Each dock's **⚙** menu holds its settings. They are also in **Editor Settings
+→ GDSuite**, and are yours: they apply to every project on your computer.
+
+| Dock | Setting | Default | What it does |
+| --- | --- | --- | --- |
+| Problems | Check → Autofix | On | A check formats the scripts and applies the safe lint fixes first: the whole project's on **Check**, the saved script's on save |
+| Problems | Check → On save | On | Saving a script, a scene or a resource checks it, then compiles what it affects and measures health, in the background |
+| Problems | Check → Lint as you type | On | The script you're editing is linted a moment after you stop typing, before you save |
+| Problems | A check covers → Format, Lint, Compile, Health | On | The tools a check runs, and whose problems are listed |
+| Problems | Show → Problems in the script editor | On | The marks and tints in the script editor's margin |
+| Problems | Show → Check in the top bar | On | The Check icon in the top bar |
+| Tests | Tests → On save | Off | Saving runs the tests it can affect ([how](/editor/tests#run-the-affected-tests-on-save)) |
+| Tests | Show → Test all in the top bar | On | The flask in the top bar |
+
+After a save, the compile check covers the whole project when `project.godot`
+changed or when the save reaches more than half of it, and again after 30
+seconds without a save, for links between files it can't see (a
+`class_name` removed that other scripts still use).
+
+## The same choice for the whole team
+
+A setting in the project's `gdsuite.toml` wins over each person's own; the ⚙
+menu shows it as "set by this project". For example, to make everyone run the
+affected tests on save:
+
+```toml
+[editor]
+test_on_save = true
+```
+
+| Key | Setting |
+| --- | --- |
+| `autofix` | Check → Autofix |
+| `check_format`, `check_lint`, `check_compile`, `check_health` | A check covers |
+| `check_on_save` | Check → On save |
+| `test_on_save` | Tests → On save |
+
+The keys of GDSuite 0.7 and earlier still work: `format_on_save` for
+`autofix`, `lint_on_save` and `type_check_on_save` for `check_on_save`,
+`run_tests_on_save` for `test_on_save`.
