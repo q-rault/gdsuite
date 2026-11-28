@@ -1,5 +1,9 @@
 # Editor addon: handoff notes
 
+> **Historical.** These notes date from before phases 1 and 2 were merged;
+> both shipped in gdsuite 0.7. What is left is in
+> [editor-addon](editor-addon.md).
+
 Where the editor work stands, for whoever picks it up next. The design is in
 [editor-addon](editor-addon.md); this note covers what is built, what was
 checked, and what is left.

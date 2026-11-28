@@ -28,7 +28,7 @@ error: Formatting issues found (fmt, 10ms)
 hud.gd: would be reformatted
 player/player.gd: would be reformatted
 
-Found formatting issues in 2 files. Run `gdsuite fmt` to format the target.
+Found formatting issues in 2 files. Run `gdsuite check --fix` (or `gdsuite fmt`) to format them.
 error: check failed
 ```
 
@@ -38,17 +38,17 @@ in the next step.
 </Step>
 <Step>
 
-### Let GDSuite format your scripts
+### Let GDSuite fix what it can
 
 ```bash
-gdsuite fmt
+gdsuite check --fix
 ```
 
-This rewrites the layout of your scripts (spaces, indentation, blank lines)
-to follow Godot's style guide. It never changes what the code does: GDSuite
-checks every file it rewrites and leaves it alone if anything else would
-change. If your project uses Git, commit before, so you can review the
-change.
+This first formats your scripts (spaces, indentation, blank lines, following
+Godot's style guide) and applies the lint fixes that are safe, then checks
+again. It never changes what the code does: GDSuite checks every file it
+rewrites and leaves it alone if anything else would change. If your project
+uses Git, commit before, so you can review the change.
 
 [What formatting changes →](/formatting)
 
@@ -57,9 +57,10 @@ change.
 
 ### Fix what the linter finds
 
-Run the check again. Formatting passes; now the linter speaks:
+Formatting passes; now the linter speaks:
 
 ```text
+pass: Fixes: formatted 2 files (fix, 44ms)
 pass: Formatting check passed (fmt, 10ms)
 error: Lint check failed (lint, 9ms)
 player/player.gd:2:1 [class-definitions-order] Definition out of order in global scope: `classnames` must come before `extends`
@@ -71,7 +72,7 @@ error: check failed
 
 Each line gives the file, the line and column, the rule in brackets, and what
 is wrong. Here, the style guide wants `class_name` before `extends`, and
-signals at the top of the script. Move them, and run the check again.
+signals at the top of the script. Move them, and run `gdsuite check` again.
 
 A rule you disagree with can be turned off for the whole project.
 [Linting explains how →](/linting)

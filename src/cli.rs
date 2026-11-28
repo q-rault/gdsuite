@@ -6,7 +6,7 @@ use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 #[command(
     name = "gdsuite",
     version,
-    about = "Godot developer platform entrypoint"
+    about = "Format, lint, type check, test and measure the health of a Godot project"
 )]
 pub struct Cli {
     #[arg(long, global = true, default_value = ".")]
@@ -21,7 +21,9 @@ pub struct Cli {
 pub enum Commands {
     #[command(about = "Add GDSuite to a project: write gdsuite.toml and install the test addons")]
     Init(OutputArgs),
-    #[command(about = "Rewrite gdsuite.toml to the orchestration-only schema")]
+    #[command(
+        about = "Move older settings (gdtest.toml, gdhealth.toml, gdtidy.toml, gdlintrc, gdformatrc) into gdsuite.toml"
+    )]
     Migrate,
     #[command(about = "Install or repair what the project needs, such as after cloning it")]
     Setup(SetupArgs),
@@ -30,25 +32,27 @@ pub enum Commands {
         long_about = "Bring a project set up by gdsuite 0.4 or earlier up to date: use the tools built into this gdsuite.\n\nRelease pins of gdsuite's tools are removed from [tools] in gdsuite.toml, and the tools older versions downloaded are removed from .gdsuite/. crates.io sources move to the built-in version. Other sources (a folder, a Git repository, another release) are kept."
     )]
     Update(OutputArgs),
-    #[command(about = "Print resolved tool paths, versions, and setup status")]
+    #[command(about = "Show where Godot and each tool are, their versions, and what is missing")]
     Doctor(DoctorArgs),
-    #[command(about = "Format GDScript with `gdtidy fmt` (arguments are forwarded)")]
+    #[command(about = "Format the project's scripts; arguments after -- go to `gdtidy fmt`")]
     Fmt(FmtArgs),
-    #[command(about = "Lint GDScript with gdtidy; arguments after -- go to `gdtidy lint`")]
+    #[command(about = "Lint the project's scripts; arguments after -- go to `gdtidy lint`")]
     Lint(LintArgs),
-    #[command(about = "Type check the project with gdtypecheck (arguments are forwarded)")]
+    #[command(about = "Type check the project; arguments after -- go to gdtypecheck")]
     Typecheck(ForwardReportArgs),
     #[command(
-        about = "Forward arguments to project-local gdtest",
-        long_about = "Forward arguments to project-local gdtest.\n\nUse `gdsuite test` for normal suite-owned test execution. Use `gdsuite test -- ...` when you need direct gdtest flags or subcommands."
+        about = "Run the tests; arguments after -- go to gdtest",
+        long_about = "Run the tests in [commands] default_test_target (test/).\n\nArguments after -- go to gdtest, in place of the default target: `gdsuite test -- test/ --filter combat`, `gdsuite test -- --help`."
     )]
     Test(ForwardReportArgs),
     #[command(
-        about = "Forward arguments to project-local gdhealth",
-        long_about = "Forward arguments to project-local gdhealth.\n\nUse `gdsuite health` for the standard suite-owned health entrypoint. Use `gdsuite health -- ...` when you need direct gdhealth subcommands or flags."
+        about = "Measure code health; arguments after -- go to gdhealth",
+        long_about = "Measure code health, and write the full report in reports/code-health/.\n\nArguments after -- go to gdhealth and replace the default `health` subcommand, so start with it: `gdsuite health -- health --fail-on critical`."
     )]
     Health(HealthArgs),
-    #[command(about = "Run the default fast local validation pipeline")]
+    #[command(
+        about = "Run the [check] steps in order (format, lint, type check, health), stopping at the first that fails"
+    )]
     Check(CheckArgs),
     #[command(
         about = "Print, as JSON, the files a change to FILES can change the meaning of",
@@ -57,7 +61,7 @@ pub enum Commands {
 Editors use it to type check again only what a save can break."
     )]
     Dependents(DependentsArgs),
-    #[command(about = "Print a saved suite JSON report artifact")]
+    #[command(about = "Print a saved JSON report, or combine them with `ci`")]
     Report(ReportArgs),
     #[command(
         about = "Read or change gdsuite.toml, keeping its comments",
@@ -103,10 +107,7 @@ pub enum ConfigAction {
 pub struct SetupArgs {
     #[command(flatten)]
     pub output: OutputArgs,
-    #[arg(
-        long,
-        help = "Deprecated; delegated product config syncing is no longer part of the suite contract"
-    )]
+    #[arg(long, hide = true, help = "Deprecated; has no effect")]
     pub sync_product_configs: bool,
 }
 

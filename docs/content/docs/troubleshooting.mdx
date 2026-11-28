@@ -17,7 +17,6 @@ missing, each line says what to run:
 
 ```text
 [gdsuite:doctor] warn  godot not found; install Godot and add to PATH, or set GODOT_EXE, or set project.godot_exe in gdsuite.toml
-[gdsuite:doctor] warn  gdtidy not found; run `gdsuite setup` to install the toolchain
 [gdsuite:doctor] status error
 ```
 
@@ -109,10 +108,20 @@ source.
 
 <Accordion title="Can it break my code?">
 
-Only `gdsuite fmt`, `gdsuite lint -- --fix` and `gdsuite migrate` change files.
+What changes your scripts:
+
+- `gdsuite fmt`, `gdsuite check --fix` and `gdsuite lint -- --fix`;
+- in the Godot editor, **Check**, and saving a script, while **Autofix** is
+  on, which is the default ([turn it off](/editor#what-check-does) in the
+  Problems dock's **⚙** menu); and **Format script**.
+
 Formatting and fixes check every file they rewrite and leave it alone if its
-meaning would change. Commit before you run them, so you can review the
-change.
+meaning would change. Commit before you run them on a whole project, so you
+can review the change.
+
+`gdsuite init`, `setup`, `migrate`, `update` and `config` change settings
+and setup files (`gdsuite.toml`, the addons, `.gitignore`), never your
+scripts.
 
 </Accordion>
 

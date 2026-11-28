@@ -2155,7 +2155,8 @@ fn lint_failure_summary(report: &JsonLintReport) -> String {
     let noun = if count == 1 { "problem" } else { "problems" };
     let fixable = report.findings.iter().filter(|f| f.fixable).count();
     if fixable == 0 {
-        format!("Found {count} lint {noun}. Fix them and rerun `gdsuite check`.")
+        let pronoun = if count == 1 { "it" } else { "them" };
+        format!("Found {count} lint {noun}. Fix {pronoun} and rerun `gdsuite check`.")
     } else if fixable == count {
         format!("Found {count} lint {noun}. Run `gdsuite check --fix` to fix them.")
     } else {

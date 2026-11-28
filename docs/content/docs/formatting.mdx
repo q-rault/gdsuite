@@ -78,14 +78,20 @@ error: Formatting issues found (fmt, 10ms)
 hud.gd: would be reformatted
 player/player.gd: would be reformatted
 
-Found formatting issues in 2 files. Run `gdsuite fmt` to format the target.
+Found formatting issues in 2 files. Run `gdsuite check --fix` (or `gdsuite fmt`) to format them.
 ```
 
 ## In the Godot editor
 
-Not yet: formatting from the editor, and formatting on save, are planned for
-the GDSuite editor addon. Today, run `gdsuite fmt` in a terminal; the editor
-reloads the scripts it changed.
+With the [GDSuite addon](/editor) on:
+
+- **Format script** (**Shift+Alt+F**, or **Project → Tools → GDSuite**)
+  formats the script you're editing, even before you save it. **Ctrl+Z**
+  undoes it.
+- **Check**, and saving a script, format it first while **Autofix** is on
+  (the default). See [what Check does](/editor#what-check-does).
+- Scripts that aren't formatted are one row at the top of the Problems dock:
+  double-click it to format them all.
 
 ## Settings
 
