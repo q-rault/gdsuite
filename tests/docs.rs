@@ -1,0 +1,278 @@
+//! The reference pages must list every command, option and setting: a new
+//! one fails here until it is documented.
+
+use std::{collections::BTreeSet, fs, path::Path};
+
+use assert_cmd::Command;
+
+fn page(relative: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("docs/content/docs")
+        .join(relative);
+    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+fn help(args: &[&str]) -> String {
+    let output = Command::cargo_bin("gdsuite")
+        .unwrap()
+        .args(args)
+        .arg("--help")
+        .output()
+        .unwrap();
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// The subcommands a `--help` lists.
+fn subcommands(help: &str) -> Vec<String> {
+    help.lines()
+        .skip_while(|line| !line.starts_with("Commands:"))
+        .skip(1)
+        .take_while(|line| !line.trim().is_empty())
+        .filter_map(|line| line.split_whitespace().next())
+        .filter(|name| *name != "help")
+        .map(str::to_string)
+        .collect()
+}
+
+/// The long options a `--help` lists, except --help and --version.
+fn long_options(help: &str) -> BTreeSet<String> {
+    help.lines()
+        .filter_map(|line| {
+            let line = line.trim_start();
+            let line = line.strip_prefix("-").map_or(line, |rest| {
+                // `-j, --jobs`
+                rest.split_once(", ").map_or(line, |(_, long)| long)
+            });
+            line.strip_prefix("--").map(|rest| {
+                rest.split([' ', '=', '<'])
+                    .next()
+                    .unwrap_or(rest)
+                    .to_string()
+            })
+        })
+        .filter(|option| !option.is_empty() && option != "help" && option != "version")
+        .map(|option| format!("--{option}"))
+        .collect()
+}
+
+#[test]
+fn every_command_and_option_is_in_the_commands_page() {
+    let docs = page("reference/commands.mdx");
+    let mut missing = Vec::new();
+    let top = help(&[]);
+    for option in long_options(&top) {
+        if !docs.contains(&option) {
+            missing.push(option);
+        }
+    }
+    for command in subcommands(&top) {
+        if !docs.contains(&format!("`gdsuite {command}")) {
+            missing.push(format!("gdsuite {command}"));
+        }
+        let command_help = help(&[&command]);
+        for option in long_options(&command_help) {
+            if !docs.contains(&option) {
+                missing.push(format!("gdsuite {command} {option}"));
+            }
+        }
+        for sub in subcommands(&command_help) {
+            if !docs.contains(&sub) {
+                missing.push(format!("gdsuite {command} {sub}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "docs/content/docs/reference/commands.mdx doesn't mention: {}",
+        missing.join(", ")
+    );
+}
+
+#[test]
+fn every_check_step_is_in_the_check_page() {
+    let docs = page("check.mdx");
+    for step in ["fmt", "lint", "typecheck", "test", "health"] {
+        assert!(
+            docs.contains(&format!("| `{step}` |")),
+            "check.mdx has no row for the {step} step"
+        );
+    }
+}
+
+/// The string literals of gdsuite's source, as patterns: `{...}` stands for
+/// any text.
+fn message_templates() -> Vec<Vec<String>> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut templates = Vec::new();
+    for entry in fs::read_dir(src).unwrap() {
+        let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+        let mut chars = text.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c != '"' {
+                continue;
+            }
+            let mut literal = String::new();
+            while let Some(c) = chars.next() {
+                match c {
+                    '\\' => {
+                        if let Some(escaped) = chars.next() {
+                            literal.push(if escaped == 'n' { '\n' } else { escaped });
+                        }
+                    }
+                    '"' => break,
+                    _ => literal.push(c),
+                }
+            }
+            let pieces = split_template(&literal);
+            // `"{}"` would match any line.
+            if pieces.iter().map(String::len).sum::<usize>() >= 5 {
+                templates.push(pieces);
+            }
+        }
+    }
+    templates
+}
+
+/// `Found {count} lint {noun}.` → `["Found ", " lint ", "."]`.
+fn split_template(literal: &str) -> Vec<String> {
+    let literal = literal.replace("{{", "\u{1}").replace("}}", "\u{2}");
+    let mut pieces = vec![String::new()];
+    let mut in_placeholder = false;
+    for c in literal.chars() {
+        match c {
+            '{' => in_placeholder = true,
+            '}' if in_placeholder => {
+                in_placeholder = false;
+                pieces.push(String::new());
+            }
+            _ if in_placeholder => {}
+            '\u{1}' => pieces.last_mut().unwrap().push('{'),
+            '\u{2}' => pieces.last_mut().unwrap().push('}'),
+            _ => pieces.last_mut().unwrap().push(c),
+        }
+    }
+    pieces
+}
+
+/// Whether `line` is the template with its placeholders filled in.
+fn matches_template(line: &str, pieces: &[String]) -> bool {
+    let (first, rest) = pieces.split_first().unwrap();
+    let Some(mut remaining) = line.strip_prefix(first.as_str()) else {
+        return false;
+    };
+    if rest.is_empty() {
+        return remaining.is_empty();
+    }
+    // Each placeholder stands for at least one character.
+    let (last, middle) = rest.split_last().unwrap();
+    for piece in middle {
+        let Some(at) = remaining
+            .get(1..)
+            .and_then(|tail| tail.find(piece.as_str()))
+        else {
+            return false;
+        };
+        remaining = &remaining[1 + at + piece.len()..];
+    }
+    remaining.len() > last.len() && remaining.ends_with(last.as_str())
+}
+
+fn mdx_files(dir: &Path, files: &mut Vec<std::path::PathBuf>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            mdx_files(&path, files);
+        } else if path.extension().is_some_and(|ext| ext == "mdx") {
+            files.push(path);
+        }
+    }
+}
+
+/// gdsuite's own lines in the docs' sample output (`pass: …`, `error: …`,
+/// `Found …`) are what it prints today: a changed message fails here until
+/// the samples follow.
+#[test]
+fn sample_output_in_the_docs_matches_gdsuite_messages() {
+    let templates = message_templates();
+    let mut files = Vec::new();
+    mdx_files(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/content/docs"),
+        &mut files,
+    );
+    let mut stale = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        let mut in_text_block = false;
+        for line in text.lines() {
+            if line.starts_with("```") {
+                in_text_block = !in_text_block && line.trim() == "```text";
+                continue;
+            }
+            if !in_text_block {
+                continue;
+            }
+            let message = ["pass: ", "error: ", "warning: "]
+                .iter()
+                .find_map(|prefix| line.strip_prefix(prefix))
+                .map(|rest| {
+                    // `Lint check failed (lint, 9ms)`: the step and its time.
+                    match rest.rfind(" (") {
+                        Some(at) if rest.ends_with("ms)") => &rest[..at],
+                        _ => rest,
+                    }
+                })
+                .or_else(|| line.starts_with("Found ").then_some(line));
+            let Some(message) = message else { continue };
+            if !templates
+                .iter()
+                .any(|pieces| matches_template(message, pieces))
+            {
+                stale.push(format!("{}: {line}", file.display()));
+            }
+        }
+    }
+    assert!(
+        stale.is_empty(),
+        "sample output gdsuite no longer prints:\n{}",
+        stale.join("\n")
+    );
+}
+
+/// Words that say a feature doesn't exist yet. Such a sentence goes stale the
+/// day the feature ships, as the editor pages did; one that is still true is
+/// marked with `{/* future: what would end it */}` just before it.
+#[test]
+fn promises_in_the_docs_are_marked() {
+    const PROMISES: [&str; 6] = [
+        "not yet",
+        "is planned",
+        "are planned",
+        "coming soon",
+        "will be installable",
+        "coming to the editor",
+    ];
+    let mut files = Vec::new();
+    mdx_files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/content/docs"), &mut files);
+    let mut unmarked = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        for (index, line) in lines.iter().enumerate() {
+            let lower = line.to_lowercase();
+            if !PROMISES.iter().any(|promise| lower.contains(promise)) {
+                continue;
+            }
+            let marked = lines[index.saturating_sub(4)..=index]
+                .iter()
+                .any(|line| line.contains("{/* future:"));
+            if !marked {
+                unmarked.push(format!("{}:{}: {line}", file.display(), index + 1));
+            }
+        }
+    }
+    assert!(
+        unmarked.is_empty(),
+        "still true? Update it, or mark it with {{/* future: ... */}}:\n{}",
+        unmarked.join("\n")
+    );
+}

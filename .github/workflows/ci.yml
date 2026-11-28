@@ -17,6 +17,26 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  # A warning, not a failure: a pull request that changes what users see
+  # (commands, settings, messages, the editor addon) and no page of the docs.
+  docs-touched:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Docs changed with user-facing code?
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          user_facing=$(echo "$changed" | grep -E '^(src/(cli|config|app|config_command)\.rs|editor/)' || true)
+          docs=$(echo "$changed" | grep -E '^(docs/content/|README\.md)' || true)
+          if [ -n "$user_facing" ] && [ -z "$docs" ]; then
+            echo "::warning::This pull request changes $(echo $user_facing | wc -w) user-facing file(s) and no page of the docs. If users see the change, update docs/content/docs."
+          fi
+
   # fmt and clippy run once, here, for all three release OSes: clippy only
   # type-checks, so it lints the Windows and macOS code (cfg(windows) and the
   # like) from Linux without their linkers. The OS jobs below only test.

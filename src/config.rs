@@ -789,6 +789,41 @@ lint_on_save = true
     }
 
     #[test]
+    fn every_setting_is_documented() {
+        let docs = |page: &str| {
+            std::fs::read_to_string(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("docs/content/docs")
+                    .join(page),
+            )
+            .unwrap()
+        };
+        let reference = docs("reference/gdsuite-toml.mdx");
+        let editor = docs("editor/settings.mdx");
+        let mut missing = Vec::new();
+        for (section, keys) in KNOWN_SECTIONS {
+            if !reference.contains(&format!("[{section}]")) {
+                missing.push(format!("[{section}]"));
+            }
+            for key in keys.unwrap_or_default() {
+                let page = if section == "editor" {
+                    &editor
+                } else {
+                    &reference
+                };
+                if !page.contains(&format!("`{key}`")) && !page.contains(&format!("] {key}`")) {
+                    missing.push(format!("{section}.{key}"));
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "gdsuite.toml reference or editor settings page lacks: {}",
+            missing.join(", ")
+        );
+    }
+
+    #[test]
     fn the_init_template_has_no_unknown_keys() {
         let value: toml::Value = toml::from_str(&default_config_template(None)).unwrap();
         assert!(unknown_keys(&value).is_empty());
