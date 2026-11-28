@@ -60,6 +60,6 @@ removes them for GDSuite's own tools, which are built in now.
 | `[test]`, `[test.profile.<name>]` | Testing | [Test settings](/reference/test-settings) |
 | `[health.<section>]` | Code health | [Health settings](/reference/health-settings) |
 
-On those pages, the keys are shown as they are written in each tool's own
-file: write `[health.groups]` where the page says `[groups]`, and
-`[test.profile.ci]` where it says `[profile.ci]`.
+Those pages show each setting as it is written in `gdsuite.toml`. A tool's
+own file (`gdtest.toml`, `gdhealth.toml`) has the same keys without the
+`[test]` or `[health]` prefix.

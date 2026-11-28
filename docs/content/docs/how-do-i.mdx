@@ -1,0 +1,63 @@
+---
+title: How do I…
+description: The command or setting for common tasks, with a link to the details.
+---
+
+Settings go in `gdsuite.toml`, next to `project.godot`. `gdsuite config`
+changes one key without opening the file, keeping its comments.
+
+## Format and lint
+
+| I want to… | Do this |
+| --- | --- |
+| Format every script | `gdsuite fmt` ([Formatting](/formatting)) |
+| See what formatting would change, without changing it | `gdsuite fmt -- --check`, or `--diff` |
+| Fix everything that can be fixed safely, then check | `gdsuite check --fix` ([what can be fixed](/linting#what-can-be-fixed)) |
+| Keep a block exactly as I wrote it | `# gdtidy: fmt-off` before it, `# gdtidy: fmt-on` after ([Formatting](/formatting#settings)) |
+| Silence a lint rule on one line | `# gdtidy: ignore=rule-name` at the end of the line ([Linting](/linting#when-you-disagree-with-a-rule)) |
+| Turn a lint rule off for the project | `gdsuite config add lint.disable rule-name` |
+| Change a rule's limit | `[lint.rules.max-line-length]` then `max = 130` ([Lint rules](/reference/lint-rules)) |
+| Leave a folder out of formatting | `[fmt]` then `exclude = ["generated"]` ([settings](/reference/format-lint-settings)) |
+| Get lint problems as JSON or SARIF | `gdsuite lint --report json`, `gdsuite lint -- --format sarif` |
+
+## Type check
+
+| I want to… | Do this |
+| --- | --- |
+| Find errors in every script and scene | `gdsuite typecheck` ([Type checking](/type-checking)) |
+| Also check calls on my own classes | `gdsuite typecheck -- --strict` ([options](/reference/type-check-options)) |
+| Only errors, faster | `gdsuite typecheck -- --no-warnings` |
+
+## Test
+
+| I want to… | Do this |
+| --- | --- |
+| Run one test file | `gdsuite test -- test/test_player.gd` |
+| Run the tests whose name matches | `gdsuite test -- test/ --filter inventory` |
+| Run only the tests my changes can affect | `gdsuite test -- test/ --changed-only` ([Filters, tags and coverage](/writing-tests/running)) |
+| Run tests again on every save | `gdsuite test -- test/ --watch`, or **Tests → On save** in the [editor](/editor/tests) |
+| Replay a failed property test | `gdsuite test -- test/ --seed <seed>` (the failure prints the seed) |
+| Write JUnit XML for CI | `gdsuite test -- test/ --reporter junit` ([options](/reference/test-options)) |
+| Use other settings in CI | `[test.profile.ci]`, then `gdsuite test -- --profile ci` ([Configure](/configure#settings-that-differ-between-your-computer-and-ci)) |
+| Leave helper scripts out | `[test]` then `exclude = ["test/helpers/**"]` ([Test settings](/reference/test-settings)) |
+| Run the tests in `gdsuite check` | `gdsuite config add check.steps test` ([the check](/check#the-steps)) |
+
+## Code health
+
+| I want to… | Do this |
+| --- | --- |
+| See the full report | `gdsuite health`, then open `reports/code-health/browser/emerge.html` |
+| Fail CI on new code health problems only | `[check]` then `health_fail_on = "critical"`; check out with `fetch-depth: 0` ([CI](/ci#make-code-health-a-gate)) |
+| Raise a limit | `[health.thresholds]` then `function_lines_warn = 60` ([Health settings](/reference/health-settings)) |
+| Leave a folder out | `[health.discovery]` then `exclude = ["addons/**"]` |
+
+## Set up
+
+| I want to… | Do this |
+| --- | --- |
+| Tell GDSuite where Godot is | `gdsuite init --godot-exe <path>`, or the `GODOT_EXE` variable ([Install](/install#if-godot-isnt-found)) |
+| See which tool versions I have | `gdsuite doctor` |
+| Move gdlintrc, gdtest.toml or gdhealth.toml into gdsuite.toml | `gdsuite migrate` ([Configure](/configure#older-settings-files)) |
+| Make the whole team run tests on save | `gdsuite config set editor.test_on_save true` ([Editor settings](/editor/settings#the-same-choice-for-the-whole-team)) |
+| Know what an exit code means | [Exit codes](/reference/commands#exit-codes) |
+| Give an AI coding assistant these docs | Point it at [llms.txt](https://q-rault.github.io/gdsuite/llms.txt), or the whole site as one file, [llms-full.txt](https://q-rault.github.io/gdsuite/llms-full.txt) |

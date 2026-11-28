@@ -11,6 +11,12 @@ export type ProductDocsSource = {
   siteUrl: string;
   /** How a command of this tool is written in a GDSuite project. */
   suiteCommand: { tool: string; suite: string }[];
+  /**
+   * The section of gdsuite.toml that holds this tool's settings, when the
+   * tool's own file has them at its top level (`[profile.ci]` in gdtest.toml
+   * is `[test.profile.ci]` in gdsuite.toml).
+   */
+  settingsSection?: string;
 };
 
 /**
@@ -42,6 +48,7 @@ const workspaceRoot = path.resolve(process.cwd(), '..', '..');
 function source(
   id: ProductId,
   suiteCommand: ProductDocsSource['suiteCommand'],
+  settingsSection?: string,
 ): ProductDocsSource {
   return {
     id,
@@ -50,12 +57,13 @@ function source(
     publicDir: path.join(workspaceRoot, id, 'docs', 'public'),
     siteUrl: `https://q-rault.github.io/${id}/docs`,
     suiteCommand,
+    settingsSection,
   };
 }
 
 export const productSources: Record<ProductId, ProductDocsSource> = {
-  gdtest: source('gdtest', [{ tool: 'gdtest', suite: 'gdsuite test --' }]),
-  gdhealth: source('gdhealth', [{ tool: 'gdhealth', suite: 'gdsuite health --' }]),
+  gdtest: source('gdtest', [{ tool: 'gdtest', suite: 'gdsuite test --' }], 'test'),
+  gdhealth: source('gdhealth', [{ tool: 'gdhealth', suite: 'gdsuite health --' }], 'health'),
   gdtidy: source('gdtidy', [
     { tool: 'gdtidy fmt', suite: 'gdsuite fmt --' },
     { tool: 'gdtidy lint', suite: 'gdsuite lint --' },
@@ -87,4 +95,8 @@ export const importSpecs: ImportSpec[] = [
   { product: 'gdtest', page: 'configuration', to: 'reference/test-settings', title: 'Test settings' },
   { product: 'gdtidy', page: 'configuration', to: 'reference/format-lint-settings', title: 'Format and lint settings' },
   { product: 'gdhealth', page: 'configuration', to: 'reference/health-settings', title: 'Health settings' },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/format-lint-options', title: 'Format and lint options' },
+  { product: 'gdtypecheck', page: 'cli-reference', to: 'reference/type-check-options', title: 'Type check options' },
+  { product: 'gdtest', page: 'cli-reference', to: 'reference/test-options', title: 'Test options' },
+  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health-options', title: 'Health options' },
 ];

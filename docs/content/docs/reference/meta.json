@@ -4,15 +4,23 @@
     "commands",
     "gdsuite-toml",
     "reports",
+    "---Settings---",
+    "format-lint-settings",
+    "test-settings",
+    "health-settings",
+    "---Options---",
+    "format-lint-options",
+    "type-check-options",
+    "test-options",
+    "health-options",
+    "---Rules and findings---",
     "lint-rules",
     "formatting-style",
     "type-check-findings",
+    "health-metrics",
+    "---Writing tests---",
     "assertions",
     "mock-api",
-    "scene-runner-api",
-    "health-metrics",
-    "test-settings",
-    "format-lint-settings",
-    "health-settings"
+    "scene-runner-api"
   ]
 }

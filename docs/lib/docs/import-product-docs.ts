@@ -17,7 +17,6 @@ import {
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const CODE_FENCE_WITH_FILE_RE =
   /```(\w+)([^\n`]*?)\sfile="([^"]+)"(?:\sregion="([^"]+)")?([^\n`]*)\n([\s\S]*?)```/g;
-const SHELL_FENCE_RE = /```(?:sh|bash|shell|console)[^\n]*\n([\s\S]*?)```/g;
 // `/docs/page`, `/docs/page#a`, and the tool's home: `/docs`, `/docs#a`.
 const ABSOLUTE_DOC_LINK_RE = /\]\(\/docs(?:\/([^)#]*))?(#[^)]+)?\)/g;
 const RELATIVE_DOC_LINK_RE = /\]\(((?:\.\.\/|\.\/)?[^)#]+?)(#[^)]+)?\)/g;
@@ -61,7 +60,8 @@ function importPage(spec: ImportSpec): ImportedDocPage {
   const sourcePath = path.join(source.contentDir, `${spec.page}.mdx`);
   assertPathExists(sourcePath, `${source.id} has no page ${spec.page}.mdx at ${sourcePath}`);
 
-  const original = fs.readFileSync(sourcePath, 'utf8');
+  // Checked out on Windows, the tools' pages may have CRLF line endings.
+  const original = fs.readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
   if (RELATIVE_IMPORT_RE.test(original)) {
     throw new Error(
       `${source.id} page ${sourcePath} uses a relative import; imported pages must be self-contained MDX.`,
@@ -69,8 +69,9 @@ function importPage(spec: ImportSpec): ImportedDocPage {
   }
 
   let rewritten = rewriteImportedPage(source, original, routeFor(source));
+  rewritten = rewriteCommands(source, rewritten);
+  rewritten = rewriteSettings(source, rewritten);
   if (spec.title) rewritten = replaceTitle(rewritten, spec.title);
-  rewritten = addSuiteNote(source, rewritten);
 
   const outputPath = path.join(GENERATED_CONTENT_DIR, `${spec.to}.mdx`);
   if (fs.existsSync(outputPath)) {
@@ -102,33 +103,83 @@ function replaceTitle(contents: string, title: string): string {
   );
 }
 
+const FENCE_RE = /```(\w*)([^\n]*)\n([\s\S]*?)```/g;
+const INLINE_CODE_RE = /`([^`\n]+)`/g;
+
 /**
- * A page that shows the tool's own commands says how to run them through
- * gdsuite, so a GDSuite user never thinks they have to install the tool.
+ * Shows the tool's commands as a GDSuite user runs them, in code blocks and
+ * inline code: `gdtest --filter x` becomes `gdsuite test -- --filter x`.
  */
-function addSuiteNote(source: ProductDocsSource, contents: string): string {
-  const shell = [...contents.matchAll(SHELL_FENCE_RE)].map((match) => match[1]).join('\n');
-  const used = source.suiteCommand.filter(({ tool }) =>
-    new RegExp(`^\\s*${tool.replace(/ /g, '\\s+')}\\b`, 'm').test(shell),
+function rewriteCommands(source: ProductDocsSource, contents: string): string {
+  const rewriteLine = (line: string) => {
+    for (const { tool, suite } of source.suiteCommand) {
+      const pattern = `^(\\s*(?:\\$\\s+)?)${tool.replace(/ /g, '\\s+')}(?=\\s|$)(.*)$`;
+      const match = new RegExp(pattern).exec(line);
+      if (!match) continue;
+      const rest = match[2].trim();
+      return `${match[1]}${rest === '' ? suite.replace(/\s*--$/, '') : `${suite} ${rest}`}`;
+    }
+    return line;
+  };
+  return mapOutsideFences(
+    contents,
+    (fence, lang) =>
+      ['sh', 'bash', 'shell', 'console', ''].includes(lang)
+        ? fence.split('\n').map(rewriteLine).join('\n')
+        : fence,
+    (text) => text.replace(INLINE_CODE_RE, (_match, code) => `\`${rewriteLine(code)}\``),
   );
-  if (used.length === 0) return contents;
+}
 
-  const examples = used
-    .map(({ tool, suite }) => `\`${tool} <arguments>\` becomes \`${suite} <arguments>\``)
-    .join(', and ');
-  const note = [
-    '<Callout title="In a GDSuite project">',
-    '',
-    `The commands on this page call ${source.id} directly. GDSuite installs ${source.id} for you and passes it the same arguments: ${examples}.`,
-    '',
-    '</Callout>',
-    '',
-  ].join('\n');
+/**
+ * Shows the tool's settings as they are written in gdsuite.toml: in TOML
+ * blocks, `[groups]` becomes `[health.groups]`, and keys before any section
+ * go under `[test]`.
+ */
+function rewriteSettings(source: ProductDocsSource, contents: string): string {
+  const section = source.settingsSection;
+  if (!section) return contents;
+  const toolFile = `${source.id}.toml`;
+  return mapOutsideFences(
+    contents,
+    (fence, lang) => {
+      if (lang !== 'toml') return fence;
+      const lines = fence.split('\n');
+      const firstKey = lines.findIndex((line) => /^\s*[A-Za-z0-9_"-]+\s*=/.test(line));
+      const firstHeader = lines.findIndex((line) => /^\s*\[/.test(line));
+      const out = lines.map((line) =>
+        line
+          .replace(/^(\s*\[\[?)([A-Za-z0-9_.-]+)(\]\]?)/, (match, open, name, close) =>
+            name === section || name.startsWith(`${section}.`) ? match : `${open}${section}.${name}${close}`,
+          )
+          .replaceAll(toolFile, 'gdsuite.toml'),
+      );
+      if (firstKey !== -1 && (firstHeader === -1 || firstKey < firstHeader)) {
+        let at = 0;
+        while (at < firstKey && /^\s*(#.*)?$/.test(out[at])) at += 1;
+        out.splice(at, 0, `[${section}]`);
+      }
+      return out.join('\n');
+    },
+    (text) => text,
+  );
+}
 
-  const frontmatter = contents.match(FRONTMATTER_RE);
-  if (!frontmatter) return `${note}\n${contents}`;
-  const end = frontmatter[0].length;
-  return `${contents.slice(0, end)}\n${note}\n${contents.slice(end).replace(/^\n+/, '')}`;
+/** Applies `inFence` to the body of each code block and `outside` to the rest. */
+function mapOutsideFences(
+  contents: string,
+  inFence: (body: string, lang: string) => string,
+  outside: (text: string) => string,
+): string {
+  let result = '';
+  let last = 0;
+  for (const match of contents.matchAll(FENCE_RE)) {
+    const [whole, lang, meta, body] = match;
+    result += outside(contents.slice(last, match.index));
+    result += `\`\`\`${lang}${meta}\n${inFence(body, lang)}\`\`\``;
+    last = match.index! + whole.length;
+  }
+  return result + outside(contents.slice(last));
 }
 
 function rewriteImportedPage(

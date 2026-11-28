@@ -64,16 +64,25 @@ gdsuite health -- health --fail-on critical
 For `gdsuite health`, what follows `--` replaces the default `health`
 subcommand, so start with it.
 
-The options of each tool:
+The options of each tool, as you pass them through `gdsuite`:
 
-- formatting and linting: [Formatting style](/reference/formatting-style) and
-  [gdtidy's command reference](https://q-rault.github.io/gdtidy/docs/cli-reference)
-- type checking: [gdtypecheck's command reference](https://q-rault.github.io/gdtypecheck/docs/cli-reference)
-- tests: [Filters, tags and coverage](/writing-tests/running) and
-  [gdtest's command reference](https://q-rault.github.io/gdtest/docs/cli-reference)
-- code health: [gdhealth's command reference](https://q-rault.github.io/gdhealth/docs/cli-reference)
+- [Format and lint options](/reference/format-lint-options)
+- [Type check options](/reference/type-check-options)
+- [Test options](/reference/test-options), and [Filters, tags and
+  coverage](/writing-tests/running) for how to use them
+- [Health options](/reference/health-options)
 
 ## Exit codes
 
-`0` means everything passed. Anything else means a check found a problem or
-could not run; the last lines of the output say which.
+| Code | Means |
+| --- | --- |
+| `0` | Everything passed |
+| `2` | The command line or `gdsuite.toml` is wrong: an unknown option, a setting gdsuite can't read, a file given to `--input` that can't be read |
+| `10` | Setting the project up failed (`init`, `setup`, the test addons) |
+| `11` | A tool could not run: Godot not found, a tool failed to start, or exited with an error of its own |
+| `12` | A check found problems: files to format, lint problems, type errors, failed tests, or health findings at `health_fail_on` |
+| `70` | Something gdsuite did not expect, such as a file it could not write; the message says what. If it looks like a bug, [report it](https://github.com/q-rault/gdsuite/issues) |
+
+The last lines of the output say what happened. gdtest exits with `1` both
+for failed tests and when it can't run, so `gdsuite test` gives `12` for both;
+read its output to tell them apart.
