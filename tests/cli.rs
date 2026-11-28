@@ -424,7 +424,7 @@ fn check_suggests_lint_fix_only_for_fixable_findings() {
         .failure()
         .code(12)
         .stdout(predicate::str::contains(
-            "Found 1 lint problem. Fix them and rerun `gdsuite check`.",
+            "Found 1 lint problem. Fix it and rerun `gdsuite check`.",
         ))
         .stdout(predicate::str::contains("--fix").not());
 }
