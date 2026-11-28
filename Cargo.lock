@@ -315,9 +315,9 @@ checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "gdhealth"
-version = "0.3.8"
+version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5b093f0b99c7ef1bc8c05c599e962221243f38b10bc9b7b8978f4c9588a82f1"
+checksum = "0df94cb9e58f698db2e5f10cb850e9c646a598efcc829d7c8617c5c8af754e40"
 dependencies = [
  "clap",
  "gdsyntax",
