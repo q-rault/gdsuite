@@ -78,7 +78,7 @@ func take_damage(amount: int) -> void:
 And here is what a check finds in a small project:
 
 ```text
-player/player.gd:11:1: warning[class-definitions-order]: Definition out of order in global scope: `signals` must come before `others`
+player/player.gd:11:1 [class-definitions-order] Definition out of order in global scope: `signals` must come before `others`
 hud.gd:10: error[missing-resource]: "res://levels/level_2.tscn" does not exist
 ```
 
@@ -89,8 +89,8 @@ fail when the player reaches the exit.
 
 No. If you write GDScript in the Godot editor, GDSuite is for you. Every page
 here starts with what a feature does and why it helps, before any command.
-GDSuite runs from a terminal today, and its tests already have a panel in the
-Godot editor; the rest of its features are coming to the editor too.
+Once installed, GDSuite also works inside the Godot editor: a **Check**
+button, a list of the project's problems, and a panel to run your tests.
 
 ## Start here
 

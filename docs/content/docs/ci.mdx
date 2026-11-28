@@ -38,7 +38,7 @@ jobs:
       - name: Install GDSuite
         env:
           GH_TOKEN: ${{ github.token }}
-        # Add a version after `download`, such as v0.5.0, to stay on it.
+        # Add a release tag after `download`, such as v0.7.8, to stay on that version.
         run: |
           gh release download --repo q-rault/gdsuite --pattern '*-x86_64-unknown-linux-musl.tar.gz' --output gdsuite.tar.gz
           mkdir -p "$RUNNER_TEMP/bin"
@@ -54,16 +54,24 @@ file name.
 
 ## Make code health a gate
 
-In `gdsuite check`, [code health](/code-health) reports but never fails. To
-fail the build when a critical finding appears, add a step:
+By default, [code health](/code-health) findings are listed but don't fail
+`gdsuite check`. To fail the build on them, say so in `gdsuite.toml`:
 
-```yaml
-      - run: gdsuite health -- health --fail-on critical
+```toml
+[check]
+health_fail_on = "critical"   # or "warning"
 ```
 
-On an existing project, fix or accept the current critical findings first
-(raise the limits in `[health.thresholds]`), so the build starts green and
-only new problems turn it red.
+Only what a change adds fails it: a finding counts when it is new since the
+main branch, or worse than there, so an existing project can turn this on
+without fixing its old findings first (see [the check](/check#code-health)).
+To compare, the checkout needs the main branch's history:
+
+```yaml
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+```
 
 ## Keep the reports
 
