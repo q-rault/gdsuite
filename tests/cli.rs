@@ -426,6 +426,10 @@ fn check_suggests_lint_fix_only_for_fixable_findings() {
         .stdout(predicate::str::contains(
             "Found 1 lint problem. Fix it and rerun `gdsuite check`.",
         ))
+        // The same line as `gdsuite lint` prints, and the editor copies.
+        .stdout(predicate::str::contains(
+            "test/sample.gd:3:6: warning[function-name]: Function name",
+        ))
         .stdout(predicate::str::contains("--fix").not());
 }
 

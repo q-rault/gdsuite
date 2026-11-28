@@ -2131,10 +2131,11 @@ fn lint_diagnostics(report: &JsonLintReport) -> Vec<String> {
         .iter()
         .map(|finding| {
             format!(
-                "{}:{}:{} [{}] {}",
+                "{}:{}:{}: {}[{}]: {}",
                 finding.file,
                 finding.line,
                 finding.column,
+                finding.severity,
                 finding.rule.as_deref().unwrap_or("lint"),
                 finding.message
             )
