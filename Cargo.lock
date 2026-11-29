@@ -367,9 +367,9 @@ dependencies = [
 
 [[package]]
 name = "gdtest"
-version = "0.2.15"
+version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b146162f4a4df40f7fef6d57075408b51926d6807b3eb55bb447581028741500"
+checksum = "8fe0d9324d00773ed25344e079ddd08051b3577adbd6b70102774ce745d9b119"
 dependencies = [
  "anyhow",
  "clap",
@@ -388,9 +388,9 @@ dependencies = [
 
 [[package]]
 name = "gdtest-analysis"
-version = "0.2.15"
+version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32b49d821aa19ee377b8314e46284f83e8325acff326c9a392a4c2e99c688d7f"
+checksum = "3e24b44d9715e7d2ed39e1a4b3f4a99e53b2af4bdb510e2e4243519da017fd1f"
 dependencies = [
  "anyhow",
  "gdsyntax",

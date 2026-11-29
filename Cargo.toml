@@ -18,7 +18,7 @@ include = ["/src/**", "/editor/addons/**", "/.gdsuite-release.toml", "/Cargo.tom
 # records the same versions. To try a tool's unreleased changes, add to
 # .cargo/config.toml: [patch.crates-io] gdtest = { path = "../gdtest/crates/gdtest" }
 gdhealth = "=0.3.9"
-gdtest = "=0.2.15"
+gdtest = "=0.2.16"
 gdtidy = "=0.3.8"
 gdtypecheck = "=0.2.7"
 # Which file of a project uses which: `gdsuite dependents`.
