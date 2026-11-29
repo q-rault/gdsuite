@@ -19,11 +19,12 @@ const ScriptEdits = preload("script_edits.gd")
 const Status = preload("status.gd")
 const DiskChanges = preload("disk_changes.gd")
 
+const TESTS_OFF := "Tests are turned off for this project: [editor] tests = false in gdsuite.toml"
 const NOT_FOUND := "gdsuite not found: install it, or set its path in Editor Settings > GDSuite"
 ## The page of the full code health report.
 const HEALTH_REPORT := "reports/code-health/browser/emerge.html"
 ## Covers its own line and the next, as gdtidy reads it.
-const IGNORE_COMMENT := "  # gdtidy: ignore=%s"
+const IGNORE_COMMENT := "  # lint: ignore=%s"
 
 const SHORTCUT_FORMAT := "gdsuite/format_script"
 const COMMAND_FORMAT := "gdsuite/format_script"
@@ -74,6 +75,8 @@ var _dock: ProblemsDock
 var _dock_host: Control
 var _tests: TestsDock
 var _tests_host: Control
+## Whether the Tests dock is in the editor: [editor] tests = false takes it out.
+var _tests_docked := true
 ## The grey dots of the docks' tabs, by colour: see `_dot`.
 var _dots := {}
 var _tests_gutter := TestsGutter.new()
@@ -249,7 +252,10 @@ func _exit_tree() -> void:
 	_check_button.queue_free()
 	_tests_button.queue_free()
 	_remove_dock(_dock, _dock_host)
-	_remove_dock(_tests, _tests_host)
+	if _tests_docked:
+		_remove_dock(_tests, _tests_host)
+	else:
+		_free_dock(_tests, _tests_host)
 	_runner.stop()
 
 
@@ -557,6 +563,9 @@ func _on_gutter_clicked(line: int, gutter: int, code_edit: CodeEdit) -> void:
 
 
 func _run_tests_and_show(targets: PackedStringArray) -> void:
+	if not _tests_docked:
+		ScriptEdits.toast(TESTS_OFF)
+		return
 	if Runner.gdtest_program() == "":
 		ScriptEdits.toast("Run `gdsuite test` once in a terminal to set up the tests", true)
 		return
@@ -662,6 +671,17 @@ func _read_project_settings() -> void:
 				Settings.project_values = values
 				_show_settings()
 	)
+	_runner.run(
+		PackedStringArray(["config", "get", "check.steps"]),
+		func(result: Dictionary) -> void:
+			var json := JSON.new()
+			var steps: Variant = null
+			if result.code == 0 and json.parse(str(result.output).strip_edges()) == OK:
+				steps = json.data if json.data is Array else null
+			if steps != Settings.check_steps:
+				Settings.check_steps = steps
+				_show_settings()
+	)
 	var key := "commands.default_test_target"
 	_runner.run(PackedStringArray(["config", "get", key]), _on_test_folder)
 
@@ -690,6 +710,7 @@ func _on_setting_toggled(key: String) -> void:
 
 
 func _show_settings() -> void:
+	_dock_tests(Settings.tests_enabled())
 	_dock.show_settings()
 	_tests.show_settings()
 	_show_markers()
@@ -744,6 +765,9 @@ func _show_dock() -> void:
 
 
 func _show_tests() -> void:
+	if not _tests_docked:
+		ScriptEdits.toast(TESTS_OFF)
+		return
 	_show_in_dock(_tests, _tests_host)
 
 
@@ -761,6 +785,27 @@ func _add_dock(control: Control, title: String, layout_key: String) -> Control:
 	host.add_child(control)
 	call("add_dock", host)
 	return host
+
+
+## Puts the Tests dock in the editor, or takes it out, keeping it to put back.
+func _dock_tests(docked: bool) -> void:
+	if docked == _tests_docked:
+		return
+	_tests_docked = docked
+	if _tests_host != null:
+		call("add_dock" if docked else "remove_dock", _tests_host)
+	elif docked:
+		add_control_to_bottom_panel(_tests, "Tests")
+	else:
+		remove_control_from_bottom_panel(_tests)
+
+
+## Frees a dock that is not in the editor.
+func _free_dock(control: Control, host: Control) -> void:
+	if host != null:
+		host.queue_free()
+	else:
+		control.queue_free()
 
 
 func _remove_dock(control: Control, host: Control) -> void:

@@ -36,14 +36,14 @@ pub struct Toolchain {
     pub gdtidy: PathBuf,
     pub gdtest: PathBuf,
     pub gdhealth: PathBuf,
-    pub gdtypecheck: PathBuf,
+    pub gdcompile: PathBuf,
 }
 
 #[derive(Debug, Clone)]
 pub struct InstallPlan {
     pub gdtest: ToolAcquireSpec,
     pub gdhealth: ToolAcquireSpec,
-    pub gdtypecheck: ToolAcquireSpec,
+    pub gdcompile: ToolAcquireSpec,
     pub gdtidy: ToolAcquireSpec,
 }
 
@@ -57,7 +57,7 @@ pub struct InstallOutcome {
 pub struct CompatibilityReport {
     pub gdtest: ToolCompatibility,
     pub gdhealth: ToolCompatibility,
-    pub gdtypecheck: ToolCompatibility,
+    pub gdcompile: ToolCompatibility,
     pub gdtidy: ToolCompatibility,
 }
 
@@ -76,7 +76,7 @@ struct ProbedToolchain {
     gdtest_harness_version: Option<String>,
     gdhealth_version: Option<String>,
     gdhealth_schema_version: Option<u32>,
-    gdtypecheck_version: Option<String>,
+    gdcompile_version: Option<String>,
     gdtidy_version: Option<String>,
 }
 
@@ -309,10 +309,10 @@ pub fn install_plan(config: &GdsuiteConfig) -> InstallPlan {
         } else {
             parse_tool_source_spec(&config.tools.gdhealth_source, "gdhealth")
         },
-        gdtypecheck: if config.tools.gdtypecheck_source == default_gdtypecheck_requested() {
-            release.tools.gdtypecheck.acquire.clone()
+        gdcompile: if config.tools.gdcompile_source == default_gdcompile_requested() {
+            release.tools.gdcompile.acquire.clone()
         } else {
-            parse_tool_source_spec(&config.tools.gdtypecheck_source, "gdtypecheck")
+            parse_tool_source_spec(&config.tools.gdcompile_source, "gdcompile")
         },
         gdtidy: if config.tools.gdtidy_source == default_gdtidy_requested() {
             release.tools.gdtidy.acquire.clone()
@@ -334,10 +334,10 @@ fn default_gdhealth_requested() -> String {
     release_manifest().tools.gdhealth.acquire.render_requested()
 }
 
-fn default_gdtypecheck_requested() -> String {
+fn default_gdcompile_requested() -> String {
     release_manifest()
         .tools
-        .gdtypecheck
+        .gdcompile
         .acquire
         .render_requested()
 }
@@ -423,10 +423,10 @@ pub fn resolve_toolchain(
             .gdhealth
             .or_else(|| find_binary(context, &["gdhealth"]))
             .ok_or_else(|| anyhow!("missing gdhealth in manifest"))?,
-        gdtypecheck: manifest
-            .gdtypecheck
-            .or_else(|| find_binary(context, &["gdtypecheck"]))
-            .ok_or_else(|| anyhow!("missing gdtypecheck in manifest"))?,
+        gdcompile: manifest
+            .gdcompile
+            .or_else(|| find_binary(context, &["gdcompile"]))
+            .ok_or_else(|| anyhow!("missing gdcompile in manifest"))?,
     })
 }
 
@@ -438,7 +438,7 @@ pub fn install_toolchain(
     let requested = install_plan(config);
     let gdtest = install_tool(context, &requested.gdtest, "gdtest")?;
     let gdhealth = install_tool(context, &requested.gdhealth, "gdhealth")?;
-    let gdtypecheck = install_tool(context, &requested.gdtypecheck, "gdtypecheck")?;
+    let gdcompile = install_tool(context, &requested.gdcompile, "gdcompile")?;
     let gdtidy = install_tool(context, &requested.gdtidy, "gdtidy")?;
 
     Ok(InstallOutcome {
@@ -447,7 +447,7 @@ pub fn install_toolchain(
             gdtidy: Some(gdtidy),
             gdtest: Some(gdtest),
             gdhealth: Some(gdhealth),
-            gdtypecheck: Some(gdtypecheck),
+            gdcompile: Some(gdcompile),
         },
         requested,
     })
@@ -463,7 +463,7 @@ pub fn verify_toolchain(context: &ProjectContext, toolchain: &Toolchain) -> Resu
     process::run_checked(&toolchain.gdtest, &["--version".to_string()], &context.root)?;
     process::run_checked(&toolchain.gdhealth, &["--help".to_string()], &context.root)?;
     process::run_checked(
-        &toolchain.gdtypecheck,
+        &toolchain.gdcompile,
         &["--version".to_string()],
         &context.root,
     )?;
@@ -530,7 +530,7 @@ pub fn bundled_toolchain(
         gdtidy: process::bundled_tool_path("gdtidy"),
         gdtest: process::bundled_tool_path("gdtest"),
         gdhealth: process::bundled_tool_path("gdhealth"),
-        gdtypecheck: process::bundled_tool_path("gdtypecheck"),
+        gdcompile: process::bundled_tool_path("gdcompile"),
     }
 }
 
@@ -583,7 +583,7 @@ pub fn find_binary(context: &ProjectContext, names: &[&str]) -> Option<PathBuf> 
         context
             .gdsuite_dir
             .join("tools")
-            .join("gdtypecheck")
+            .join("gdcompile")
             .join("bin"),
         context.gdsuite_dir.join("bin"),
     ];
@@ -974,9 +974,9 @@ pub fn probe_installation_state(
                 requested: requested.gdhealth.clone(),
                 resolved_version: probed.gdhealth_version.clone(),
             },
-            gdtypecheck: InstalledToolState {
-                requested: requested.gdtypecheck.clone(),
-                resolved_version: probed.gdtypecheck_version.clone(),
+            gdcompile: InstalledToolState {
+                requested: requested.gdcompile.clone(),
+                resolved_version: probed.gdcompile_version.clone(),
             },
             gdtidy: InstalledToolState {
                 requested: requested.gdtidy.clone(),
@@ -1085,20 +1085,20 @@ pub fn compatibility_report(state: &InstalledState) -> CompatibilityReport {
         },
     };
 
-    let gdtypecheck = match &state.tools.gdtypecheck.resolved_version {
+    let gdcompile = match &state.tools.gdcompile.resolved_version {
         Some(version) => evaluate_versioned_tool(
-            "gdtypecheck",
-            &state.tools.gdtypecheck.requested,
+            "gdcompile",
+            &state.tools.gdcompile.requested,
             version,
-            &release.tools.gdtypecheck.acquire,
-            &release.tools.gdtypecheck.tested,
+            &release.tools.gdcompile.acquire,
+            &release.tools.gdcompile.tested,
             Vec::new(),
         ),
         None => ToolCompatibility {
-            requested: state.tools.gdtypecheck.requested.render_requested(),
+            requested: state.tools.gdcompile.requested.render_requested(),
             resolved_version: None,
             verdict: CompatibilityVerdict::Error,
-            reason: "gdtypecheck version probe failed".to_string(),
+            reason: "gdcompile version probe failed".to_string(),
             extra: Vec::new(),
         },
     };
@@ -1124,7 +1124,7 @@ pub fn compatibility_report(state: &InstalledState) -> CompatibilityReport {
     CompatibilityReport {
         gdtest,
         gdhealth,
-        gdtypecheck,
+        gdcompile,
         gdtidy,
     }
 }
@@ -1133,7 +1133,7 @@ pub fn report_status(report: &CompatibilityReport) -> CompatibilityVerdict {
     let verdicts = [
         &report.gdtest.verdict,
         &report.gdhealth.verdict,
-        &report.gdtypecheck.verdict,
+        &report.gdcompile.verdict,
         &report.gdtidy.verdict,
     ];
     if verdicts
@@ -1206,7 +1206,7 @@ fn probe_toolchain(
         gdtest_harness_version: probe_gdtest_harness_version(context, config),
         gdhealth_version: probe_command_version(&toolchain.gdhealth, &["--version"], context),
         gdhealth_schema_version: probe_gdhealth_schema_version(&toolchain.gdhealth, context),
-        gdtypecheck_version: probe_command_version(&toolchain.gdtypecheck, &["--version"], context),
+        gdcompile_version: probe_command_version(&toolchain.gdcompile, &["--version"], context),
         gdtidy_version: probe_command_version(&toolchain.gdtidy, &["--version"], context),
     })
 }
@@ -1698,7 +1698,7 @@ impl InstallPlan {
         match tool {
             "gdtest" => &self.gdtest,
             "gdhealth" => &self.gdhealth,
-            "gdtypecheck" => &self.gdtypecheck,
+            "gdcompile" => &self.gdcompile,
             "gdtidy" => &self.gdtidy,
             _ => panic!("unknown tool {tool}"),
         }
@@ -1740,7 +1740,7 @@ pub fn installed_drift(context: &ProjectContext, config: &GdsuiteConfig) -> Vec<
             let installed = match tool {
                 "gdtest" => &state.tools.gdtest,
                 "gdhealth" => &state.tools.gdhealth,
-                "gdtypecheck" => &state.tools.gdtypecheck,
+                "gdcompile" => &state.tools.gdcompile,
                 _ => &state.tools.gdtidy,
             };
             let wanted = plan.get(tool);

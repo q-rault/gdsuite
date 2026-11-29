@@ -97,7 +97,7 @@ map. The JSON fields are in [Reports](/reference/reports).
 
 ## Show problems on the pull request
 
-GitHub's code scanning shows lint and type check problems on the lines of a
+GitHub's code scanning shows lint and compile problems on the lines of a
 pull request. Write them as SARIF and upload them:
 
 ```yaml
@@ -109,15 +109,15 @@ pull request. Write them as SARIF and upload them:
     steps:
       # Check out, and install Godot and GDSuite, as in the job above.
       - run: gdsuite lint -- --format sarif > lint.sarif || true
-      - run: gdsuite typecheck -- --format sarif > typecheck.sarif || true
+      - run: gdsuite compile -- --format sarif > compile.sarif || true
       - uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: lint.sarif
           category: lint
       - uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: typecheck.sarif
-          category: typecheck
+          sarif_file: compile.sarif
+          category: compile
 ```
 
 `|| true` keeps the job going when there are problems: the `check` job is

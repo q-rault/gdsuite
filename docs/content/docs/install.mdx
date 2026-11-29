@@ -6,7 +6,7 @@ description: Get GDSuite on your computer, then add it to a Godot project.
 Installing GDSuite takes two steps: put the `gdsuite` program on your
 computer once, then add GDSuite to each Godot project you want it to watch.
 
-You only install GDSuite: the formatter, linter, type checker, test runner
+You only install GDSuite: the formatter, linter, compile check, test runner
 and code health tool are built into the `gdsuite` program, so there is
 nothing else to download (see [Under the hood](/under-the-hood) if you are
 curious).
@@ -88,7 +88,7 @@ As you go, your project gets:
 | `addons/gdsuite/` | The first `gdsuite test`: [GDSuite in the Godot editor](/editor) | Yes |
 | `gdsuite.toml` | When you want to change a setting ([Configure](/configure)) | Yes |
 | `.gdsuite/` | The first `gdsuite test`: what GDSuite keeps for this project on this computer | No (added to `.gitignore`) |
-| `.gitattributes` | The first `gdsuite test`: marks both addons as generated, so GitHub folds them in pull request diffs and leaves them out of the language stats | Yes |
+| `.gitattributes` | The first `gdsuite test`: marks both addons as generated, so GitHub folds them in diffs | Yes |
 
 <Callout title="Prefer to set everything up first?">
 
@@ -133,8 +133,8 @@ The tools are part of the `gdsuite` program, so updating GDSuite updates
 everything. Get the new `gdsuite` the way you got the first one: download it
 again, or run `cargo install gdsuite` again.
 
-A project first set up by GDSuite 0.4 or earlier needs `gdsuite update` once,
-to drop the tools those versions downloaded (commands warn until then).
+A project first set up by GDSuite 0.4 or earlier needs `gdsuite update` once:
+see [Troubleshooting](/troubleshooting#common-problems).
 
 ## Next
 

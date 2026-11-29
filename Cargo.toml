@@ -4,7 +4,7 @@ version = "0.7.10"
 edition = "2024"
 rust-version = "1.96"
 authors = ["Quentin Rault"]
-description = "Format, lint, type check, test and measure Godot projects: gdtidy, gdtypecheck, gdtest and gdhealth in one CLI"
+description = "Format, lint, compile-check, test and measure Godot projects: gdtidy, gdcompile, gdtest and gdhealth in one CLI"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/q-rault/gdsuite"
 homepage = "https://github.com/q-rault/gdsuite"
@@ -20,14 +20,13 @@ include = ["/src/**", "/editor/addons/**", "/.gdsuite-release.toml", "/Cargo.tom
 gdhealth = "=0.3.10"
 gdtest = "=0.2.17"
 gdtidy = "=0.4.0"
-gdtypecheck = "=0.2.7"
+gdcompile = "=0.2.8"
 # Which file of a project uses which: `gdsuite dependents`.
 gdsyntax = "0.1.6"
 anstream = "1.0"
 anstyle = "1.0"
 anyhow = "1.0"
 clap = { version = "4.5", features = ["derive"] }
-globwalk = "0.9"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"

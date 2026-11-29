@@ -1,6 +1,6 @@
 ---
-title: Check everything at once
-description: One command runs formatting, lint, type checking and code health, the same way everywhere.
+title: Check your code
+description: One command runs formatting, lint, compiling and code health, the same way everywhere. Tests run on their own.
 ---
 
 `gdsuite check` runs the checks one after the other, and stops at the first
@@ -13,12 +13,15 @@ gdsuite check
 ```text
 pass: Formatting check passed (fmt, 10ms)
 pass: Lint check passed (lint, 9ms)
-pass: GDScript type check passed (typecheck, 289ms)
+pass: Compile check passed (compile, 289ms)
 pass: Health checks passed (health, 78ms)
 ```
 
 Run it whenever you finish a change, before you commit. Run it in [CI](/ci)
-too: when it passes on your machine, it passes there.
+too: it runs the same steps with the same settings there.
+
+It doesn't run your tests: `gdsuite test` does, as the editor has a Problems
+dock for the check and a Tests dock for the tests.
 
 ## The steps
 
@@ -26,7 +29,7 @@ too: when it passes on your machine, it passes there.
 | --- | --- | --- | --- |
 | `fmt` | Checks [formatting](/formatting), changes nothing | A script isn't formatted | `gdsuite check --fix` |
 | `lint` | Runs the [linter](/linting) | A rule reports a problem | `gdsuite check --fix`, then by hand |
-| `typecheck` | Runs the [type check](/type-checking) | Godot reports an error | By hand |
+| `compile` | [Compiles](/compiling) scripts, shaders and scenes with Godot | Godot reports an error | By hand |
 | `test` | Runs your [tests](/testing) (not by default) | A test fails | By hand |
 | `health` | Measures [code health](/code-health), and lists its findings | Code health could not run, or a finding is at the level of `health_fail_on` | By hand |
 
@@ -36,11 +39,12 @@ Tests are left out by default because they take longer than the rest. Run
 ```toml
 # gdsuite.toml
 [check]
-steps = ["fmt", "lint", "typecheck", "test", "health"]
+steps = ["fmt", "lint", "compile", "test", "health"]
 ```
 
 Remove a step from the list to skip it, for example `health` while you set it
-up.
+up. A step the list leaves out is off in the editor too (see [Turn a feature
+off](/configure#turn-a-feature-off)).
 
 ## Fix what can be fixed
 
@@ -69,29 +73,10 @@ player/player.gd:1:1: warning[cycle-detected]: dependency cycle detected: player
 ```
 
 Findings don't fail the check by default: code health is something to look
-at, not a rule. To fail on the critical ones, or on all:
-
-```toml
-[check]
-health_fail_on = "critical"   # or "warning"; "never" is the default
-```
-
-`"warning"` counts warnings and critical findings, not infos: a cycle Godot 4
-loads fine, for example, is only something to look at.
-
-Only what a change adds fails it: a finding counts when it is new since the
-project's main branch, or worse than there, so a project with old findings
-can turn this on without fixing them all first. gdsuite compares with
-`origin/HEAD`, else `main` or `master`; to choose, or to count every finding:
-
-```toml
-[check]
-health_fail_on = "warning"
-health_compare = "origin/develop"   # "" counts every finding
-```
-
-In CI, the checkout needs that branch's history: with `actions/checkout`, set
-`fetch-depth: 0`.
+at, not a rule. To fail on them, set `health_fail_on` to `"critical"` or
+`"warning"`. Only what a change adds then fails it, so a project with old
+findings can turn it on without fixing them all first: see [Fail the check on
+findings](/code-health#fail-the-check-on-findings).
 
 ## When it fails
 
@@ -110,9 +95,8 @@ Fix, run `gdsuite check` again, and the next step runs.
 
 ## In the Godot editor
 
-The [editor addon](/editor) has a **Check** icon in the top bar, and a
-**Check** button in its Problems dock: both fix what can be fixed (with
-**Autofix** on, the default), then check, and list what is left.
+The **Check** icon of the top bar and the **Check** button of the
+[Problems dock](/editor/problems) run the same check.
 
 ## For scripts and CI
 

@@ -1,4 +1,4 @@
 {
   "title": "Writing tests",
-  "pages": ["first-test", "scenes", "mocks", "snapshots", "running"]
+  "pages": ["first-test", "scenes", "mocks", "snapshots", "running", "advanced"]
 }

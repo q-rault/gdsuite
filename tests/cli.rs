@@ -142,7 +142,7 @@ fn a_file_with_a_syntax_error_does_not_fail_lint() {
         .stderr(predicate::str::contains(
             "test/broken.gd:2:1: skipped: Expected end of statement.",
         ))
-        .stderr(predicate::str::contains("which typecheck reports"));
+        .stderr(predicate::str::contains("which the compile step reports"));
 }
 
 #[test]
@@ -157,7 +157,9 @@ fn lint_warns_about_a_gdlintrc_gdtidy_does_not_read() {
         .arg("lint")
         .assert()
         .success()
-        .stderr(predicate::str::contains("is not read by gdtidy"));
+        .stderr(predicate::str::contains(
+            "is not read by gdsuite; run `gdsuite init`",
+        ));
 }
 
 #[test]
@@ -189,6 +191,26 @@ fn test_defaults_to_configured_target() {
     fixture.cmd().arg("test").assert().success();
 
     assert_eq!(fixture.read_log("gdtest-args.txt"), "test/");
+}
+
+#[test]
+fn migrate_converts_tests_with_gdtest() {
+    let fixture = Fixture::new();
+    fixture.seed_project();
+    fixture.seed_installed_toolchain();
+
+    fixture.cmd().args(["migrate", "gut"]).assert().success();
+    assert_eq!(fixture.read_log("gdtest-args.txt"), "migrate gut test/");
+
+    fixture
+        .cmd()
+        .args(["migrate", "gdunit4", "test/unit", "--out", "converted"])
+        .assert()
+        .success();
+    assert_eq!(
+        fixture.read_log("gdtest-args.txt"),
+        "migrate gdunit4 test/unit --out converted"
+    );
 }
 
 #[test]
@@ -396,24 +418,24 @@ fn check_fix_fixes_lint_then_formats_before_the_steps() {
 fmt
 fmt
 lint
-typecheck
+compile
 health"
     );
 }
 
 #[test]
-fn typecheck_defaults_to_dot_and_does_not_generate_checker_script() {
+fn compile_defaults_to_dot_and_does_not_generate_checker_script() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_installed_toolchain();
 
-    fixture.cmd().arg("typecheck").assert().success();
+    fixture.cmd().arg("compile").assert().success();
 
-    assert_eq!(fixture.read_log("gdtypecheck-args.txt"), ".");
+    assert_eq!(fixture.read_log("gdcompile-args.txt"), ".");
     assert!(
         !fixture
             .root
-            .join(".gdsuite/state/typecheck_checker.gd")
+            .join(".gdsuite/state/compile_checker.gd")
             .exists()
     );
 }
@@ -423,7 +445,7 @@ fn check_runs_configured_steps_in_order_and_stops_on_failure() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_installed_toolchain();
-    fixture.write_flag("typecheck-fail.flag");
+    fixture.write_flag("compile-fail.flag");
 
     fixture
         .cmd()
@@ -433,8 +455,8 @@ fn check_runs_configured_steps_in_order_and_stops_on_failure() {
         .code(12)
         .stdout(predicate::str::contains("Found 1 error."));
 
-    assert_eq!(fixture.read_log("gdtypecheck-args.txt"), "--no-warnings .");
-    assert_eq!(fixture.read_log("step-order.txt"), "fmt\nlint\ntypecheck");
+    assert_eq!(fixture.read_log("gdcompile-args.txt"), "--no-warnings .");
+    assert_eq!(fixture.read_log("step-order.txt"), "fmt\nlint\ncompile");
     assert!(!fixture.root.join("logs/gdtest-args.txt").exists());
     assert!(!fixture.root.join("logs/gdhealth-args.txt").exists());
 }
@@ -472,13 +494,13 @@ fn delegated_tools_receive_the_godot_chosen_at_setup() {
     fixture
         .cmd()
         .env_remove("GODOT_EXE")
-        .arg("typecheck")
+        .arg("compile")
         .assert()
         .success();
 
     assert!(
         fixture
-            .read_log("gdtypecheck-godot.txt")
+            .read_log("gdcompile-godot.txt")
             .contains("godot.cmd")
     );
 }
@@ -509,7 +531,7 @@ fn doctor_uses_the_godot_remembered_from_setup() {
 }
 
 #[test]
-fn old_schema_is_rejected_with_migration_guidance() {
+fn old_schema_is_rejected_with_guidance() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_installed_toolchain();
@@ -525,39 +547,7 @@ fn old_schema_is_rejected_with_migration_guidance() {
         .assert()
         .failure()
         .code(2)
-        .stderr(predicate::str::contains("Run `gdsuite migrate`"))
         .stderr(predicate::str::contains("[lint] is no longer supported"));
-}
-
-#[test]
-fn migrate_rewrites_legacy_config_to_orchestration_only_schema() {
-    let fixture = Fixture::new();
-    fixture.seed_project();
-    fs::write(
-        fixture.root.join("gdsuite.toml"),
-        fixture.legacy_gdsuite_config(),
-    )
-    .unwrap();
-
-    fixture
-        .cmd()
-        .arg("migrate")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("Moved out of suite contract"))
-        .stdout(predicate::str::contains("migrate complete"));
-
-    let config = fs::read_to_string(fixture.root.join("gdsuite.toml")).unwrap();
-    // The old release pins are kept (`gdsuite update` moves them); tools the
-    // file did not pin follow gdsuite and are not written.
-    assert!(config.contains("[tools]"));
-    assert!(config.contains("gdtest_source = \"github:q-rault/gdtest@v0.1.1\""));
-    assert!(!config.contains("gdtypecheck_source"));
-    assert!(config.contains("[check]"));
-    assert!(!config.contains("[lint]"));
-    assert!(!config.contains("[health]"));
-    assert!(!config.contains("[gdtest]"));
-    assert!(!config.contains("[gdhealth]"));
 }
 
 /// Pins gdtest to an older release in `[tools]`, as gdsuite 0.4 and earlier
@@ -682,7 +672,7 @@ fn report_ci_lists_each_step_once() {
         .iter()
         .map(|step| step["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["fmt", "lint", "typecheck", "health", "test"]);
+    assert_eq!(names, ["fmt", "lint", "compile", "health", "test"]);
 }
 
 #[test]
@@ -795,7 +785,7 @@ impl Fixture {
         let gdsuite_dir = self.root.join(".gdsuite");
         fs::create_dir_all(gdsuite_dir.join("tools/gdtest/bin")).unwrap();
         fs::create_dir_all(gdsuite_dir.join("tools/gdhealth/bin")).unwrap();
-        fs::create_dir_all(gdsuite_dir.join("tools/gdtypecheck/bin")).unwrap();
+        fs::create_dir_all(gdsuite_dir.join("tools/gdcompile/bin")).unwrap();
         fs::create_dir_all(gdsuite_dir.join("tools/gdtidy/bin")).unwrap();
         fs::create_dir_all(gdsuite_dir.join("state")).unwrap();
         self.seed_path_tools();
@@ -859,21 +849,21 @@ if exist "%CD%\mock-state\health-fail.flag" (
 "#,
         );
         write_cmd(
-            &gdsuite_dir.join("tools/gdtypecheck/bin/gdtypecheck.cmd"),
+            &gdsuite_dir.join("tools/gdcompile/bin/gdcompile.cmd"),
             r#"@echo off
 if "%1"=="--version" (
-  echo gdtypecheck {gdtypecheck}
+  echo gdcompile {gdcompile}
   exit /b 0
 )
-echo %*> "%CD%\logs\gdtypecheck-args.txt"
-echo %GODOT_EXE%> "%CD%\logs\gdtypecheck-godot.txt"
->> "%CD%\logs\step-order.txt" echo typecheck
-if exist "%CD%\mock-state\typecheck-fail.flag" (
+echo %*> "%CD%\logs\gdcompile-args.txt"
+echo %GODOT_EXE%> "%CD%\logs\gdcompile-godot.txt"
+>> "%CD%\logs\step-order.txt" echo compile
+if exist "%CD%\mock-state\compile-fail.flag" (
   echo test/sample.gd:41: error[gdscript]: type error
-  echo gdtypecheck: 1 error^(s^), 0 warning^(s^) ^(1 scripts^)
+  echo gdcompile: 1 error^(s^), 0 warning^(s^) ^(1 scripts^)
   exit /b 1
 )
-echo gdtypecheck ok
+echo gdcompile ok
 "#,
         );
         fs::write(
@@ -889,13 +879,13 @@ echo gdtypecheck ok
   "gdtidy": "{}",
   "gdtest": "{}",
   "gdhealth": "{}",
-  "gdtypecheck": "{}"
+  "gdcompile": "{}"
 }}"#,
                 escape(self.root.join("mock-bin/godot.cmd")),
                 escape(gdsuite_dir.join("tools/gdtidy/bin/gdtidy.cmd")),
                 escape(gdsuite_dir.join("tools/gdtest/bin/gdtest.cmd")),
                 escape(gdsuite_dir.join("tools/gdhealth/bin/gdhealth.cmd")),
-                escape(gdsuite_dir.join("tools/gdtypecheck/bin/gdtypecheck.cmd")),
+                escape(gdsuite_dir.join("tools/gdcompile/bin/gdcompile.cmd")),
             ),
         )
         .unwrap();
@@ -953,8 +943,8 @@ if not "%ROOT%"=="" (
   >> "%ROOT%\bin\gdhealth.cmd" echo @if "%%1"=="--help" echo gdhealth help
   >> "%ROOT%\bin\gdhealth.cmd" echo @if "%%1"=="--schema-version" echo 1
   >> "%ROOT%\bin\gdhealth.cmd" echo @if "%%1"=="schema-version" echo 1
-  > "%ROOT%\bin\gdtypecheck.cmd" echo @echo off
-  >> "%ROOT%\bin\gdtypecheck.cmd" echo @if "%%1"=="--version" echo gdtypecheck %VERSION%
+  > "%ROOT%\bin\gdcompile.cmd" echo @echo off
+  >> "%ROOT%\bin\gdcompile.cmd" echo @if "%%1"=="--version" echo gdcompile %VERSION%
 )
 "#,
         );
@@ -967,7 +957,7 @@ root = "."
 [tools]
 gdtest_source = "github:q-rault/gdtest@v0.1.1"
 gdhealth_source = "github:q-rault/gdhealth@v0.1.1"
-gdtypecheck_source = "github:q-rault/gdtypecheck@v0.1.1"
+gdcompile_source = "github:q-rault/gdcompile@v0.1.1"
 
 [commands]
 default_test_target = "test/"
@@ -978,7 +968,7 @@ default = "text"
 artifacts_dir = "reports/gdsuite"
 
 [check]
-steps = ["fmt", "lint", "typecheck", "health"]
+steps = ["fmt", "lint", "compile", "health"]
 "#
     }
 
@@ -1003,7 +993,7 @@ line_length = 100
 include = ["**/*.gd"]
 exclude = ["addons/**"]
 
-[typecheck]
+[compile]
 include = ["**/*.gd"]
 exclude = ["addons/**"]
 
@@ -1053,10 +1043,10 @@ fn pinned(tool: &str) -> String {
         .to_string()
 }
 
-/// `text` with `{gdtest}`, `{gdhealth}`, `{gdtidy}` and `{gdtypecheck}`
+/// `text` with `{gdtest}`, `{gdhealth}`, `{gdtidy}` and `{gdcompile}`
 /// replaced by the versions `.gdsuite-release.toml` pins.
 fn pin(text: &str) -> String {
-    ["gdtest", "gdhealth", "gdtidy", "gdtypecheck"]
+    ["gdtest", "gdhealth", "gdtidy", "gdcompile"]
         .iter()
         .fold(text.to_string(), |text, tool| {
             text.replace(&format!("{{{tool}}}"), &pinned(tool))
@@ -1187,47 +1177,6 @@ fn setup_converts_a_gdformatrc_that_gdtidy_toml_has_no_section_for() {
     assert!(fixture.root.join(".gdformatrc").exists());
 }
 
-#[test]
-fn migrate_converts_gdlintrc_once_gdtidy_is_installed() {
-    let fixture = Fixture::new();
-    fixture.seed_project();
-    fs::write(
-        fixture.root.join("gdlintrc"),
-        "max-line-length: 130
-",
-    )
-    .unwrap();
-    fs::write(
-        fixture.root.join("gdsuite.toml"),
-        fixture.default_gdsuite_config(),
-    )
-    .unwrap();
-
-    // Without gdtidy, migrate says setup will do it.
-    fixture
-        .cmd()
-        .arg("migrate")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("run `gdsuite setup`"));
-    assert!(!fixture.root.join("gdtidy.toml").exists());
-
-    fixture.seed_installed_toolchain();
-    fixture
-        .cmd()
-        .arg("migrate")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(
-            "converted gdlintrc into gdsuite.toml",
-        ));
-    assert!(!fixture.root.join("gdtidy.toml").exists());
-    let config = fs::read_to_string(fixture.root.join("gdsuite.toml")).unwrap();
-    // Written after gdsuite.toml itself, so the sections are not lost.
-    assert!(config.contains("[lint]"), "{config}");
-    assert!(fixture.root.join("gdlintrc").exists());
-}
-
 /// Stands in for gdtidy: `--version`, `migrate` (adds [lint] and [fmt] to
 /// gdsuite.toml, or to gdtidy.toml when the project has one), `fmt`,
 /// and `lint --format json`, whose reports depend on flags in mock-state.
@@ -1356,11 +1305,11 @@ fn setup_replaces_a_tool_binary_cargo_has_no_record_of() {
     fixture.seed_tool_sources();
     fixture.seed_path_tools();
     fixture.cmd().arg("init").assert().success();
-    // Switch gdtypecheck to a local checkout: a binary an earlier setup
+    // Switch gdcompile to a local checkout: a binary an earlier setup
     // downloaded is already in place, and cargo has no record of it.
-    fs::create_dir_all(fixture.root.join("../gdtypecheck")).unwrap();
+    fs::create_dir_all(fixture.root.join("../gdcompile")).unwrap();
     let config = fs::read_to_string(fixture.root.join("gdsuite.toml")).unwrap();
-    let config = format!("{config}\n[tools]\ngdtypecheck_source = \"../gdtypecheck\"\n");
+    let config = format!("{config}\n[tools]\ngdcompile_source = \"../gdcompile\"\n");
     fs::write(fixture.root.join("gdsuite.toml"), config).unwrap();
 
     fixture.cmd().arg("setup").assert().success();
@@ -1382,121 +1331,6 @@ fn tool_sections_in_gdsuite_toml_are_accepted() {
     fs::write(fixture.root.join("gdsuite.toml"), config).unwrap();
 
     fixture.cmd().arg("test").assert().success();
-}
-
-#[test]
-fn migrate_moves_tool_files_into_gdsuite_toml() {
-    let fixture = Fixture::new();
-    fixture.seed_project();
-    fs::write(
-        fixture.root.join("gdsuite.toml"),
-        fixture.legacy_gdsuite_config(),
-    )
-    .unwrap();
-    fs::write(
-        fixture.root.join("gdtest.toml"),
-        "# Manual tests run by hand.\nexclude = [\"test/manual/**\"]\ntimeout = 15000\n\n[profile.ci]\nfail_fast = true\n",
-    )
-    .unwrap();
-    fs::write(
-        fixture.root.join("gdhealth.toml"),
-        "[groups]\ncore = [\"core/**\"]\n",
-    )
-    .unwrap();
-    fs::write(
-        fixture.root.join("gdtidy.toml"),
-        "[fmt]\n# gdformat's style.\ndict-brace-spaces = false\n",
-    )
-    .unwrap();
-
-    fixture
-        .cmd()
-        .arg("migrate")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(
-            "moved gdtest.toml into gdsuite.toml [test]",
-        ))
-        .stdout(predicate::str::contains(
-            "moved gdhealth.toml into gdsuite.toml [health]",
-        ))
-        .stdout(predicate::str::contains(
-            "moved gdtidy.toml into gdsuite.toml [lint] and [fmt]",
-        ))
-        // gdsuite 0.1's [lint] and [health] are not the tools' sections.
-        .stdout(predicate::str::contains(
-            "[lint] in gdsuite 0.1's format is dropped",
-        ))
-        .stdout(predicate::str::contains(
-            "[health] in gdsuite 0.1's format is dropped",
-        ));
-
-    for file in ["gdtest.toml", "gdhealth.toml", "gdtidy.toml"] {
-        assert!(!fixture.root.join(file).exists(), "{file}");
-    }
-    let config = fs::read_to_string(fixture.root.join("gdsuite.toml")).unwrap();
-    assert!(
-        config.contains("[test]\n# Manual tests run by hand.\nexclude = [\"test/manual/**\"]"),
-        "{config}"
-    );
-    assert!(
-        config.contains("[test.profile.ci]\nfail_fast = true"),
-        "{config}"
-    );
-    assert!(
-        config.contains("[health.groups]\ncore = [\"core/**\"]"),
-        "{config}"
-    );
-    assert!(
-        config.contains("[fmt]\n# gdformat's style.\ndict-brace-spaces = false"),
-        "{config}"
-    );
-    assert!(!config.contains("line_length"), "{config}");
-    assert!(!config.contains("\ncommand = "), "{config}");
-    assert!(!config.contains("[health]\n"), "{config}");
-    let parsed: toml::Table = config.parse().unwrap();
-    assert_eq!(parsed["test"]["timeout"].as_integer(), Some(15000));
-
-    // Running it again keeps the same settings.
-    fixture.cmd().arg("migrate").assert().success();
-    let again: toml::Table = fs::read_to_string(fixture.root.join("gdsuite.toml"))
-        .unwrap()
-        .parse()
-        .unwrap();
-    assert_eq!(again["test"], parsed["test"]);
-    assert_eq!(again["health"], parsed["health"]);
-    assert_eq!(again["fmt"], parsed["fmt"]);
-}
-
-#[test]
-fn migrate_keeps_a_tool_file_whose_section_gdsuite_toml_already_has() {
-    let fixture = Fixture::new();
-    fixture.seed_project();
-    fs::write(
-        fixture.root.join("gdsuite.toml"),
-        format!(
-            "{}\n[test]\ntimeout = 5\n",
-            fixture.default_gdsuite_config()
-        ),
-    )
-    .unwrap();
-    fs::write(fixture.root.join("gdtest.toml"), "timeout = 15000\n").unwrap();
-
-    fixture
-        .cmd()
-        .arg("migrate")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(
-            "gdsuite.toml already has [test], so gdtest.toml is ignored",
-        ));
-
-    assert!(fixture.root.join("gdtest.toml").exists());
-    let parsed: toml::Table = fs::read_to_string(fixture.root.join("gdsuite.toml"))
-        .unwrap()
-        .parse()
-        .unwrap();
-    assert_eq!(parsed["test"]["timeout"].as_integer(), Some(5));
 }
 
 #[test]

@@ -44,14 +44,6 @@ function CompactItem({ item }: { item: PageTree.Item }) {
   );
 }
 
-const SIDEBAR_TABS = [
-  { url: '/', title: 'GDSuite Docs' },
-  { url: '/gdtest', title: 'gdtest' },
-  { url: '/gdhealth', title: 'gdhealth' },
-  { url: '/gdtidy', title: 'gdtidy' },
-  { url: '/gdtypecheck', title: 'gdtypecheck' },
-];
-
 type Props = BaseLayoutProps & {
   tree: PageTree.Root;
   children: ReactNode;
@@ -65,7 +57,7 @@ export function DocsLayoutClient({ tree, children, ...props }: Props) {
         tree={tree}
         {...props}
         sidebar={{
-          tabs: SIDEBAR_TABS,
+          tabs: false,
           banner: <VersionSwitcher />,
           defaultOpenLevel: Number.POSITIVE_INFINITY,
           components: {

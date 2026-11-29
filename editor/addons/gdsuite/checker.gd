@@ -386,7 +386,7 @@ func _begin_compile() -> void:
 
 ## Compiles `targets` ("res://" paths), or the whole project when empty.
 func _run_compile(targets: PackedStringArray) -> void:
-	var args := PackedStringArray(["typecheck", "--report", "json"])
+	var args := PackedStringArray(["compile", "--report", "json"])
 	if not targets.is_empty():
 		args.append("--")
 		args.append_array(_targets(targets))

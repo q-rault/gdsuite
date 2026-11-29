@@ -5,7 +5,7 @@ description: The JSON that --report json prints and saves, for CI and scripts.
 
 With `--report json` (or `[reports] default = "json"`), `check`, `test` and
 `health` print their result as JSON and save it in `reports/gdsuite/`
-(`lint` and `typecheck` print theirs, see [Lint report](#lint-report)):
+(`lint` and `compile` print theirs, see [Lint report](#lint-report)):
 
 | File | Written by |
 | --- | --- |
@@ -44,7 +44,7 @@ With `--report json` (or `[reports] default = "json"`), `check`, `test` and
 | --- | --- |
 | `status` | `"ok"`, or `"failed"` if any step failed |
 | `command` | `check`, `test`, `health` or `ci` |
-| `steps[].name` | `fmt`, `lint`, `typecheck`, `test` or `health` |
+| `steps[].name` | `fmt`, `lint`, `compile`, `test` or `health` |
 | `steps[].status` | `"ok"` or `"failed"`. `check` stops at the first failed step, so the steps after it are not listed |
 | `steps[].summary` | One line, as printed in text mode |
 | `steps[].findings` | The step's problems, when it reports them one by one |
@@ -78,7 +78,7 @@ problem is a finding:
 ```
 
 `skipped` lists the scripts that could not be linted, such as scripts with a
-syntax error (type checking reports those).
+syntax error (the compile check reports those).
 
 ## The tools' own reports
 
@@ -86,4 +86,4 @@ Code health writes its full report in `reports/code-health/` (`summary.txt`,
 `health.json`, the dependency graph, the interactive map); its fields are in
 [Health metrics](/reference/health-metrics). For the other tools' JSON
 output, pass their own options after `--`, such as
-`gdsuite typecheck -- --format json`.
+`gdsuite compile -- --format json`.

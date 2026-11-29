@@ -2,7 +2,7 @@
 
 The site at https://q-rault.github.io/gdsuite/, built with [Fumadocs](https://fumadocs.dev). Pages are in `content/docs/`, the sidebar order in `content/docs/meta.json`.
 
-The portal also imports the gdtest, gdhealth, gdtidy and gdtypecheck docs. Locally, `npm run dev` reads them from the repositories next to this one; a published version imports the tool versions it pins in `.gdsuite-release.toml`.
+The portal also imports the gdtest, gdhealth, gdtidy and gdcompile docs. Locally, `npm run dev` reads them from the repositories next to this one; a published version imports the tool versions it pins in `.gdsuite-release.toml`.
 
 ```sh
 npm ci

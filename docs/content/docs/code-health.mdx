@@ -50,6 +50,10 @@ policy findings:
 - [critical] function_lines_threshold: terrain_grid.gd::_cast_light spans 90 lines (warn 40, critical 80)
 ```
 
+`gdsuite check` and the editor name the same finding `function-lines`;
+`summary.txt` keeps gdhealth's name, `function_lines_threshold`. [Health
+metrics](/reference/health-metrics#rule-ids) lists both.
+
 Read it as a to-do list, from the top:
 
 - **top files** and **top functions** are where cleaning up pays most.
@@ -69,22 +73,31 @@ To see how your scripts connect, open the interactive map the same run wrote,
   code you're about to change anyway.
 - **Plan** to split the top hotspots, especially the ones that change often.
 - **Watch** the rest: run it now and then, and see whether things get better.
-- **Ignore** generated code and what you know is fine, after writing down why.
+- **Ignore** generated code and what you know is fine: leave it out with
+  `[health.discovery] exclude`, with a comment that says why.
 
 Don't chase a perfect score: the numbers compare your scripts with each
 other, not with an ideal.
 
-## Your settings
+## Change or turn off a finding
 
-Limits and folders live in `gdsuite.toml`:
+Each finding has a limit you can move, in `gdsuite.toml`:
 
 ```toml
 [health.thresholds]
-cyclomatic_warn = 12
+cyclomatic_warn = 12             # a function's complexity: 10 by default
+function_lines_warn = 60         # a function's lines of code: 40 by default
 
 [health.discovery]
-exclude = ["addons/**", "reports/**"]
+exclude = ["addons/**", "reports/**", "generated/**"]   # scripts to leave out
+
+[health.policy]
+allow_cycles = ["ui/menus/**"]   # loops between these scripts are fine
 ```
+
+[Health metrics](/reference/health-metrics#rule-ids) says which setting
+controls each finding. To leave code health out of the check altogether,
+remove `health` from [`[check] steps`](/check#the-steps).
 
 You can also group scripts (`[health.groups]`, such as `gameplay` and `ui`)
 and forbid some groups from using others, so a rule like "UI scripts never
@@ -94,12 +107,31 @@ settings](/reference/health-settings).
 ## In a check
 
 Code health is the last step of [`gdsuite check`](/check). It lists its
-findings, but doesn't fail the check because of them, unless `[check]
-health_fail_on` says so (see [the check](/check#code-health)). To make
-critical findings fail a CI build, see [Run it in CI](/ci).
+findings, but doesn't fail the check because of them, unless you ask it to.
 
-`gdsuite health --quick` gives the findings and the graph of which script
-uses which, in a second, without what needs Git history. The editor uses it.
+### Fail the check on findings
+
+```toml
+[check]
+health_fail_on = "critical"   # or "warning"; "never" is the default
+```
+
+`"warning"` counts warnings and critical findings, not infos: a cycle Godot 4
+loads fine, for example, is only something to look at.
+
+Only what a change adds fails it: a finding counts when it is new since the
+project's main branch, or worse than there, so a project with old findings
+can turn this on without fixing them all first. gdsuite compares with
+`origin/HEAD`, else `main` or `master`; to choose, or to count every finding:
+
+```toml
+[check]
+health_fail_on = "warning"
+health_compare = "origin/develop"   # "" counts every finding
+```
+
+In CI, the checkout needs that branch's history: with `actions/checkout`, set
+`fetch-depth: 0` (see [Run it in CI](/ci)).
 
 ## In the Godot editor
 

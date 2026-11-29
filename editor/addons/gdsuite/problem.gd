@@ -48,7 +48,7 @@ const TOOL_NAMES := {
 const TOOL_DESCRIPTIONS := {
 	SOURCE_FORMAT: "Found by the formatter (gdsuite fmt)",
 	SOURCE_LINT: "Found by the linter (gdsuite lint)",
-	SOURCE_TYPES: "Found by Godot's compiler (gdsuite typecheck)",
+	SOURCE_TYPES: "Found by Godot's compiler (gdsuite compile)",
 	SOURCE_HEALTH: "Found by the code health check (gdsuite health)",
 }
 ## What each code health finding means, in the words of the health report.

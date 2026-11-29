@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks the links of a built docs site: every link to a page of this site
 // must reach a page, and its #anchor a heading of that page. With
-// --external, links to the other gd tools' sites (q-rault.github.io) are
+// --external, links to other sites on q-rault.github.io are
 // fetched and checked the same way.
 //
 //   node scripts/check-links.mjs [out] [--external]

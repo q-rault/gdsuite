@@ -111,7 +111,7 @@ the pin PR with a token of yours instead:
 
 ## One-time setup: the `GDSUITE_TRIGGER_TOKEN` secret
 
-The tool repositories (gdtest, gdtidy, gdhealth, gdtypecheck) start
+The tool repositories (gdtest, gdtidy, gdhealth, gdcompile) start
 `pin-tools.yml` at the end of their release. That takes a second token, which
 can only start workflows in gdsuite and cannot push code:
 
@@ -123,7 +123,7 @@ can only start workflows in gdsuite and cannot push code:
 5. Store it as the `GDSUITE_TRIGGER_TOKEN` secret in each tool repository:
 
    ```sh
-   for repo in gdtest gdtidy gdhealth gdtypecheck; do
+   for repo in gdtest gdtidy gdhealth gdcompile; do
      gh secret set GDSUITE_TRIGGER_TOKEN -R q-rault/$repo
    done
    ```

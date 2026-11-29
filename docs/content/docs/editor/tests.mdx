@@ -35,7 +35,7 @@ expected and got, **at** which line (click it to open the script there), that
 line of code, and the test's local variables then. For the local variables,
 turn on **Project Settings → Debug → GDScript → Always Track Local
 Variables**; see [reading a
-failure](https://q-rault.github.io/gdtest/docs/running-tests#reading-a-failure).
+failure](/writing-tests/running#reading-a-failure).
 
 After a run, the scripts with a failed test are unfolded; the rest of the
 list keeps its order and what you unfolded.
@@ -56,7 +56,7 @@ only the tests it can affect: those that use it, directly or through other
 scripts, scenes and resources (`extends`, `preload`/`load`, `class_name`,
 autoloads), and the scenes they loaded when they last ran. A change to
 `project.godot` or an autoload runs them all. See [what a change
-affects](https://q-rault.github.io/gdtest/docs/running-tests#only-what-your-change-affects).
+affects](/writing-tests/running#only-what-your-change-affects).
 
 - Several saves in a row make one run.
 - A save during a run stops it and starts another, with the tests the save
