@@ -8,17 +8,10 @@ The **Problems** dock lists what [formatting](/formatting),
 health](/code-health) found, by script, including scripts you haven't opened:
 a broken reference in a scene, a script loading a file that was renamed.
 
-```text
-⚠  1 script not formatted  ·  double-click to format it
-v player/player.gd    1 ×  ·  1 ⚠  ·  not formatted
-   ⚠   8  The local variable "dir" is declared but never used…   unused-variable · compile
-   ×   9  Identifier "sped" not declared in the current scope.                 compile
-v enemies/glow.gdshader    1 ×
-   ×   4  Invalid arguments for the built-in function: "vec4(float,float,float)".  compile
-```
+![The Problems dock under the script editor: a missing level in hud.gd and two lint warnings in player.gd, with the error selected and explained in the pane below the list](/screenshots/editor-problems.png)
 
-The script you're editing comes first, then the scripts with errors, then the
-others. Click a script to fold or unfold it. Each problem says:
+Scripts with errors come first, then the others, each group by name. Click a
+script to fold or unfold it. Each problem says:
 
 - whether it's an **error** (red ×) or a **warning** (yellow ⚠). A code
   health **info**, such as a cycle Godot 4 loads fine, is a grey • and counts
