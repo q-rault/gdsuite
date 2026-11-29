@@ -10,11 +10,11 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite init` | Optional: write a `gdsuite.toml` with every setting at its default, and install the test addons |
 | `gdsuite setup` | Install the tools `[tools]` asks for, and repair the test addons |
 | `gdsuite update` | Bring a project set up by GDSuite 0.4 or earlier up to date: removes old tool versions from `[tools]` and the downloaded tools from `.gdsuite/` |
-| `gdsuite migrate` | Move older settings (`gdtest.toml`, `gdhealth.toml`, `gdtidy.toml`, `gdlintrc`, `gdformatrc`, settings from GDSuite 0.1) into `gdsuite.toml` |
+| `gdsuite migrate gut\|gdunit4 [paths]` | Convert GUT or gdUnit4 tests to gdtest, in copies (`.gdtest_rewrite/<framework>`, or `--out`), leaving the originals ([Coming from GUT](/existing-project/from-gut)) |
 | `gdsuite doctor` | Show where Godot and each tool are, their versions, and what is missing |
 | `gdsuite fmt` | [Format](/formatting) the project's scripts |
 | `gdsuite lint` | [Lint](/linting) the project's scripts |
-| `gdsuite typecheck` | [Type check](/type-checking) the project |
+| `gdsuite compile` | [Compile](/compiling) the project's scripts, shaders and scenes with Godot, writing nothing |
 | `gdsuite test` | Run the [tests](/testing) in `default_test_target` (`test/`) |
 | `gdsuite health` | Measure [code health](/code-health), and write its full report in `reports/code-health/` |
 | `gdsuite check` | Run the [check](/check) steps in order, stopping at the first that fails. `--fix` first fixes what can be fixed safely |
@@ -35,7 +35,7 @@ Some also take:
 | Option | Commands | Description |
 | --- | --- | --- |
 | `--output pretty\|plain\|json` | `init`, `setup`, `update`, `doctor` | `pretty` for people (the default), `plain` for stable lines in scripts and CI logs, `json` for programs |
-| `--report text\|json` | `lint`, `typecheck`, `test`, `health`, `check` | Print the result as text or JSON. `lint` and `typecheck` give the same JSON shape; `test`, `health` and `check` also save it in `reports/gdsuite/` |
+| `--report text\|json` | `lint`, `compile`, `test`, `health`, `check` | Print the result as text or JSON. `lint` and `compile` give the same JSON shape; `test`, `health` and `check` also save it in `reports/gdsuite/` |
 
 ## For editors and integrations
 
@@ -45,8 +45,8 @@ The editor addon uses these; other editors can too.
 | --- | --- |
 | `gdsuite fmt --input <FILE>` | Print the file's text formatted with the project's settings, and change no file: formats unsaved text |
 | `gdsuite lint --input <FILE> --as <PATH>` | Lint the file's text as the script at PATH, with its settings, and report its problems under PATH: lints unsaved text |
-| `gdsuite health --quick --report json` | The findings and the dependency graph, without Git history or a report on disk |
-| `gdsuite dependents FILE...` | Print, as JSON, FILE... and the scripts, scenes and resources that use them, directly or not (`extends`, `preload`, `load` of a known path, `class_name`, autoloads, scenes' `ext_resource`s), and how many files the project has outside `addons/`. The editor compiles only these after a save |
+| `gdsuite health --quick --report json` | The findings and the dependency graph in about a second, without Git history or a report on disk |
+| `gdsuite dependents FILE...` | Print, as JSON, FILE... and the files that use them, directly or not. The editor compiles only these after a save |
 
 ## Passing options to a tool
 
@@ -56,9 +56,9 @@ hood](/under-the-hood)). Everything after `--` goes to that tool unchanged:
 ```bash
 gdsuite fmt -- --check                    # change nothing, list what would change
 gdsuite lint -- --fix player/             # fix what can be fixed, in player/
-gdsuite typecheck -- --strict             # also check calls on your own classes
+gdsuite compile -- --strict               # also check calls on your own classes
 gdsuite test -- --filter combat           # only tests whose name matches
-gdsuite health -- health --fail-on critical
+gdsuite health -- health --compare main   # mark what is new since main
 ```
 
 For `gdsuite health`, what follows `--` replaces the default `health`
@@ -66,8 +66,9 @@ subcommand, so start with it.
 
 The options of each tool, as you pass them through `gdsuite`:
 
-- [Format and lint options](/reference/format-lint-options)
-- [Type check options](/reference/type-check-options)
+- [Format options](/reference/format-options)
+- [Lint options](/reference/lint-options)
+- [Compile options](/reference/compile-options)
 - [Test options](/reference/test-options), and [Filters, tags and
   coverage](/writing-tests/running) for how to use them
 - [Health options](/reference/health-options)

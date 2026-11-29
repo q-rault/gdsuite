@@ -32,13 +32,13 @@ pub fn dispatch(args: &[OsString]) -> Option<ExitCode> {
     if args.get(1).is_some_and(|arg| arg == TOOL_SUBCOMMAND) {
         let Some(name) = args.get(2).and_then(|name| name.to_str()) else {
             eprintln!(
-                "error: `gdsuite tool` needs a tool name: gdtest, gdhealth, gdtypecheck or gdtidy"
+                "error: `gdsuite tool` needs a tool name: gdtest, gdhealth, gdcompile or gdtidy"
             );
             return Some(ExitCode::from(2));
         };
         if !is_tool(name) {
             eprintln!(
-                "error: no tool named {name}; the tools are gdtest, gdhealth, gdtypecheck and gdtidy"
+                "error: no tool named {name}; the tools are gdtest, gdhealth, gdcompile and gdtidy"
             );
             return Some(ExitCode::from(2));
         }
@@ -48,7 +48,7 @@ pub fn dispatch(args: &[OsString]) -> Option<ExitCode> {
 }
 
 fn is_tool(name: &str) -> bool {
-    matches!(name, "gdtest" | "gdhealth" | "gdtypecheck" | "gdtidy")
+    matches!(name, "gdtest" | "gdhealth" | "gdcompile" | "gdtidy")
 }
 
 /// Runs a built-in tool with `args` (without the program name) and returns
@@ -57,7 +57,7 @@ fn run_tool(name: &str, args: impl Iterator<Item = OsString>) -> ExitCode {
     let argv = std::iter::once(OsString::from(name)).chain(args);
     match name {
         "gdtidy" => gdtidy::run(argv),
-        "gdtypecheck" => gdtypecheck::run(argv),
+        "gdcompile" => gdcompile::run(argv),
         "gdtest" => match gdtest::run(argv) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

@@ -10,36 +10,21 @@ project, and CI, uses the same settings.
 
 ## What `init` writes
 
+`gdsuite init` writes a short file, which says where the project is and what
+the check runs:
+
 ```toml
 [project]
 root = "."
 
-# The tools are built into gdsuite: updating gdsuite updates them. To use
-# another build of a tool instead, add a [tools] section:
-# https://q-rault.github.io/gdsuite/reference/gdsuite-toml
-
-[commands]
-default_test_target = "test/"
-default_health_subcommand = "health"
-
-[reports]
-default = "text"
-artifacts_dir = "reports/gdsuite"
-
 [check]
-steps = ["fmt", "lint", "typecheck", "health"]
+steps = ["fmt", "lint", "compile", "health"]
 ```
 
-The ones you are most likely to change:
-
-- `[check] steps`: the steps of [`gdsuite check`](/check), in order. Add
-  `"test"` to run your tests too.
-- `[commands] default_test_target`: the folder `gdsuite test` runs.
-
-There is no tool version in it: the tools are built into GDSuite, so
-[updating GDSuite](/install#updating-gdsuite) updates them. To use another
-build of a tool, such as one you are working on, give it a source in
-`[tools]` ([tool sources](/reference/gdsuite-toml#tool-sources)).
+along with `[commands]` and `[reports]`, whose defaults rarely need changing
+([gdsuite.toml reference](/reference/gdsuite-toml)). There is no tool version
+in it: the tools are built into GDSuite, so [updating
+GDSuite](/install#updating-gdsuite) updates them.
 
 ## A section per feature
 
@@ -57,6 +42,10 @@ disable = ["max-public-methods"]
 [lint.rules.max-line-length]
 max = 130
 
+# Compiling
+[compile]
+warnings_as_errors = true
+
 # Testing
 [test]
 exclude = ["test/helpers/**"]
@@ -70,14 +59,34 @@ cyclomatic_warn = 12
 exclude = ["addons/**", "reports/**"]
 ```
 
-Every key of each section is in the reference: [Format and lint
-settings](/reference/format-lint-settings), [Test
-settings](/reference/test-settings), [Health
-settings](/reference/health-settings). Type checking has no settings.
+Every key of each section is in the reference: [format
+settings](/reference/format-settings), [lint settings](/reference/lint-settings),
+[compiling](/compiling#change-whats-reported), [test
+settings](/reference/test-settings), [health
+settings](/reference/health-settings).
 
 These sections apply however a feature runs: through `gdsuite`, from the
 Tests dock in the Godot editor, or when one of the tools is started on its
 own.
+
+## Turn a feature off
+
+A team that doesn't use a feature can turn it off for everyone:
+
+- **A step of the check**: leave it out of `[check] steps`. It is then off in
+  the editor too: the Problems dock neither runs nor lists it.
+- **Only in the editor**: `check_format`, `check_lint`, `check_compile` or
+  `check_health = false` in `[editor]` ([editor settings](/editor/settings)).
+- **The Tests dock**: `tests = false` in `[editor]` hides it, with its icon in
+  the top bar, for a team that runs its tests some other way.
+
+```toml
+[check]
+steps = ["fmt", "lint", "compile"]   # no code health, in CI or the editor
+
+[editor]
+tests = false                        # no Tests dock
+```
 
 ## Settings that differ between your computer and CI
 
@@ -96,25 +105,26 @@ gdsuite test -- --profile ci
 ## Where Godot is
 
 Godot's path is not in `gdsuite.toml`, since it differs from one computer to
-the next. `gdsuite init --godot-exe <path>` remembers it for the project on
-your computer, and the `GODOT_EXE` environment variable sets it everywhere.
+the next: see [If Godot isn't found](/install#if-godot-isnt-found).
 `[project] godot_exe` works too, if every computer has Godot at the same
 place.
 
 ## Older settings files
 
 GDSuite's tools also accept their own settings files: `gdtest.toml`,
-`gdhealth.toml` and `gdtidy.toml`. They are meant for people who use one of
-the tools without GDSuite. In a GDSuite project, keep everything in
-`gdsuite.toml`:
+`gdhealth.toml` and `gdtidy.toml`, for people who use one of the tools without
+GDSuite. In a GDSuite project, keep everything in `gdsuite.toml`:
 
-- when `gdsuite.toml` has a tool's section, that tool ignores its own file and
-  prints a warning; the two are never merged;
-- `gdsuite migrate` moves those files into `gdsuite.toml` for you, comments
-  included.
+when `gdsuite.toml` has a tool's section, that tool ignores its own file and
+prints a warning; the two are never merged. To keep a file's settings, copy
+them under the tool's section (`[test]`, `[health]`, or `[lint]` and `[fmt]`)
+and delete the file.
 
 gdtoolkit's `gdlintrc` and `gdformatrc` are converted by `gdsuite init`; see
 [Coming from gdtoolkit](/existing-project/from-gdtoolkit).
+
+This is the one page that explains them: the reference pages describe
+`gdsuite.toml` only.
 
 ## Go further
 

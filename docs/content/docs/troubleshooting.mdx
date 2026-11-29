@@ -24,22 +24,6 @@ missing, each line says what to run:
 
 <Accordions>
 
-<Accordion title="&quot;… is installed, but this project now uses …&quot;">
-
-The project still uses tools that an older GDSuite downloaded into
-`.gdsuite/`, or `[tools]` in `gdsuite.toml` changed. Run `gdsuite update`
-(or `gdsuite setup`, which installs exactly what `gdsuite.toml` asks for).
-
-</Accordion>
-
-<Accordion title="&quot;run gdsuite setup&quot; after cloning a project">
-
-The project's `gdsuite.toml` gives a tool a source in `[tools]`, and that tool
-is installed in `.gdsuite/`, which is not committed. Run `gdsuite setup` once
-after cloning. Projects that use the built-in tools need nothing.
-
-</Accordion>
-
 <Accordion title="Godot is not found">
 
 Run `gdsuite init --godot-exe <path to Godot>` once: GDSuite remembers the path
@@ -60,8 +44,8 @@ terminal; the dock finds the tests a moment later.
 
 A `gdtest.toml`, `gdhealth.toml` or `gdtidy.toml` sits next to a
 `gdsuite.toml` that has a section for the same tool. The section wins and the
-file is ignored; nothing is merged. Keep one: `gdsuite migrate` moves the file
-into `gdsuite.toml` when the section doesn't exist yet. See [Older settings
+file is ignored; nothing is merged. Keep one: copy the file's settings into
+the section and delete the file. See [Older settings
 files](/configure#older-settings-files).
 
 </Accordion>
@@ -85,13 +69,29 @@ the check's steps include tests and code health.
 
 </Accordion>
 
+<Accordion title="&quot;… is installed, but this project now uses …&quot;">
+
+The project still uses tools that an older GDSuite downloaded into
+`.gdsuite/`, or `[tools]` in `gdsuite.toml` changed. Run `gdsuite update`
+(or `gdsuite setup`, which installs exactly what `gdsuite.toml` asks for).
+
+</Accordion>
+
+<Accordion title="&quot;run gdsuite setup&quot; after cloning a project">
+
+The project's `gdsuite.toml` gives a tool a source in `[tools]`, and that tool
+is installed in `.gdsuite/`, which is not committed. Run `gdsuite setup` once
+after cloning. Projects that use the built-in tools need nothing.
+
+</Accordion>
+
 </Accordions>
 
 ## Questions
 
 <Accordions>
 
-<Accordion title="Do I need to install gdtidy, gdtest, gdhealth or gdtypecheck?">
+<Accordion title="Do I need to install gdtidy, gdtest, gdhealth or gdcompile?">
 
 No. They are built into the `gdsuite` program, at versions tested together. See [Under the
 hood](/under-the-hood).
@@ -119,15 +119,16 @@ Formatting and fixes check every file they rewrite and leave it alone if its
 meaning would change. Commit before you run them on a whole project, so you
 can review the change.
 
-`gdsuite init`, `setup`, `migrate`, `update` and `config` change settings
-and setup files (`gdsuite.toml`, the addons, `.gitignore`), never your
-scripts.
+`gdsuite init`, `setup`, `update` and `config` change settings and setup
+files (`gdsuite.toml`, the addons, `.gitignore`), never your scripts.
+`gdsuite migrate` writes converted copies of your tests and leaves the
+originals alone.
 
 </Accordion>
 
 <Accordion title="Does it work with C#?">
 
-No. GDSuite reads GDScript (`.gd`), shaders and scenes. Type checking also
+No. GDSuite reads GDScript (`.gd`), shaders and scenes. The compile check also
 reports errors in shaders and missing files in scenes, whatever language your
 scripts use.
 

@@ -1,14 +1,12 @@
 import path from 'node:path';
 
-export type ProductId = 'gdtest' | 'gdhealth' | 'gdtidy' | 'gdtypecheck';
+export type ProductId = 'gdtest' | 'gdhealth' | 'gdtidy' | 'gdcompile';
 
 export type ProductDocsSource = {
   id: ProductId;
   repoRoot: string;
+  /** The tool's pages, in its repository's docs/. */
   contentDir: string;
-  publicDir: string;
-  /** The tool's own docs site, where pages the portal doesn't import live. */
-  siteUrl: string;
   /** How a command of this tool is written in a GDSuite project. */
   suiteCommand: { tool: string; suite: string }[];
   /**
@@ -32,6 +30,12 @@ export type ImportSpec = {
   to: string;
   /** Replaces the page's title, to fit the portal's navigation. */
   title?: string;
+  /** Replaces the page's description. */
+  description?: string;
+  /** Only these `## ` sections of the page, to split one page in two. */
+  sections?: string[];
+  /** With `sections`: keep the text before the first section too. */
+  intro?: boolean;
 };
 
 export type ImportedDocPage = {
@@ -53,22 +57,27 @@ function source(
   return {
     id,
     repoRoot: path.join(workspaceRoot, id),
-    contentDir: path.join(workspaceRoot, id, 'docs', 'content', 'docs'),
-    publicDir: path.join(workspaceRoot, id, 'docs', 'public'),
-    siteUrl: `https://q-rault.github.io/${id}/docs`,
+    contentDir: path.join(workspaceRoot, id, 'docs'),
     suiteCommand,
     settingsSection,
   };
 }
 
 export const productSources: Record<ProductId, ProductDocsSource> = {
-  gdtest: source('gdtest', [{ tool: 'gdtest', suite: 'gdsuite test --' }], 'test'),
+  gdtest: source(
+    'gdtest',
+    [
+      { tool: 'gdtest migrate', suite: 'gdsuite migrate' },
+      { tool: 'gdtest', suite: 'gdsuite test --' },
+    ],
+    'test',
+  ),
   gdhealth: source('gdhealth', [{ tool: 'gdhealth', suite: 'gdsuite health --' }], 'health'),
   gdtidy: source('gdtidy', [
     { tool: 'gdtidy fmt', suite: 'gdsuite fmt --' },
     { tool: 'gdtidy lint', suite: 'gdsuite lint --' },
   ]),
-  gdtypecheck: source('gdtypecheck', [{ tool: 'gdtypecheck', suite: 'gdsuite typecheck --' }]),
+  gdcompile: source('gdcompile', [{ tool: 'gdcompile', suite: 'gdsuite compile --' }]),
 };
 
 export const importSpecs: ImportSpec[] = [
@@ -77,26 +86,29 @@ export const importSpecs: ImportSpec[] = [
   { product: 'gdtest', page: 'scene-runner', to: 'writing-tests/scenes', title: 'Testing scenes and input' },
   { product: 'gdtest', page: 'mocking', to: 'writing-tests/mocks', title: 'Replacing dependencies' },
   { product: 'gdtest', page: 'snapshots', to: 'writing-tests/snapshots', title: 'Snapshot tests' },
-  { product: 'gdtest', page: 'running-tests', to: 'writing-tests/running', title: 'Filters, tags and coverage' },
+  { product: 'gdtest', page: 'running-tests', to: 'writing-tests/running', title: 'Filters, tags and coverage', sections: ['Reading a failure', 'Choosing what runs', 'Tags', 'Focus and skip', 'Coverage', 'CI'], intro: true },
+  { product: 'gdtest', page: 'running-tests', to: 'writing-tests/advanced', title: 'Property tests, benchmarks and more', description: 'HTML reports, property tests, benchmarks and mutation testing.', sections: ['HTML report', 'Property tests', 'Benchmarks', 'Mutation testing'] },
 
   // Adding GDSuite to an existing project
   { product: 'gdtidy', page: 'migrate-from-gdtoolkit', to: 'existing-project/from-gdtoolkit', title: 'Coming from gdtoolkit' },
   { product: 'gdtest', page: 'migrate-from-gut', to: 'existing-project/from-gut', title: 'Coming from GUT' },
   { product: 'gdtest', page: 'migrate-from-gdunit4', to: 'existing-project/from-gdunit4', title: 'Coming from gdUnit4' },
 
-  // Reference
+  // Reference, by feature: what each reports, then its settings and options.
+  { product: 'gdtidy', page: 'formatting', to: 'reference/formatting-style', title: 'Formatting style', description: 'Every change formatting makes, and how to keep a part of a script as written.' },
+  { product: 'gdtidy', page: 'configuration', to: 'reference/format-settings', title: 'Format settings', description: 'The [fmt] section of gdsuite.toml.', sections: ['fmt', 'exclude'] },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/format-options', title: 'Format options', description: 'Every option of gdsuite fmt.', sections: ['`gdtidy fmt`'] },
+  { product: 'gdtidy', page: 'rules', to: 'reference/lint-rules', title: 'Lint rules', description: 'Every lint rule, its default and options, and how to turn it on or off.' },
+  { product: 'gdtidy', page: 'configuration', to: 'reference/lint-settings', title: 'Lint settings', description: 'The [lint] section of gdsuite.toml.', sections: ['lint', 'exclude'] },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/lint-options', title: 'Lint options', description: 'Every option of gdsuite lint.', sections: ['`gdtidy lint`'] },
+  { product: 'gdcompile', page: 'what-it-reports', to: 'reference/compile-findings', title: 'Compile findings', description: 'What the compile check reports, how to change it, and what it can\'t see.' },
+  { product: 'gdcompile', page: 'cli-reference', to: 'reference/compile-options', title: 'Compile options', description: 'Every option of gdsuite compile.' },
+  { product: 'gdtest', page: 'configuration', to: 'reference/test-settings', title: 'Test settings', description: 'The [test] section of gdsuite.toml, and its profiles.' },
+  { product: 'gdtest', page: 'cli-reference', to: 'reference/test-options', title: 'Test options', description: 'Every option of gdsuite test.' },
   { product: 'gdtest', page: 'assertions', to: 'reference/assertions', title: 'Assertions' },
   { product: 'gdtest', page: 'ref-mock-api', to: 'reference/mock-api', title: 'Mock API' },
   { product: 'gdtest', page: 'ref-scene-runner-api', to: 'reference/scene-runner-api', title: 'Scene runner API' },
-  { product: 'gdtidy', page: 'rules', to: 'reference/lint-rules', title: 'Lint rules' },
-  { product: 'gdtidy', page: 'formatting', to: 'reference/formatting-style', title: 'Formatting style' },
-  { product: 'gdtypecheck', page: 'what-it-reports', to: 'reference/type-check-findings', title: 'Type check findings' },
-  { product: 'gdhealth', page: 'interpreting-reports', to: 'reference/health-metrics', title: 'Health metrics' },
-  { product: 'gdtest', page: 'configuration', to: 'reference/test-settings', title: 'Test settings' },
-  { product: 'gdtidy', page: 'configuration', to: 'reference/format-lint-settings', title: 'Format and lint settings' },
-  { product: 'gdhealth', page: 'configuration', to: 'reference/health-settings', title: 'Health settings' },
-  { product: 'gdtidy', page: 'cli-reference', to: 'reference/format-lint-options', title: 'Format and lint options' },
-  { product: 'gdtypecheck', page: 'cli-reference', to: 'reference/type-check-options', title: 'Type check options' },
-  { product: 'gdtest', page: 'cli-reference', to: 'reference/test-options', title: 'Test options' },
-  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health-options', title: 'Health options' },
+  { product: 'gdhealth', page: 'interpreting-reports', to: 'reference/health-metrics', title: 'Health metrics', description: 'What each number and finding means, and the setting that changes it.' },
+  { product: 'gdhealth', page: 'configuration', to: 'reference/health-settings', title: 'Health settings', description: 'The [health] sections of gdsuite.toml.' },
+  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health-options', title: 'Health options', description: 'The options of gdsuite health.' },
 ];

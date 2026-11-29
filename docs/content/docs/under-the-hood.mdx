@@ -7,16 +7,16 @@ GDSuite is one program you install and one command you learn. Behind it, four
 specialized tools do the work. **They are built into the `gdsuite` program,
 at versions tested together: you never need to install them yourself.**
 
-| Feature | Tool | Its own site |
+| Feature | Tool | Its code |
 | --- | --- | --- |
-| [Formatting](/formatting) and [linting](/linting) | gdtidy | [q-rault.github.io/gdtidy](https://q-rault.github.io/gdtidy/) |
-| [Type checking](/type-checking) | gdtypecheck | [q-rault.github.io/gdtypecheck](https://q-rault.github.io/gdtypecheck/) |
-| [Testing](/testing) | gdtest | [q-rault.github.io/gdtest](https://q-rault.github.io/gdtest/) |
-| [Code health](/code-health) | gdhealth | [q-rault.github.io/gdhealth](https://q-rault.github.io/gdhealth/) |
+| [Formatting](/formatting) and [linting](/linting) | gdtidy | [github.com/q-rault/gdtidy](https://github.com/q-rault/gdtidy) |
+| [Compiling](/compiling) | gdcompile | [github.com/q-rault/gdcompile](https://github.com/q-rault/gdcompile) |
+| [Testing](/testing) | gdtest | [github.com/q-rault/gdtest](https://github.com/q-rault/gdtest) |
+| [Code health](/code-health) | gdhealth | [github.com/q-rault/gdhealth](https://github.com/q-rault/gdhealth) |
 
 gdtidy, gdtest and gdhealth read GDScript with
 [gdsyntax](https://crates.io/crates/gdsyntax), a port of Godot's own parser,
-so they understand your code the way Godot does. gdtypecheck and gdtest run
+so they understand your code the way Godot does. gdcompile and gdtest run
 Godot itself, without a window.
 
 ## Why separate tools?
@@ -27,12 +27,12 @@ the others, and gives them one command, one settings file and one place to
 read about them: this site. Each GDSuite release says which tool versions it
 contains, and `gdsuite doctor` shows them.
 
-## When to read a tool's own site
+## Their docs
 
-Rarely. The pages you need, such as the lint rules or how to write tests, are
-on this site. A tool's site covers what only matters when you use it without
-GDSuite (installing it, its own settings file), and every option of its
-command line, which you reach through GDSuite with `--`:
+Everything about the tools is on this site: the pages about rules, tests and
+code health are written in each tool's repository, next to its code, and
+brought in here. A tool's `--help` lists its options too, reached through
+GDSuite with `--`:
 
 ```bash
 gdsuite test -- --help

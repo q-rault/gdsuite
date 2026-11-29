@@ -39,7 +39,7 @@ player.gd:8:2: warning[no-else-return]: Unnecessary "else" after "return"
 
 ## What it looks for
 
-35 rules, in a few families. Most come from gdlint, the linter of
+Its rules come in a few families. Most come from gdlint, the linter of
 [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit), and follow
 Godot's style guide:
 
@@ -55,7 +55,7 @@ The [Lint rules](/reference/lint-rules) page lists every rule, whether it is
 on by default, and its options.
 
 Errors that stop a script from running are not the linter's job: they are
-what [type checking](/type-checking) finds.
+what the [compile check](/compiling) finds.
 
 ## Lint your project
 
@@ -92,23 +92,28 @@ so; the others are yours to fix.
 
 ## When you disagree with a rule
 
-Rules are advice. Turn one off for the whole project in `gdsuite.toml`:
+Rules are advice. Turn one off, turn on one that is off by default, or change
+its limit, for the whole project in `gdsuite.toml`:
 
 ```toml
 [lint]
-disable = ["max-public-methods"]
+disable = ["max-public-methods"]     # off
+enable = ["max-function-lines"]      # on: off by default
 
-[lint.rules.max-line-length]
+[lint.rules.max-line-length]         # a rule's options
 max = 130
 ```
 
 Or silence it on one line, when the code is right as it is:
 
 ```gdscript
-var Scene = preload("res://enemy.tscn")  # gdtidy: ignore=class-load-variable-name
+var Scene = preload("res://enemy.tscn")  # lint: ignore=class-load-variable-name
 ```
 
-Comments written for gdlint (`# gdlint: ignore=...`) work too.
+`# lint: disable=rule` and `# lint: enable=rule` silence it on the lines
+between them. Comments written for gdlint (`# gdlint: ignore=...`) or for
+GDQuest's linter (`# gdlint-ignore-next-line ...`) work too. [Lint rules](/reference/lint-rules) says
+which rules are off by default, and each rule's options.
 
 ## In a check
 
@@ -126,5 +131,5 @@ rule off for the project. See [the Problems dock](/editor/problems).
 ## Go further
 
 - [Lint rules](/reference/lint-rules): every rule and its options.
-- [Format and lint settings](/reference/format-lint-settings).
+- [Lint settings](/reference/lint-settings).
 - Coming from gdlint? [Coming from gdtoolkit](/existing-project/from-gdtoolkit).

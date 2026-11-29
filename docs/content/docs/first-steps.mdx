@@ -20,7 +20,7 @@ In a terminal, in your project's folder:
 gdsuite check
 ```
 
-The check runs four steps in order (formatting, lint, type check, code
+The check runs four steps in order (formatting, lint, compile, code
 health) and stops at the first one that finds something:
 
 ```text
@@ -75,7 +75,7 @@ warning, the rule in brackets, and what is wrong. Here, the style guide wants `c
 signals at the top of the script. Move them, and run `gdsuite check` again.
 
 A rule you disagree with can be turned off for the whole project.
-[Linting explains how →](/linting)
+[Linting explains how →](/linting#when-you-disagree-with-a-rule)
 
 </Step>
 <Step>
@@ -85,9 +85,9 @@ A rule you disagree with can be turned off for the whole project.
 ```text
 pass: Formatting check passed (fmt, 10ms)
 pass: Lint check passed (lint, 9ms)
-error: GDScript type check failed (typecheck, 290ms)
+error: Compile check failed (compile, 290ms)
 hud.gd:10: error[missing-resource]: "res://levels/level_2.tscn" does not exist
-gdtypecheck: 1 error(s), 0 warning(s) (3 scripts)
+gdcompile: 1 error(s), 0 warning(s) (3 scripts)
 
 Found 1 error. Fix it and rerun `gdsuite check`.
 error: check failed
@@ -99,7 +99,7 @@ when a player reached the exit. Fix the path, and check again:
 ```text
 pass: Formatting check passed (fmt, 10ms)
 pass: Lint check passed (lint, 9ms)
-pass: GDScript type check passed (typecheck, 289ms)
+pass: Compile check passed (compile, 289ms)
 pass: Health checks passed (health, 78ms)
 ```
 
@@ -158,12 +158,8 @@ test turns red and tells you, long before a player finds it.
 
 Your first `gdsuite test` also installed the GDSuite addon for the editor:
 
-1. Open your project in Godot.
-2. Go to **Project → Project Settings → Plugins** and turn on **GDSuite**.
-3. A **Check** button appears in the top bar, and a **Problems** dock lists
-   what the check finds; double-click a problem to open its line. A **Tests**
-   dock lists your tests: run all of them, one file, or one test, and
-   double-click a failure to open the script at the right line.
+turn it on in **Project → Project Settings → Plugins**. A **Problems** dock
+then lists what the check finds, and a **Tests** dock runs your tests.
 
 [More about the editor →](/editor)
 

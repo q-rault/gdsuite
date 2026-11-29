@@ -6,7 +6,7 @@ use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 #[command(
     name = "gdsuite",
     version,
-    about = "Format, lint, type check, test and measure the health of a Godot project"
+    about = "Format, lint, compile-check, test and measure the health of a Godot project"
 )]
 pub struct Cli {
     #[arg(long, global = true, default_value = ".")]
@@ -22,9 +22,10 @@ pub enum Commands {
     #[command(about = "Add GDSuite to a project: write gdsuite.toml and install the test addons")]
     Init(OutputArgs),
     #[command(
-        about = "Move older settings (gdtest.toml, gdhealth.toml, gdtidy.toml, gdlintrc, gdformatrc) into gdsuite.toml"
+        about = "Convert GUT or gdUnit4 tests to gdtest, in copies, leaving the originals",
+        long_about = "Convert GUT or gdUnit4 tests to gdtest.\n\nThe converted copies go to .gdtest_rewrite/<framework> (or --out), with a report of what could not be converted. The originals are left untouched: `gdsuite migrate gut test/`."
     )]
-    Migrate,
+    Migrate(MigrateArgs),
     #[command(about = "Install or repair what the project needs, such as after cloning it")]
     Setup(SetupArgs),
     #[command(
@@ -38,8 +39,10 @@ pub enum Commands {
     Fmt(FmtArgs),
     #[command(about = "Lint the project's scripts; arguments after -- go to `gdtidy lint`")]
     Lint(LintArgs),
-    #[command(about = "Type check the project; arguments after -- go to gdtypecheck")]
-    Typecheck(ForwardReportArgs),
+    #[command(
+        about = "Compile the project's scripts, shaders and scenes with Godot, writing nothing; arguments after -- go to gdcompile"
+    )]
+    Compile(ForwardReportArgs),
     #[command(
         about = "Run the tests; arguments after -- go to gdtest",
         long_about = "Run the tests in [commands] default_test_target (test/).\n\nArguments after -- go to gdtest, in place of the default target: `gdsuite test -- test/ --filter combat`, `gdsuite test -- --help`."
@@ -51,14 +54,14 @@ pub enum Commands {
     )]
     Health(HealthArgs),
     #[command(
-        about = "Run the [check] steps in order (format, lint, type check, health), stopping at the first that fails"
+        about = "Run the [check] steps in order (format, lint, compile, health), stopping at the first that fails"
     )]
     Check(CheckArgs),
     #[command(
         about = "Print, as JSON, the files a change to FILES can change the meaning of",
         long_about = "Print, as JSON, the files a change to FILES can change the meaning of: FILES, and the scripts, scenes and resources that use one of them, directly or through others (extends, preload and load of a known path, class_name, autoloads, scenes' ext_resources). A computed load() adds nothing.
 
-Editors use it to type check again only what a save can break."
+Editors use it to compile again only what a save can break."
     )]
     Dependents(DependentsArgs),
     #[command(about = "Print a saved JSON report, or combine them with `ci`")]
@@ -70,6 +73,35 @@ Editors use it to type check again only what a save can break."
 Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values are TOML (`true`, `100`, `[\"fmt\"]`); anything else is a string."
     )]
     Config(ConfigArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct MigrateArgs {
+    /// The test framework the tests are written for
+    pub from: MigrateFrom,
+    /// Test files or folders to convert; [commands] default_test_target
+    /// (test/) by default
+    pub paths: Vec<String>,
+    /// Where to write the converted tests; .gdtest_rewrite/<framework> by
+    /// default
+    #[arg(long)]
+    pub out: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum MigrateFrom {
+    Gut,
+    #[value(name = "gdunit4")]
+    GdUnit4,
+}
+
+impl MigrateFrom {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Gut => "gut",
+            Self::GdUnit4 => "gdunit4",
+        }
+    }
 }
 
 #[derive(Debug, Args)]

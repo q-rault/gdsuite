@@ -13,10 +13,10 @@ use serde::{Deserialize, Serialize};
 use crate::{
     cli::{
         CheckArgs, Cli, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs,
-        HealthArgs, LintArgs, OutputArgs, OutputModeArg, ReportArgs, SetupArgs,
+        HealthArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg, ReportArgs, SetupArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
-    config_command, editor_addon, health, migrate,
+    config_command, editor_addon, health,
     output::{CommandScope, OutputContext, OutputMode},
     process,
     tooling::{self, ProjectContext},
@@ -53,13 +53,13 @@ pub fn run() -> Result<()> {
 
     match cli.command {
         Commands::Init(args) => init(&context, cli.godot_exe.as_deref(), args),
-        Commands::Migrate => migrate_project(&context, cli.godot_exe.as_deref()),
+        Commands::Migrate(args) => migrate(&context, args),
         Commands::Setup(args) => setup(&context, cli.godot_exe.as_deref(), args),
         Commands::Update(args) => update_tools(&context, cli.godot_exe.as_deref(), args),
         Commands::Doctor(args) => doctor(&context, cli.godot_exe.as_deref(), args),
         Commands::Fmt(args) => fmt(&context, args),
         Commands::Lint(args) => lint(&context, args),
-        Commands::Typecheck(args) => typecheck(&context, args),
+        Commands::Compile(args) => compile(&context, args),
         Commands::Test(args) => test(&context, args),
         Commands::Health(args) => run_health(&context, args),
         Commands::Check(args) => check(&context, args),
@@ -84,8 +84,22 @@ fn init(context: &ProjectContext, cli_godot: Option<&Path>, args: OutputArgs) ->
     Ok(())
 }
 
-fn migrate_project(context: &ProjectContext, cli_godot: Option<&Path>) -> Result<()> {
-    migrate::migrate_project(context, cli_godot)
+/// `gdsuite migrate gut test/`: `gdtest migrate gut test/`.
+fn migrate(context: &ProjectContext, args: MigrateArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let toolchain = load_toolchain_or_error(context)?;
+    let mut forwarded = vec!["migrate".to_string(), args.from.name().to_string()];
+    if args.paths.is_empty() {
+        forwarded.push(config.commands.default_test_target.clone());
+    } else {
+        forwarded.extend(args.paths);
+    }
+    if let Some(out) = args.out {
+        forwarded.push("--out".to_string());
+        forwarded.push(out.display().to_string());
+    }
+    process::run_checked_streaming(&toolchain.gdtest, &forwarded, &context.root)
+        .map_err(forwarded_error)
 }
 
 fn setup(context: &ProjectContext, cli_godot: Option<&Path>, args: SetupArgs) -> Result<()> {
@@ -247,7 +261,7 @@ fn setup_impl(
     for tool in [
         &compatibility.gdtest,
         &compatibility.gdhealth,
-        &compatibility.gdtypecheck,
+        &compatibility.gdcompile,
         &compatibility.gdtidy,
     ] {
         if tool.verdict == CompatibilityVerdict::Warning {
@@ -258,7 +272,7 @@ fn setup_impl(
         let errors = [
             &compatibility.gdtest,
             &compatibility.gdhealth,
-            &compatibility.gdtypecheck,
+            &compatibility.gdcompile,
             &compatibility.gdtidy,
         ]
         .into_iter()
@@ -289,7 +303,7 @@ fn doctor(context: &ProjectContext, cli_godot: Option<&Path>, args: DoctorArgs) 
             gdtidy: Some(toolchain.gdtidy),
             gdtest: Some(toolchain.gdtest),
             gdhealth: Some(toolchain.gdhealth),
-            gdtypecheck: Some(toolchain.gdtypecheck),
+            gdcompile: Some(toolchain.gdcompile),
         })
     } else {
         None
@@ -378,18 +392,18 @@ fn doctor(context: &ProjectContext, cli_godot: Option<&Path>, args: DoctorArgs) 
         },
     );
 
-    let gdtypecheck = manifest
+    let gdcompile = manifest
         .as_ref()
-        .and_then(|m| m.gdtypecheck.clone())
-        .or_else(|| tooling::find_binary(context, &["gdtypecheck"]));
+        .and_then(|m| m.gdcompile.clone())
+        .or_else(|| tooling::find_binary(context, &["gdcompile"]));
     tool_reports.insert(
-        "gdtypecheck".to_string(),
-        match gdtypecheck {
+        "gdcompile".to_string(),
+        match gdcompile {
             Some(path) => {
                 DoctorToolReport::ok(Some(path.clone()), probe_version(&path, &["--version"]))
             }
             None => {
-                missing.push("gdtypecheck".to_string());
+                missing.push("gdcompile".to_string());
                 DoctorToolReport::error(
                     None,
                     None,
@@ -433,8 +447,8 @@ fn doctor(context: &ProjectContext, cli_godot: Option<&Path>, args: DoctorArgs) 
                 DoctorCompatibilityReport::from_tool(&compatibility.gdhealth),
             );
             compatibility_reports.insert(
-                "gdtypecheck".to_string(),
-                DoctorCompatibilityReport::from_tool(&compatibility.gdtypecheck),
+                "gdcompile".to_string(),
+                DoctorCompatibilityReport::from_tool(&compatibility.gdcompile),
             );
             compatibility_reports.insert(
                 "gdtidy".to_string(),
@@ -673,7 +687,7 @@ fn lint(context: &ProjectContext, args: LintArgs) -> Result<()> {
 fn warn_unconverted_configs(context: &ProjectContext) {
     for path in tooling::unconverted_configs(context) {
         eprintln!(
-            "warning: {} is not read by gdtidy; run `gdsuite setup` or `gdsuite migrate` to convert it into gdsuite.toml",
+            "warning: {} is not read by gdsuite; run `gdsuite init` to convert it into gdsuite.toml",
             path.display()
         );
     }
@@ -748,26 +762,29 @@ fn health_quick(context: &ProjectContext, report_mode: &str) -> Result<()> {
     Ok(())
 }
 
-fn typecheck(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
+fn compile(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
     let toolchain = load_toolchain_or_error(context)?;
+    let config = load_runtime_config(context)?;
+    let mut targets = default_or_dot(args.args);
+    let mut flags = config.compile.flags(&targets);
+    flags.append(&mut targets);
     if args.report.as_deref() == Some("json") {
         // The same shape as `lint --report json`, so editors read both alike.
         let mut cmd_args = vec!["--format".to_string(), "json".to_string()];
-        cmd_args.extend(default_or_dot(args.args));
-        let output = process::run(&toolchain.gdtypecheck, &cmd_args, &context.root)
+        cmd_args.extend(flags);
+        let output = process::run(&toolchain.gdcompile, &cmd_args, &context.root)
             .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
-        let report = JsonLintReport::from_typecheck_output(&output);
+        let report = JsonLintReport::from_compile_output(&output);
         println!("{}", ascii_json(serde_json::to_string_pretty(&report)?));
         if !report.success {
             return Err(command_error(
                 EXIT_VALIDATION_ERROR,
-                "typecheck failed".to_string(),
+                "compile failed".to_string(),
             ));
         }
         return Ok(());
     }
-    let cmd_args = default_or_dot(args.args);
-    process::run_checked_streaming(&toolchain.gdtypecheck, &cmd_args, &context.root)
+    process::run_checked_streaming(&toolchain.gdcompile, &flags, &context.root)
         .map_err(forwarded_error)?;
     Ok(())
 }
@@ -1141,7 +1158,7 @@ struct JsonLintReport {
     summary: Option<String>,
     findings: Vec<JsonLintFinding>,
     /// Files gdtidy could not check. Syntax errors are Godot's to report, so
-    /// they are left to typecheck and do not fail lint.
+    /// they are left to the compile step and do not fail lint.
     skipped: Vec<JsonLintSkipped>,
     stderr: Vec<String>,
 }
@@ -1199,8 +1216,8 @@ struct GdtidySkipped {
 }
 
 impl JsonLintReport {
-    /// What `gdtypecheck --format json` reported, as lint findings.
-    fn from_typecheck_output(output: &process::ProcessOutput) -> Self {
+    /// What `gdcompile --format json` reported, as lint findings.
+    fn from_compile_output(output: &process::ProcessOutput) -> Self {
         #[derive(Deserialize)]
         struct Report {
             ok: bool,
@@ -1236,7 +1253,7 @@ impl JsonLintReport {
                 exit_code: output.status.code(),
                 summary: stderr.last().cloned().or_else(|| {
                     Some(format!(
-                        "gdtypecheck {}",
+                        "gdcompile {}",
                         process::describe_exit(output.status.code())
                     ))
                 }),
@@ -1263,7 +1280,7 @@ impl JsonLintReport {
                 .map(|d| JsonLintFinding {
                     file: d.file,
                     line: d.line,
-                    // gdtypecheck reports lines only.
+                    // gdcompile reports lines only.
                     column: 1,
                     severity: d.severity,
                     message: d.message,
@@ -1341,7 +1358,7 @@ impl JsonLintReport {
         }
         if !skipped.is_empty() {
             summary += &format!(
-                "; {} skipped with a syntax error, which typecheck reports",
+                "; {} skipped with a syntax error, which the compile step reports",
                 skipped.len()
             );
         }
@@ -1383,7 +1400,7 @@ fn render_doctor_pretty(output: &OutputContext, report: &DoctorReport) {
     }
     output.blank();
 
-    for name in ["godot", "gdtidy", "gdtest", "gdhealth", "gdtypecheck"] {
+    for name in ["godot", "gdtidy", "gdtest", "gdhealth", "gdcompile"] {
         if let Some(tool) = report.tools.get(name) {
             match tool.status.as_str() {
                 "ok" => {
@@ -1403,7 +1420,7 @@ fn render_doctor_pretty(output: &OutputContext, report: &DoctorReport) {
 
     if !report.compatibility.is_empty() {
         output.blank();
-        for name in ["gdtest", "gdhealth", "gdtypecheck", "gdtidy"] {
+        for name in ["gdtest", "gdhealth", "gdcompile", "gdtidy"] {
             if let Some(tool) = report.compatibility.get(name) {
                 let installed = tool.installed.as_deref().unwrap_or("unknown");
                 let message = format!(
@@ -1631,7 +1648,7 @@ fn run_check_steps(
         let result = match step {
             CheckStep::Fmt => run_fmt_step(context)?,
             CheckStep::Lint => run_lint_step(context)?,
-            CheckStep::Typecheck => run_typecheck_step(context)?,
+            CheckStep::Compile => run_compile_step(context, config)?,
             CheckStep::Test => run_test_step(context, config)?,
             CheckStep::Health => run_health_check_step(context, config)?,
         };
@@ -1779,20 +1796,25 @@ fn run_lint_step(context: &ProjectContext) -> Result<CheckStepResult> {
     ))
 }
 
-fn run_typecheck_step(context: &ProjectContext) -> Result<CheckStepResult> {
+fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
-    // Warnings would not be shown here, and reporting them takes a second Godot run.
-    let args = vec!["--no-warnings".to_string(), ".".to_string()];
-    let output = process::run(&toolchain.gdtypecheck, &args, &context.root)
+    let mut args = config.compile.flags(&[]);
+    // Warnings that don't fail the step would not be shown here, and
+    // reporting them takes a second Godot run.
+    if !config.compile.warnings_as_errors {
+        args.push("--no-warnings".to_string());
+    }
+    args.push(".".to_string());
+    let output = process::run(&toolchain.gdcompile, &args, &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let duration_ms = started.elapsed().as_millis();
 
     if output.status.success() {
         return Ok(CheckStepResult::passed(
-            StepReport::ok("typecheck", duration_ms, "typecheck passed"),
-            "GDScript type check passed",
-            "typecheck",
+            StepReport::ok("compile", duration_ms, "compile passed"),
+            "Compile check passed",
+            "compile",
             duration_ms,
         ));
     }
@@ -1800,12 +1822,12 @@ fn run_typecheck_step(context: &ProjectContext) -> Result<CheckStepResult> {
     let diagnostics = collect_nonempty_lines(&output.stdout, &output.stderr);
 
     Ok(CheckStepResult::failed(
-        StepReport::failed("typecheck", duration_ms, "typecheck failed"),
-        "GDScript type check failed",
-        "typecheck",
+        StepReport::failed("compile", duration_ms, "compile failed"),
+        "Compile check failed",
+        "compile",
         duration_ms,
         diagnostics.clone(),
-        typecheck_failure_summary(&diagnostics),
+        compile_failure_summary(&diagnostics),
     ))
 }
 
@@ -2109,7 +2131,7 @@ fn collect_nonempty_lines(stdout: &str, stderr: &str) -> Vec<String> {
 
 /// What fails the format check, from `gdtidy fmt --check --format json`: the
 /// files that would change, and files gdtidy could not format safely. Files
-/// with a syntax error are left to typecheck, as in lint. Output that is not
+/// with a syntax error are left to the compile step, as in lint. Output that is not
 /// gdtidy's report is shown as it is.
 fn fmt_diagnostics(output: &process::ProcessOutput) -> Vec<String> {
     #[derive(serde::Deserialize)]
@@ -2194,15 +2216,24 @@ fn lint_failure_summary(report: &JsonLintReport) -> String {
     }
 }
 
-fn typecheck_failure_summary(diagnostics: &[String]) -> String {
-    let count = diagnostics
-        .iter()
-        .filter(|line| line.contains(": error["))
-        .count();
-    match count {
-        0 => "gdtypecheck could not run. See the message above.".to_string(),
-        1 => "Found 1 error. Fix it and rerun `gdsuite check`.".to_string(),
-        _ => format!("Found {count} errors. Fix them and rerun `gdsuite check`."),
+fn compile_failure_summary(diagnostics: &[String]) -> String {
+    let count = |kind: &str| {
+        diagnostics
+            .iter()
+            .filter(|line| line.contains(&format!(": {kind}[")))
+            .count()
+    };
+    // Warnings fail the step only with [compile] warnings_as_errors.
+    match (count("error"), count("warning")) {
+        (0, 0) => "gdcompile could not run. See the message above.".to_string(),
+        (0, 1) => {
+            "Found 1 warning, which [compile] warnings_as_errors makes fail the check. Fix it and rerun `gdsuite check`.".to_string()
+        }
+        (0, warnings) => format!(
+            "Found {warnings} warnings, which [compile] warnings_as_errors makes fail the check. Fix them and rerun `gdsuite check`."
+        ),
+        (1, _) => "Found 1 error. Fix it and rerun `gdsuite check`.".to_string(),
+        (errors, _) => format!("Found {errors} errors. Fix them and rerun `gdsuite check`."),
     }
 }
 

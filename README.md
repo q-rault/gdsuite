@@ -16,12 +16,12 @@ or `cargo install gdsuite`, then run `gdsuite init` in your project.
 You only install gdsuite: these tools are built into it, at versions tested
 together. Each also works on its own:
 
-| Tool | Role | Repository | Docs |
-| --- | --- | --- | --- |
-| `gdtidy` | Format and lint | [github.com/q-rault/gdtidy](https://github.com/q-rault/gdtidy) | [docs](https://q-rault.github.io/gdtidy/) |
-| `gdtypecheck` | GDScript and shader compile errors, broken references | [github.com/q-rault/gdtypecheck](https://github.com/q-rault/gdtypecheck) | [docs](https://q-rault.github.io/gdtypecheck/) |
-| `gdtest` | Tests | [github.com/q-rault/gdtest](https://github.com/q-rault/gdtest) | [docs](https://q-rault.github.io/gdtest/) |
-| `gdhealth` | Code health and architecture | [github.com/q-rault/gdhealth](https://github.com/q-rault/gdhealth) | [docs](https://q-rault.github.io/gdhealth/) |
+| Tool | Role | Repository |
+| --- | --- | --- |
+| `gdtidy` | Format and lint | [github.com/q-rault/gdtidy](https://github.com/q-rault/gdtidy) |
+| `gdcompile` | GDScript and shader compile errors, broken references | [github.com/q-rault/gdcompile](https://github.com/q-rault/gdcompile) |
+| `gdtest` | Tests | [github.com/q-rault/gdtest](https://github.com/q-rault/gdtest) |
+| `gdhealth` | Code health and architecture | [github.com/q-rault/gdhealth](https://github.com/q-rault/gdhealth) |
 
 gdtidy, gdtest and gdhealth parse GDScript with [gdsyntax](https://github.com/q-rault/gdsyntax). Every tool is a single binary, so setup needs no Python.
 

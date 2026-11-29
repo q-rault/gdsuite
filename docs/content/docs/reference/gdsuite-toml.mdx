@@ -16,17 +16,20 @@ file is organized.
 | `[project] godot_exe` | none | The Godot program, when every computer has it at the same place. Usually left out: see [Where Godot is](/configure#where-godot-is) |
 | `[tools] gdtest_source` | Built in | Another build of gdtest ([tool sources](#tool-sources)) |
 | `[tools] gdhealth_source` | Built in | Another build of gdhealth ([tool sources](#tool-sources)) |
-| `[tools] gdtypecheck_source` | Built in | Another build of gdtypecheck ([tool sources](#tool-sources)) |
+| `[tools] gdcompile_source` | Built in | Another build of gdcompile ([tool sources](#tool-sources)) |
 | `[tools] gdtidy_source` | Built in | Another build of gdtidy ([tool sources](#tool-sources)) |
 | `[commands] default_test_target` | `"test/"` | What `gdsuite test` runs when given no arguments |
 | `[commands] default_health_subcommand` | `"health"` | What `gdsuite health` runs when given no arguments |
 | `[reports] default` | `"text"` | `"json"` makes `--report json` the default |
 | `[reports] artifacts_dir` | `"reports/gdsuite"` | Where JSON reports are saved |
-| `[check] steps` | `["fmt", "lint", "typecheck", "health"]` | The steps of `gdsuite check`, in order: any of `fmt`, `lint`, `typecheck`, `test`, `health` |
-| `[check] health_fail_on` | `"never"` | Fail the check on [code health findings](/check#code-health): `"critical"`, `"warning"` (all), or `"never"` |
+| `[check] steps` | `["fmt", "lint", "compile", "health"]` | The steps of `gdsuite check`, in order: any of `fmt`, `lint`, `compile`, `test`, `health`. A step left out is off in the editor too, unless `[editor]` says otherwise. |
+| `[check] health_fail_on` | `"never"` | Fail the check on [code health findings](/code-health#fail-the-check-on-findings): `"critical"`, `"warning"` (all), or `"never"` |
 | `[check] health_compare` | The main branch | With `health_fail_on`, only findings new or worse since this revision fail the check; `""` counts every finding |
+| `[compile] warnings_as_errors` | `false` | Godot's warnings fail the [compile step](/compiling#change-whats-reported), as errors do |
+| `[compile] strict` | `false` | Also report methods and properties that don't exist on your own classes (`unsafe-access`) |
 | `[editor] autofix` | Each person's choice | A check in the [Godot editor](/editor/settings#the-same-choice-for-the-whole-team), on request or on save, fixes what can be fixed first, for everyone |
-| `[editor] check_format`, `check_lint`, `check_compile`, `check_health` | Each person's choice | Whether the editor's **Check** covers that tool, for everyone |
+| `[editor] check_format`, `check_lint`, `check_compile`, `check_health` | Each person's choice, off for a step `[check] steps` leaves out | Whether the editor's **Check** covers that tool, for everyone |
+| `[editor] tests` | `true` | `false` hides the Tests dock and its top-bar icon, for everyone |
 | `[editor] check_on_save` | Each person's choice | Check scripts when they are saved in the Godot editor, for everyone |
 | `[editor] test_on_save` | Each person's choice | Run the affected tests when a file is saved in the Godot editor, for everyone |
 
@@ -47,19 +50,16 @@ A tool source is one of:
 | `path:<folder>` | `path:../gdtest` | Built from a local copy (needs Rust) |
 | `git:<url>?rev=<rev>` | `git:https://github.com/q-rault/gdtest?rev=v0.2.3` | Built from a Git repository at a tag or commit (needs Rust and Git) |
 
-GDSuite 0.5 and earlier also took `github:` (a release archive) and `crate:`
-(a crates.io version) sources. [`gdsuite update`](/reference/commands)
-removes them for GDSuite's own tools, which are built in now.
+A project set up by GDSuite 0.5 or earlier may have `github:` or `crate:`
+sources: [`gdsuite update`](/reference/commands) removes them.
 
 ## The features' sections
 
 | Section | Feature | Keys |
 | --- | --- | --- |
-| `[fmt]` | Formatting | [Format and lint settings](/reference/format-lint-settings) |
-| `[lint]`, `[lint.rules.<rule>]` | Linting | [Format and lint settings](/reference/format-lint-settings), [Lint rules](/reference/lint-rules) |
+| `[fmt]` | Formatting | [Format settings](/reference/format-settings) |
+| `[lint]`, `[lint.rules.<rule>]` | Linting | [Lint settings](/reference/lint-settings), [Lint rules](/reference/lint-rules) |
 | `[test]`, `[test.profile.<name>]` | Testing | [Test settings](/reference/test-settings) |
-| `[health.<section>]` | Code health | [Health settings](/reference/health-settings) |
+| `[health]`, `[health.<section>]` | Code health | [Health settings](/reference/health-settings) |
 
-Those pages show each setting as it is written in `gdsuite.toml`. A tool's
-own file (`gdtest.toml`, `gdhealth.toml`) has the same keys without the
-`[test]` or `[health]` prefix.
+Those pages show each setting as it is written in `gdsuite.toml`.

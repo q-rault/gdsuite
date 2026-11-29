@@ -18,18 +18,12 @@ Commit or stash your work, then in the project's folder:
 gdsuite init
 ```
 
-If the project had a `gdlintrc` or `gdformatrc` from gdtoolkit, their
-settings are converted into `gdsuite.toml` for you.
+`init` converts a `gdlintrc` or `gdformatrc` from gdtoolkit into
+`gdsuite.toml`. Review the result with `git diff` and commit.
 
-If it has a `gdtest.toml`, `gdhealth.toml` or `gdtidy.toml`, or was set up by
-an older GDSuite, also run:
-
-```bash
-gdsuite migrate
-```
-
-It moves those settings into `gdsuite.toml`, comments included, so you have
-one settings file. Review the result with `git diff` and commit.
+Tests written for GUT or gdUnit4 are converted by `gdsuite migrate`: see
+[Coming from GUT](/existing-project/from-gut) and [Coming from
+gdUnit4](/existing-project/from-gdunit4).
 
 </Step>
 <Step>
@@ -73,19 +67,20 @@ Commit when `gdsuite lint` is clean.
 ### Fix the errors
 
 ```bash
-gdsuite typecheck
+gdsuite compile
 ```
 
 These are real errors: missing files, broken references, wrong calls. Fix
-them; warnings can wait.
+them; warnings can wait, and you can [silence the ones you
+disagree with](/compiling#change-whats-reported).
 
 </Step>
 <Step>
 
 ### Turn on the full check
 
-Code health is the last step of `gdsuite check` and never fails it, so you
-can now run the whole check before every commit:
+Code health is the last step of `gdsuite check` and doesn't fail it by
+default, so you can now run the whole check before every commit:
 
 ```bash
 gdsuite check

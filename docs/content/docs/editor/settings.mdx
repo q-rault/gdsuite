@@ -17,10 +17,15 @@ Each dock's **⚙** menu holds its settings. They are also in **Editor Settings
 | Tests | Tests → On save | Off | Saving runs the tests it can affect ([how](/editor/tests#run-the-affected-tests-on-save)) |
 | Tests | Show → Test all in the top bar | On | The flask in the top bar |
 
+<details>
+<summary>How much a save compiles</summary>
+
 After a save, the compile check covers the whole project when `project.godot`
 changed or when the save reaches more than half of it, and again after 30
 seconds without a save, for links between files it can't see (a
 `class_name` removed that other scripts still use).
+
+</details>
 
 ## The same choice for the whole team
 
@@ -39,6 +44,12 @@ test_on_save = true
 | `check_format`, `check_lint`, `check_compile`, `check_health` | A check covers |
 | `check_on_save` | Check → On save |
 | `test_on_save` | Tests → On save |
+| `tests` | `false` hides the Tests dock and its icon in the top bar |
+
+A step that [`[check] steps`](/reference/gdsuite-toml) leaves out is off in
+the editor too, as if its `check_` key were `false`: a team that doesn't
+use code health removes `health` once, for CI and the editor. A `check_` key
+in `[editor]` still wins. See [Turn a feature off](/configure#turn-a-feature-off).
 
 The keys of GDSuite 0.7 and earlier still work: `format_on_save` for
 `autofix`, `lint_on_save` and `type_check_on_save` for `check_on_save`,

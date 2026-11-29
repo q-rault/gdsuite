@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
   AUTHORED_CONTENT_DIR,
   GENERATED_CONTENT_DIR,
-  IMPORTED_PUBLIC_DIR,
 } from './imported-docs';
 import {
   importSpecs,
@@ -20,7 +19,6 @@ const CODE_FENCE_WITH_FILE_RE =
 // `/docs/page`, `/docs/page#a`, and the tool's home: `/docs`, `/docs#a`.
 const ABSOLUTE_DOC_LINK_RE = /\]\(\/docs(?:\/([^)#]*))?(#[^)]+)?\)/g;
 const RELATIVE_DOC_LINK_RE = /\]\(((?:\.\.\/|\.\/)?[^)#]+?)(#[^)]+)?\)/g;
-const ABSOLUTE_IMAGE_RE = /(!\[[^\]]*\]\()(\/[^)\s]+)\)/g;
 const RELATIVE_IMPORT_RE =
   /^\s*import\s.+?from\s+['"](\.\/|\.\.\/)/m;
 
@@ -35,9 +33,6 @@ function main() {
       continue;
     }
     available.add(source.id);
-    if (fs.existsSync(source.publicDir)) {
-      copyDir(source.publicDir, path.join(IMPORTED_PUBLIC_DIR, source.id));
-    }
   }
 
   const imported: ImportedDocPage[] = [];
@@ -46,12 +41,14 @@ function main() {
     imported.push(importPage(spec));
   }
 
+  if (unresolved.length > 0) {
+    throw new Error(`links to pages that are not imported:\n${[...new Set(unresolved)].join('\n')}`);
+  }
   console.log(`synced docs content: ${imported.length} imported tool pages`);
 }
 
 function prepareGeneratedTree() {
   fs.rmSync(GENERATED_CONTENT_DIR, { recursive: true, force: true });
-  fs.rmSync(IMPORTED_PUBLIC_DIR, { recursive: true, force: true });
   copyDir(AUTHORED_CONTENT_DIR, GENERATED_CONTENT_DIR);
 }
 
@@ -68,7 +65,10 @@ function importPage(spec: ImportSpec): ImportedDocPage {
     );
   }
 
-  let rewritten = rewriteImportedPage(source, original, routeFor(source));
+  let rewritten = original;
+  if (spec.sections) rewritten = keepSections(rewritten, spec.sections, spec.intro ?? false);
+  if (spec.description) rewritten = replaceDescription(rewritten, spec.description);
+  rewritten = rewriteImportedPage(source, rewritten, routeFor(source));
   rewritten = rewriteCommands(source, rewritten);
   rewritten = rewriteSettings(source, rewritten);
   if (spec.title) rewritten = replaceTitle(rewritten, spec.title);
@@ -85,16 +85,70 @@ function importPage(spec: ImportSpec): ImportedDocPage {
 }
 
 /** Where a page of a tool lives: in the portal when imported, else on the tool's site. */
-function routeFor(source: ProductDocsSource): (pageId: string) => string {
-  const imported = new Map(
-    importSpecs
-      .filter((spec) => spec.product === source.id)
-      .map((spec) => [spec.page, `/${spec.to}`] as const),
-  );
-  return (pageId) => {
-    if (pageId === '' || pageId === 'index') return source.siteUrl;
-    return imported.get(pageId) ?? `${source.siteUrl}/${pageId}`;
+/** Links of imported pages to pages GDSuite doesn't import. */
+const unresolved: string[] = [];
+
+function routeFor(source: ProductDocsSource): (pageId: string, hash?: string) => string {
+  const specs = importSpecs.filter((spec) => spec.product === source.id);
+  return (pageId, hash = '') => {
+    const candidates = specs.filter((spec) => spec.page === pageId);
+    // A page split in two: the part that has the section the link points at.
+    const anchor = hash.replace(/^#/, '');
+    const spec =
+      candidates.find((spec) => spec.sections?.some((name) => slug(name) === anchor)) ??
+      candidates[0];
+    if (!spec) {
+      // The tools have no docs site of their own: every page linked to must
+      // be one GDSuite imports.
+      unresolved.push(`${source.id} links to ${pageId}${hash}, which GDSuite doesn't import`);
+      return `/${pageId}`;
+    }
+    return `/${spec.to}`;
   };
+}
+
+/** The anchor Fumadocs gives a heading. */
+function slug(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
+/**
+ * Only the `## ` sections named in `sections`, in the page's order, with the
+ * text before the first section when `intro` is set.
+ */
+function keepSections(contents: string, sections: string[], intro: boolean): string {
+  const frontmatter = contents.match(FRONTMATTER_RE)?.[0] ?? '';
+  const body = contents.slice(frontmatter.length);
+  const parts = splitOutsideFences(body, /^## (.+)$/m);
+  const kept = parts.filter((part, index) =>
+    index === 0 ? intro : sections.includes(part.heading ?? ''),
+  );
+  const missing = sections.filter((name) => !parts.some((part) => part.heading === name));
+  if (missing.length > 0) throw new Error(`no section ${missing.join(', ')} to import`);
+  return frontmatter + kept.map((part) => part.text).join('').replace(/^\n+/, '\n');
+}
+
+/** `text` cut before each line matching `heading` that is not in a code block. */
+function splitOutsideFences(text: string, heading: RegExp): { heading?: string; text: string }[] {
+  const parts: { heading?: string; text: string }[] = [{ text: '' }];
+  let inFence = false;
+  for (const line of text.split(/(?<=\n)/)) {
+    if (line.startsWith('```')) inFence = !inFence;
+    const match = inFence ? null : heading.exec(line);
+    if (match) parts.push({ heading: match[1].trim(), text: '' });
+    parts[parts.length - 1].text += line;
+  }
+  return parts;
+}
+
+function replaceDescription(contents: string, description: string): string {
+  return contents.replace(FRONTMATTER_RE, (block) =>
+    block.replace(/^description:.*$/m, `description: ${JSON.stringify(description)}`),
+  );
 }
 
 function replaceTitle(contents: string, title: string): string {
@@ -113,11 +167,19 @@ const INLINE_CODE_RE = /`([^`\n]+)`/g;
 function rewriteCommands(source: ProductDocsSource, contents: string): string {
   const rewriteLine = (line: string) => {
     for (const { tool, suite } of source.suiteCommand) {
-      const pattern = `^(\\s*(?:\\$\\s+)?)${tool.replace(/ /g, '\\s+')}(?=\\s|$)(.*)$`;
+      const pattern = `^(\\s*(?:\\$\\s+)?)(${tool.replace(/ /g, '\\s+')})(?=\\s|$)(.*)$`;
       const match = new RegExp(pattern).exec(line);
       if (!match) continue;
-      const rest = match[2].trim();
-      return `${match[1]}${rest === '' ? suite.replace(/\s*--$/, '') : `${suite} ${rest}`}`;
+      const [, indent, command, tail] = match;
+      // `gdtidy fmt   # format everything`: a comment is not an argument.
+      const at = tail.search(/\s#/);
+      const args = (at === -1 ? tail : tail.slice(0, at)).trim();
+      const rewritten = args === '' ? suite.replace(/\s*--$/, '') : `${suite} ${args}`;
+      if (at === -1) return `${indent}${rewritten}`;
+      // The comment stays in the column of the others, which have arguments.
+      const column = command.length + at + 1 + suite.length - tool.length;
+      const pad = ' '.repeat(Math.max(1, column - rewritten.length));
+      return `${indent}${rewritten}${pad}${tail.slice(at).trimStart()}`;
     }
     return line;
   };
@@ -185,7 +247,7 @@ function mapOutsideFences(
 function rewriteImportedPage(
   source: ProductDocsSource,
   contents: string,
-  route: (pageId: string) => string,
+  route: (pageId: string, hash?: string) => string,
 ): string {
   const withInlineSnippets = contents.replace(
     CODE_FENCE_WITH_FILE_RE,
@@ -203,20 +265,11 @@ function rewriteImportedPage(
     ABSOLUTE_DOC_LINK_RE,
     (_match, target = '', hash = '') => {
       const pageId = target.replace(/\/+$/, '').split('/').pop() ?? '';
-      return `](${route(pageId)}${hash})`;
+      return `](${route(pageId, hash)}${hash})`;
     },
   );
 
-  // An image at /x.png in the tool's site lives at /products/<id>/x.png here.
-  const rewrittenImages = rewrittenAbsolute.replace(
-    ABSOLUTE_IMAGE_RE,
-    (match, prefix, target) => {
-      if (!fs.existsSync(path.join(source.publicDir, target))) return match;
-      return `${prefix}/products/${source.id}${target})`;
-    },
-  );
-
-  return rewrittenImages.replace(RELATIVE_DOC_LINK_RE, (match, target, hash = '') => {
+  return rewrittenAbsolute.replace(RELATIVE_DOC_LINK_RE, (match, target, hash = '') => {
     if (
       target.startsWith('http://') ||
       target.startsWith('https://') ||
@@ -230,14 +283,13 @@ function rewriteImportedPage(
     const normalized = target.replace(/^\.\//, '').replace(/\/index$/, '').replace(/\.mdx?$/, '');
     const pageId = path.basename(normalized);
     if (!fs.existsSync(path.join(source.contentDir, `${pageId}.mdx`))) return match;
-    return `](${route(pageId)}${hash})`;
+    return `](${route(pageId, hash)}${hash})`;
   });
 }
 
 function resolveSnippetPath(source: ProductDocsSource, rawPath: string): string {
   const candidates = [
     path.resolve(source.repoRoot, rawPath),
-    path.resolve(source.contentDir, '..', '..', rawPath),
   ];
 
   for (const candidate of candidates) {

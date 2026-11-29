@@ -60,13 +60,9 @@ gdsuite fmt -- --diff       # change nothing, show the changes
 `addons/`, hidden folders and folders with a `.gdignore` file are skipped, as
 in the Godot editor.
 
-<Callout title="First time on an existing project?">
-
-The first `gdsuite fmt` can touch most of your scripts. Commit your work
-before, run it, check the game still runs, and commit the formatting on its
-own, so it doesn't hide other changes in your history.
-
-</Callout>
+On an existing project, the first `gdsuite fmt` can touch most scripts:
+[Add GDSuite to an existing project](/existing-project) says how to keep it
+out of the way of your other changes.
 
 ## In a check
 
@@ -95,13 +91,15 @@ With the [GDSuite addon](/editor) on:
 
 ## Settings
 
-Two choices where the style guide and common practice disagree are yours, in
-`gdsuite.toml`:
+The style itself can't be changed rule by rule: that is what keeps it the same
+in every project. Three choices where the style guide and common practice
+disagree are yours, in `gdsuite.toml`, along with the folders to leave alone:
 
 ```toml
 [fmt]
 continuation-indent = 1     # a continued line gets 1 extra level (the guide says 2)
 dict-brace-spaces = false   # {"a": 1} instead of { "a": 1 }
+trailing-commas = false     # don't add a comma after the last item of a multi-line list
 exclude = ["generated"]     # folders to leave alone
 ```
 
@@ -109,17 +107,17 @@ To keep a part of a script exactly as written, such as a table you aligned
 by hand:
 
 ```gdscript
-# gdtidy: fmt-off
+# fmt: off
 const DAMAGE_TABLE = [
 	[1,   0],
 	[0,  10],
 ]
-# gdtidy: fmt-on
+# fmt: on
 ```
 
 ## Go further
 
 - [Formatting style](/reference/formatting-style): every change formatting
   makes, rule by rule.
-- [Format and lint settings](/reference/format-lint-settings): every setting.
+- [Format settings](/reference/format-settings): every setting.
 - Coming from gdformat? [Coming from gdtoolkit](/existing-project/from-gdtoolkit).

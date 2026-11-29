@@ -15,11 +15,14 @@ With --github-output FILE (GitHub Actions), it writes `changed`, `title` and
 `body` for the pin-tools workflow.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -34,13 +37,19 @@ TOOL = re.compile(
 )
 
 
-def latest_version(crate: str) -> str:
+def latest_version(crate: str) -> str | None:
+    """The crate's latest stable version, or None when crates.io doesn't have it."""
     request = urllib.request.Request(
         f"https://crates.io/api/v1/crates/{crate}",
         headers={"User-Agent": "gdsuite-pin-tools (https://github.com/q-rault/gdsuite)"},
     )
-    with urllib.request.urlopen(request) as response:
-        return json.load(response)["crate"]["max_stable_version"]
+    try:
+        with urllib.request.urlopen(request) as response:
+            return json.load(response)["crate"]["max_stable_version"]
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
 
 
 def version_tuple(version: str) -> tuple[int, ...]:
@@ -64,6 +73,10 @@ def main() -> int:
     for match in TOOL.finditer(manifest):
         tool, tested = match.group("tool", "tested")
         latest = latest_version(tool)
+        if latest is None:
+            # gdcompile, until its first release under that name.
+            print(f"warning: {tool} is not on crates.io yet, its pin is kept")
+            continue
         if latest != tested:
             changes.append((tool, tested, latest))
 
@@ -99,13 +112,24 @@ def main() -> int:
                 manifest,
                 flags=re.MULTILINE,
             )
-        cargo_toml = replace_once(cargo_toml, f'{tool} = "={old}"', f'{tool} = "={new}"', CARGO_TOML)
+        # Also replaces a pin under another crate name, such as gdcompile's
+        # `{ package = "gdtypecheck", ... }`.
+        cargo_toml, count = re.subn(
+            rf"^{tool} = .*$", f'{tool} = "={new}"', cargo_toml, count=1, flags=re.MULTILINE
+        )
+        if count == 0:
+            raise SystemExit(f"ERROR: `{tool} = ` not found in {CARGO_TOML.name}")
     MANIFEST.write_text(manifest, encoding="utf-8", newline="\n")
     CARGO_TOML.write_text(cargo_toml, encoding="utf-8", newline="\n")
     # Moves the tools, and what they need, in Cargo.lock; fails when the new
     # versions can't build together.
+    lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
     for tool, _, new in changes:
-        subprocess.run(["cargo", "update", "-p", tool, "--precise", new], cwd=ROOT, check=True)
+        if f'name = "{tool}"\n' in lock:
+            subprocess.run(["cargo", "update", "-p", tool, "--precise", new], cwd=ROOT, check=True)
+        else:
+            # A crate new to Cargo.lock: resolve it, and only it.
+            subprocess.run(["cargo", "update", "--workspace"], cwd=ROOT, check=True)
 
     if args.github_output:
         lines = [

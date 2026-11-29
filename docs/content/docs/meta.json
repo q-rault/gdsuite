@@ -9,7 +9,7 @@
     "---What GDSuite does---",
     "formatting",
     "linting",
-    "type-checking",
+    "compiling",
     "testing",
     "code-health",
     "check",

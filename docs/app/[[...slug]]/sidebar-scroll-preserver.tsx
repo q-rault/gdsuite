@@ -3,31 +3,75 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-function getRootSegment(pathname: string): string {
-  return pathname.split('/').filter(Boolean)[0] ?? '__root__';
+// The sidebar is mounted again on each navigation, which resets its scroll.
+// Its position is kept here, one for the whole sidebar, so a click on a link
+// leaves the menu where it was. sessionStorage keeps it across full page loads
+// too, such as a change of version.
+const STORAGE_KEY = 'gdsuite-docs:sidebar-scroll';
+let savedScroll: number | undefined;
+
+function readSaved(): number {
+  if (savedScroll !== undefined) return savedScroll;
+  try {
+    return Number(sessionStorage.getItem(STORAGE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
 }
 
-const savedScrolls: Record<string, number> = {};
+function save(value: number) {
+  savedScroll = value;
+  try {
+    sessionStorage.setItem(STORAGE_KEY, String(value));
+  } catch {
+    // Storage can be blocked; the in-memory value still works.
+  }
+}
+
+function sidebarViewport(): HTMLElement | null {
+  const viewports = document.querySelectorAll<HTMLElement>(
+    '[data-radix-scroll-area-viewport]',
+  );
+  for (const viewport of viewports) {
+    if (viewport.offsetParent !== null) return viewport;
+  }
+  return viewports[0] ?? null;
+}
+
+/** Brings the current page's link into view when it is outside the sidebar's visible part. */
+function revealActiveLink(viewport: HTMLElement) {
+  const active = viewport.querySelector<HTMLElement>('a[data-active="true"]');
+  if (!active) return;
+  const box = viewport.getBoundingClientRect();
+  const link = active.getBoundingClientRect();
+  if (link.top < box.top || link.bottom > box.bottom) {
+    active.scrollIntoView({ block: 'center' });
+  }
+}
 
 export function SidebarScrollPreserver() {
   const pathname = usePathname();
 
   useEffect(() => {
-    const root = getRootSegment(pathname);
-
-    const viewport = document.querySelector<HTMLElement>(
-      '[data-radix-scroll-area-viewport]',
-    );
-    if (!viewport) return;
-
-    viewport.scrollTop = savedScrolls[root] ?? 0;
-
+    let viewport: HTMLElement | null = null;
     const handleScroll = () => {
-      savedScrolls[root] = viewport.scrollTop;
+      if (viewport) save(viewport.scrollTop);
     };
 
-    viewport.addEventListener('scroll', handleScroll, { passive: true });
-    return () => viewport.removeEventListener('scroll', handleScroll);
+    // Wait a frame, so the sidebar of the new page is in the DOM.
+    const frame = requestAnimationFrame(() => {
+      viewport = sidebarViewport();
+      if (!viewport) return;
+      viewport.scrollTop = readSaved();
+      revealActiveLink(viewport);
+      save(viewport.scrollTop);
+      viewport.addEventListener('scroll', handleScroll, { passive: true });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener('scroll', handleScroll);
+    };
   }, [pathname]);
 
   return null;

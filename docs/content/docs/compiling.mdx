@@ -1,0 +1,98 @@
+---
+title: Compiling
+description: Find the errors Godot would show you, in every script, shader and scene, without opening them.
+---
+
+**The compile check asks Godot itself to compile every script and shader of
+your project, and load its scenes, and reports what is broken.** The Godot
+editor shows you errors in the script you have open; the compile check finds
+them everywhere, including in the scripts you haven't touched today but that
+your change broke. It writes nothing: no build, no export.
+
+```gdscript
+# hud.gd: nobody opened it since level_2.tscn was renamed
+func _on_exit_reached() -> void:
+	get_tree().change_scene_to_file("res://levels/level_2.tscn")
+```
+
+```text
+hud.gd:10: error[missing-resource]: "res://levels/level_2.tscn" does not exist
+gdcompile: 1 error(s), 0 warning(s) (3 scripts)
+```
+
+Without it, you would find this when a player reaches the exit.
+
+## What it finds
+
+| Kind | Example |
+| --- | --- |
+| **Script errors** | A typo in a function name, a wrong number of arguments, an unknown type, a missing `preload` |
+| **Shader errors** | A `.gdshader` file that doesn't compile |
+| **Missing files** | A scene that points at a deleted texture, a `load("res://...")` of a file that was moved, a broken autoload or main scene |
+| **Godot's warnings** | The warnings your project settings set to "warn", such as an unused variable |
+
+Errors fail the check. Warnings are listed by `gdsuite compile` and the
+editor, but don't fail the check, unless you ask them to.
+
+## Change what's reported
+
+Errors can't be turned off: the game doesn't run with them. Warnings are
+Godot's own, so you change them as in Godot:
+
+- **For the whole project**: **Project Settings → Debug → GDScript** (turn on
+  **Advanced Settings** to see it). Set each warning to *Ignore*, *Warn* or
+  *Error*. The name in brackets in the output is the setting's:
+  `unused-variable` is **Unused Variable**.
+- **On one line or function**: `@warning_ignore("unused_variable")` above it.
+
+What GDSuite adds is in the `[compile]` section of `gdsuite.toml`, for the
+command line, the check and the editor alike:
+
+```toml
+[compile]
+warnings_as_errors = true   # warnings fail the check, as errors do
+strict = true               # also report unsafe-access (below)
+```
+
+## Typed code gets more out of it
+
+Godot only knows what a variable holds when you tell it. In
+`var player = $Player`, `player` could be anything, so Godot can't check
+`player.take_damge(10)`. In `var player: Player = $Player` it can.
+
+With `strict = true`, it also reports methods and properties that don't exist
+on your own classes:
+
+```text
+hud.gd:6: error[unsafe-access]: The method "take_damge()" is not present on the inferred type "Player" (but may be present on a subtype).
+```
+
+## What it can't see
+
+It reports errors, not bugs: whether your code does the right thing is what
+[tests](/testing) are for. It also doesn't check node paths (`$Missing`),
+paths built while the game runs, or shader code inside a scene.
+
+## Run it
+
+```bash
+gdsuite compile                     # the whole project
+gdsuite compile -- player/ ui/      # only these folders
+```
+
+It starts Godot without a window, so it takes a few seconds rather than a few
+milliseconds. Your game doesn't run: the check ends before any scene starts.
+
+The compile check is the third step of [`gdsuite check`](/check).
+
+## In the Godot editor
+
+The editor already shows errors in the scripts you open. The [GDSuite
+addon](/editor) lists them for the whole project in its Problems dock, under
+the **Compile** filter; double-click one to open the script at its line.
+
+## Go further
+
+[Compile findings](/reference/compile-findings) lists every rule, its limits,
+and what the check does to your project (such as creating `.uid` files for new
+scripts, as the editor does).

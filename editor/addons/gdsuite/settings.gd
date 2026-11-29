@@ -96,8 +96,25 @@ const OLD_PROJECT_KEYS := {
 	TEST_ON_SAVE: ["run_tests_on_save"],
 }
 
+## The step of [check] steps each check setting stands for. A step the list
+## leaves out is off in the editor too, unless [editor] says otherwise.
+const CHECK_STEPS := {
+	CHECK_FORMAT: ["fmt"],
+	CHECK_LINT: ["lint"],
+	CHECK_COMPILE: ["compile"],
+	CHECK_HEALTH: ["health"],
+}
+
 ## The project's [editor] section, read from gdsuite.toml by the plugin.
 static var project_values := {}
+## The project's [check] steps, or null when gdsuite.toml doesn't set them.
+static var check_steps: Variant = null
+
+
+## Whether the project uses the Tests dock: [editor] tests = false hides it,
+## with the flask of the top bar and the tests run on save.
+static func tests_enabled() -> bool:
+	return bool(project_values.get("tests", true))
 
 
 static func register() -> void:
@@ -159,10 +176,16 @@ static func value(key: String) -> Variant:
 
 ## The value [editor] gives, under its name or an old one, or null.
 static func _project_value(key: String) -> Variant:
+	if key in [TEST_ON_SAVE, TOP_BAR_TESTS] and not tests_enabled():
+		return false
 	if not PROJECT_KEYS.has(key):
 		return null
 	if project_values.has(PROJECT_KEYS[key]):
 		return project_values[PROJECT_KEYS[key]]
+	if CHECK_STEPS.has(key) and check_steps is Array:
+		var names: Array = CHECK_STEPS[key]
+		if not names.any(func(name: String) -> bool: return name in check_steps):
+			return false
 	var old: Array = OLD_PROJECT_KEYS.get(key, [])
 	old = old.filter(func(name: String) -> bool: return project_values.has(name))
 	if old.is_empty():

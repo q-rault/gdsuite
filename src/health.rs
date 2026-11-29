@@ -1,5 +1,5 @@
 //! Code health findings, as gdsuite shows them: one shape with lint and the
-//! type check, so that editors list them all alike.
+//! compile check, so that editors list them all alike.
 
 use std::{collections::BTreeSet, fs, path::Path};
 

@@ -19,6 +19,35 @@ pub struct GdsuiteConfig {
     pub reports: ReportsConfig,
     #[serde(default)]
     pub check: CheckConfig,
+    #[serde(default)]
+    pub compile: CompileConfig,
+}
+
+/// `[compile]`: what `gdsuite compile`, the check's compile step and the
+/// editor report, on top of the warnings Godot's project settings turn on.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CompileConfig {
+    /// Also report method and property accesses the compiler can't verify.
+    #[serde(default)]
+    pub strict: bool,
+    /// Godot's warnings fail the compile step, as errors do.
+    #[serde(default)]
+    pub warnings_as_errors: bool,
+}
+
+impl CompileConfig {
+    /// The gdcompile flags these settings stand for, but those already in
+    /// `args`.
+    pub fn flags(&self, args: &[String]) -> Vec<String> {
+        [
+            (self.strict, "--strict"),
+            (self.warnings_as_errors, "--warnings-as-errors"),
+        ]
+        .into_iter()
+        .filter(|(on, flag)| *on && !args.iter().any(|arg| arg == flag))
+        .map(|(_, flag)| flag.to_string())
+        .collect()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,8 +63,8 @@ pub struct ToolsConfig {
     pub gdtest_source: String,
     #[serde(default = "default_gdhealth_source")]
     pub gdhealth_source: String,
-    #[serde(default = "default_gdtypecheck_source")]
-    pub gdtypecheck_source: String,
+    #[serde(default = "default_gdcompile_source")]
+    pub gdcompile_source: String,
     #[serde(default = "default_gdtidy_source")]
     pub gdtidy_source: String,
 }
@@ -85,7 +114,7 @@ pub enum HealthFailOn {
 pub enum CheckStep {
     Fmt,
     Lint,
-    Typecheck,
+    Compile,
     Test,
     Health,
 }
@@ -96,7 +125,7 @@ pub struct Manifest {
     pub gdtidy: Option<PathBuf>,
     pub gdtest: Option<PathBuf>,
     pub gdhealth: Option<PathBuf>,
-    pub gdtypecheck: Option<PathBuf>,
+    pub gdcompile: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,7 +145,7 @@ pub struct ReleaseSuite {
 pub struct ReleaseTools {
     pub gdtest: ReleaseTool,
     pub gdhealth: ReleaseTool,
-    pub gdtypecheck: ReleaseTool,
+    pub gdcompile: ReleaseTool,
     pub gdtidy: ReleaseTool,
 }
 
@@ -139,7 +168,7 @@ impl ReleaseManifest {
         match name {
             "gdtest" => Some(&self.tools.gdtest),
             "gdhealth" => Some(&self.tools.gdhealth),
-            "gdtypecheck" => Some(&self.tools.gdtypecheck),
+            "gdcompile" => Some(&self.tools.gdcompile),
             "gdtidy" => Some(&self.tools.gdtidy),
             _ => None,
         }
@@ -208,7 +237,7 @@ pub struct InstalledState {
 pub struct InstalledToolsState {
     pub gdtest: InstalledToolState,
     pub gdhealth: InstalledToolState,
-    pub gdtypecheck: InstalledToolState,
+    pub gdcompile: InstalledToolState,
     pub gdtidy: InstalledToolState,
 }
 
@@ -246,21 +275,21 @@ impl Default for ToolsConfig {
         Self {
             gdtest_source: default_gdtest_source(),
             gdhealth_source: default_gdhealth_source(),
-            gdtypecheck_source: default_gdtypecheck_source(),
+            gdcompile_source: default_gdcompile_source(),
             gdtidy_source: default_gdtidy_source(),
         }
     }
 }
 
 /// The tools gdsuite installs, with the key of each one's source in `[tools]`.
-pub const TOOL_NAMES: [&str; 4] = ["gdtest", "gdhealth", "gdtypecheck", "gdtidy"];
+pub const TOOL_NAMES: [&str; 4] = ["gdtest", "gdhealth", "gdcompile", "gdtidy"];
 
 impl ToolsConfig {
     pub fn source(&self, tool: &str) -> &str {
         match tool {
             "gdtest" => &self.gdtest_source,
             "gdhealth" => &self.gdhealth_source,
-            "gdtypecheck" => &self.gdtypecheck_source,
+            "gdcompile" => &self.gdcompile_source,
             "gdtidy" => &self.gdtidy_source,
             _ => panic!("unknown tool {tool}"),
         }
@@ -317,18 +346,6 @@ impl GdsuiteConfig {
         value
             .try_into()
             .with_context(|| format!("failed to parse config {}", path.display()))
-    }
-
-    /// Write gdsuite's own sections, then `tool_sections` (the tools'
-    /// `[test]`, `[health]`, `[lint]` and `[fmt]`) as given.
-    pub fn write_with_sections(&self, path: &Path, tool_sections: &str) -> Result<()> {
-        let mut body = render_gdsuite_config(self);
-        if !tool_sections.trim().is_empty() {
-            body.push('\n');
-            body.push_str(tool_sections.trim_end());
-            body.push('\n');
-        }
-        fs::write(path, body).with_context(|| format!("failed to write config {}", path.display()))
     }
 
     pub fn write_if_missing(path: &Path, godot_exe: Option<&Path>) -> Result<()> {
@@ -404,11 +421,6 @@ impl ToolAcquireSpec {
     }
 }
 
-/// The sections of `gdsuite.toml` that belong to the tools, which read them
-/// themselves with the keys of their own file: `[test]` (gdtest.toml),
-/// `[health]` (gdhealth.toml), `[lint]` and `[fmt]` (gdtidy.toml).
-pub const TOOL_SECTIONS: &[&str] = &["test", "health", "lint", "fmt"];
-
 /// The keys of gdtidy's `[lint]` section.
 const LINT_KEYS: &[&str] = &["disable", "enable", "exclude", "rules"];
 
@@ -459,10 +471,7 @@ fn reject_legacy_sections(path: &Path, value: &toml::Value) -> Result<()> {
             "gdhealth",
             "create `gdhealth.toml` with your native gdhealth settings",
         ),
-        (
-            "typecheck",
-            "configure the delegated typecheck tool directly; gdsuite no longer owns typecheck config",
-        ),
+        ("typecheck", "its settings are in [compile] now"),
         (
             "fix",
             "remove suite-owned fixers; use the delegated tool behavior instead",
@@ -486,7 +495,7 @@ fn reject_legacy_sections(path: &Path, value: &toml::Value) -> Result<()> {
         .collect::<Vec<_>>()
         .join("; ");
     Err(anyhow!(
-        "unsupported legacy sections in {}: {}. Run `gdsuite migrate` to rewrite the file.",
+        "unsupported legacy sections in {}: {}",
         path.display(),
         guidance
     ))
@@ -494,14 +503,14 @@ fn reject_legacy_sections(path: &Path, value: &toml::Value) -> Result<()> {
 
 /// gdsuite's sections and their keys, and the sections each tool reads
 /// itself (`None`: the tool checks their keys).
-const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 10] = [
+const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 11] = [
     ("project", Some(&["root", "godot_exe"])),
     (
         "tools",
         Some(&[
             "gdtest_source",
             "gdhealth_source",
-            "gdtypecheck_source",
+            "gdcompile_source",
             "gdtidy_source",
         ]),
     ),
@@ -514,10 +523,12 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 10] = [
         "check",
         Some(&["steps", "health_fail_on", "health_compare"]),
     ),
+    ("compile", Some(&["strict", "warnings_as_errors"])),
     (
         "editor",
         Some(&[
             "autofix",
+            "tests",
             "check_format",
             "check_lint",
             "check_compile",
@@ -599,10 +610,10 @@ fn default_gdhealth_source() -> String {
         .render_requested()
 }
 
-fn default_gdtypecheck_source() -> String {
+fn default_gdcompile_source() -> String {
     ReleaseManifest::bundled()
         .tools
-        .gdtypecheck
+        .gdcompile
         .acquire
         .render_requested()
 }
@@ -635,7 +646,7 @@ fn default_check_steps() -> Vec<CheckStep> {
     vec![
         CheckStep::Fmt,
         CheckStep::Lint,
-        CheckStep::Typecheck,
+        CheckStep::Compile,
         CheckStep::Health,
     ]
 }
@@ -667,90 +678,9 @@ default = "text"
 artifacts_dir = "reports/gdsuite"
 
 [check]
-steps = ["fmt", "lint", "typecheck", "health"]
+steps = ["fmt", "lint", "compile", "health"]
 "#
     )
-}
-
-fn render_gdsuite_config(config: &GdsuiteConfig) -> String {
-    // Only pinned tools are written: the others follow gdsuite's version.
-    let pinned = config.tools.pinned();
-    let tools = if pinned.is_empty() {
-        String::new()
-    } else {
-        let lines = pinned
-            .iter()
-            .map(|(tool, source)| format!("{tool}_source = \"{}\"\n", escape_string(source)))
-            .collect::<String>();
-        format!("\n[tools]\n{lines}")
-    };
-    let godot_exe = config
-        .project
-        .godot_exe
-        .as_ref()
-        .map(|path| {
-            format!(
-                "godot_exe = \"{}\"\n",
-                path.display().to_string().replace('\\', "\\\\")
-            )
-        })
-        .unwrap_or_default();
-
-    format!(
-        r#"[project]
-root = "{}"
-{godot_exe}{tools}
-[commands]
-default_test_target = "{}"
-default_health_subcommand = "{}"
-
-[reports]
-default = "{}"
-artifacts_dir = "{}"
-
-[check]
-steps = {}
-{}{}"#,
-        escape_string(&config.project.root),
-        escape_string(&config.commands.default_test_target),
-        escape_string(&config.commands.default_health_subcommand),
-        escape_string(&config.reports.default),
-        escape_path(&config.reports.artifacts_dir),
-        render_check_steps(&config.check.steps),
-        match config.check.health_fail_on {
-            HealthFailOn::Never => "",
-            HealthFailOn::Critical => "health_fail_on = \"critical\"\n",
-            HealthFailOn::Warning => "health_fail_on = \"warning\"\n",
-        },
-        config
-            .check
-            .health_compare
-            .as_ref()
-            .map(|rev| format!("health_compare = \"{}\"\n", escape_string(rev)))
-            .unwrap_or_default(),
-    )
-}
-
-fn render_check_steps(steps: &[CheckStep]) -> String {
-    let values = steps
-        .iter()
-        .map(|step| match step {
-            CheckStep::Fmt => "\"fmt\"",
-            CheckStep::Lint => "\"lint\"",
-            CheckStep::Typecheck => "\"typecheck\"",
-            CheckStep::Test => "\"test\"",
-            CheckStep::Health => "\"health\"",
-        })
-        .collect::<Vec<_>>();
-    format!("[{}]", values.join(", "))
-}
-
-fn escape_string(value: &str) -> String {
-    value.replace('\\', "\\\\")
-}
-
-fn escape_path(path: &Path) -> String {
-    escape_string(&path.display().to_string())
 }
 
 #[cfg(test)]

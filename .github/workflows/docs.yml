@@ -1,6 +1,6 @@
 name: docs
-# The portal imports the gdtest, gdhealth, gdtidy and gdtypecheck docs from
-# their repos, so those are checked out next to gdsuite, the layout
+# The portal imports the pages in the docs/ folder of gdtest, gdhealth,
+# gdtidy and gdcompile, so those are checked out next to gdsuite, the layout
 # `npm run sync-content` expects, at the tool versions the built gdsuite
 # version pins in .gdsuite-release.toml (each tool's main for a build of main).
 #
@@ -71,7 +71,7 @@ jobs:
         env:
           FROM_MAIN: ${{ matrix.main }}
         run: |
-          for tool in gdtest gdhealth gdtidy gdtypecheck; do
+          for tool in gdtest gdhealth gdtidy gdcompile; do
             ref=main
             if [ "$FROM_MAIN" != true ]; then
               pinned=$(sed -n "/^\[tools\.$tool\]/,/^\[/{s/.*tag = \"\([^\"]*\)\".*/\1/p}" .gdsuite-release.toml | head -1)
@@ -96,9 +96,9 @@ jobs:
           path: gdtidy
       - uses: actions/checkout@v5
         with:
-          repository: q-rault/gdtypecheck
-          ref: ${{ steps.tools.outputs.gdtypecheck }}
-          path: gdtypecheck
+          repository: q-rault/gdcompile
+          ref: ${{ steps.tools.outputs.gdcompile }}
+          path: gdcompile
       - uses: actions/setup-node@v5
         with:
           node-version: 20
@@ -114,6 +114,11 @@ jobs:
         working-directory: gdsuite/docs
         env:
           DOCS_VERSION_PATH: ${{ matrix.path }}
+      # Older tags have no search check.
+      - name: Check search finds every page
+        if: hashFiles('gdsuite/docs/scripts/check-search.mjs') != ''
+        run: node --import tsx scripts/check-search.mjs out
+        working-directory: gdsuite/docs
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:

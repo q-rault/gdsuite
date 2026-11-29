@@ -91,7 +91,7 @@ fn every_command_and_option_is_in_the_commands_page() {
 #[test]
 fn every_check_step_is_in_the_check_page() {
     let docs = page("check.mdx");
-    for step in ["fmt", "lint", "typecheck", "test", "health"] {
+    for step in ["fmt", "lint", "compile", "test", "health"] {
         assert!(
             docs.contains(&format!("| `{step}` |")),
             "check.mdx has no row for the {step} step"
@@ -278,4 +278,32 @@ fn promises_in_the_docs_are_marked() {
         "still true? Update it, or mark it with {{/* future: ... */}}:\n{}",
         unmarked.join("\n")
     );
+}
+
+/// The comments the docs and the editor's "ignore on this line" write are
+/// ones the built-in linter and formatter read.
+#[test]
+fn the_documented_comments_work() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("project.godot"), "config_version=5\n").unwrap();
+    fs::write(
+        dir.path().join("a.gd"),
+        "extends Node\n\n# fmt: off\nconst T = [\n\t[1,   0],\n]\n# fmt: on\nvar x = 1\n\n\nfunc f() -> void:\n\tx = x  # lint: ignore=self-assignment\n",
+    )
+    .unwrap();
+    for args in [["lint"].as_slice(), &["fmt", "--", "--check"]] {
+        let output = Command::cargo_bin("gdsuite")
+            .unwrap()
+            .args(["--project-root", dir.path().to_str().unwrap()])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "gdsuite {}: {}{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }
