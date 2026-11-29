@@ -65,7 +65,7 @@ gdsuite lint -- player/         # only this folder
 gdsuite lint -- --fix           # repair what is safe to repair, list the rest
 ```
 
-Each problem is one line: file, line, column, the rule's name in brackets,
+Each problem is one line: file, line, column, severity, the rule's name in brackets,
 and what is wrong:
 
 ```text
@@ -121,7 +121,7 @@ problems with the others, under the **Lint** filter; double-click one to open
 the script at its line. The script you're editing is linted as you type, and
 its problems get a mark in the script editor's margin. Select a problem for
 what its rule means, and to **Fix** it, ignore it on this line, or turn its
-rule off for the project. See [the Problems dock](/editor#the-problems-dock).
+rule off for the project. See [the Problems dock](/editor/problems).
 
 ## Go further
 

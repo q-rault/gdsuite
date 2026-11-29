@@ -82,6 +82,21 @@ pub fn run_checked(command_path: &Path, args: &[String], cwd: &Path) -> Result<P
     Ok(output)
 }
 
+/// A forwarded tool exited with this code.
+#[derive(Debug)]
+pub struct ToolExit {
+    pub code: Option<i32>,
+    message: String,
+}
+
+impl std::fmt::Display for ToolExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ToolExit {}
+
 pub fn run_checked_streaming(command_path: &Path, args: &[String], cwd: &Path) -> Result<()> {
     let normalized_path = normalize_windows_path(command_path);
     let mut command = build_command(&normalized_path);
@@ -94,11 +109,11 @@ pub fn run_checked_streaming(command_path: &Path, args: &[String], cwd: &Path) -
         .with_context(|| format!("failed to execute {}", shown(command_path)))?;
 
     if !status.success() {
-        return Err(anyhow!(
-            "{} {}",
-            shown(command_path),
-            describe_exit(status.code())
-        ));
+        return Err(ToolExit {
+            code: status.code(),
+            message: format!("{} {}", shown(command_path), describe_exit(status.code())),
+        }
+        .into());
     }
 
     Ok(())

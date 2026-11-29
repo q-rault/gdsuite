@@ -63,15 +63,15 @@ Formatting passes; now the linter speaks:
 pass: Fixes: formatted 2 files (fix, 44ms)
 pass: Formatting check passed (fmt, 10ms)
 error: Lint check failed (lint, 9ms)
-player/player.gd:2:1 [class-definitions-order] Definition out of order in global scope: `classnames` must come before `extends`
-player/player.gd:15:1 [class-definitions-order] Definition out of order in global scope: `signals` must come before `others`
+player/player.gd:2:1: warning[class-definitions-order]: Definition out of order in global scope: `classnames` must come before `extends`
+player/player.gd:15:1: warning[class-definitions-order]: Definition out of order in global scope: `signals` must come before `others`
 
 Found 2 lint problems. Fix them and rerun `gdsuite check`.
 error: check failed
 ```
 
-Each line gives the file, the line and column, the rule in brackets, and what
-is wrong. Here, the style guide wants `class_name` before `extends`, and
+Each line gives the file, the line and column, whether it is an error or a
+warning, the rule in brackets, and what is wrong. Here, the style guide wants `class_name` before `extends`, and
 signals at the top of the script. Move them, and run `gdsuite check` again.
 
 A rule you disagree with can be turned off for the whole project.

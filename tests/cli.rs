@@ -192,6 +192,36 @@ fn test_defaults_to_configured_target() {
 }
 
 #[test]
+fn failed_tests_exit_like_any_check_that_found_problems() {
+    let fixture = Fixture::new();
+    fixture.seed_project();
+    fixture.seed_installed_toolchain();
+    fixture.write_flag("test-fail.flag");
+
+    // 12, as `gdsuite check` and `gdsuite lint` finding problems; 11 is for a
+    // tool that could not run.
+    fixture.cmd().arg("test").assert().failure().code(12);
+}
+
+#[test]
+fn lint_with_its_own_format_passes_gdtidy_output_through() {
+    let fixture = Fixture::new();
+    fixture.seed_project();
+    fixture.seed_installed_toolchain();
+
+    fixture
+        .cmd()
+        .args(["lint", "--", "--format", "sarif", "player/"])
+        .assert()
+        .success();
+
+    assert_eq!(
+        fixture.read_log("gdtidy-args.txt"),
+        "lint --format sarif player/"
+    );
+}
+
+#[test]
 fn test_forwards_args_exactly() {
     let fixture = Fixture::new();
     fixture.seed_project();
@@ -425,6 +455,10 @@ fn check_suggests_lint_fix_only_for_fixable_findings() {
         .code(12)
         .stdout(predicate::str::contains(
             "Found 1 lint problem. Fix it and rerun `gdsuite check`.",
+        ))
+        // The same line as `gdsuite lint` prints, and the editor copies.
+        .stdout(predicate::str::contains(
+            "test/sample.gd:3:6: warning[function-name]: Function name",
         ))
         .stdout(predicate::str::contains("--fix").not());
 }

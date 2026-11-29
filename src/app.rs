@@ -545,8 +545,23 @@ fn fmt(context: &ProjectContext, args: FmtArgs) -> Result<()> {
     let mut cmd_args = vec!["fmt".to_string()];
     cmd_args.extend(default_or_dot_or_append_target_for_flags(args.args));
     process::run_checked_streaming(&toolchain.gdtidy, &cmd_args, &context.root)
-        .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
+        .map_err(forwarded_error)?;
     Ok(())
+}
+
+/// The exit code of a command that ran a tool: the tools exit with 1 when
+/// they find problems (files to format, failed tests), which is gdsuite's
+/// validation error, and with another code when they could not run.
+fn forwarded_error(error: anyhow::Error) -> anyhow::Error {
+    let found_problems = error
+        .downcast_ref::<process::ToolExit>()
+        .is_some_and(|exit| exit.code == Some(1));
+    let code = if found_problems {
+        EXIT_VALIDATION_ERROR
+    } else {
+        EXIT_TOOLCHAIN_ERROR
+    };
+    command_error(code, error.to_string())
 }
 
 /// `gdsuite fmt --input FILE`: formats the file's text with the project's
@@ -614,6 +629,18 @@ fn lint(context: &ProjectContext, args: LintArgs) -> Result<()> {
     let toolchain = load_toolchain_or_error(context)?;
     let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
     warn_unconverted_configs(context);
+    // `-- --format sarif` (or text, json): gdtidy's own output, as is.
+    let own_format = args
+        .args
+        .iter()
+        .any(|arg| arg == "--format" || arg.starts_with("--format="));
+    if own_format && args.input.is_none() {
+        let mut cmd_args = vec!["lint".to_string()];
+        cmd_args.extend(strip_passthrough_marker(args.args));
+        process::run_checked_streaming(&toolchain.gdtidy, &cmd_args, &context.root)
+            .map_err(forwarded_error)?;
+        return Ok(());
+    }
     let output = match (&args.input, &args.as_path) {
         (Some(input), Some(as_path)) => {
             // gdtidy reads standard input from the project's root, where the
@@ -672,7 +699,7 @@ fn test(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
     install_test_addons_if_needed(context, &config, &toolchain)?;
     let args = default_test_args(&config, args.args);
     process::run_checked_streaming(&toolchain.gdtest, &args, &context.root)
-        .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
+        .map_err(forwarded_error)?;
     Ok(())
 }
 
@@ -741,7 +768,7 @@ fn typecheck(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
     }
     let cmd_args = default_or_dot(args.args);
     process::run_checked_streaming(&toolchain.gdtypecheck, &cmd_args, &context.root)
-        .map_err(|error| command_error(EXIT_VALIDATION_ERROR, error.to_string()))?;
+        .map_err(forwarded_error)?;
     Ok(())
 }
 
@@ -2131,10 +2158,11 @@ fn lint_diagnostics(report: &JsonLintReport) -> Vec<String> {
         .iter()
         .map(|finding| {
             format!(
-                "{}:{}:{} [{}] {}",
+                "{}:{}:{}: {}[{}]: {}",
                 finding.file,
                 finding.line,
                 finding.column,
+                finding.severity,
                 finding.rule.as_deref().unwrap_or("lint"),
                 finding.message
             )

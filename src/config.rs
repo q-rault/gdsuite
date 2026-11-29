@@ -313,6 +313,7 @@ impl GdsuiteConfig {
         let value: toml::Value = toml::from_str(&text)
             .with_context(|| format!("failed to parse config {}", path.display()))?;
         reject_legacy_sections(path, &value)?;
+        warn_unknown_keys(path, &value);
         value
             .try_into()
             .with_context(|| format!("failed to parse config {}", path.display()))
@@ -489,6 +490,93 @@ fn reject_legacy_sections(path: &Path, value: &toml::Value) -> Result<()> {
         path.display(),
         guidance
     ))
+}
+
+/// gdsuite's sections and their keys, and the sections each tool reads
+/// itself (`None`: the tool checks their keys).
+const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 10] = [
+    ("project", Some(&["root", "godot_exe"])),
+    (
+        "tools",
+        Some(&[
+            "gdtest_source",
+            "gdhealth_source",
+            "gdtypecheck_source",
+            "gdtidy_source",
+        ]),
+    ),
+    (
+        "commands",
+        Some(&["default_test_target", "default_health_subcommand"]),
+    ),
+    ("reports", Some(&["default", "artifacts_dir"])),
+    (
+        "check",
+        Some(&["steps", "health_fail_on", "health_compare"]),
+    ),
+    (
+        "editor",
+        Some(&[
+            "autofix",
+            "check_format",
+            "check_lint",
+            "check_compile",
+            "check_health",
+            "check_on_save",
+            "test_on_save",
+            // Older names, still read by the editor addon.
+            "format_on_save",
+            "lint_on_save",
+            "type_check_on_save",
+            "run_tests_on_save",
+        ]),
+    ),
+    ("fmt", None),
+    ("lint", None),
+    ("test", None),
+    ("health", None),
+];
+
+/// The sections and keys of `value` that nothing reads, such as a misspelt
+/// `[heatlh.thresholds]`, as `section` or `section.key`.
+pub fn unknown_keys(value: &toml::Value) -> Vec<String> {
+    let Some(table) = value.as_table() else {
+        return Vec::new();
+    };
+    let mut unknown = Vec::new();
+    for (section, body) in table {
+        match KNOWN_SECTIONS.iter().find(|(name, _)| name == section) {
+            None => unknown.push(section.clone()),
+            Some((_, Some(keys))) => {
+                if let Some(body) = body.as_table() {
+                    unknown.extend(
+                        body.keys()
+                            .filter(|key| !keys.contains(&key.as_str()))
+                            .map(|key| format!("{section}.{key}")),
+                    );
+                }
+            }
+            Some((_, None)) => {}
+        }
+    }
+    unknown
+}
+
+/// Warn, once per run, about what [`unknown_keys`] finds: gdsuite would
+/// otherwise ignore it without a word.
+fn warn_unknown_keys(path: &Path, value: &toml::Value) {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    let unknown = unknown_keys(value);
+    if unknown.is_empty() {
+        return;
+    }
+    WARNED.call_once(|| {
+        eprintln!(
+            "warning: {} has settings nothing reads: {}. Check their spelling; the keys are listed at https://q-rault.github.io/gdsuite/reference/gdsuite-toml",
+            path.display(),
+            unknown.join(", ")
+        );
+    });
 }
 
 fn default_root() -> String {
@@ -677,5 +765,67 @@ mod tests {
             tag: "v0.1.0".to_string(),
         };
         assert_eq!(spec.render_requested(), "github:q-rault/gdtest@v0.1.0");
+    }
+
+    #[test]
+    fn unknown_keys_names_misspelt_sections_and_gdsuite_keys() {
+        let value: toml::Value = toml::from_str(
+            "[check]
+steps = []
+health_fail = \"warning\"
+
+[heatlh.thresholds]
+x = 1
+
+[lint.rules.max-line-length]
+max = 1
+
+[editor]
+lint_on_save = true
+",
+        )
+        .unwrap();
+        assert_eq!(unknown_keys(&value), ["check.health_fail", "heatlh"]);
+    }
+
+    #[test]
+    fn every_setting_is_documented() {
+        let docs = |page: &str| {
+            std::fs::read_to_string(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("docs/content/docs")
+                    .join(page),
+            )
+            .unwrap()
+        };
+        let reference = docs("reference/gdsuite-toml.mdx");
+        let editor = docs("editor/settings.mdx");
+        let mut missing = Vec::new();
+        for (section, keys) in KNOWN_SECTIONS {
+            if !reference.contains(&format!("[{section}]")) {
+                missing.push(format!("[{section}]"));
+            }
+            for key in keys.unwrap_or_default() {
+                let page = if section == "editor" {
+                    &editor
+                } else {
+                    &reference
+                };
+                if !page.contains(&format!("`{key}`")) && !page.contains(&format!("] {key}`")) {
+                    missing.push(format!("{section}.{key}"));
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "gdsuite.toml reference or editor settings page lacks: {}",
+            missing.join(", ")
+        );
+    }
+
+    #[test]
+    fn the_init_template_has_no_unknown_keys() {
+        let value: toml::Value = toml::from_str(&default_config_template(None)).unwrap();
+        assert!(unknown_keys(&value).is_empty());
     }
 }

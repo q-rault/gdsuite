@@ -1,0 +1,97 @@
+---
+title: In the Godot editor
+description: Check the project, see its problems on the right lines, format scripts, and run tests without leaving Godot.
+---
+
+GDSuite comes with an addon for the Godot editor. It runs the same checks as
+`gdsuite check`, with the same `gdsuite.toml`, so what is green in the editor
+is green in the terminal and in CI.
+
+<Cards>
+  <Card title="The Problems dock" href="/editor/problems">
+    What formatting, linting, the compile check and code health found, with
+    the graph of which script uses which.
+  </Card>
+  <Card title="The Tests dock" href="/editor/tests">
+    Run all tests, one script or one test, again on save, and read why one
+    failed.
+  </Card>
+  <Card title="Editor settings" href="/editor/settings">
+    What each ⚙ setting does, and how to set one for the whole team.
+  </Card>
+</Cards>
+
+## Turn it on
+
+The first `gdsuite test` (or `gdsuite init`) puts the addon in
+`addons/gdsuite/`. Commit it with the rest of the project. Then, once:
+
+1. Open the project in Godot.
+2. Go to **Project → Project Settings → Plugins** and turn on **GDSuite**.
+
+The addon runs the `gdsuite` program you installed: the one in your project's
+`.gdsuite/` folder, or on your `PATH`. If it says gdsuite is not found, see
+[Install](/install), or set its path in **Editor Settings → GDSuite →
+Program**.
+
+It works best with Godot 4.7 and newer; Godot 4.5 is supported.
+
+## The top bar
+
+Two icons in the editor's top bar show where the project stands:
+
+- **Check** (a page with a tick) counts what the [Problems
+  dock](/editor/problems) lists. Click it to check the project.
+- **Tests** (a flask) shows how the last test run went. Click it to run all
+  tests, or to stop them while they run.
+
+| The icon | Means |
+| --- | --- |
+| Grey, no badge | Nothing known yet: not checked, or no test ran |
+| In colour, with a badge: ✓ green, ! yellow, × red | What the last check or run found, and it is up to date |
+| The same, faded | What it found before your last changes: check, or run the tests, to bring it up to date |
+| A spinner over it | A check or a run is going. While tests run, the flask becomes **Stop** |
+
+The badge's shape says the same as its colour, for those who don't tell red,
+yellow and green apart. Hover an icon for it in words: "2 errors, 1 warning ·
+Out of date: 3 files changed since". The icons before the docks' names show
+the same.
+
+### What Check does
+
+1. With **Autofix** on (the default), it fixes what can be fixed safely: it
+   formats the scripts, and applies the lint fixes that can't change what the
+   code does (see [what can be fixed](/linting#what-can-be-fixed)). Scripts
+   with unsaved changes are left as they are.
+2. It checks what is left, with the tools a check covers: **Format**,
+   **Lint**, **Compile** and **Health**, all on by default.
+
+Turn Autofix off, or leave a tool out of the check, in the Problems dock's
+**⚙** menu.
+
+## Format a script
+
+**Format script** formats the script you're editing, with the project's
+[formatting settings](/reference/formatting-style), even before you save it.
+**Ctrl+Z** undoes it. Run it with **Shift+Alt+F**, from **Project → Tools →
+GDSuite**, or from the command palette (**Ctrl+Shift+P**, "Format Script").
+A script with a syntax error is left as it is.
+
+## When you save
+
+By default, saving a script checks it again (and fixes it first, with
+Autofix on), then compiles what it affects and measures the project's health
+in the background. The script you're editing is also linted as you type.
+Tests can run again on save too; that one is off by default. See [Editor
+settings](/editor/settings).
+
+## Your changes to the addon
+
+`gdsuite` updates `addons/gdsuite/` when you update gdsuite. A file of the
+addon you changed is kept as it is: delete it to get the new version. A kept
+file may not work with the new version of the others, so `gdsuite setup` and
+`gdsuite doctor` name it.
+
+`addons/gdsuite/files.sha256` records each file as `gdsuite` wrote it, which
+tells your changes apart. Commit it with the addon, so that a fresh clone or a
+CI job can update the addon too.

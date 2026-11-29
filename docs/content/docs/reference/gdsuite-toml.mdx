@@ -4,7 +4,8 @@ description: Every key of gdsuite.toml, with its default.
 ---
 
 `gdsuite.toml` sits next to `project.godot`. Every key is optional: a missing
-key takes the default below. [Configure GDSuite](/configure) explains how the
+key takes the default below. A section or a key that nothing reads, such
+as a misspelt `[heatlh.thresholds]`, prints a warning. [Configure GDSuite](/configure) explains how the
 file is organized.
 
 ## GDSuite's sections
@@ -24,10 +25,13 @@ file is organized.
 | `[check] steps` | `["fmt", "lint", "typecheck", "health"]` | The steps of `gdsuite check`, in order: any of `fmt`, `lint`, `typecheck`, `test`, `health` |
 | `[check] health_fail_on` | `"never"` | Fail the check on [code health findings](/check#code-health): `"critical"`, `"warning"` (all), or `"never"` |
 | `[check] health_compare` | The main branch | With `health_fail_on`, only findings new or worse since this revision fail the check; `""` counts every finding |
-| `[editor] autofix` | Each person's choice | A check in the [Godot editor](/editor#the-same-choice-for-the-whole-team), on request or on save, fixes what can be fixed first, for everyone. Before: `format_on_save` |
+| `[editor] autofix` | Each person's choice | A check in the [Godot editor](/editor/settings#the-same-choice-for-the-whole-team), on request or on save, fixes what can be fixed first, for everyone |
 | `[editor] check_format`, `check_lint`, `check_compile`, `check_health` | Each person's choice | Whether the editor's **Check** covers that tool, for everyone |
-| `[editor] check_on_save` | Each person's choice | Check scripts when they are saved in the Godot editor, for everyone. Before: `lint_on_save`, `type_check_on_save` |
-| `[editor] test_on_save` | Each person's choice | Run the affected tests when a file is saved in the Godot editor, for everyone. Before: `run_tests_on_save` |
+| `[editor] check_on_save` | Each person's choice | Check scripts when they are saved in the Godot editor, for everyone |
+| `[editor] test_on_save` | Each person's choice | Run the affected tests when a file is saved in the Godot editor, for everyone |
+
+The `[editor]` keys of GDSuite 0.7 and earlier still work: see [Editor
+settings](/editor/settings#the-same-choice-for-the-whole-team).
 
 ### Tool sources
 
@@ -56,6 +60,6 @@ removes them for GDSuite's own tools, which are built in now.
 | `[test]`, `[test.profile.<name>]` | Testing | [Test settings](/reference/test-settings) |
 | `[health.<section>]` | Code health | [Health settings](/reference/health-settings) |
 
-On those pages, the keys are shown as they are written in each tool's own
-file: write `[health.groups]` where the page says `[groups]`, and
-`[test.profile.ci]` where it says `[profile.ci]`.
+Those pages show each setting as it is written in `gdsuite.toml`. A tool's
+own file (`gdtest.toml`, `gdhealth.toml`) has the same keys without the
+`[test]` or `[health]` prefix.

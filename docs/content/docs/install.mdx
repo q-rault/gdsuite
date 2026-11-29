@@ -11,6 +11,7 @@ and code health tool are built into the `gdsuite` program, so there is
 nothing else to download (see [Under the hood](/under-the-hood) if you are
 curious).
 
+{/* future: until GDSuite is on the Godot Asset Store */}
 <Callout title="Coming soon: the Godot Asset Store">
 
 GDSuite will be installable from the Godot Asset Store, inside the editor,
@@ -132,17 +133,8 @@ The tools are part of the `gdsuite` program, so updating GDSuite updates
 everything. Get the new `gdsuite` the way you got the first one: download it
 again, or run `cargo install gdsuite` again.
 
-Projects set up by GDSuite 0.4 or earlier downloaded their tools into
-`.gdsuite/`, and may have their versions written in `gdsuite.toml`. Run this
-once in each of them:
-
-```bash
-gdsuite update
-```
-
-It removes the old versions from `gdsuite.toml` and the downloaded tools from
-`.gdsuite/`. Until you run it, commands warn that the project still uses the
-downloaded tools.
+A project first set up by GDSuite 0.4 or earlier needs `gdsuite update` once,
+to drop the tools those versions downloaded (commands warn until then).
 
 ## Next
 

@@ -1,0 +1,73 @@
+---
+title: The Tests dock
+description: Run all tests, one script or one test, again on save, and read why one failed.
+---
+
+The **Tests** dock lists the project's tests: the ones `gdsuite test` runs,
+from the folder in `[commands] default_test_target`. They run in the
+background with your editor's Godot, one Godot per processor core, so they
+don't stop you from working.
+
+## Run tests
+
+- **Test all** runs every test, and becomes **Stop** while they run. The
+  flask in the top bar does the same.
+- **Test failed** runs again the tests that failed.
+- Hover a row for its **▶**: it runs that script or that test.
+  **Right-click** runs the selected tests; **double-click** opens a test.
+- In the script editor, a test script has a ▶ next to each test, which then
+  shows whether it passed.
+- Folders and scripts in the **FileSystem** dock have **Run Tests** in their
+  right-click menu.
+- The command palette has **Test All**, **Rerun Failed Tests** and **Run
+  Tests in Script**.
+
+While tests run, a bar fills, green, or red once a test failed, and says
+where the run is (`120/358 · 4.2 s`). Each test shows a clock while it waits,
+a spinner while it runs, then its result.
+
+## Read a failure
+
+Select a test that failed to see, under the list, what each assertion
+expected and got, **at** which line (click it to open the script there), that
+line of code, and the test's local variables then. For the local variables,
+turn on **Project Settings → Debug → GDScript → Always Track Local
+Variables**; see [reading a
+failure](https://q-rault.github.io/gdtest/docs/running-tests#reading-a-failure).
+
+After a run, the scripts with a failed test are unfolded; the rest of the
+list keeps its order and what you unfolded.
+
+## Find tests
+
+- **Search tests** keeps the tests whose name or script matches.
+- The ✗, ✓ and clock icons count the tests that failed, passed, and are to
+  run; click one to hide or show those tests. "To run" are the tests not run
+  yet, and those whose scripts changed since they ran (they are faded).
+- The **Time** column shows how long each test took; click its title to put
+  the slowest first, and **Test** to sort by name again.
+
+## Run the affected tests on save
+
+With **⚙ → Tests → On save** on, saving a script, a scene or a resource runs
+only the tests it can affect: those that use it, directly or through other
+scripts, scenes and resources (`extends`, `preload`/`load`, `class_name`,
+autoloads), and the scenes they loaded when they last ran. A change to
+`project.godot` or an autoload runs them all. See [what a change
+affects](https://q-rault.github.io/gdtest/docs/running-tests#only-what-your-change-affects).
+
+- Several saves in a row make one run.
+- A save during a run stops it and starts another, with the tests the save
+  affects and those the stopped run had yet to finish.
+- When the script you saved doesn't compile, its tests wait ("Waiting for
+  hud.gd to compile") until a check finds it compiles.
+- Saving a script back to what it was when its tests last ran runs nothing.
+
+A file changed outside the editor marks the tests it affects as to run,
+without running them.
+
+## Coming from the gdtest panel
+
+If you used the gdtest panel before (`addons/gdtest_editor/`), `gdsuite test`
+removes it: the Tests dock replaces it. If you changed its files, they are
+kept and you can delete the folder.
