@@ -63,15 +63,24 @@ const pending = [];
 for (const file of htmlFiles(outDir)) {
   const from = path.relative(outDir, file).replace(/\\/g, '/');
   for (const href of new Set(links(fs.readFileSync(file, 'utf8')))) {
-    const [target, hash] = href.split('#');
+    let [target, hash] = href.split('#');
+    // A full URL of this site is checked against this build, which may add
+    // the page it links to.
+    if (target.startsWith(`${SITES}${siteRoot}/`) || target === `${SITES}${siteRoot}`) {
+      target = target.slice(SITES.length);
+    }
     if (target === '' && hash) {
       if (!idsOf(file).has(decodeURIComponent(hash))) broken.push([from, href, 'no such heading']);
       continue;
     }
     if (target.startsWith(`${siteRoot}/`) || target === siteRoot) {
       const sitePath = target.slice(siteRoot.length);
-      // Assets and the search index are not pages.
-      if (/\.(json|txt|png|svg|jpg|webp|gif|ico|xml)$/.test(sitePath)) continue;
+      // Files that are not pages, such as llms.txt, only need to exist.
+      if (/\.(json|txt|png|svg|jpg|webp|gif|ico|xml)$/.test(sitePath)) {
+        if (!fs.existsSync(path.join(outDir, decodeURIComponent(sitePath))))
+          broken.push([from, href, 'no such file']);
+        continue;
+      }
       const page = localPage(sitePath);
       if (!page) broken.push([from, href, 'no such page']);
       else if (hash && !idsOf(page).has(decodeURIComponent(hash)))

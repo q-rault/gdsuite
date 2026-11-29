@@ -252,7 +252,10 @@ fn promises_in_the_docs_are_marked() {
         "coming to the editor",
     ];
     let mut files = Vec::new();
-    mdx_files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/content/docs"), &mut files);
+    mdx_files(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/content/docs"),
+        &mut files,
+    );
     let mut unmarked = Vec::new();
     for file in files {
         let text = fs::read_to_string(&file).unwrap();
