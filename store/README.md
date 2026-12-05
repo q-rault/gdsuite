@@ -27,7 +27,7 @@ Post on the store's feedback channel (the "Feedback" link in the store's
 footer, or the Godot Contributors Chat), something like:
 
 > Hello! I'd like to publish GDSuite, an editor addon that formats, lints,
-> type-checks and tests GDScript projects (source:
+> compile-checks and tests GDScript projects (source:
 > https://github.com/q-rault/gdsuite, MIT). The addon itself is GDScript
 > only, but it runs a command-line program written in Rust, which the
 > guidelines don't allow in the zip.
@@ -53,7 +53,7 @@ Create it with **Upload Asset**: publisher `q-rault`, asset name
 
 **Summary**
 
-> Format, lint, type-check and test your GDScript, and see your code's
+> Format, lint, compile-check and test your GDScript, and see your code's
 > health, right in the Godot editor.
 
 **Description**
