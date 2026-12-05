@@ -7,8 +7,9 @@ There is no local release command, and nothing releases on its own: merging to
 Cut release commits the new version and pushes a `v<version>` tag, then starts
 **Publish release** (`.github/workflows/release.yml`) on it. Publish release
 checks that the tag matches the version in `Cargo.toml`, builds the four
-archives, publishes gdsuite to crates.io (trusted publishing, no token), then
-creates the GitHub release with the archives. Tags with a prerelease suffix
+archives and the editor addon zip, publishes gdsuite to crates.io (trusted
+publishing, no token), then creates the GitHub release with the archives and
+the zip. Tags with a prerelease suffix
 (`v0.6.0-rc.1`) become GitHub prereleases, never marked "Latest".
 
 ## Releasing
@@ -47,6 +48,18 @@ keep the same `bump` through the betas, the release candidates and the
 release. Going back (from `rc` to `beta`) is refused. To see a pick without
 releasing, run Cut release with **dry run**, or
 `python scripts/release.py next-version minor rc`.
+
+## The editor addon zip and the Asset Store
+
+`gdsuite-addon-v<version>.zip` holds `addons/gdsuite/` and
+`addons/gdsuite/download.cfg`, the SHA-256 of each archive of the release
+(`scripts/addon_zip.py`). An addon with no `gdsuite` on the computer offers
+to download its platform's archive, and uses it only when the SHA-256
+matches. The zip is built before crates.io publishing, so a failure there
+releases nothing.
+
+Uploading it to the Godot Asset Store is a manual step: see
+[store/README.md](store/README.md#each-release).
 
 ## When a release fails
 

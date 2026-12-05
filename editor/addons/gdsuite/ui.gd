@@ -236,17 +236,16 @@ static func mono_font() -> Font:
 ## or else Alt+`keycode`, with Shift when `shift`.
 static func register_shortcut(name: String, keycode: Key, shift: bool) -> Shortcut:
 	var settings := EditorInterface.get_editor_settings()
-	if settings.has_method("get_shortcut") and settings.call("has_shortcut", name):
-		return settings.call("get_shortcut", name)
+	if settings.has_shortcut(name):
+		return settings.get_shortcut(name)
 	var key := InputEventKey.new()
 	key.keycode = keycode
 	key.shift_pressed = shift
 	key.alt_pressed = true
 	var shortcut := Shortcut.new()
 	shortcut.events = [key]
-	# Godot 4.6 and newer list it in Editor Settings > Shortcuts, to rebind.
-	if settings.has_method("add_shortcut"):
-		settings.call("add_shortcut", name, shortcut)
+	# Listed in Editor Settings > Shortcuts, to rebind.
+	settings.add_shortcut(name, shortcut)
 	return shortcut
 
 

@@ -18,6 +18,7 @@ const Checker = preload("checker.gd")
 const ScriptEdits = preload("script_edits.gd")
 const Status = preload("status.gd")
 const DiskChanges = preload("disk_changes.gd")
+const Installer = preload("installer.gd")
 
 const TESTS_OFF := "Tests are turned off for this project: [editor] tests = false in gdsuite.toml"
 const NOT_FOUND := "gdsuite not found: install it, or set its path in Editor Settings > GDSuite"
@@ -59,22 +60,17 @@ const MENU_REPORT := 3
 const MENU_CONFIG := 4
 const MENU_RUN_TESTS := 5
 const MENU_TESTS := 6
-
-## EditorDock.DockSlot.SLOT_BOTTOM and DockLayout flags, written as
-## numbers so the addon also loads on Godot 4.5, which has no EditorDock.
-const SLOT_BOTTOM := 8
-const LAYOUT_HORIZONTAL := 2
-const LAYOUT_FLOATING := 4
+const MENU_SETUP := 7
 
 var _runner := Runner.new()
 var _checker := Checker.new()
 var _markers := Markers.new()
 var _disk := DiskChanges.new()
 var _dock: ProblemsDock
-## The EditorDock holding `_dock` on Godot 4.6 and newer; null on 4.5.
-var _dock_host: Control
+## The EditorDock holding `_dock`.
+var _dock_host: EditorDock
 var _tests: TestsDock
-var _tests_host: Control
+var _tests_host: EditorDock
 ## Whether the Tests dock is in the editor: [editor] tests = false takes it out.
 var _tests_docked := true
 ## The grey dots of the docks' tabs, by colour: see `_dot`.
@@ -99,6 +95,10 @@ var _format_shortcut: Shortcut
 var _next_shortcut: Shortcut
 var _previous_shortcut: Shortcut
 var _connected_code_edits := {}
+var _installer: Installer
+## Asks before downloading gdsuite, and lets one choose an install instead.
+var _setup_dialog: ConfirmationDialog
+var _program_dialog: EditorFileDialog
 
 
 func _get_plugin_name() -> String:
@@ -166,6 +166,7 @@ func _enter_tree() -> void:
 	_menu.add_item("Show tests", MENU_TESTS)
 	_menu.add_separator()
 	_menu.add_item("Open gdsuite.toml", MENU_CONFIG)
+	_menu.add_item("Set up gdsuite…", MENU_SETUP)
 	_menu.id_pressed.connect(_on_menu)
 	add_tool_submenu_item("GDSuite", _menu)
 
@@ -205,13 +206,25 @@ func _enter_tree() -> void:
 	script_editor.editor_script_changed.connect(_on_script_changed)
 	EditorInterface.get_resource_filesystem().filesystem_changed.connect(_on_filesystem_changed)
 
+	_installer = Installer.new()
+	_installer.progress.connect(_dock.set_status)
+	_installer.finished.connect(_on_downloaded)
+	add_child(_installer)
+	_runner.downloaded = _installer.downloaded_program()
 	if _runner.find_program() == "":
-		_dock.set_status(NOT_FOUND)
-		var install := "gdsuite not found. Install GDSuite: " + Problem.INSTALL_DOCS
-		var none := Status.RESULT_NONE
-		_paint([_check_button, _dock.action_button()], _check_icon, none, Status.FRESH, install)
-		_paint([_tests_button, _tests.action_button()], _tests_icon, none, Status.FRESH, install)
+		_show_not_found()
+		# Once the editor has drawn itself: a dialog before would be off-centre.
+		_offer_setup.call_deferred()
 		return
+	if _runner.program == _runner.downloaded and not FileAccess.file_exists(Runner.project_link()):
+		# Downloaded for another project: this one is not set up yet.
+		_offer_setup.call_deferred()
+	_start()
+
+
+## Everything that needs gdsuite, once it is found.
+func _start() -> void:
+	_dock.set_status("")
 	_read_project_settings()
 	_show_check_state()
 	_show_tests_state()
@@ -251,11 +264,15 @@ func _exit_tree() -> void:
 	remove_control_from_container(CONTAINER_TOOLBAR, _tests_button)
 	_check_button.queue_free()
 	_tests_button.queue_free()
-	_remove_dock(_dock, _dock_host)
+	for dialog: Window in [_setup_dialog, _program_dialog]:
+		if dialog != null:
+			dialog.queue_free()
+	_installer.cancel()
+	_remove_dock(_dock_host)
 	if _tests_docked:
-		_remove_dock(_tests, _tests_host)
+		_remove_dock(_tests_host)
 	else:
-		_free_dock(_tests, _tests_host)
+		_tests_host.queue_free()
 	_runner.stop()
 
 
@@ -354,8 +371,7 @@ func _show_tests_state() -> void:
 
 ## The docks' tabs show what the top bar shows, as the badge alone: a red
 ## cross, a yellow "!", a green check, faded when out of date, a spinner while
-## running, a grey dot when nothing is known yet. Godot 4.5's bottom panels
-## keep their titles.
+## running, a grey dot when nothing is known yet.
 func _update_titles() -> void:
 	if _dock_host != null:
 		_set_tab_icon(_dock_host, _dock.result(), _dock.freshness())
@@ -368,14 +384,14 @@ func _update_titles() -> void:
 		_spinner.stop()
 
 
-func _set_tab_icon(host: Object, result: String, freshness: String) -> void:
+func _set_tab_icon(host: EditorDock, result: String, freshness: String) -> void:
 	var icon := Status.tab_icon(result, freshness, _spinner_frame)
 	if icon == null:
 		var theme := EditorInterface.get_editor_theme()
 		icon = _dot(Color(theme.get_color("font_color", "Editor"), 0.5))
-	host.set("dock_icon", icon)
-	host.set("force_show_icon", true)
-	host.set("title_color", Color(0, 0, 0, 0))
+	host.dock_icon = icon
+	host.force_show_icon = true
+	host.title_color = Color(0, 0, 0, 0)
 
 
 ## A dot of `color` before a dock's name, as the Output dock has: grey, for a
@@ -739,6 +755,137 @@ func _open_config() -> void:
 	OS.shell_open(path)
 
 
+# --- Getting gdsuite ---------------------------------------------------------
+
+
+func _show_not_found() -> void:
+	_dock.set_status(NOT_FOUND)
+	var install := "gdsuite not found. Install GDSuite: " + Problem.INSTALL_DOCS
+	var none := Status.RESULT_NONE
+	_paint([_check_button, _dock.action_button()], _check_icon, none, Status.FRESH, install)
+	_paint([_tests_button, _tests.action_button()], _tests_icon, none, Status.FRESH, install)
+
+
+## Offers to download gdsuite and set the project up with it, or to use an
+## install of one's own. Nothing is downloaded without a click.
+func _offer_setup() -> void:
+	if _installer.is_downloading():
+		ScriptEdits.toast("gdsuite is downloading already")
+		return
+	var release := _installer.release()
+	var downloaded := _installer.downloaded_program()
+	var lines := PackedStringArray()
+	var ok := ""
+	if _runner.program != "" and _runner.program != downloaded:
+		lines.append("GDSuite runs %s." % _runner.program)
+		lines.append("")
+		lines.append("To use another gdsuite, choose it.")
+	elif downloaded != "":
+		lines.append("gdsuite %s is on this computer already." % release.version)
+		lines.append("")
+		lines.append("Set this project up with it? This writes gdsuite.toml if there is")
+		lines.append("none, installs the test addon in addons/gdtest/, and adds .gdsuite/")
+		lines.append("to .gitignore.")
+		ok = "Set up"
+	elif release.has("sha256"):
+		lines.append(
+			"GDSuite needs its program, gdsuite %s, to check, format and test your scripts."
+			% release.version
+		)
+		lines.append("")
+		var size := Installer.mb(release.size)
+		lines.append("Download it (%s) from github.com/q-rault/gdsuite?" % size)
+		lines.append("The addon checks the download against the SHA-256 it ships with,")
+		lines.append("and keeps it in the editor's data folder for all your projects.")
+		lines.append("Then it sets this project up: gdsuite.toml if there is none, the")
+		lines.append("test addon in addons/gdtest/, and .gdsuite/ in .gitignore.")
+		ok = "Download"
+	else:
+		var why: String = release.get("error", "This addon cannot download it")
+		lines.append("GDSuite needs its program, gdsuite. %s." % why)
+		lines.append("")
+		lines.append("Install it with cargo or from a GitHub release, as")
+		lines.append("%s shows, then choose it here." % Problem.INSTALL_DOCS)
+	lines.append("")
+	lines.append('Installed gdsuite with cargo or from GitHub already? Choose "Use an existing')
+	lines.append('install". You can come back here from Project > Tools > GDSuite.')
+
+	if _setup_dialog == null:
+		_setup_dialog = ConfirmationDialog.new()
+		_setup_dialog.title = "Set up GDSuite"
+		_setup_dialog.cancel_button_text = "Not now"
+		_setup_dialog.add_button("Use an existing install…", true, "existing")
+		_setup_dialog.confirmed.connect(_on_setup_confirmed)
+		_setup_dialog.custom_action.connect(_on_setup_action)
+		EditorInterface.get_base_control().add_child(_setup_dialog)
+	_setup_dialog.dialog_text = "\n".join(lines)
+	_setup_dialog.get_ok_button().visible = ok != ""
+	_setup_dialog.ok_button_text = ok if ok != "" else "OK"
+	_setup_dialog.popup_centered()
+
+
+func _on_setup_confirmed() -> void:
+	var downloaded := _installer.downloaded_program()
+	if downloaded != "":
+		_set_up(downloaded)
+		return
+	ScriptEdits.toast("Downloading gdsuite…")
+	_show_dock()
+	_installer.download()
+
+
+func _on_setup_action(action: StringName) -> void:
+	if action != &"existing":
+		return
+	_setup_dialog.hide()
+	if _program_dialog == null:
+		_program_dialog = EditorFileDialog.new()
+		_program_dialog.title = "Choose the gdsuite program"
+		_program_dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+		_program_dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
+		_program_dialog.file_selected.connect(_on_program_chosen)
+		EditorInterface.get_base_control().add_child(_program_dialog)
+	_program_dialog.popup_file_dialog()
+
+
+func _on_program_chosen(path: String) -> void:
+	var output := []
+	if OS.execute(path, PackedStringArray(["--version"]), output) != 0:
+		ScriptEdits.toast("%s does not answer as gdsuite does" % path, true)
+		return
+	Settings.set_personal(Settings.PROGRAM, path)
+	_set_up(path)
+
+
+func _on_downloaded(program: String, error: String) -> void:
+	if program == "":
+		_dock.set_status("Could not download gdsuite: %s." % error)
+		ScriptEdits.toast("Could not download gdsuite: " + error, true)
+		return
+	_runner.downloaded = program
+	_set_up(program)
+
+
+## Sets the project up with the gdsuite at `program`, then starts.
+func _set_up(program: String) -> void:
+	_runner.program = program
+	_dock.set_status("Setting the project up…")
+	var godot := OS.get_executable_path()
+	_runner.run(
+		PackedStringArray(["--godot-exe", godot, "setup"]),
+		func(result: Dictionary) -> void:
+			if result.code != 0:
+				var why := str(result.output).strip_edges()
+				ScriptEdits.toast("gdsuite setup failed: " + why, true)
+			else:
+				ScriptEdits.toast("GDSuite is set up")
+			EditorInterface.get_resource_filesystem().scan()
+			if _runner.find_program() == "":
+				_runner.program = program
+			_start()
+	)
+
+
 # --- Helpers ----------------------------------------------------------------
 
 
@@ -758,32 +905,30 @@ func _on_menu(id: int) -> void:
 			_run_tests_and_show(PackedStringArray())
 		MENU_TESTS:
 			_show_tests()
+		MENU_SETUP:
+			_offer_setup()
 
 
 func _show_dock() -> void:
-	_show_in_dock(_dock, _dock_host)
+	_dock_host.make_visible()
 
 
 func _show_tests() -> void:
 	if not _tests_docked:
 		ScriptEdits.toast(TESTS_OFF)
 		return
-	_show_in_dock(_tests, _tests_host)
+	_tests_host.make_visible()
 
 
-## Adds `control` as a dock of its own: an EditorDock on Godot 4.6 and newer,
-## which it returns, or a bottom panel on 4.5, returning null.
-func _add_dock(control: Control, title: String, layout_key: String) -> Control:
-	if not ClassDB.class_exists("EditorDock"):
-		add_control_to_bottom_panel(control, title)
-		return null
-	var host: Control = ClassDB.instantiate("EditorDock")
-	host.set("title", title)
-	host.set("layout_key", layout_key)
-	host.set("default_slot", SLOT_BOTTOM)
-	host.set("available_layouts", LAYOUT_HORIZONTAL | LAYOUT_FLOATING)
+## Adds `control` as a dock of its own, at the bottom, and returns it.
+func _add_dock(control: Control, title: String, layout_key: String) -> EditorDock:
+	var host := EditorDock.new()
+	host.title = title
+	host.layout_key = layout_key
+	host.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+	host.available_layouts = EditorDock.DOCK_LAYOUT_HORIZONTAL | EditorDock.DOCK_LAYOUT_FLOATING
 	host.add_child(control)
-	call("add_dock", host)
+	add_dock(host)
 	return host
 
 
@@ -792,33 +937,12 @@ func _dock_tests(docked: bool) -> void:
 	if docked == _tests_docked:
 		return
 	_tests_docked = docked
-	if _tests_host != null:
-		call("add_dock" if docked else "remove_dock", _tests_host)
-	elif docked:
-		add_control_to_bottom_panel(_tests, "Tests")
+	if docked:
+		add_dock(_tests_host)
 	else:
-		remove_control_from_bottom_panel(_tests)
+		remove_dock(_tests_host)
 
 
-## Frees a dock that is not in the editor.
-func _free_dock(control: Control, host: Control) -> void:
-	if host != null:
-		host.queue_free()
-	else:
-		control.queue_free()
-
-
-func _remove_dock(control: Control, host: Control) -> void:
-	if host != null:
-		call("remove_dock", host)
-		host.queue_free()
-	else:
-		remove_control_from_bottom_panel(control)
-		control.queue_free()
-
-
-func _show_in_dock(control: Control, host: Control) -> void:
-	if host != null:
-		host.call("make_visible")
-	else:
-		make_bottom_panel_item_visible(control)
+func _remove_dock(host: EditorDock) -> void:
+	remove_dock(host)
+	host.queue_free()
