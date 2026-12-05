@@ -134,6 +134,9 @@ func _enter_tree() -> void:
 	_tests.test_all_requested.connect(_test_all)
 	_tests.setting_toggled.connect(_on_setting_toggled)
 	_tests.open_config_requested.connect(_open_config)
+	_tests.empty_state.setup_requested.connect(_offer_setup)
+	_tests.empty_state.folder_chosen.connect(_set_test_folder)
+	_tests.first_test_created.connect(_on_first_test_created)
 	_tests.results_changed.connect(_show_tests_state)
 	_tests.running_changed.connect(_show_tests_state)
 	_tests_host = _add_dock(_tests, "Tests", "gdsuite_tests")
@@ -583,7 +586,9 @@ func _run_tests_and_show(targets: PackedStringArray) -> void:
 		ScriptEdits.toast(TESTS_OFF)
 		return
 	if Runner.gdtest_program() == "":
-		ScriptEdits.toast("Run `gdsuite test` once in a terminal to set up the tests", true)
+		var how := "Project > Tools > GDSuite > Set up gdsuite…"
+		ScriptEdits.toast("Set GDSuite up to run tests: " + how, true)
+		_show_tests()
 		return
 	_tests.run(targets)
 	_show_tests()
@@ -719,6 +724,33 @@ func _on_test_folder(result: Dictionary) -> void:
 		folder = "res://" + folder.trim_prefix("./")
 	_tests.test_folder = folder
 	_tests.discover()
+
+
+## Saves `folder` ("res://tests/") as the folder `gdsuite test` runs, which
+## the Tests dock lists, then lists its tests.
+func _set_test_folder(folder: String) -> void:
+	var relative := folder.trim_prefix("res://")
+	if relative == "":
+		relative = "./"
+	_runner.run(
+		PackedStringArray(["config", "set", "commands.default_test_target", relative]),
+		func(result: Dictionary) -> void:
+			if result.code != 0:
+				var why := str(result.output).strip_edges()
+				ScriptEdits.toast("Could not save the tests folder: " + why, true)
+				return
+			ScriptEdits.toast("The tests are now those in " + folder)
+			_read_project_settings()
+	)
+
+
+## The Tests dock wrote a first test: the FileSystem dock shows it, and the
+## script editor opens it.
+func _on_first_test_created(path: String) -> void:
+	_disk.note(path)
+	EditorInterface.get_resource_filesystem().scan()
+	_open_test(path, "")
+	EditorInterface.set_main_screen_editor("Script")
 
 
 func _on_setting_toggled(key: String) -> void:
