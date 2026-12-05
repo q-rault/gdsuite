@@ -1,4 +1,4 @@
-"""Builds the editor addon zip of a release, for the Asset Store and the GitHub release.
+"""Builds the editor addon zip and the example project zip of a release.
 
     python scripts/addon_zip.py v0.9.0 artifacts/ dist/ --repo q-rault/gdsuite
 
@@ -10,6 +10,12 @@ always installs the same gdsuite. download.cfg is also written next to the
 zip, as a release file of its own: the addon `gdsuite init` installs has no
 download.cfg, and gets it from the release of its version. Publish release
 (.github/workflows/release.yml) runs this once the archives are built.
+
+It also writes gdsuite-example.zip: the example project in examples/starter/,
+with the same addon in it, so opening it in Godot sets GDSuite up and
+checks it. Its name has no version, so
+https://github.com/<repo>/releases/latest/download/gdsuite-example.zip is
+always the latest one.
 """
 
 import argparse
@@ -22,6 +28,11 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDON = ROOT / "editor" / "addons" / "gdsuite"
+EXAMPLE = ROOT / "examples" / "starter"
+# The folder the example unzips to.
+EXAMPLE_FOLDER = "lantern-keep"
+# Written by Godot and GDSuite when the example is opened: not part of it.
+EXAMPLE_SKIPPED = {".godot", ".gdsuite", "addons", "reports"}
 # Each target installer.gd maps a platform to. The release builds them all.
 TARGETS = [
     "x86_64-unknown-linux-musl",
@@ -87,6 +98,16 @@ def addon_files() -> list[pathlib.Path]:
     return files
 
 
+def example_files() -> list[pathlib.Path]:
+    files = []
+    for path in sorted(EXAMPLE.rglob("*")):
+        relative = path.relative_to(EXAMPLE)
+        if path.is_dir() or relative.parts[0] in EXAMPLE_SKIPPED:
+            continue
+        files.append(path)
+    return files
+
+
 def check_plugin_version(version: str) -> None:
     text = (ADDON / "plugin.cfg").read_text(encoding="utf8")
     found = re.search(r'^version="([^"]*)"', text, re.MULTILINE)
@@ -108,13 +129,22 @@ def build(tag: str, archives: pathlib.Path, out: pathlib.Path, repo: str) -> pat
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"gdsuite-addon-{tag}.zip"
     with zipfile.ZipFile(path, "w") as zip_file:
-        for file in addon_files():
-            # LF everywhere: gdsuite compares the files it wrote by their hash.
-            data = file.read_bytes().replace(b"\r\n", b"\n")
-            add(zip_file, f"addons/gdsuite/{file.relative_to(ADDON).as_posix()}", data)
-        add(zip_file, "addons/gdsuite/download.cfg", manifest.encode("utf8"))
+        add_addon(zip_file, "", manifest)
     (out / "download.cfg").write_text(manifest, encoding="utf8", newline="\n")
+    with zipfile.ZipFile(out / "gdsuite-example.zip", "w") as zip_file:
+        for file in example_files():
+            data = file.read_bytes().replace(b"\r\n", b"\n")
+            add(zip_file, f"{EXAMPLE_FOLDER}/{file.relative_to(EXAMPLE).as_posix()}", data)
+        add_addon(zip_file, f"{EXAMPLE_FOLDER}/", manifest)
     return path
+
+
+def add_addon(zip_file: zipfile.ZipFile, prefix: str, manifest: str) -> None:
+    for file in addon_files():
+        # LF everywhere: gdsuite compares the files it wrote by their hash.
+        data = file.read_bytes().replace(b"\r\n", b"\n")
+        add(zip_file, f"{prefix}addons/gdsuite/{file.relative_to(ADDON).as_posix()}", data)
+    add(zip_file, f"{prefix}addons/gdsuite/download.cfg", manifest.encode("utf8"))
 
 
 def main(argv: list[str]) -> int:

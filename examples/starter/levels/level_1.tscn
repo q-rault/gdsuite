@@ -1,0 +1,62 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://levels/level.gd" id="1_level"]
+[ext_resource type="PackedScene" path="res://player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://enemies/slime.tscn" id="4_slime"]
+[ext_resource type="PackedScene" path="res://pickups/coin.tscn" id="5_coin"]
+[ext_resource type="PackedScene" path="res://pickups/chest.tscn" id="6_chest"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
+size = Vector2(1600, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
+size = Vector2(32, 64)
+
+[node name="Level1" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(800, 520)
+
+[node name="Body" type="Polygon2D" parent="Ground"]
+color = Color(0.25, 0.22, 0.3, 1)
+polygon = PackedVector2Array(-800, -20, 800, -20, 800, 20, -800, 20)
+
+[node name="Collision" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectangleShape2D_ground")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(80, 470)
+
+[node name="Slime" parent="." instance=ExtResource("4_slime")]
+position = Vector2(520, 490)
+
+[node name="Slime2" parent="." instance=ExtResource("4_slime")]
+position = Vector2(1100, 490)
+
+[node name="Coin" parent="." instance=ExtResource("5_coin")]
+position = Vector2(300, 440)
+
+[node name="Coin2" parent="." instance=ExtResource("5_coin")]
+position = Vector2(340, 440)
+
+[node name="Coin3" parent="." instance=ExtResource("5_coin")]
+position = Vector2(800, 400)
+
+[node name="Chest" parent="." instance=ExtResource("6_chest")]
+position = Vector2(1300, 488)
+
+[node name="Exit" type="Area2D" parent="."]
+position = Vector2(1560, 468)
+
+[node name="Body" type="Polygon2D" parent="Exit"]
+color = Color(0.95, 0.75, 0.35, 0.6)
+polygon = PackedVector2Array(-16, -32, 16, -32, 16, 32, -16, 32)
+
+[node name="Collision" type="CollisionShape2D" parent="Exit"]
+shape = SubResource("RectangleShape2D_exit")
+
+[node name="Hud" parent="." instance=ExtResource("3_hud")]
+
+[connection signal="body_entered" from="Exit" to="." method="_on_exit_reached"]

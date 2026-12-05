@@ -1,0 +1,5 @@
+# GDSuite's settings for this project. Every key is optional:
+# https://q-rault.github.io/gdsuite/reference/gdsuite-toml
+
+[check]
+steps = ["fmt", "lint", "compile", "health"]
