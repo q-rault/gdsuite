@@ -134,7 +134,7 @@ func _enter_tree() -> void:
 	_tests.test_all_requested.connect(_test_all)
 	_tests.setting_toggled.connect(_on_setting_toggled)
 	_tests.open_config_requested.connect(_open_config)
-	_tests.empty_state.setup_requested.connect(_offer_setup)
+	_tests.empty_state.setup_requested.connect(_get_program.bind(true))
 	_tests.empty_state.folder_chosen.connect(_set_test_folder)
 	_tests.first_test_created.connect(_on_first_test_created)
 	_tests.results_changed.connect(_show_tests_state)
@@ -801,8 +801,8 @@ func _open_config() -> void:
 ## Makes sure GDSuite runs the gdsuite the project's addon was made for, the
 ## version the team committed: the one on this computer, or else downloaded
 ## once, without asking after the first Download. A gdsuite chosen in Editor
-## Settings is never replaced.
-func _get_program() -> void:
+## Settings is never replaced. `set_up` sets the project up in any case.
+func _get_program(set_up := false) -> void:
 	if _installer.is_downloading() or _setting_up:
 		return
 	var wanted := _installer.wanted_version()
@@ -810,7 +810,7 @@ func _get_program() -> void:
 	_runner.downloaded = downloaded
 	var has_link := FileAccess.file_exists(Runner.project_link())
 	if _runner.program != "" and (_runner.version == wanted or wanted == ""):
-		if not has_link and _runner.program == downloaded:
+		if set_up or (not has_link and _runner.program == downloaded):
 			# Downloaded for another project: this one is not set up yet.
 			_set_up(_runner.program)
 		return
