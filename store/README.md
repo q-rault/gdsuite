@@ -101,12 +101,20 @@ the help of Claude (Anthropic), and reviewed by the author."
 
 ### Media tab
 
-- **Thumbnail**: 16:9, readable small: the GDSuite logo and the word
-  "GDSuite", no screenshot collage. To make.
-- **Screenshots** (3 to 5), from `docs/public/screenshots/`:
-  `editor-overview.png` (test script with ✓/✗, Tests dock, top bar),
-  `editor-problems.png` (Problems dock), `editor-tests.png` (Tests dock).
-  Worth adding: formatting before/after, and the code health graph.
+- **Thumbnail**: `store/media/thumbnail.png` (1920×1080, 16:9): the
+  GDSuite mark, the name and "Format · Lint · Test".
+- **Screenshots**, in this order, from `store/media/` (1920×1080, a short
+  caption above the part of the editor that shows it):
+  1. `screenshot-1-overview.png`: the editor with the tests and Check green.
+  2. `screenshot-2-problems.png`: the Problems dock and the marked line.
+  3. `screenshot-3-format.png`: a script before and after formatting.
+  4. `screenshot-4-tests.png`: the Tests dock with a failing test and why.
+  5. `screenshot-5-health.png`: the code health graph, with a cycle.
+  6. `screenshot-6-setup.png`: the first-launch window and its Download.
+
+  All are real captures of the editor, taken by
+  `store/screenshots/take.sh` from the demo game in `store/screenshots/demo`
+  (run it again after a change to the docks; see the script's header).
 - **Video** (optional): a minute of Check, fixing a problem, and running the
   tests.
 
