@@ -1,7 +1,8 @@
 @tool
 extends MenuButton
 ## The ⚙ of a dock's toolbar, the same in the Problems and Tests docks: the
-## settings under a title each, then the dock's own items, then gdsuite.toml.
+## settings under a title each, then the dock's own items, then gdsuite.toml
+## and a way to report a problem.
 
 ## A setting was turned on or off.
 signal setting_toggled(key: String)
@@ -11,6 +12,9 @@ const Settings = preload("settings.gd")
 const Ui = preload("ui.gd")
 
 const ID_CONFIG := 1000
+const ID_REPORT := 1001
+## A new issue on the Problem form, with the versions already filled in.
+const NEW_ISSUE := "https://github.com/q-rault/gdsuite/issues/new?template=bug.yml"
 
 ## [[title, [setting, ...]], ...]
 var _sections: Array
@@ -52,12 +56,38 @@ func _fill() -> void:
 		_extra.call(popup)
 	popup.add_separator()
 	popup.add_item("Open gdsuite.toml", ID_CONFIG)
+	popup.add_item("Report a Problem…", ID_REPORT)
+	popup.set_item_tooltip(
+		popup.get_item_index(ID_REPORT),
+		"Opens a new GitHub issue with the versions of GDSuite, Godot and the system filled in.",
+	)
 
 
 func _on_pressed(id: int) -> void:
 	if id == ID_CONFIG:
 		open_config_requested.emit()
+	elif id == ID_REPORT:
+		OS.shell_open(report_url())
 	elif id < _keys.size():
 		var key: String = _keys[id]
 		Settings.set_personal(key, not bool(Settings.value(key)))
 		setting_toggled.emit(key)
+
+
+## The new issue's address, with this addon's, Godot's and the system's
+## versions in their fields of the form.
+func report_url() -> String:
+	var config := ConfigFile.new()
+	config.load(get_script().resource_path.get_base_dir().path_join("plugin.cfg"))
+	var system := "%s %s" % [OS.get_name(), OS.get_version_alias()]
+	if OS.get_name() == "Linux":
+		system = OS.get_distribution_name()
+	var fields := {
+		"version": str(config.get_value("plugin", "version", "")),
+		"godot": str(Engine.get_version_info()["string"]),
+		"os": "%s, %s" % [system, Engine.get_architecture_name()],
+	}
+	var url := NEW_ISSUE
+	for field: String in fields:
+		url += "&%s=%s" % [field, str(fields[field]).uri_encode()]
+	return url

@@ -1,0 +1,55 @@
+name: Problem
+description: Something went wrong, gave a wrong result or is hard to understand.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The [troubleshooting page](https://q-rault.github.io/gdsuite/troubleshooting) answers the most common problems.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+      placeholder: |
+        I clicked Check in the Problems dock and…
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to make it happen again
+      description: The smallest script, scene or `gdsuite.toml` that shows it, if you can share one.
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The output of `gdsuite doctor` and of the command that failed, or the Output panel of the editor.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: gdsuite version
+      description: From `gdsuite --version`, or the addon's version in Project Settings → Plugins.
+      placeholder: "0.9.1"
+    validations:
+      required: true
+  - type: input
+    id: godot
+    attributes:
+      label: Godot version
+      placeholder: "4.7.stable"
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, x86_64"
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Editor addon
+        - Command line
+        - CI
+        - Not sure
