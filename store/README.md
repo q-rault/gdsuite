@@ -113,7 +113,7 @@ the help of Claude (Anthropic), and reviewed by the author."
   6. `screenshot-6-setup.png`: the first-launch window and its Download.
 
   All are real captures of the editor, taken by
-  `store/screenshots/take.sh` from the demo game in `store/screenshots/demo`
+  `store/screenshots/take.sh` from the example project, `examples/starter`
   (run it again after a change to the docks; see the script's header).
 - **Video** (optional): a minute of Check, fixing a problem, and running the
   tests.

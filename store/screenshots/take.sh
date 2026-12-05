@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Takes the Asset Store screenshots and thumbnail (store/media/*.png): copies
-# the demo game to a temporary folder, opens it in the Godot editor with
-# GDSuite's addon and capture.gd, which saves what the editor shows at each
-# stage, then compose.py crops them and adds their captions.
+# the example project (examples/starter) to a temporary folder with its
+# problems fixed (clean/), opens it in the Godot editor with GDSuite's addon
+# and capture.gd, which brings the problems back one stage at a time and saves
+# what the editor shows, then compose.py crops them and adds their captions.
 #
 #   GODOT_EXE=/path/to/godot store/screenshots/take.sh
 #
@@ -34,8 +35,25 @@ interface/editor/single_window_mode = true
 gdsuite/check/autofix = false
 SETTINGS
 
+example="$here/../../examples/starter"
 demo="$work/demo"
-cp -r "$here/demo" "$demo"
+cp -r "$example" "$demo"
+rm -rf "$demo/.godot" "$demo/.gdsuite" "$demo/addons"
+cp -r "$here/clean/." "$demo/"
+# The stages capture.gd brings back: the example's own files.
+stages="$work/stages"
+stage() {
+  local name=$1 from=$2
+  shift 2
+  for file in "$@"; do
+    mkdir -p "$stages/$name/$(dirname "$file")"
+    cp "$from/$file" "$stages/$name/$file"
+  done
+}
+stage problems "$example" levels/level.gd enemies/slime.gd pickups/coin.gd
+stage format "$example" pickups/chest.gd
+stage bug "$example" player/player.gd
+stage bug "$here/clean" pickups/coin.gd
 mkdir -p "$demo/addons/capture"
 cp "$here/capture.gd" "$demo/addons/capture/plugin.gd"
 cat > "$demo/addons/capture/plugin.cfg" <<'FILE'
@@ -54,15 +72,12 @@ GODOT_EXE="$godot" gdsuite init >/dev/null
 addon_version=$(sed -nE 's/^version="(.*)"/\1/p' addons/gdsuite/plugin.cfg)
 curl -fsSL -o addons/gdsuite/download.cfg \
   "https://github.com/q-rault/gdsuite/releases/download/v$addon_version/download.cfg"
-cat >> project.godot <<'PLUGINS'
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/gdsuite/plugin.cfg", "res://addons/capture/plugin.cfg")
-PLUGINS
+sed -i.bak 's|^enabled=PackedStringArray(.*|enabled=PackedStringArray("res://addons/gdsuite/plugin.cfg", "res://addons/capture/plugin.cfg")|' project.godot
+rm project.godot.bak
+grep -q 'addons/capture' project.godot
 "$godot" --headless --import >/dev/null 2>&1 || true
 mkdir -p "$work/shots"
-SHOTS_DIR="$work/shots" STAGES_DIR="$here/stages" GODOT_EXE="$godot" \
+SHOTS_DIR="$work/shots" STAGES_DIR="$stages" GODOT_EXE="$godot" \
   "$godot" -e --path "$demo" --rendering-driver opengl3 --resolution 3200x1800 --position 0,0
 [ -n "${RAW_DIR:-}" ] && mkdir -p "$RAW_DIR" && cp -r "$work/shots/." "$RAW_DIR"
 mkdir -p "$media"
