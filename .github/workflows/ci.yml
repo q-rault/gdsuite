@@ -66,7 +66,7 @@ jobs:
       - name: Packaged crate builds
         run: cargo package --locked --target-dir "${{ runner.temp }}/package"
       # The editor addon is GDScript: gdsuite checks it like any project's.
-      # Type checking needs Godot, so it runs locally (see editor/).
+      # Compile-checking needs Godot, so it runs locally (see editor/).
       - name: Format and lint the editor addon
         run: |
           cargo run --locked --quiet -- --project-root editor fmt -- --check addons/gdsuite

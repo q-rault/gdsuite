@@ -1235,8 +1235,9 @@ impl JsonLintReport {
             severity: String,
             rule: String,
             message: String,
-            /// gdtypecheck 0.2.5 and newer: what exactly Godot reported, such
-            /// as `unused-variable`, within `rule`.
+            /// gdcompile 0.2.5 and newer (then named gdtypecheck): what
+            /// exactly Godot reported, such as `unused-variable`, within
+            /// `rule`.
             #[serde(default)]
             code: Option<String>,
         }
