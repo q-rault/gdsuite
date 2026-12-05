@@ -774,54 +774,35 @@ func _offer_setup() -> void:
 		return
 	var release := _installer.release()
 	var downloaded := _installer.downloaded_program()
-	var lines := PackedStringArray()
+	var text := ""
 	var ok := ""
 	if _runner.program != "" and _runner.program != downloaded:
-		lines.append("GDSuite runs %s." % _runner.program)
-		lines.append("")
-		lines.append("To use another gdsuite, choose it.")
+		text = "GDSuite uses %s." % _runner.program
 	elif downloaded != "":
-		lines.append("gdsuite %s is on this computer already." % release.version)
-		lines.append("")
-		lines.append("Set this project up with it? This writes gdsuite.toml if there is")
-		lines.append("none, installs the test addon in addons/gdtest/, and adds .gdsuite/")
-		lines.append("to .gitignore.")
-		ok = "Set up"
+		text = "Use gdsuite %s, already on this computer, for this project?" % release.version
+		ok = "Use it"
 	elif release.has("sha256"):
-		lines.append(
-			"GDSuite needs its program, gdsuite %s, to check, format and test your scripts."
-			% release.version
+		text = (
+			"GDSuite needs to download its program (%s) to check, format and test your scripts."
+			% Installer.mb(release.size)
 		)
-		lines.append("")
-		var size := Installer.mb(release.size)
-		lines.append("Download it (%s) from github.com/q-rault/gdsuite?" % size)
-		lines.append("The addon checks the download against the SHA-256 it ships with,")
-		lines.append("and keeps it in the editor's data folder for all your projects.")
-		lines.append("Then it sets this project up: gdsuite.toml if there is none, the")
-		lines.append("test addon in addons/gdtest/, and .gdsuite/ in .gitignore.")
 		ok = "Download"
 	else:
-		var why: String = release.get("error", "This addon cannot download it")
-		lines.append("GDSuite needs its program, gdsuite. %s." % why)
-		lines.append("")
-		lines.append("Install it with cargo or from a GitHub release, as")
-		lines.append("%s shows, then choose it here." % Problem.INSTALL_DOCS)
-	lines.append("")
-	lines.append('Installed gdsuite with cargo or from GitHub already? Choose "Use an existing')
-	lines.append('install". You can come back here from Project > Tools > GDSuite.')
+		text = "GDSuite needs its program. Install it: %s" % Problem.INSTALL_DOCS
 
 	if _setup_dialog == null:
 		_setup_dialog = ConfirmationDialog.new()
 		_setup_dialog.title = "Set up GDSuite"
 		_setup_dialog.cancel_button_text = "Not now"
+		_setup_dialog.dialog_autowrap = true
 		_setup_dialog.add_button("Use an existing install…", true, "existing")
 		_setup_dialog.confirmed.connect(_on_setup_confirmed)
 		_setup_dialog.custom_action.connect(_on_setup_action)
 		EditorInterface.get_base_control().add_child(_setup_dialog)
-	_setup_dialog.dialog_text = "\n".join(lines)
+	_setup_dialog.dialog_text = text
 	_setup_dialog.get_ok_button().visible = ok != ""
 	_setup_dialog.ok_button_text = ok if ok != "" else "OK"
-	_setup_dialog.popup_centered()
+	_setup_dialog.popup_centered(Vector2i(480, 0) * EditorInterface.get_editor_scale())
 
 
 func _on_setup_confirmed() -> void:
