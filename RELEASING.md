@@ -53,7 +53,8 @@ releasing, run Cut release with **dry run**, or
 
 `gdsuite-addon-v<version>.zip` holds `addons/gdsuite/` and
 `addons/gdsuite/download.cfg`, the SHA-256 of each archive of the release
-(`scripts/addon_zip.py`). An addon with no `gdsuite` on the computer offers
+(`scripts/addon_zip.py`). `download.cfg` is also a release file of its own:
+the addon `gdsuite init` installs has none, and gets it from there. An addon with no `gdsuite` on the computer offers
 to download its platform's archive, and uses it only when the SHA-256
 matches. The zip is built before crates.io publishing, so a failure there
 releases nothing.

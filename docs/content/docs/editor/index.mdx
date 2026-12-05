@@ -60,12 +60,17 @@ the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
 Commit `addons/gdsuite/` with the rest of the project, so your teammates get
 it too.
 
-The addon runs the `gdsuite` program it finds first: the one you chose in
-**Editor Settings → GDSuite → Program**, the one the project was set up with
-(in `.gdsuite/`), the one on your `PATH`, then the one it downloaded. When it
-finds none, the **Set up GDSuite** window offers to download it or to choose
-one you installed. **Project → Tools → GDSuite → Set up gdsuite…** opens that
-window again.
+The addon runs the version of `gdsuite` it was made for, which is the
+version your project uses. When this computer doesn't have it, the **Set up
+GDSuite** window offers to download it, checked against its SHA-256, or to
+choose a `gdsuite` you installed ([Install](/install) has both). After the
+first download, it gets the next versions on its own, when you update the
+addon or a pull brings a newer one; turn that off in **Editor Settings →
+GDSuite → Download Program**.
+
+A program you choose, in **Project → Tools → GDSuite → Choose the gdsuite
+program…** or in **Editor Settings → GDSuite → Program**, is never replaced:
+the Problems dock says when its version is not the project's.
 
 ## Editor and terminal
 

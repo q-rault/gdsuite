@@ -47,8 +47,18 @@ with, and uses it only if they match. It keeps the program in Godot's data
 folder, so your other projects use it without downloading it again. Then it
 [sets the project up](#2-set-up-a-project) and checks it.
 
-Nothing is downloaded without your click. **Not now** closes the window;
-**Project → Tools → GDSuite → Set up gdsuite…** opens it again.
+Nothing is downloaded before your first click on **Download**. **Not now**
+closes the window; it comes back the next time you open the project.
+
+Already installed `gdsuite` with cargo or from an archive? Click **Choose
+the gdsuite program…** instead, and choose the program file: nothing is
+downloaded. It is also in **Project → Tools → GDSuite**.
+
+**In a team**, commit `addons/gdsuite/` with the rest. A teammate who opens
+the project clicks **Download** once on their computer, whatever system it
+runs. The addon says which version of GDSuite the project uses: when a pull
+brings another one, the addon gets it on its own, once per computer, and
+tells you so.
 
 The program is where the addon finds it, not on your `PATH`: to run
 `gdsuite` in a terminal too, see [Editor and terminal](#editor-and-terminal).
@@ -161,9 +171,9 @@ Whichever way you started, you can add the other.
 <Accordion title="I started from the Asset Store and want gdsuite in a terminal">
 
 Install the program from a [GitHub release or cargo](#1-choose-how-to-install),
-so it is on your `PATH`. Then, so the addon uses that one too, open
-**Project → Tools → GDSuite → Set up gdsuite…**, click **Use an existing
-install…** and choose it.
+so it is on your `PATH`, at the same version as the addon (`gdsuite
+--version`, and the version in **Project → Project Settings → Plugins**). The
+editor and the terminal then run the same GDSuite.
 
 </Accordion>
 
@@ -177,7 +187,8 @@ The addon is in `addons/gdsuite/` once the project is set up. Turn on
 
 <Accordion title="I have the addon from the Asset Store and gdsuite on my PATH">
 
-The addon uses the `gdsuite` on your `PATH`. If the Tests dock asks to set
+The addon uses the `gdsuite` on your `PATH` when it is the version the addon
+was made for, and otherwise downloads its own. If the Tests dock asks to set
 GDSuite up, click **Set up GDSuite…** there, or run `gdsuite setup` once in
 the project's folder.
 
@@ -227,11 +238,15 @@ The tools are part of the `gdsuite` program, so updating GDSuite updates
 everything. Get the new version the way you got the first one:
 
 - **Asset Store**: install the new version of the addon in your project.
+  The next time you open the project, it downloads the `gdsuite` it goes
+  with and sets the project up with it. Commit the new addon: your
+  teammates' editors then get the same version.
 - **GitHub release**: download the new archive and replace the program.
 - **cargo**: run `cargo install gdsuite` again.
 
-With a new program, run `gdsuite setup` in each project: it updates the
-addons there. Commit them.
+With a new program from a release or cargo, run `gdsuite setup` in each
+project: it updates the addons there. Commit them. An older `gdsuite` never
+replaces a newer addon: it says to update `gdsuite` instead.
 
 A project first set up by GDSuite 0.4 or earlier needs `gdsuite update` once:
 see [Troubleshooting](/troubleshooting#common-problems).

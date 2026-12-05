@@ -36,7 +36,7 @@ for all projects. See [Install](/install#if-godot-isnt-found).
 
 The dock runs the gdtest that gdsuite keeps in the project's `.gdsuite/`
 folder, which setting the project up puts there. Click **Set up GDSuite…** in
-the dock (or **Project → Tools → GDSuite → Set up gdsuite…**), or run
+the dock (or **Project → Tools → GDSuite → Choose the gdsuite program…**), or run
 `gdsuite setup` in a terminal; the dock finds the tests a moment later.
 
 </Accordion>
@@ -91,7 +91,7 @@ after cloning. Projects that use the built-in tools need nothing.
 The download comes from github.com. Behind a proxy, set `HTTPS_PROXY` before
 starting Godot. Without network, download `gdsuite` from a [GitHub
 release](/install#1-choose-how-to-install) on another computer, copy it over,
-then choose it with **Use an existing install…**.
+then click **Choose the gdsuite program…** and choose it.
 
 </Accordion>
 
@@ -157,10 +157,11 @@ No. GDSuite works offline: the tools are built in, so nothing is downloaded,
 and nothing about your project is sent anywhere. Only a tool with a `git:`
 source in `[tools]` is fetched, by `gdsuite setup`.
 
-The editor addon from the Godot Asset Store or a GitHub release is the
-exception: when it finds no
-`gdsuite`, it offers to download it from GitHub, once, and only when you click
-**Download**.
+The editor addon is the exception: when this computer doesn't have the
+version of `gdsuite` the project uses, it offers to download it from GitHub.
+Nothing is downloaded before you click **Download**; after that, it gets the
+next versions on its own, unless you turn off **Editor Settings → GDSuite →
+Download Program**.
 
 </Accordion>
 

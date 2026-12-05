@@ -21,6 +21,8 @@ signal test_all_requested
 signal running_changed
 signal setting_toggled(key: String)
 signal open_config_requested
+## A first test was written at `path`: the plugin shows it in the editor.
+signal first_test_created(path: String)
 
 const Runner = preload("runner.gd")
 const TestsWatch = preload("tests_watch.gd")
@@ -33,10 +35,8 @@ const Folding = preload("folding.gd")
 const Settings = preload("settings.gd")
 const SettingsMenu = preload("settings_menu.gd")
 const Status = preload("status.gd")
-
-const MENU_RUN := 0
-const MENU_OPEN := 1
-const MENU_RUN_SELECTED := 2
+const TestsEmpty = preload("tests_empty.gd")
+const TestsRowMenu = preload("tests_row_menu.gd")
 
 ## The ▶ button on each row.
 const BUTTON_RUN := 0
@@ -63,11 +63,14 @@ const SETTINGS := [["Tests", [Settings.TEST_ON_SAVE]], ["Show", [Settings.TOP_BA
 const LOCALS_SETTING := "debug/settings/gdscript/always_track_local_variables"
 const COLUMN_TIME := 1
 
+
 var runner: Runner
 ## The folder `gdsuite test` runs, as "res://test/".
 var test_folder := "res://test/"
 ## Runs the tests a saved file affects; the plugin tells it what is saved.
 var watch: TestsWatch = TestsWatch.new(self)
+## Shown in place of the list when there is no test: how to get a first one.
+var empty_state := TestsEmpty.new()
 
 ## "res://test/a.gd" -> [test name, ...], in discovery order.
 var _tests := {}
@@ -117,8 +120,9 @@ var _show := {}
 ## SHOW_* -> the count on its toggle.
 var _show_count := {}
 var _spinner: Timer
-var _context_menu: PopupMenu
-var _context_target := ""
+var _row_menu := TestsRowMenu.new()
+## Whether gdtest listed the tests once: until then, "no test" is not known.
+var _listed := false
 
 
 func _ready() -> void:
@@ -220,10 +224,12 @@ func _ready() -> void:
 	_pane = DetailsPane.new(_tree, _details, _details, "tests_details")
 	add_child(_pane)
 	_show_details()
+	empty_state.created.connect(_on_first_test)
+	add_child(empty_state)
 
-	_context_menu = PopupMenu.new()
-	_context_menu.id_pressed.connect(_on_context_menu)
-	add_child(_context_menu)
+	_row_menu.run_requested.connect(run)
+	_row_menu.open_requested.connect(open_requested.emit)
+	add_child(_row_menu)
 
 	_spinner = Timer.new()
 	_spinner.wait_time = 0.1
@@ -232,6 +238,7 @@ func _ready() -> void:
 
 	_set_running(false)
 	show_settings()
+	_show_empty_state()
 
 
 # --- What the plugin calls ----------------------------------------------------
@@ -240,8 +247,9 @@ func _ready() -> void:
 ## Finds the project's tests, without running them.
 func discover() -> void:
 	var gdtest := Runner.gdtest_program()
+	_show_empty_state()
 	if gdtest == "":
-		Ui.set_status(_status, "Run `gdsuite test` once to set up the tests")
+		Ui.set_status(_status, "Set GDSuite up to run tests")
 		return
 	var found := {}
 	var args := gdtest_args(PackedStringArray(["--list"]), PackedStringArray([test_folder]))
@@ -432,6 +440,8 @@ func add_listed(line: String, found: Dictionary) -> void:
 
 
 func _on_list_done(_code: int, found: Dictionary) -> void:
+	_listed = true
+	_show_empty_state()
 	if found == _tests:
 		return
 	_tests = found
@@ -724,6 +734,7 @@ func _rebuild() -> void:
 	_building = false
 	_refresh_items()
 	_update_fold_button()
+	_show_empty_state()
 
 
 ## Shows every test's state in the tree as it is, without rebuilding it.
@@ -965,33 +976,25 @@ func _on_item_activated() -> void:
 
 
 func _on_item_mouse_selected(_position: Vector2, button: int) -> void:
-	if button != MOUSE_BUTTON_RIGHT:
-		return
 	var item := _tree.get_selected()
-	if item == null:
+	if button != MOUSE_BUTTON_RIGHT or item == null:
 		return
 	var meta: Dictionary = item.get_metadata(0)
-	_context_target = meta.file if meta.name == "" else Result.key(meta.file, meta.name)
-	_context_menu.clear()
-	var selected := _selected_targets().size()
-	if selected > 1:
-		_context_menu.add_item("Run the %d selected" % selected, MENU_RUN_SELECTED)
-	else:
-		_context_menu.add_item("Run", MENU_RUN)
-	_context_menu.add_item("Open", MENU_OPEN)
-	_context_menu.position = Vector2i(get_screen_position() + get_local_mouse_position())
-	_context_menu.reset_size()
-	_context_menu.popup()
+	var target: String = meta.file if meta.name == "" else Result.key(meta.file, meta.name)
+	var at := Vector2i(get_screen_position() + get_local_mouse_position())
+	_row_menu.open(target, _selected_targets(), at)
 
 
-func _on_context_menu(id: int) -> void:
-	match id:
-		MENU_RUN:
-			run(PackedStringArray([_context_target]))
-		MENU_RUN_SELECTED:
-			run(_selected_targets())
-		MENU_OPEN:
-			open_requested.emit(
-				_context_target.get_slice("::", 0),
-				_context_target.get_slice("::", 1) if "::" in _context_target else ""
-			)
+## Shows the list, or what to do when there is no test to list.
+func _show_empty_state() -> void:
+	var empty := _listed and _tests.is_empty() and not is_running()
+	_pane.visible = not empty_state.refresh(empty, test_folder)
+
+
+## A first test was written: listed at once, unfolded, and run.
+func _on_first_test(path: String) -> void:
+	_tests[path] = TestsEmpty.FIRST_TEST_NAMES.duplicate()
+	_unfolded[path] = true
+	_rebuild()
+	first_test_created.emit(path)
+	run(PackedStringArray([path]), "first test")
