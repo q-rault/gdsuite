@@ -2,7 +2,7 @@
 extends Node
 ## Gets the gdsuite program the project's addon was made for, the version the
 ## team committed. Nothing is downloaded without a click, unless one turned on
-## Download Updates: the first time, a window asks; when a pull brings another
+## Download Updates (the bar's "Update automatically"): the first time, a window asks; when a pull brings another
 ## version, a bar at the top of the Problems dock says so, with an Update
 ## button, and the old gdsuite keeps running until then. A version already on
 ## this computer is used without asking, and a gdsuite chosen in Editor
@@ -48,8 +48,8 @@ func _ready() -> void:
 	_update_button.pressed.connect(_download)
 	_bar.add_child(_update_button)
 	_always = CheckBox.new()
-	_always.text = "Always"
-	_always.tooltip_text = "Download the version each project uses on its own, from now on"
+	_always.text = "Update automatically"
+	_always.tooltip_text = "From now on, download the version a project uses without asking"
 	_always.toggled.connect(func(on: bool) -> void: Settings.set_personal(Settings.DOWNLOAD, on))
 	_bar.add_child(_always)
 	dock.add_child(_bar)
