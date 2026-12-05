@@ -71,6 +71,16 @@ jobs:
         run: |
           cargo run --locked --quiet -- --project-root editor fmt -- --check addons/gdsuite
           cargo run --locked --quiet -- --project-root editor lint -- addons/gdsuite
+      # What Publish release does with the real archives, on empty ones.
+      - name: Build the editor addon zip
+        run: |
+          version=$(sed -n 's/^version="\(.*\)"/\1/p' editor/addons/gdsuite/plugin.cfg)
+          mkdir -p "${{ runner.temp }}/archives"
+          for target in x86_64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do
+            touch "${{ runner.temp }}/archives/gdsuite-v${version}-${target}.tar.gz"
+          done
+          touch "${{ runner.temp }}/archives/gdsuite-v${version}-x86_64-pc-windows-msvc.zip"
+          python3 scripts/addon_zip.py "v${version}" "${{ runner.temp }}/archives" "${{ runner.temp }}/dist"
 
   test:
     name: ${{ matrix.os }}

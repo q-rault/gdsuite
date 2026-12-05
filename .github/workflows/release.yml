@@ -89,9 +89,37 @@ jobs:
           name: gdsuite-${{ matrix.target }}
           path: ${{ env.ARCHIVE }}
 
+  # The editor addon zip, for the Asset Store and the GitHub release: it
+  # ships the SHA-256 of each archive above, which the addon checks when it
+  # downloads gdsuite (scripts/addon_zip.py).
+  addon:
+    name: Build the editor addon zip
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the archives
+        uses: actions/download-artifact@v7
+        with:
+          pattern: gdsuite-*
+          path: archives
+          merge-multiple: true
+
+      - name: Build the zip
+        run: python3 scripts/addon_zip.py "${GITHUB_REF_NAME}" archives dist --repo "${GITHUB_REPOSITORY}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: gdsuite-addon
+          path: dist/gdsuite-addon-*.zip
+
   publish:
     name: Publish to crates.io
-    needs: build
+    # After the addon zip: once on crates.io, a version cannot be published
+    # again, so whatever can fail runs first.
+    needs: [build, addon]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -123,7 +151,7 @@ jobs:
 
   release:
     name: Create GitHub release
-    needs: [build, publish]
+    needs: [build, addon, publish]
     runs-on: ubuntu-latest
 
     steps:

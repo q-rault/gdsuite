@@ -14,8 +14,9 @@ curious).
 {/* future: until GDSuite is on the Godot Asset Store */}
 <Callout title="Coming soon: the Godot Asset Store">
 
-GDSuite will be installable from the Godot Asset Store, inside the editor,
-with no terminal needed. Until then, use one of the two ways below.
+GDSuite will be installable from the Godot Asset Store, inside the editor.
+Until then, the same addon is on each GitHub release: see the first tab
+below.
 
 </Callout>
 
@@ -23,7 +24,32 @@ with no terminal needed. Until then, use one of the two ways below.
 
 You need [Godot](https://godotengine.org/download) 4.5 or newer.
 
-<Tabs items={['Download (no Rust needed)', 'cargo (for Rust users)']}>
+<Tabs items={['In the Godot editor (no terminal)', 'Download (no Rust needed)', 'cargo (for Rust users)']}>
+
+<Tab value="In the Godot editor (no terminal)">
+
+1. Download `gdsuite-addon-v<version>.zip` from the
+   [latest GitHub release](https://github.com/q-rault/gdsuite/releases/latest).
+2. Unzip it in your project's folder (the one with `project.godot`): it
+   holds `addons/gdsuite/`.
+3. Open the project in Godot, go to **Project → Project Settings →
+   Plugins** and turn on **GDSuite**.
+4. GDSuite asks to download its program (about 5 MB) from GitHub. Click
+   **Download**. The addon checks the download against the SHA-256 it ships
+   with, and uses it only if they match.
+
+GDSuite then sets the project up (the table in step 2 below) and checks it.
+The program is kept in Godot's data folder, so your other projects use it
+without downloading it again.
+
+Already installed `gdsuite` with cargo or from an archive? Click **Use an
+existing install** instead, and choose it: nothing is downloaded. You can get
+back to that window from **Project → Tools → GDSuite → Set up gdsuite…**.
+
+This puts `gdsuite` where the addon finds it, not on your `PATH`: to run
+`gdsuite` in a terminal too, use one of the other tabs.
+
+</Tab>
 
 <Tab value="Download (no Rust needed)">
 

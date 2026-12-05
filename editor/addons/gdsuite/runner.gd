@@ -6,6 +6,8 @@ extends RefCounted
 const Settings = preload("settings.gd")
 
 var program := ""
+## The gdsuite the addon downloaded, tried when no other answers.
+var downloaded := ""
 var _threads: Array[Thread] = []
 ## Processes `stream` started and that are still running.
 var _pids: Array[int] = []
@@ -17,18 +19,19 @@ static func project_root() -> String:
 
 
 ## Finds gdsuite: the editor setting, then the link gdsuite keeps in the
-## project's .gdsuite/bin, then the PATH. Empty when none answers.
+## project's .gdsuite/bin, then the PATH, then the one the addon downloaded.
+## Empty when none answers.
 func find_program() -> String:
 	var candidates: PackedStringArray = []
 	var configured := str(Settings.get_personal(Settings.PROGRAM))
 	if configured != "":
 		candidates.append(configured)
-	var link := project_root().path_join(".gdsuite/bin/gdsuite")
-	if OS.get_name() == "Windows":
-		link += ".exe"
+	var link := project_link()
 	if FileAccess.file_exists(link):
 		candidates.append(link)
 	candidates.append("gdsuite")
+	if downloaded != "":
+		candidates.append(downloaded)
 	for candidate in candidates:
 		var output := []
 		if OS.execute(candidate, PackedStringArray(["--version"]), output) == 0:
@@ -36,6 +39,12 @@ func find_program() -> String:
 			return program
 	program = ""
 	return program
+
+
+## The link to gdsuite that `gdsuite setup` makes in the project.
+static func project_link() -> String:
+	var link := project_root().path_join(".gdsuite/bin/gdsuite")
+	return link + ".exe" if OS.get_name() == "Windows" else link
 
 
 ## Runs gdsuite with `args` and waits: for quick commands, such as formatting

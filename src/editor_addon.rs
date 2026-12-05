@@ -68,6 +68,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("status.gd.uid"),
     addon_file!("disk_changes.gd"),
     addon_file!("disk_changes.gd.uid"),
+    addon_file!("installer.gd"),
+    addon_file!("installer.gd.uid"),
 ];
 
 const DIR: &str = "addons/gdsuite/";
@@ -78,6 +80,11 @@ const DIR: &str = "addons/gdsuite/";
 const RECORD_PATH: &str = "addons/gdsuite/files.sha256";
 const RECORD_HEADER: &str =
     "# Written by gdsuite, to update the files nobody changed: commit it with them.\n";
+
+/// The release the addon of the Asset Store and of the GitHub releases
+/// downloads when no gdsuite is found, with each archive's SHA-256. Written
+/// by scripts/addon_zip.py, so not in FILES.
+const DOWNLOAD_PATH: &str = "addons/gdsuite/download.cfg";
 
 /// The files of the releases that kept no record.
 const RELEASED: &str = include_str!("editor_addon_released.sha256");
@@ -148,7 +155,25 @@ pub fn install(project_root: &Path) -> Result<Installed> {
     if record != recorded {
         write_record(project_root, &record)?;
     }
+    remove_stale_download(project_root)?;
     Ok(installed)
+}
+
+/// Removes the download.cfg of another release: the addon is this gdsuite's
+/// now, and the other gdsuite it would download would put its own back.
+fn remove_stale_download(project_root: &Path) -> Result<()> {
+    let path = project_root.join(DOWNLOAD_PATH);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return Ok(());
+    };
+    let version = text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("version="))
+        .map(|value| value.trim().trim_matches('"'));
+    if version == Some(env!("CARGO_PKG_VERSION")) {
+        return Ok(());
+    }
+    fs::remove_file(&path).with_context(|| format!("failed to remove {}", path.display()))
 }
 
 /// The files someone changed, which `install` keeps.
@@ -274,6 +299,20 @@ mod tests {
         assert_eq!(install(dir.path()).unwrap().written, FILES.len());
         assert_eq!(install(dir.path()).unwrap(), Installed::default());
         assert!(is_installed(dir.path()));
+    }
+
+    #[test]
+    fn keeps_the_download_of_this_release_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(DOWNLOAD_PATH);
+        let release = |version: &str| format!("[release]\n\nversion=\"{version}\"\n");
+        install(dir.path()).unwrap();
+        fs::write(&path, release(env!("CARGO_PKG_VERSION"))).unwrap();
+        install(dir.path()).unwrap();
+        assert!(path.exists());
+        fs::write(&path, release("0.0.1")).unwrap();
+        install(dir.path()).unwrap();
+        assert!(!path.exists());
     }
 
     /// plugin.cfg as gdsuite 0.7.1 to 0.7.4 wrote it.
