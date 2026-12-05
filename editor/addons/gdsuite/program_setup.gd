@@ -46,12 +46,11 @@ func _ready() -> void:
 	_bar.add_child(_bar_label)
 	_update_button = Button.new()
 	_update_button.text = "Download"
-	_update_button.pressed.connect(_download)
+	_update_button.pressed.connect(_on_download_pressed)
 	_bar.add_child(_update_button)
 	_always = CheckBox.new()
 	_always.text = Settings.LABELS[Settings.DOWNLOAD]
 	_always.tooltip_text = Settings.TOOLTIPS[Settings.DOWNLOAD]
-	_always.toggled.connect(_on_always_toggled)
 	_bar.add_child(_always)
 	dock.add_child(_bar)
 	dock.move_child(_bar, 0)
@@ -109,10 +108,10 @@ func get_program(set_up := false) -> void:
 			ScriptEdits.toast(_bar_label.text)
 
 
-func _on_always_toggled(on: bool) -> void:
-	Settings.set_personal(Settings.DOWNLOAD, on)
-	if on:
-		_download()
+## Downloads; ticked, the box makes the next downloads go on their own.
+func _on_download_pressed() -> void:
+	Settings.set_personal(Settings.DOWNLOAD, _always.button_pressed)
+	_download()
 
 
 func _show_bar(what: String, can_update: bool) -> void:
