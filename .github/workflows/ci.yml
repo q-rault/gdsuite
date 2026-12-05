@@ -76,7 +76,7 @@ jobs:
         run: |
           version=$(sed -n 's/^version="\(.*\)"/\1/p' editor/addons/gdsuite/plugin.cfg)
           mkdir -p "${{ runner.temp }}/archives"
-          for target in x86_64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do
+          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do
             touch "${{ runner.temp }}/archives/gdsuite-v${version}-${target}.tar.gz"
           done
           touch "${{ runner.temp }}/archives/gdsuite-v${version}-x86_64-pc-windows-msvc.zip"
