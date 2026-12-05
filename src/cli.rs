@@ -20,7 +20,7 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Commands {
     #[command(about = "Add GDSuite to a project: write gdsuite.toml and install the test addons")]
-    Init(OutputArgs),
+    Init(InitArgs),
     #[command(
         about = "Convert GUT or gdUnit4 tests to gdtest, in copies, leaving the originals",
         long_about = "Convert GUT or gdUnit4 tests to gdtest.\n\nThe converted copies go to .gdtest_rewrite/<framework> (or --out), with a report of what could not be converted. The originals are left untouched: `gdsuite migrate gut test/`."
@@ -67,12 +67,55 @@ Editors use it to compile again only what a save can break."
     #[command(about = "Print a saved JSON report, or combine them with `ci`")]
     Report(ReportArgs),
     #[command(
+        about = "Install, remove or run the Git pre-commit hook that formats and lints staged scripts",
+        long_about = "Install, remove or run the Git pre-commit hook.
+
+Before each commit, the hook fixes and formats the GDScript files the commit adds or changes, stages them again, then lints them; the commit stops on a problem left. It checks the staged text, which is what the commit records. A file with changes that are not staged is checked, not fixed. `git commit --no-verify` skips the hook once."
+    )]
+    Hook(HookArgs),
+    #[command(
         about = "Read or change gdsuite.toml, keeping its comments",
         long_about = "Read or change gdsuite.toml, keeping its comments and layout.
 
 Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values are TOML (`true`, `100`, `[\"fmt\"]`); anything else is a string."
     )]
     Config(ConfigArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct InitArgs {
+    #[command(flatten)]
+    pub output: OutputArgs,
+    /// Also install the Git pre-commit hook, as `gdsuite hook install` does
+    #[arg(long)]
+    pub hook: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct HookArgs {
+    #[command(subcommand)]
+    pub action: HookAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookAction {
+    /// Install the pre-commit hook in the project's Git repository, or bring
+    /// it up to date. An existing hook is kept: gdsuite's lines go first in it
+    Install(HookRunArgs),
+    /// Remove gdsuite's lines from the pre-commit hook, and the hook when
+    /// nothing else is left in it
+    Uninstall,
+    /// What the hook runs: fix, format and lint the staged GDScript files.
+    /// Other hook managers (pre-commit, Lefthook, Husky) can run it too
+    Run(HookRunArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct HookRunArgs {
+    /// Change no file: only check the staged scripts, and stop the commit
+    /// when one needs formatting or fixing
+    #[arg(long)]
+    pub check_only: bool,
 }
 
 #[derive(Debug, Args)]

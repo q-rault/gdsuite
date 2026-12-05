@@ -1,0 +1,142 @@
+---
+title: Check before each commit
+description: A Git pre-commit hook that formats and lints the scripts each commit adds or changes, whatever editor you write them in.
+---
+
+The [editor addon](/editor) formats and lints a script when you save it in
+Godot. Scripts written in another editor, such as VS Code or Rider, or
+changed by a merge or a script, don't go through it. A Git **pre-commit
+hook** catches them: before each commit, gdsuite formats and lints the
+GDScript files the commit adds or changes, and stops the commit on a problem
+it can't fix.
+
+```bash
+gdsuite hook install
+```
+
+Or when you add GDSuite to a project:
+
+```bash
+gdsuite init --hook
+```
+
+Run it from the project, or pass `--project-root`. The project can be a
+folder inside the repository: the hook only checks the scripts in it.
+
+## What a commit does
+
+```text
+$ git commit -m "Add the player"
+gdsuite: fixed and formatted 1 script, and staged it again: player.gd
+gdsuite: 3 staged scripts formatted and linted
+```
+
+For each staged `.gd` file, in this order:
+
+1. **Fix and format.** Lint problems with a safe fix are fixed, the script is
+   formatted, and the result is staged again, as `gdsuite check --fix` would.
+2. **Lint.** A problem left stops the commit, and is listed with its line:
+
+```text
+$ git commit -m "Add the player"
+player.gd:5:6: warning[function-variable-name]: Function-scope variable name "Speed" is not valid
+```
+
+Fix it, `git add` the script, and commit again.
+
+It checks **what the commit records**: the staged text, not the file on
+disk. A script you staged only part of (with `git add -p`, say) is checked
+but not changed, since fixing it would stage the rest too; when it needs
+formatting, the commit stops and says so.
+
+The hook leaves out the scripts `gdsuite check` leaves out: those in
+`addons/`, hidden folders, folders with a `.gdignore`, and the `exclude`
+folders of `[lint]` and `[fmt]` in [gdsuite.toml](/reference/gdsuite-toml).
+
+It doesn't compile the project or run the tests, which take longer: leave
+those to [`gdsuite check`](/check) and [CI](/ci).
+
+### Only check
+
+To stop the commit instead of changing your scripts:
+
+```bash
+gdsuite hook install --check-only
+```
+
+### Skip it once
+
+```bash
+git commit --no-verify
+```
+
+## A hook that was already there
+
+Git has one `pre-commit` hook per repository. When there is one:
+
+- **A shell script** (`#!/bin/sh`, `#!/usr/bin/env bash`...): gdsuite adds its
+  lines at the start of it, in a marked block, and keeps the hook as it was in
+  `pre-commit.before-gdsuite`. What the hook did still runs, after gdsuite.
+- **Another kind of program**: gdsuite changes nothing and says what to run
+  from it: `gdsuite hook run`.
+- **A hook Git ignored** because it was not executable: it is moved to
+  `pre-commit.before-gdsuite`, and gdsuite's hook takes its place.
+
+Running `gdsuite hook install` again updates gdsuite's block and nothing else.
+
+## Hook managers
+
+When a tool installs the repository's hooks, gdsuite leaves them to it. Add
+`gdsuite hook run` to its configuration instead. When the Godot project is in
+a folder of the repository, add `--project-root <folder>` before `hook`.
+
+**[pre-commit](https://pre-commit.com)**, in `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: gdsuite
+        name: gdsuite
+        entry: gdsuite hook run
+        language: system
+        files: \.gd$
+        pass_filenames: false
+```
+
+pre-commit stops the commit when a hook changes a file: when gdsuite fixed
+or formatted a script, commit again.
+
+**[Lefthook](https://lefthook.dev)**, in `lefthook.yml`:
+
+```yaml
+pre-commit:
+  commands:
+    gdsuite:
+      glob: "*.gd"
+      run: gdsuite hook run
+```
+
+**[Husky](https://typicode.github.io/husky)**, in `.husky/pre-commit`:
+
+```bash
+gdsuite hook run
+```
+
+## Which gdsuite the hook runs
+
+The hook runs, in this order, the first it finds: the gdsuite the project
+uses (`.gdsuite/bin/gdsuite`, which `gdsuite setup` keeps), the one on the
+`PATH`, then the one that installed the hook. When none is there, the commit
+stops and says so.
+
+Git keeps hooks out of the repository, so each person installs it in their
+own clone. The hook is a shell script; Git for Windows runs it too.
+
+## Remove it
+
+```bash
+gdsuite hook uninstall
+```
+
+This removes gdsuite's lines, and the hook when nothing else is left in it.

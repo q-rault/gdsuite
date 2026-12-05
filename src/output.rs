@@ -19,6 +19,7 @@ pub enum CommandScope {
     Setup,
     Update,
     Doctor,
+    Hook,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +159,7 @@ impl CommandScope {
             CommandScope::Setup => "setup",
             CommandScope::Update => "update",
             CommandScope::Doctor => "doctor",
+            CommandScope::Hook => "hook",
         }
     }
 }

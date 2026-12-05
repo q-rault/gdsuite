@@ -5,6 +5,7 @@ mod config;
 mod config_command;
 mod editor_addon;
 mod health;
+mod hook;
 mod output;
 mod process;
 mod tooling;

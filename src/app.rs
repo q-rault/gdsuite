@@ -13,10 +13,11 @@ use serde::{Deserialize, Serialize};
 use crate::{
     cli::{
         CheckArgs, Cli, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs,
-        HealthArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg, ReportArgs, SetupArgs,
+        HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputArgs,
+        OutputModeArg, ReportArgs, SetupArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
-    config_command, editor_addon, health,
+    config_command, editor_addon, health, hook,
     output::{CommandScope, OutputContext, OutputMode},
     process,
     tooling::{self, ProjectContext},
@@ -66,22 +67,109 @@ pub fn run() -> Result<()> {
         Commands::Dependents(args) => dependents(&context, args),
         Commands::Report(args) => report(&context, args),
         Commands::Config(args) => config_command::run(&context, args.action),
+        Commands::Hook(args) => run_hook(&context, args),
     }
 }
 
-fn init(context: &ProjectContext, cli_godot: Option<&Path>, args: OutputArgs) -> Result<()> {
-    let output = OutputContext::new(resolve_output_mode(args.output), CommandScope::Init);
+fn init(context: &ProjectContext, cli_godot: Option<&Path>, args: InitArgs) -> Result<()> {
+    let output = OutputContext::new(resolve_output_mode(args.output.output), CommandScope::Init);
     setup_impl(
         context,
         cli_godot,
         SetupArgs {
-            output: args,
+            output: args.output,
             sync_product_configs: false,
         },
         &output,
     )?;
+    if args.hook {
+        output.step("installing the Git pre-commit hook");
+        let installed = hook::install(context, false)
+            .map_err(|error| command_error(EXIT_SETUP_ERROR, format!("{error:#}")))?;
+        output.step(installed.message());
+    }
     finish_mutating_command(&output, "initialization complete");
     Ok(())
+}
+
+fn run_hook(context: &ProjectContext, args: HookArgs) -> Result<()> {
+    let output = OutputContext::new(OutputMode::Pretty, CommandScope::Hook);
+    match args.action {
+        HookAction::Install(run) => {
+            let installed = hook::install(context, run.check_only)
+                .map_err(|error| command_error(EXIT_SETUP_ERROR, format!("{error:#}")))?;
+            output.ok(installed.message());
+        }
+        HookAction::Uninstall => {
+            let uninstalled = hook::uninstall(context)
+                .map_err(|error| command_error(EXIT_SETUP_ERROR, format!("{error:#}")))?;
+            output.ok(uninstalled.message());
+        }
+        HookAction::Run(run) => hook_run(context, run.check_only)?,
+    }
+    Ok(())
+}
+
+/// `gdsuite hook run`: what the pre-commit hook runs. Everything goes to
+/// standard error, where Git shows a hook's output.
+fn hook_run(context: &ProjectContext, check_only: bool) -> Result<()> {
+    let toolchain = load_toolchain_or_error(context)?;
+    let report = hook::run(context, &toolchain.gdtidy, check_only)
+        .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, format!("{error:#}")))?;
+    let plural =
+        |count: usize, noun: &str| format!("{count} {noun}{}", if count == 1 { "" } else { "s" });
+    if !report.fixed.is_empty() {
+        eprintln!(
+            "gdsuite: fixed and formatted {}, and staged {} again: {}",
+            plural(report.fixed.len(), "script"),
+            if report.fixed.len() == 1 {
+                "it"
+            } else {
+                "them"
+            },
+            report.fixed.join(", ")
+        );
+    }
+    for note in &report.notes {
+        eprintln!("gdsuite: not checked: {note}");
+    }
+    if report.problems.is_empty() {
+        let checked = report.checked - report.notes.len();
+        if checked > 0 {
+            eprintln!(
+                "gdsuite: {} formatted and linted",
+                plural(checked, "staged script")
+            );
+        }
+        return Ok(());
+    }
+    for problem in &report.problems {
+        eprintln!("{problem}");
+    }
+    eprintln!();
+    let count = report.problems.len();
+    let fix_them = if count == 1 {
+        " Fix it, stage the change, and commit again."
+    } else {
+        " Fix them, stage the changes, and commit again."
+    };
+    let mut hint = format!(
+        "The commit was stopped: {} in the staged scripts.",
+        plural(count, "problem")
+    );
+    if report.fixable {
+        hint += if check_only {
+            " Run `gdsuite check --fix`, stage the changes, and commit again."
+        } else if !report.not_fixed.is_empty() {
+            " Some scripts have changes that are not staged, so they were not fixed: stage them, or run `gdsuite check --fix` and stage what it changes, then commit again."
+        } else {
+            fix_them
+        };
+    } else {
+        hint += fix_them;
+    }
+    hint += " `git commit --no-verify` commits without the check.";
+    Err(command_error(EXIT_VALIDATION_ERROR, hint))
 }
 
 /// `gdsuite migrate gut test/`: `gdtest migrate gut test/`.
