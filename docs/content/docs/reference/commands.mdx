@@ -81,7 +81,7 @@ The options of each tool, as you pass them through `gdsuite`:
 | `2` | The command line or `gdsuite.toml` is wrong: an unknown option, a setting gdsuite can't read, a file given to `--input` that can't be read |
 | `10` | Setting the project up failed (`init`, `setup`, the test addons) |
 | `11` | A tool could not run: Godot not found, a tool failed to start, or exited with an error of its own |
-| `12` | A check found problems: files to format, lint problems, type errors, failed tests, or health findings at `health_fail_on` |
+| `12` | A check found problems: files to format, lint problems, compile errors, failed tests, or health findings at `health_fail_on` |
 | `70` | Something gdsuite did not expect, such as a file it could not write; the message says what. If it looks like a bug, [report it](https://github.com/q-rault/gdsuite/issues) |
 
 The last lines of the output say what happened. gdtest exits with `1` both

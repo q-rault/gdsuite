@@ -89,14 +89,14 @@ const TOOLTIPS := {
 ## What these settings were before gdsuite 0.8: setting -> its old settings,
 ## and its old keys of [editor]. On when one of the old ones is.
 const OLD_SETTINGS := {
-	CHECK_ON_SAVE: ["gdsuite/on_save/lint", "gdsuite/on_save/type_check"],
+	CHECK_ON_SAVE: ["gdsuite/on_save/lint"],
 	TEST_ON_SAVE: ["gdsuite/on_save/run_tests"],
 }
 ## Old settings Autofix replaces, which say nothing about Check: removed.
 const DROPPED_SETTINGS := ["gdsuite/on_save/format", "gdsuite/on_save/autofix"]
 const OLD_PROJECT_KEYS := {
 	AUTOFIX: ["format_on_save"],
-	CHECK_ON_SAVE: ["lint_on_save", "type_check_on_save"],
+	CHECK_ON_SAVE: ["lint_on_save"],
 	TEST_ON_SAVE: ["run_tests_on_save"],
 }
 

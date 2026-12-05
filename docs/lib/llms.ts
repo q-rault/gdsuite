@@ -29,7 +29,7 @@ export function llmsIndex(): string {
   const lines = [
     '# GDSuite',
     '',
-    '> Format, lint, type check, test and measure the health of a Godot project, with one command (`gdsuite check`) and one settings file (`gdsuite.toml`).',
+    '> Format, lint, compile-check, test and measure the health of a Godot project, with one command (`gdsuite check`) and one settings file (`gdsuite.toml`).',
     '',
     `The whole site as one text file: ${SITE}/llms-full.txt`,
     '',

@@ -112,8 +112,8 @@ def main() -> int:
                 manifest,
                 flags=re.MULTILINE,
             )
-        # Also replaces a pin under another crate name, such as gdcompile's
-        # `{ package = "gdtypecheck", ... }`.
+        # Also replaces a pin written as a table, such as
+        # `{ version = "...", package = "..." }`.
         cargo_toml, count = re.subn(
             rf"^{tool} = .*$", f'{tool} = "={new}"', cargo_toml, count=1, flags=re.MULTILINE
         )

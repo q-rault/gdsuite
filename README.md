@@ -1,7 +1,7 @@
 # gdsuite
 
 GDSuite keeps a Godot project tidy, correct and easy to change: it formats and
-lints GDScript, type checks the project with Godot, runs your tests, and
+lints GDScript, compile-checks the project with Godot, runs your tests, and
 measures code health, with one command:
 
 ```bash
@@ -29,7 +29,7 @@ gdtidy, gdtest and gdhealth parse GDScript with [gdsyntax](https://github.com/q-
 
 ```bash
 cd path/to/my-game     # the folder with project.godot
-gdsuite check          # format check, lint, type check, code health
+gdsuite check          # format check, lint, compile check, code health
 gdsuite check --fix    # fix what can be fixed safely, then check
 gdsuite test           # run the tests in test/
 ```
