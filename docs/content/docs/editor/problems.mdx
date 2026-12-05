@@ -8,6 +8,11 @@ The **Problems** dock lists what [formatting](/formatting),
 health](/code-health) found, by script, including scripts you haven't opened:
 a broken reference in a scene, a script loading a file that was renamed.
 
+It fills itself: opening the project checks it, without changing anything,
+and saving a script checks it again. **Check** in the top bar fixes what can
+be fixed, then checks the whole project. No dock? Turn the addon on first:
+see [Install](/install).
+
 ![The Problems dock under the script editor: a missing level in hud.gd and two lint warnings in player.gd, with the error selected and explained in the pane below the list](/screenshots/editor-problems.png)
 
 Scripts with errors come first, then the others, each group by name. Click a
@@ -29,6 +34,21 @@ to format them all (scripts with unsaved changes are left as they are).
 
 For a syntax error, Godot reports only the first one of a script: fix it and
 save to see what follows.
+
+## In a terminal
+
+The dock lists what `gdsuite check` prints, from the same `gdsuite.toml`.
+The two problems above, in a terminal:
+
+```text
+hud.gd:10: error[missing-resource]: "res://levels/level_2.tscn" does not exist
+player/player.gd:2:1: warning[class-definitions-order]: Definition out of order in global scope: …
+```
+
+A terminal stops at the first step that fails (formatting, then lint, then
+compile, then health), where the dock lists them all at once. `gdsuite lint`,
+`gdsuite compile` and `gdsuite health` run one tool alone. [Editor and
+terminal](/editor#editor-and-terminal) lists the command for each button.
 
 ## Act on a problem
 

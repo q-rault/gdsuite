@@ -26,24 +26,73 @@ terminal and in CI.
 
 ## Turn it on
 
-The first `gdsuite test` (or `gdsuite init`) puts the addon in
-`addons/gdsuite/`. Commit it with the rest of the project. Then, once:
+It needs Godot 4.6 or newer, and works best with Godot 4.7 and newer.
 
-1. Open the project in Godot.
-2. Go to **Project → Project Settings → Plugins** and turn on **GDSuite**.
+<Tabs groupId="install-source" persist items={['Godot Asset Store', 'GitHub release', 'cargo']}>
+
+<Tab value="Godot Asset Store">
+
+Install GDSuite from the Asset Store and turn it on in **Project → Project
+Settings → Plugins**. The **Set up GDSuite** window then downloads the
+`gdsuite` program and sets the project up. [Install](/install) has the
+details.
+
+</Tab>
+
+<Tab value="GitHub release">
+
+Once the project is set up (`gdsuite init`, or your first `gdsuite test`),
+the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
+**GDSuite** in **Project → Project Settings → Plugins**.
+
+</Tab>
+
+<Tab value="cargo">
+
+Once the project is set up (`gdsuite init`, or your first `gdsuite test`),
+the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
+**GDSuite** in **Project → Project Settings → Plugins**.
+
+</Tab>
+
+</Tabs>
+
+Commit `addons/gdsuite/` with the rest of the project, so your teammates get
+it too.
 
 The addon runs the version of `gdsuite` it was made for, which is the
-version your project uses. When this computer doesn't have it, the addon
-offers to download it, checked against its SHA-256, or to choose a `gdsuite`
-you installed ([Install](/install) has both). After the first download, it
-gets the next versions on its own, when a pull brings a newer addon; turn
-that off in **Editor Settings → GDSuite → Download Program**.
+version your project uses. When this computer doesn't have it, the **Set up
+GDSuite** window offers to download it, checked against its SHA-256, or to
+choose a `gdsuite` you installed ([Install](/install) has both). After the
+first download, it gets the next versions on its own, when you update the
+addon or a pull brings a newer one; turn that off in **Editor Settings →
+GDSuite → Download Program**.
 
 A program you choose, in **Project → Tools → GDSuite → Choose the gdsuite
 program…** or in **Editor Settings → GDSuite → Program**, is never replaced:
 the Problems dock says when its version is not the project's.
 
-It needs Godot 4.6 or newer, and works best with Godot 4.7 and newer.
+## Editor and terminal
+
+Each button runs a `gdsuite` command, with the same `gdsuite.toml`, so what
+is green in the editor is green in the terminal and in CI:
+
+| In the editor | In a terminal |
+| --- | --- |
+| Open the project: a check that changes nothing | `gdsuite check` |
+| **Check** in the top bar, with Autofix | `gdsuite check --fix` |
+| **Format script** (Shift+Alt+F) | `gdsuite fmt -- path/to/script.gd` |
+| **Fix** on a lint problem | `gdsuite check --fix` fixes them all |
+| **Ignore on this line** | `# lint: ignore=rule-name` at the end of the line |
+| **Turn off** a rule | `gdsuite config add lint.disable rule-name` |
+| **Open the full health report** | `gdsuite health` |
+| **Test all** in the Tests dock, or the flask | `gdsuite test` |
+| **▶** on a test script | `gdsuite test -- test/test_player.gd` |
+| **Tests → On save** | `gdsuite test -- --watch` |
+
+You can use both on the same project: GDSuite in the editor sees what a
+terminal changed once Godot notices the files changed. To get `gdsuite` in a
+terminal after installing from the Asset Store, see [Install](/install#editor-and-terminal).
 
 ## The top bar
 

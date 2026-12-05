@@ -8,8 +8,9 @@ layout of your scripts, points at likely mistakes, finds errors in scripts you
 haven't opened, runs your tests, and tells you which scripts are getting too
 big to change safely.
 
-You install one thing, GDSuite. One command checks your code, and another
-runs your tests:
+It works in two places, from the same settings: inside the Godot editor,
+with a **Check** button, a list of the project's problems and a panel for
+your tests, and in a terminal, for those who like it there and for CI:
 
 ```bash
 gdsuite check
@@ -88,17 +89,36 @@ hud.gd:10: error[missing-resource]: "res://levels/level_2.tscn" does not exist
 The second line is a scene that was renamed or deleted: the game would only
 fail when the player reaches the exit.
 
-## Do I need to be a programmer?
+## Who is it for?
 
-No. If you write GDScript in the Godot editor, GDSuite is for you. Once
-installed, GDSuite also works inside the Godot editor: a **Check**
-button, a list of the project's problems, and a panel to run your tests.
+Anyone who writes GDScript, from a first game to a team's. GDSuite doesn't
+write code for you, and it doesn't replace learning GDScript: it helps with
+the code you write.
+
+- **You don't need a terminal.** Install GDSuite from the Godot Asset Store,
+  and the editor does everything a first project needs: check, fix, run tests.
+- **Formatting and the safe fixes need nothing from you.** One click lays out
+  every script and fixes what can be fixed without changing what the code
+  does.
+- **The other problems ask you to read some code.** A message such as "this
+  variable is never used" or "this file does not exist" points at the line;
+  each one comes with what it means, but fixing it is up to you.
+- **Tests are GDScript too.** A test is a short script you write. If you can
+  write a function that changes a player's health, you can write one that
+  checks it.
+- **Some of it is for later.** Running GDSuite on every change in CI, or
+  tuning its settings, takes a terminal or a text file. You can leave those
+  out until you need them.
 
 ## Start here
 
 <Cards>
-  <Card title="Install GDSuite" href="/install" />
-  <Card title="Your first 10 minutes" href="/first-steps" />
+  <Card title="Install GDSuite" href="/install">
+    From the Godot Asset Store, a GitHub release, or cargo.
+  </Card>
+  <Card title="Your first 10 minutes" href="/first-steps">
+    A first check, a fix and a test, in the editor or in a terminal.
+  </Card>
 </Cards>
 
 Already know what you're after? [How do I…](/how-do-i) gives the command or

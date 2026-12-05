@@ -1,20 +1,41 @@
 ---
 title: Your first 10 minutes
-description: Run a first check, fix what it finds, and write your first test.
+description: Run a first check, fix what it finds, and write your first test, in the Godot editor or in a terminal.
 ---
 
 This page follows a tiny game, with a `player.gd` and a `hud.gd`, through its
 first check. Do the same on your own project: the problems will differ, the
 steps are the same.
 
-You need GDSuite [installed](/install). There is nothing to set up in the project.
+You need GDSuite [installed](/install) and the project set up. From the
+Godot Asset Store, that is the **Set up GDSuite** window you clicked through.
+
+Each step shows how to do it **in the Godot editor** and **in a terminal**.
+Pick one: the tabs follow your choice down the page. Both run the same
+checks with the same settings, so you can mix them.
 
 <Steps>
 <Step>
 
 ### Run a check
 
-In a terminal, in your project's folder:
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Open the project. GDSuite checks it once the editor is ready, without
+changing anything, and the **Problems** dock lists what it found. The
+**Check** icon in the top bar (a page with a tick) counts it.
+
+The check runs four tools: formatting, lint, compile, code health. The first
+row of the dock says that 2 scripts would be reformatted, and the rows under
+it are what the other tools found.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+In your project's folder:
 
 ```bash
 gdsuite check
@@ -32,6 +53,10 @@ Found formatting issues in 2 files. Run `gdsuite check --fix` (or `gdsuite fmt`)
 error: check failed
 ```
 
+</Tab>
+
+</Tabs>
+
 Don't worry about a long list on an existing project: most of it fixes itself
 in the next step.
 
@@ -40,15 +65,33 @@ in the next step.
 
 ### Let GDSuite fix what it can
 
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Click the **Check** icon in the top bar. With **Autofix** on (the default),
+it fixes first, then checks again. Scripts with unsaved changes are left as
+they are, so save first.
+
+From now on, saving a script fixes and checks it too.
+
+</Tab>
+
+<Tab value="In a terminal">
+
 ```bash
 gdsuite check --fix
 ```
 
-This first formats your scripts (spaces, indentation, blank lines, following
-Godot's style guide) and applies the lint fixes that are safe, then checks
-again. It never changes what the code does: GDSuite checks every file it
-rewrites and leaves it alone if anything else would change. If your project
-uses Git, commit before, so you can review the change.
+</Tab>
+
+</Tabs>
+
+This formats your scripts (spaces, indentation, blank lines, following
+Godot's style guide) and applies the lint fixes that are safe. It never
+changes what the code does: GDSuite checks every file it rewrites and leaves
+it alone if anything else would change. If your project uses Git, commit
+before, so you can review the change.
 
 [What formatting changes →](/formatting)
 
@@ -57,7 +100,25 @@ uses Git, commit before, so you can review the change.
 
 ### Fix what the linter finds
 
-Formatting passes; now the linter speaks:
+Formatting passes; what's left needs you. Here, the linter finds two
+problems in `player.gd`.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+![The Problems dock under the script editor: a missing level in hud.gd and two lint warnings in player.gd, with the error selected and explained in the pane below the list](/screenshots/editor-problems.png)
+
+Each row gives the line, the message, the rule (`class-definitions-order`)
+and the tool that found it (`lint`). **Double-click** a row to open the
+script at that line; the line also has a yellow ⚠ in the margin.
+**Select** a row to read, under the list, what the rule means and what you
+can do: **Fix** it when GDSuite can, **Ignore on this line**, or **Turn
+off** the rule for the project.
+
+</Tab>
+
+<Tab value="In a terminal">
 
 ```text
 pass: Fixes: formatted 2 files (fix, 44ms)
@@ -71,8 +132,15 @@ error: check failed
 ```
 
 Each line gives the file, the line and column, whether it is an error or a
-warning, the rule in brackets, and what is wrong. Here, the style guide wants `class_name` before `extends`, and
-signals at the top of the script. Move them, and run `gdsuite check` again.
+warning, the rule in brackets, and what is wrong.
+
+</Tab>
+
+</Tabs>
+
+Here, the style guide wants `class_name` before `extends`, and signals at
+the top of the script. Move them, and check again (in the editor, saving
+does it).
 
 A rule you disagree with can be turned off for the whole project.
 [Linting explains how →](/linting#when-you-disagree-with-a-rule)
@@ -81,6 +149,20 @@ A rule you disagree with can be turned off for the whole project.
 <Step>
 
 ### Fix the errors Godot would have shown
+
+The compile check reads every script, scene and shader, including the ones
+you haven't opened. It finds one error:
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+`hud.gd` comes first in the Problems dock, with a red ×: `"res://levels/level_2.tscn"
+does not exist`, found by `compile`. Double-click it to go to the line.
+
+</Tab>
+
+<Tab value="In a terminal">
 
 ```text
 pass: Formatting check passed (fmt, 10ms)
@@ -93,8 +175,24 @@ Found 1 error. Fix it and rerun `gdsuite check`.
 error: check failed
 ```
 
+</Tab>
+
+</Tabs>
+
 `hud.gd` loads a level that was renamed. The game would only have crashed
-when a player reached the exit. Fix the path, and check again:
+when a player reached the exit. Fix the path, and check again: everything
+passes.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+The Problems dock is empty, and the Check icon shows a green ✓. It stays up
+to date as you save; when it fades, click it to check again.
+
+</Tab>
+
+<Tab value="In a terminal">
 
 ```text
 pass: Formatting check passed (fmt, 10ms)
@@ -103,8 +201,13 @@ pass: Compile check passed (compile, 289ms)
 pass: Health checks passed (health, 78ms)
 ```
 
-Everything passes. Run `gdsuite check` whenever you finish a change, before
-you commit.
+Run `gdsuite check` whenever you finish a change, before you commit.
+
+</Tab>
+
+</Tabs>
+
+[More about the Problems dock →](/editor/problems)
 
 </Step>
 <Step>
@@ -112,7 +215,29 @@ you commit.
 ### Write your first test
 
 A test is a small script that uses a piece of your game and checks the
-result. Create `test/test_player.gd`:
+result. GDSuite looks for tests in the project's `test/` folder.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Open the **Tests** dock. It says **No tests in res://test/ yet**: click
+**Create a first test**. GDSuite writes `test/test_example.gd`, opens it and
+runs it: two green ✓, in the dock and next to each test in the script
+editor. Read it: that's the whole shape of a test.
+
+Now one for your game. In the **FileSystem** dock, right-click the `test`
+folder, choose **Create New → Script…**, name it `test_player.gd`, and paste:
+
+</Tab>
+
+<Tab value="In a terminal">
+
+Create `test/test_player.gd` in your project, with:
+
+</Tab>
+
+</Tabs>
 
 ```gdscript
 extends GdTest
@@ -133,7 +258,19 @@ func test_health_never_goes_below_zero() -> void:
 ```
 
 Each function whose name starts with `test_` is one test. `assert_eq` checks
-that the first value equals the second. Run the tests:
+that the first value equals the second. Then run the tests:
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Click **Test all** in the Tests dock, or the flask in the top bar. The new
+tests turn green. Click the ✓ next to a test in the script editor to run it
+again.
+
+</Tab>
+
+<Tab value="In a terminal">
 
 ```bash
 gdsuite test
@@ -146,22 +283,14 @@ gdsuite test
 2 tests  2 passed
 ```
 
+</Tab>
+
+</Tabs>
+
 Now if someone changes `take_damage` and health can go negative, the second
 test turns red and tells you, long before a player finds it.
 
-[More about testing →](/testing)
-
-</Step>
-<Step>
-
-### Use GDSuite from the Godot editor
-
-Your first `gdsuite test` also installed the GDSuite addon for the editor:
-
-turn it on in **Project → Project Settings → Plugins**. A **Problems** dock
-then lists what the check finds, and a **Tests** dock runs your tests.
-
-[More about the editor →](/editor)
+[More about the Tests dock →](/editor/tests) · [More about testing →](/testing)
 
 </Step>
 </Steps>
@@ -170,4 +299,6 @@ then lists what the check finds, and a **Tests** dock runs your tests.
 
 - Learn what each step of the check does, starting with [Formatting](/formatting).
 - Write more tests: [Your first test](/writing-tests/first-test) goes further.
+- Switching between the editor and a terminal? [In the Godot
+  editor](/editor#editor-and-terminal) lists the command for each button.
 - Working with others? [Run GDSuite in CI](/ci) so every change is checked.

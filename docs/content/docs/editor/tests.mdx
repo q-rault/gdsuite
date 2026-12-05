@@ -10,6 +10,43 @@ don't stop you from working.
 
 ![The Tests dock: two tests passed and one failed, selected, with what it expected and got, and the line of the failing check](/screenshots/editor-tests.png)
 
+## No tests yet
+
+Until the project has a test, the dock says **No tests in res://test/ yet**,
+explains what a test is, and offers:
+
+- **Create a first test**: writes `res://test/test_example.gd` (creating the
+  folder if needed), opens it and runs it. Its two tests pass, so you see two
+  green ✓ in the dock and in the script editor. It also holds a commented
+  example to copy for your own scripts.
+- **My tests are elsewhere…**: choose the folder your tests are in. It is
+  saved in `gdsuite.toml` as `[commands] default_test_target`, which `gdsuite
+  test` uses too, and the dock lists that folder.
+- **How to write tests**: opens [Testing](/testing).
+
+A test is a script named `test_*.gd` that `extends GdTest`, with a function
+named `test_*` for each test:
+
+```gdscript
+# test/test_player.gd
+extends GdTest
+
+
+func test_damage_lowers_health() -> void:
+	var player := Player.new()
+	player.take_damage(30)
+	assert_eq(player.health, 70)
+	player.free()
+```
+
+Save one in the folder, and it appears in the dock. [Your first 10
+minutes](/first-steps#write-your-first-test) walks through it, and [Your first
+test](/writing-tests/first-test) goes further.
+
+When the project isn't set up yet, the dock says **Set GDSuite up to run
+tests** instead, with a **Set up GDSuite…** button. In a terminal, `gdsuite
+setup` does the same.
+
 ## Run tests
 
 - **Test all** runs every test, and becomes **Stop** while they run. The
@@ -27,6 +64,34 @@ don't stop you from working.
 While tests run, a bar fills, green, or red once a test failed, and says
 where the run is (`120/358 · 4.2 s`). Each test shows a clock while it waits,
 a spinner while it runs, then its result.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+| To run | Do this |
+| --- | --- |
+| Every test | **Test all**, or the flask in the top bar |
+| One script | its **▶** in the dock, or **Run Tests** on it in the FileSystem dock |
+| One test | its **▶** in the dock, or in the script editor |
+| The tests that failed | **Test failed** |
+| The tests a save affects | **⚙ → Tests → On save** |
+
+</Tab>
+
+<Tab value="In a terminal">
+
+| To run | Do this |
+| --- | --- |
+| Every test | `gdsuite test` |
+| One script | `gdsuite test -- test/test_player.gd` |
+| The tests whose name matches | `gdsuite test -- test/ --filter damage` |
+| The tests your changes affect | `gdsuite test -- test/ --changed-only` |
+| Again on every save | `gdsuite test -- --watch` |
+
+</Tab>
+
+</Tabs>
 
 ## Read a failure
 

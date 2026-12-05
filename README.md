@@ -9,9 +9,11 @@ gdsuite check
 ```
 
 **[Read the docs](https://q-rault.github.io/gdsuite/)**, starting with
-[Install](https://q-rault.github.io/gdsuite/install): download `gdsuite` from
-the [releases](https://github.com/q-rault/gdsuite/releases) (no Rust needed),
-or `cargo install gdsuite`, then run `gdsuite init` in your project.
+[Install](https://q-rault.github.io/gdsuite/install): get the addon from the
+Godot Asset Store and let it download `gdsuite` (no terminal needed), or
+download `gdsuite` from the [releases](https://github.com/q-rault/gdsuite/releases)
+(no Rust needed) or `cargo install gdsuite`, then run `gdsuite init` in your
+project.
 
 You only install gdsuite: these tools are built into it, at versions tested
 together. Each also works on its own:
