@@ -2,9 +2,10 @@
 extends Node
 ## Gets the gdsuite program the project's addon was made for, the version the
 ## team committed. Nothing is downloaded without a click, unless one turned on
-## Download Updates (the bar's "Update automatically"): the first time, a window asks; when a pull brings another
-## version, a bar at the top of the Problems dock says so, with an Update
-## button, and the old gdsuite keeps running until then. A version already on
+## Download Updates (the bar's "Update automatically"): the first time, a
+## window asks; when a pull brings another version, a bar at the top of the
+## Problems dock says so, with an Update button, and the old gdsuite keeps
+## running until then. A version already on
 ## this computer is used without asking, and a gdsuite chosen in Editor
 ## Settings is never replaced.
 
