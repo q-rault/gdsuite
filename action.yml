@@ -33,7 +33,8 @@ inputs:
   sarif:
     description: >-
       Show lint and compile problems on pull requests with code scanning:
-      auto (public repositories), true or false. Needs the
+      auto (public repositories), true or false; file writes the SARIF
+      without uploading it (see the sarif-dir output). Uploading needs the
       `security-events: write` permission.
     default: auto
   token:
@@ -106,7 +107,7 @@ runs:
       # After a failed test or check too: the problems are what it is for.
       if: >-
         !cancelled() && (steps.run.outcome == 'success' || steps.run.outcome == 'failure')
-        && (inputs.sarif == 'true' || (inputs.sarif == 'auto' && !github.event.repository.private))
+        && (inputs.sarif == 'true' || inputs.sarif == 'file' || (inputs.sarif == 'auto' && !github.event.repository.private))
       shell: bash
       env:
         INPUT_PROJECT: ${{ inputs.project }}
@@ -117,7 +118,7 @@ runs:
     # the check above already failed on the problems.
     - name: Show lint problems on the pull request
       id: upload-lint
-      if: ${{ !cancelled() && steps.sarif.outputs.lint == 'true' }}
+      if: ${{ !cancelled() && inputs.sarif != 'file' && steps.sarif.outputs.lint == 'true' }}
       continue-on-error: true
       uses: github/codeql-action/upload-sarif@v4
       with:
@@ -127,7 +128,7 @@ runs:
 
     - name: Show compile problems on the pull request
       id: upload-compile
-      if: ${{ !cancelled() && steps.sarif.outputs.compile == 'true' }}
+      if: ${{ !cancelled() && inputs.sarif != 'file' && steps.sarif.outputs.compile == 'true' }}
       continue-on-error: true
       uses: github/codeql-action/upload-sarif@v4
       with:

@@ -93,9 +93,9 @@ jobs:
         with:
           project: broken
           godot-version: '4.6'
-          # Uploading needs security-events: write, which this job lacks:
-          # the upload fails, and the action goes on with a warning.
-          sarif: 'true'
+          # Writes the SARIF, checked below, without adding this test
+          # project's problems to the repository's code scanning.
+          sarif: file
       - name: Check the failure and the SARIF
         shell: bash
         env:

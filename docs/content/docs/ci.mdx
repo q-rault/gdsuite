@@ -61,7 +61,7 @@ Give settings under `with:`. All are optional:
           version: 0.9.1         # GDSuite, instead of the addon's (or latest)
           check: true            # run gdsuite check
           test: auto             # run gdsuite test: true, false, or auto (a test/ folder)
-          sarif: auto            # problems on pull requests: auto (public repositories), true, false
+          sarif: auto            # problems on pull requests: auto (public repositories), true, false, file
 ```
 
 After it, `gdsuite` is on the `PATH` and `GODOT_EXE` points at Godot, so
@@ -131,7 +131,8 @@ Code scanning needs a public repository, or GitHub Advanced Security on a
 private one: set `sarif: true` on a private repository that has it. Without
 the permission, on a pull request from a fork, or without code scanning, the
 action says so in a warning and goes on: the `gdsuite check` log lists the
-problems either way. `sarif: false` turns it off.
+problems either way. `sarif: false` turns it off, and `sarif: file` only
+writes the SARIF files, in the `sarif-dir` output, for another tool.
 
 ## Stay on one version
 
