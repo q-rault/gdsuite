@@ -220,7 +220,11 @@ func _enter_tree() -> void:
 	# Once the editor has drawn itself: a dialog before would be off-centre.
 	_get_program.call_deferred()
 	if _runner.program == "":
-		_show_not_found()
+		_dock.set_status(NOT_FOUND)
+		var install := "gdsuite not found. Install GDSuite: " + Problem.INSTALL_DOCS
+		var none := Status.RESULT_NONE
+		_paint([_check_button, _dock.action_button()], _check_icon, none, Status.FRESH, install)
+		_paint([_tests_button, _tests.action_button()], _tests_icon, none, Status.FRESH, install)
 	else:
 		_start()
 
@@ -792,14 +796,6 @@ func _open_config() -> void:
 
 
 # --- Getting gdsuite ---------------------------------------------------------
-
-
-func _show_not_found() -> void:
-	_dock.set_status(NOT_FOUND)
-	var install := "gdsuite not found. Install GDSuite: " + Problem.INSTALL_DOCS
-	var none := Status.RESULT_NONE
-	_paint([_check_button, _dock.action_button()], _check_icon, none, Status.FRESH, install)
-	_paint([_tests_button, _tests.action_button()], _tests_icon, none, Status.FRESH, install)
 
 
 ## Makes sure GDSuite runs the gdsuite the project's addon was made for, the
