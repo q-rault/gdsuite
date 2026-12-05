@@ -471,7 +471,6 @@ fn reject_legacy_sections(path: &Path, value: &toml::Value) -> Result<()> {
             "gdhealth",
             "create `gdhealth.toml` with your native gdhealth settings",
         ),
-        ("typecheck", "its settings are in [compile] now"),
         (
             "fix",
             "remove suite-owned fixers; use the delegated tool behavior instead",
@@ -538,7 +537,6 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 11] = [
             // Older names, still read by the editor addon.
             "format_on_save",
             "lint_on_save",
-            "type_check_on_save",
             "run_tests_on_save",
         ]),
     ),

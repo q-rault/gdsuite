@@ -72,7 +72,6 @@ jobs:
           FROM_MAIN: ${{ matrix.main }}
         # Each tool's `tested = "==X.Y.Z"` in .gdsuite-release.toml is the
         # version built into this gdsuite, released as tag vX.Y.Z of the tool.
-        # gdcompile was gdtypecheck before 0.8.0.
         run: |
           tested() {
             sed -n "/^\[tools\.$1\]/,/^\[/{s/^tested = \"==\([0-9][^\"]*\)\".*/\1/p}" .gdsuite-release.toml | head -1
@@ -81,9 +80,6 @@ jobs:
             ref=main
             if [ "$FROM_MAIN" != true ]; then
               version=$(tested "$tool")
-              if [ -z "$version" ] && [ "$tool" = gdcompile ]; then
-                version=$(tested gdtypecheck)
-              fi
               if [ -n "$version" ]; then
                 ref=v$version
               else
