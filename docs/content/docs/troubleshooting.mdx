@@ -32,23 +32,12 @@ for all projects. See [Install](/install#if-godot-isnt-found).
 
 </Accordion>
 
-<Accordion title="The Tests dock in Godot says to run gdsuite test">
+<Accordion title="The Tests dock in Godot asks to set GDSuite up">
 
 The dock runs the gdtest that gdsuite keeps in the project's `.gdsuite/`
-folder, which setting the project up puts there. This happens when the addon
-found a `gdsuite` on your `PATH` in a project that isn't set up. Run
-`gdsuite setup` once in a terminal, in the project's folder, or open
-**Project → Tools → GDSuite → Set up gdsuite…** and choose your `gdsuite`
-with **Use an existing install…**. The dock finds the tests a moment later.
-
-</Accordion>
-
-<Accordion title="The Set up GDSuite window can't download gdsuite">
-
-The download comes from github.com. Behind a proxy, set `HTTPS_PROXY` before
-starting Godot. Without network, download `gdsuite` from a [GitHub
-release](/install#1-choose-how-to-install) on another computer, copy it over,
-then choose it with **Use an existing install…**.
+folder, which setting the project up puts there. Click **Set up GDSuite…** in
+the dock (or **Project → Tools → GDSuite → Set up gdsuite…**), or run
+`gdsuite setup` in a terminal; the dock finds the tests a moment later.
 
 </Accordion>
 
@@ -97,6 +86,15 @@ after cloning. Projects that use the built-in tools need nothing.
 
 </Accordion>
 
+<Accordion title="The Set up GDSuite window can't download gdsuite">
+
+The download comes from github.com. Behind a proxy, set `HTTPS_PROXY` before
+starting Godot. Without network, download `gdsuite` from a [GitHub
+release](/install#1-choose-how-to-install) on another computer, copy it over,
+then choose it with **Use an existing install…**.
+
+</Accordion>
+
 </Accordions>
 
 ## Questions
@@ -112,8 +110,9 @@ hood](/under-the-hood).
 
 <Accordion title="Do I need Rust?">
 
-No. The `gdsuite` program comes ready-made from GitHub, with the tools inside.
-Rust is only needed to install with `cargo`, or to use a tool built from its
+No. The `gdsuite` program comes ready-made from GitHub, with the tools inside,
+and the addon from the Godot Asset Store downloads it for you. Rust is only
+needed to install with `cargo`, or to use a tool built from its
 source.
 
 </Accordion>
@@ -158,7 +157,8 @@ No. GDSuite works offline: the tools are built in, so nothing is downloaded,
 and nothing about your project is sent anywhere. Only a tool with a `git:`
 source in `[tools]` is fetched, by `gdsuite setup`.
 
-The editor addon from a GitHub release is the exception: when it finds no
+The editor addon from the Godot Asset Store or a GitHub release is the
+exception: when it finds no
 `gdsuite`, it offers to download it from GitHub, once, and only when you click
 **Download**.
 

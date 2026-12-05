@@ -221,9 +221,13 @@ result. GDSuite looks for tests in the project's `test/` folder.
 
 <Tab value="In the Godot editor">
 
-In the **FileSystem** dock, right-click `res://` and choose **Create New →
-Folder…** to make a `test` folder. Right-click it, choose **Create New →
-Script…**, name it `test_player.gd`, and paste:
+Open the **Tests** dock. It says **No tests in res://test/ yet**: click
+**Create a first test**. GDSuite writes `test/test_example.gd`, opens it and
+runs it: two green ✓, in the dock and next to each test in the script
+editor. Read it: that's the whole shape of a test.
+
+Now one for your game. In the **FileSystem** dock, right-click the `test`
+folder, choose **Create New → Script…**, name it `test_player.gd`, and paste:
 
 </Tab>
 
@@ -260,9 +264,9 @@ that the first value equals the second. Then run the tests:
 
 <Tab value="In the Godot editor">
 
-Open the **Tests** dock and click **Test all**, or click the flask in the top
-bar. The two tests turn green, and the script editor shows a ✓ next to each
-one: click it to run that test again.
+Click **Test all** in the Tests dock, or the flask in the top bar. The new
+tests turn green. Click the ✓ next to a test in the script editor to run it
+again.
 
 </Tab>
 

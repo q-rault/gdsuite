@@ -47,7 +47,10 @@ miss:
 
 A test file:
 
-- lives in the `test/` folder (any folder works; `test/` is the default),
+- lives in the `test/` folder. Another folder works too: choose it with **My
+  tests are elsewhere…** in the editor's empty Tests dock, or set
+  `[commands] default_test_target` in `gdsuite.toml`. Both `gdsuite test`
+  and the dock use it,
 - has a name starting with `test_`, such as `test_player.gd`,
 - starts with `extends GdTest`,
 - has one function per test, each named `test_something`.
@@ -76,6 +79,10 @@ Each test file runs in its own Godot process, without a window, several at
 once: a crash in one test file doesn't stop the others.
 
 ## In the Godot editor
+
+No test yet? The empty **Tests** dock has **Create a first test**: it writes
+`test/test_example.gd`, opens it and runs it. See [No tests
+yet](/editor/tests#no-tests-yet).
 
 With the [GDSuite addon](/editor) turned on, the **Tests** dock lists every
 test file and test. Run everything, a folder, one file or one test, rerun only
