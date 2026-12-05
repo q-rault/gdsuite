@@ -35,8 +35,20 @@ for all projects. See [Install](/install#if-godot-isnt-found).
 <Accordion title="The Tests dock in Godot says to run gdsuite test">
 
 The dock runs the gdtest that gdsuite keeps in the project's `.gdsuite/`
-folder, which the first `gdsuite test` puts there. Run `gdsuite test` once in a
-terminal; the dock finds the tests a moment later.
+folder, which setting the project up puts there. This happens when the addon
+found a `gdsuite` on your `PATH` in a project that isn't set up. Run
+`gdsuite setup` once in a terminal, in the project's folder, or open
+**Project → Tools → GDSuite → Set up gdsuite…** and choose your `gdsuite`
+with **Use an existing install…**. The dock finds the tests a moment later.
+
+</Accordion>
+
+<Accordion title="The Set up GDSuite window can't download gdsuite">
+
+The download comes from github.com. Behind a proxy, set `HTTPS_PROXY` before
+starting Godot. Without network, download `gdsuite` from a [GitHub
+release](/install#1-choose-how-to-install) on another computer, copy it over,
+then choose it with **Use an existing install…**.
 
 </Accordion>
 

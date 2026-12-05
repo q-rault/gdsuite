@@ -26,21 +26,68 @@ terminal and in CI.
 
 ## Turn it on
 
-The first `gdsuite test` (or `gdsuite init`) puts the addon in
-`addons/gdsuite/`. Commit it with the rest of the project. Then, once:
-
-1. Open the project in Godot.
-2. Go to **Project → Project Settings → Plugins** and turn on **GDSuite**.
-
-The addon runs the `gdsuite` program you installed: the one in your project's
-`.gdsuite/` folder, or on your `PATH`. When it finds none, it offers to use
-one you installed, and the addon of a GitHub release also offers to download
-the version it was made for, checked against the SHA-256 it ships with
-([Install](/install) has both). You can
-also set its path in **Editor Settings → GDSuite → Program**, or get back to
-that offer from **Project → Tools → GDSuite → Set up gdsuite…**.
-
 It needs Godot 4.6 or newer, and works best with Godot 4.7 and newer.
+
+<Tabs groupId="install-source" persist items={['Godot Asset Store', 'GitHub release', 'cargo']}>
+
+<Tab value="Godot Asset Store">
+
+Install GDSuite from the Asset Store and turn it on in **Project → Project
+Settings → Plugins**. The **Set up GDSuite** window then downloads the
+`gdsuite` program and sets the project up. [Install](/install) has the
+details.
+
+</Tab>
+
+<Tab value="GitHub release">
+
+Once the project is set up (`gdsuite init`, or your first `gdsuite test`),
+the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
+**GDSuite** in **Project → Project Settings → Plugins**.
+
+</Tab>
+
+<Tab value="cargo">
+
+Once the project is set up (`gdsuite init`, or your first `gdsuite test`),
+the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
+**GDSuite** in **Project → Project Settings → Plugins**.
+
+</Tab>
+
+</Tabs>
+
+Commit `addons/gdsuite/` with the rest of the project, so your teammates get
+it too.
+
+The addon runs the `gdsuite` program it finds first: the one you chose in
+**Editor Settings → GDSuite → Program**, the one the project was set up with
+(in `.gdsuite/`), the one on your `PATH`, then the one it downloaded. When it
+finds none, the **Set up GDSuite** window offers to download it or to choose
+one you installed. **Project → Tools → GDSuite → Set up gdsuite…** opens that
+window again.
+
+## Editor and terminal
+
+Each button runs a `gdsuite` command, with the same `gdsuite.toml`, so what
+is green in the editor is green in the terminal and in CI:
+
+| In the editor | In a terminal |
+| --- | --- |
+| Open the project: a check that changes nothing | `gdsuite check` |
+| **Check** in the top bar, with Autofix | `gdsuite check --fix` |
+| **Format script** (Shift+Alt+F) | `gdsuite fmt -- path/to/script.gd` |
+| **Fix** on a lint problem | `gdsuite check --fix` fixes them all |
+| **Ignore on this line** | `# lint: ignore=rule-name` at the end of the line |
+| **Turn off** a rule | `gdsuite config add lint.disable rule-name` |
+| **Open the full health report** | `gdsuite health` |
+| **Test all** in the Tests dock, or the flask | `gdsuite test` |
+| **▶** on a test script | `gdsuite test -- test/test_player.gd` |
+| **Tests → On save** | `gdsuite test -- --watch` |
+
+You can use both on the same project: GDSuite in the editor sees what a
+terminal changed once Godot notices the files changed. To get `gdsuite` in a
+terminal after installing from the Asset Store, see [Install](/install#editor-and-terminal).
 
 ## The top bar
 

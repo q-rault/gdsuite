@@ -1,60 +1,70 @@
 ---
 title: Install
-description: Get GDSuite on your computer, then add it to a Godot project.
+description: Get GDSuite from the Godot Asset Store, a GitHub release or cargo, and set up a project.
 ---
 
-Installing GDSuite takes two steps: put the `gdsuite` program on your
-computer once, then add GDSuite to each Godot project you want it to watch.
+GDSuite has two parts:
 
-You only install GDSuite: the formatter, linter, compile check, test runner
-and code health tool are built into the `gdsuite` program, so there is
-nothing else to download (see [Under the hood](/under-the-hood) if you are
-curious).
+- **The addon**, in your project's `addons/gdsuite/` folder: the Problems
+  and Tests docks, and the Check button in the Godot editor.
+- **The `gdsuite` program**, once per computer: it does the work, for the
+  addon and in a terminal. The formatter, linter, compile check, test runner
+  and code health tool are all built into it, so there is nothing else to
+  download (see [Under the hood](/under-the-hood) if you are curious).
 
-{/* future: until GDSuite is on the Godot Asset Store */}
-<Callout title="Coming soon: the Godot Asset Store">
+Whichever way you start, you end up with both, and can use GDSuite from the
+editor, from a terminal, or both. You need [Godot](https://godotengine.org/download)
+4.6 or newer.
 
-GDSuite will be installable from the Godot Asset Store, inside the editor.
-Until then, the same addon is on each GitHub release: see the first tab
-below.
+## 1. Choose how to install
 
-</Callout>
+| You… | Start with | You get |
+| --- | --- | --- |
+| Work in the Godot editor, and would rather not use a terminal | **Godot Asset Store** | The addon, which downloads the program for you |
+| Want `gdsuite` in a terminal or in CI, without Rust | **GitHub release** | The program, which adds the addon to your projects |
+| Have Rust installed | **cargo** | The same, built on your computer |
 
-## 1. Get the `gdsuite` program
+You can switch later: [Editor and terminal](#editor-and-terminal) shows how.
 
-You need [Godot](https://godotengine.org/download) 4.6 or newer.
+<Tabs groupId="install-source" persist items={['Godot Asset Store', 'GitHub release', 'cargo']}>
 
-<Tabs items={['In the Godot editor (no terminal)', 'Download (no Rust needed)', 'cargo (for Rust users)']}>
+<Tab value="Godot Asset Store">
 
-<Tab value="In the Godot editor (no terminal)">
+1. Add GDSuite to your project:
+   - **Godot 4.7 and newer**: open the Asset Store from the editor, search
+     for **GDSuite**, and install it in your project.
+   - **Godot 4.6**: download GDSuite from
+     [store.godotengine.org](https://store.godotengine.org) (search for
+     **GDSuite**), and unzip it in your project's folder, the one with
+     `project.godot`. It holds `addons/gdsuite/`.
+2. In Godot, go to **Project → Project Settings → Plugins** and turn on
+   **GDSuite**.
+3. A **Set up GDSuite** window asks to download the `gdsuite` program (about
+   5 MB) from GitHub. Click **Download**.
 
-1. Download `gdsuite-addon-v<version>.zip` from the
-   [latest GitHub release](https://github.com/q-rault/gdsuite/releases/latest).
-2. Unzip it in your project's folder (the one with `project.godot`): it
-   holds `addons/gdsuite/`.
-3. Open the project in Godot, go to **Project → Project Settings →
-   Plugins** and turn on **GDSuite**.
-4. GDSuite asks to download its program (about 5 MB) from GitHub. Click
-   **Download**. The addon checks the download against the SHA-256 it ships
-   with, and uses it only if they match.
+That's all. The addon checks the download against the SHA-256 it ships
+with, and uses it only if they match. It keeps the program in Godot's data
+folder, so your other projects use it without downloading it again. Then it
+[sets the project up](#2-set-up-a-project) and checks it.
 
-GDSuite then sets the project up (the table in step 2 below) and checks it.
-The program is kept in Godot's data folder, so your other projects use it
-without downloading it again.
+Nothing is downloaded without your click. **Not now** closes the window;
+**Project → Tools → GDSuite → Set up gdsuite…** opens it again.
 
-Already installed `gdsuite` with cargo or from an archive? Click **Use an
-existing install** instead, and choose it: nothing is downloaded. You can get
-back to that window from **Project → Tools → GDSuite → Set up gdsuite…**.
-
-This puts `gdsuite` where the addon finds it, not on your `PATH`: to run
-`gdsuite` in a terminal too, use one of the other tabs.
+The program is where the addon finds it, not on your `PATH`: to run
+`gdsuite` in a terminal too, see [Editor and terminal](#editor-and-terminal).
 
 </Tab>
 
-<Tab value="Download (no Rust needed)">
+<Tab value="GitHub release">
 
-Download the archive for your computer from the
-[latest GitHub release](https://github.com/q-rault/gdsuite/releases/latest):
+Each [GitHub release](https://github.com/q-rault/gdsuite/releases/latest)
+has the program for each computer, and the addon.
+
+**Only the editor?** Download `gdsuite-addon-v<version>.zip`, the same addon
+as on the Asset Store, and follow the **Godot Asset Store** tab from step 1
+(Godot 4.6).
+
+**For a terminal**, download the archive for your computer:
 
 | Your computer | File to download |
 | --- | --- |
@@ -63,28 +73,15 @@ Download the archive for your computer from the
 | macOS, Intel | `gdsuite-v<version>-x86_64-apple-darwin.tar.gz` |
 | Linux | `gdsuite-v<version>-x86_64-unknown-linux-musl.tar.gz` |
 
-Unpack it and put the `gdsuite` program (`gdsuite.exe` on Windows) in a folder
-on your `PATH`, so a terminal finds it from anywhere:
+Unpack it and put the `gdsuite` program (`gdsuite.exe` on Windows) in a
+folder on your `PATH`, so a terminal finds it from anywhere:
 
 - **Windows**: create a folder such as `C:\Tools`, put `gdsuite.exe` in it,
   then search the Start menu for "Edit environment variables for your
   account", select `Path`, click Edit, then New, and add `C:\Tools`.
-- **macOS and Linux**: move it to `~/.local/bin` (create the folder if needed)
-  and make sure that folder is on your `PATH`.
-
-</Tab>
-
-<Tab value="cargo (for Rust users)">
-
-With [Rust](https://rustup.rs) 1.96 or newer:
-
-```bash
-cargo install gdsuite
-```
-
-</Tab>
-
-</Tabs>
+- **macOS and Linux**: move it to `~/.local/bin` (create the folder if
+  needed) and make sure that folder is on your `PATH`. On macOS, if it
+  [can't be opened](/troubleshooting#common-problems), allow it once.
 
 Open a **new** terminal and check it works:
 
@@ -92,38 +89,105 @@ Open a **new** terminal and check it works:
 gdsuite --version
 ```
 
-## 2. Use it in your project
+</Tab>
 
-There is nothing to set up. In a terminal, go to your project's folder (the
-one with `project.godot`) and run a check:
+<Tab value="cargo">
+
+With [Rust](https://rustup.rs) 1.96 or newer:
+
+```bash
+cargo install gdsuite
+gdsuite --version
+```
+
+</Tab>
+
+</Tabs>
+
+## 2. Set up a project
+
+Setting up a project adds what GDSuite needs to run your tests in Godot and
+to show its docks. Do it once per project; the people who clone it later get
+it from Git.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Coming from the Asset Store, the **Set up GDSuite** window did it after the
+download. For another project, add the addon to it and turn the plugin on:
+the window offers **Set up**, with the program you already have.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+Go to your project's folder (the one with `project.godot`) and run:
 
 ```bash
 cd path/to/my-game
-gdsuite check
+gdsuite init
 ```
 
-GDSuite works with its defaults until you change them. The first
-`gdsuite test` adds the files your tests need to run inside Godot, and says
-so.
+Then open the project in Godot and turn on **GDSuite** in **Project →
+Project Settings → Plugins**.
 
-As you go, your project gets:
+You can skip this step: the first `gdsuite test` installs what it needs, and
+says so. After cloning a project that is set up already, run `gdsuite setup`
+instead: it installs what `.gdsuite/` holds on this computer.
 
-| What | When | Commit it? |
+</Tab>
+
+</Tabs>
+
+Your project then has:
+
+| What | What it is for | Commit it? |
 | --- | --- | --- |
-| `addons/gdtest/` | The first `gdsuite test`: lets your tests run inside Godot | Yes |
-| `addons/gdsuite/` | The first `gdsuite test`: [GDSuite in the Godot editor](/editor) | Yes |
-| `gdsuite.toml` | When you want to change a setting ([Configure](/configure)) | Yes |
-| `.gdsuite/` | The first `gdsuite test`: what GDSuite keeps for this project on this computer | No (added to `.gitignore`) |
-| `.gitattributes` | The first `gdsuite test`: marks both addons as generated, so GitHub folds them in diffs | Yes |
+| `addons/gdsuite/` | [GDSuite in the Godot editor](/editor) | Yes |
+| `addons/gdtest/` | Lets your tests run inside Godot | Yes |
+| `gdsuite.toml` | GDSuite's settings, each at its default ([Configure](/configure)) | Yes |
+| `.gdsuite/` | What GDSuite keeps for this project on this computer | No (added to `.gitignore`) |
+| `.gitattributes` | Marks both addons as generated, so GitHub folds them in diffs | Yes |
 
-<Callout title="Prefer to set everything up first?">
+GDSuite works with its defaults until you change them.
 
-`gdsuite init` writes a `gdsuite.toml` with every setting at its default and
-installs the test addons, so the whole team sees them in the first commit.
+## Editor and terminal
 
-</Callout>
+Whichever way you started, you can add the other.
 
-### If Godot isn't found
+<Accordions>
+
+<Accordion title="I started from the Asset Store and want gdsuite in a terminal">
+
+Install the program from a [GitHub release or cargo](#1-choose-how-to-install),
+so it is on your `PATH`. Then, so the addon uses that one too, open
+**Project → Tools → GDSuite → Set up gdsuite…**, click **Use an existing
+install…** and choose it.
+
+</Accordion>
+
+<Accordion title="I installed gdsuite in a terminal and want the editor docks">
+
+The addon is in `addons/gdsuite/` once the project is set up. Turn on
+**GDSuite** in **Project → Project Settings → Plugins**. It finds the
+`gdsuite` on your `PATH` and downloads nothing.
+
+</Accordion>
+
+<Accordion title="I have the addon from the Asset Store and gdsuite on my PATH">
+
+The addon uses the `gdsuite` on your `PATH`. If the Tests dock says the
+tests aren't set up, run `gdsuite setup` once in the project's folder.
+
+</Accordion>
+
+</Accordions>
+
+## If Godot isn't found
+
+This only happens in a terminal: in the editor, GDSuite uses the Godot
+you're running.
 
 GDSuite looks for Godot in the usual places. If yours has another name or
 lives somewhere else, tell GDSuite once where it is:
@@ -137,27 +201,36 @@ written in `gdsuite.toml`, so teammates keep their own). You can also set the
 `GODOT_EXE` environment variable once for all your projects, or pass
 `--godot-exe` to any command.
 
-## 3. If something doesn't work
+## If something doesn't work
+
+In a terminal, in your project's folder:
 
 ```bash
 gdsuite doctor
 ```
 
-Run it in your project's folder. It lists Godot and each tool built into
-GDSuite, with its version, and ends with:
+It lists Godot and each tool built into GDSuite, with its version, and ends
+with:
 
 ```text
 [gdsuite:doctor] status ok
 ```
 
 If it ends with `status error`, each line above says what is missing and how
-to fix it. See [Troubleshooting](/troubleshooting).
+to fix it. See [Troubleshooting](/troubleshooting), which also covers the
+editor.
 
 ## Updating GDSuite
 
 The tools are part of the `gdsuite` program, so updating GDSuite updates
-everything. Get the new `gdsuite` the way you got the first one: download it
-again, or run `cargo install gdsuite` again.
+everything. Get the new version the way you got the first one:
+
+- **Asset Store**: install the new version of the addon in your project.
+- **GitHub release**: download the new archive and replace the program.
+- **cargo**: run `cargo install gdsuite` again.
+
+With a new program, run `gdsuite setup` in each project: it updates the
+addons there. Commit them.
 
 A project first set up by GDSuite 0.4 or earlier needs `gdsuite update` once:
 see [Troubleshooting](/troubleshooting#common-problems).
@@ -165,4 +238,4 @@ see [Troubleshooting](/troubleshooting#common-problems).
 ## Next
 
 [Your first 10 minutes](/first-steps) walks you through a first check, a fix
-and a test.
+and a test, in the editor or in a terminal.
