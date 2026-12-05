@@ -152,7 +152,13 @@ func _ask() -> void:
 		EditorInterface.get_base_control().add_child(_setup_dialog)
 	_setup_dialog.dialog_text = text
 	_setup_dialog.ok_button_text = ok
-	_setup_dialog.popup_centered(Vector2i(480, 0) * EditorInterface.get_editor_scale())
+	var scale := EditorInterface.get_editor_scale()
+	_setup_dialog.get_label().custom_minimum_size.x = 440 * scale
+	_setup_dialog.popup_centered(Vector2i(480, 0) * scale)
+	# Once the text has wrapped at that width, the window is as tall as it.
+	get_tree().process_frame.connect(
+		func() -> void: _setup_dialog.size.y = 0, CONNECT_ONE_SHOT
+	)
 
 
 func _on_setup_confirmed() -> void:
