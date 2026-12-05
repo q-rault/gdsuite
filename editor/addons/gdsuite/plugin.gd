@@ -62,21 +62,15 @@ const MENU_RUN_TESTS := 5
 const MENU_TESTS := 6
 const MENU_SETUP := 7
 
-## EditorDock.DockSlot.SLOT_BOTTOM and DockLayout flags, written as
-## numbers so the addon also loads on Godot 4.5, which has no EditorDock.
-const SLOT_BOTTOM := 8
-const LAYOUT_HORIZONTAL := 2
-const LAYOUT_FLOATING := 4
-
 var _runner := Runner.new()
 var _checker := Checker.new()
 var _markers := Markers.new()
 var _disk := DiskChanges.new()
 var _dock: ProblemsDock
-## The EditorDock holding `_dock` on Godot 4.6 and newer; null on 4.5.
-var _dock_host: Control
+## The EditorDock holding `_dock`.
+var _dock_host: EditorDock
 var _tests: TestsDock
-var _tests_host: Control
+var _tests_host: EditorDock
 ## Whether the Tests dock is in the editor: [editor] tests = false takes it out.
 var _tests_docked := true
 ## The grey dots of the docks' tabs, by colour: see `_dot`.
@@ -274,11 +268,11 @@ func _exit_tree() -> void:
 		if dialog != null:
 			dialog.queue_free()
 	_installer.cancel()
-	_remove_dock(_dock, _dock_host)
+	_remove_dock(_dock_host)
 	if _tests_docked:
-		_remove_dock(_tests, _tests_host)
+		_remove_dock(_tests_host)
 	else:
-		_free_dock(_tests, _tests_host)
+		_tests_host.queue_free()
 	_runner.stop()
 
 
@@ -377,8 +371,7 @@ func _show_tests_state() -> void:
 
 ## The docks' tabs show what the top bar shows, as the badge alone: a red
 ## cross, a yellow "!", a green check, faded when out of date, a spinner while
-## running, a grey dot when nothing is known yet. Godot 4.5's bottom panels
-## keep their titles.
+## running, a grey dot when nothing is known yet.
 func _update_titles() -> void:
 	if _dock_host != null:
 		_set_tab_icon(_dock_host, _dock.result(), _dock.freshness())
@@ -391,14 +384,14 @@ func _update_titles() -> void:
 		_spinner.stop()
 
 
-func _set_tab_icon(host: Object, result: String, freshness: String) -> void:
+func _set_tab_icon(host: EditorDock, result: String, freshness: String) -> void:
 	var icon := Status.tab_icon(result, freshness, _spinner_frame)
 	if icon == null:
 		var theme := EditorInterface.get_editor_theme()
 		icon = _dot(Color(theme.get_color("font_color", "Editor"), 0.5))
-	host.set("dock_icon", icon)
-	host.set("force_show_icon", true)
-	host.set("title_color", Color(0, 0, 0, 0))
+	host.dock_icon = icon
+	host.force_show_icon = true
+	host.title_color = Color(0, 0, 0, 0)
 
 
 ## A dot of `color` before a dock's name, as the Output dock has: grey, for a
@@ -917,29 +910,25 @@ func _on_menu(id: int) -> void:
 
 
 func _show_dock() -> void:
-	_show_in_dock(_dock, _dock_host)
+	_dock_host.make_visible()
 
 
 func _show_tests() -> void:
 	if not _tests_docked:
 		ScriptEdits.toast(TESTS_OFF)
 		return
-	_show_in_dock(_tests, _tests_host)
+	_tests_host.make_visible()
 
 
-## Adds `control` as a dock of its own: an EditorDock on Godot 4.6 and newer,
-## which it returns, or a bottom panel on 4.5, returning null.
-func _add_dock(control: Control, title: String, layout_key: String) -> Control:
-	if not ClassDB.class_exists("EditorDock"):
-		add_control_to_bottom_panel(control, title)
-		return null
-	var host: Control = ClassDB.instantiate("EditorDock")
-	host.set("title", title)
-	host.set("layout_key", layout_key)
-	host.set("default_slot", SLOT_BOTTOM)
-	host.set("available_layouts", LAYOUT_HORIZONTAL | LAYOUT_FLOATING)
+## Adds `control` as a dock of its own, at the bottom, and returns it.
+func _add_dock(control: Control, title: String, layout_key: String) -> EditorDock:
+	var host := EditorDock.new()
+	host.title = title
+	host.layout_key = layout_key
+	host.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+	host.available_layouts = EditorDock.DOCK_LAYOUT_HORIZONTAL | EditorDock.DOCK_LAYOUT_FLOATING
 	host.add_child(control)
-	call("add_dock", host)
+	add_dock(host)
 	return host
 
 
@@ -948,33 +937,12 @@ func _dock_tests(docked: bool) -> void:
 	if docked == _tests_docked:
 		return
 	_tests_docked = docked
-	if _tests_host != null:
-		call("add_dock" if docked else "remove_dock", _tests_host)
-	elif docked:
-		add_control_to_bottom_panel(_tests, "Tests")
+	if docked:
+		add_dock(_tests_host)
 	else:
-		remove_control_from_bottom_panel(_tests)
+		remove_dock(_tests_host)
 
 
-## Frees a dock that is not in the editor.
-func _free_dock(control: Control, host: Control) -> void:
-	if host != null:
-		host.queue_free()
-	else:
-		control.queue_free()
-
-
-func _remove_dock(control: Control, host: Control) -> void:
-	if host != null:
-		call("remove_dock", host)
-		host.queue_free()
-	else:
-		remove_control_from_bottom_panel(control)
-		control.queue_free()
-
-
-func _show_in_dock(control: Control, host: Control) -> void:
-	if host != null:
-		host.call("make_visible")
-	else:
-		make_bottom_panel_item_visible(control)
+func _remove_dock(host: EditorDock) -> void:
+	remove_dock(host)
+	host.queue_free()

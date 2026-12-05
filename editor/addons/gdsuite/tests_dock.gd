@@ -183,10 +183,8 @@ func _ready() -> void:
 	_tree.column_titles_visible = true
 	_tree.set_column_title(COLUMN_TEST, "Test ▾")
 	_tree.set_column_title(COLUMN_TIME, "Time")
-	# Godot 4.6 and newer: 4.5 has no column title tooltips.
-	if _tree.has_method("set_column_title_tooltip_text"):
-		_tree.call("set_column_title_tooltip_text", COLUMN_TEST, "Sort by name")
-		_tree.call("set_column_title_tooltip_text", COLUMN_TIME, "Sort by time, slowest first")
+	_tree.set_column_title_tooltip_text(COLUMN_TEST, "Sort by name")
+	_tree.set_column_title_tooltip_text(COLUMN_TIME, "Sort by time, slowest first")
 	_tree.set_column_title_alignment(COLUMN_TIME, HORIZONTAL_ALIGNMENT_RIGHT)
 	_tree.select_mode = Tree.SELECT_MULTI
 	Ui.style_tree(_tree)

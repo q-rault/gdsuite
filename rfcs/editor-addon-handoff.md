@@ -25,9 +25,8 @@ in; close it or let it rebase to nothing. Releases are made by hand (see
 
 - The addon is GDScript and runs the `gdsuite` command line. A GDExtension
   comes later (phase 4).
-- Godot 4.7 and 4.8 come first; 4.5 and 4.6 must keep working. Docks use
-  `EditorDock` when the class exists (4.6+), through
-  `ClassDB.instantiate("EditorDock")`, and the bottom panel otherwise.
+- Godot 4.7 and 4.8 come first; 4.6 must keep working. Docks use
+  `EditorDock`.
 - The addon is embedded in the binary (`include_str!` in
   `src/editor_addon.rs`) and written to `addons/gdsuite/` by `gdsuite setup`
   and the first `gdsuite test`.
@@ -135,7 +134,7 @@ Shipped in gdtest 0.2.9 (q-rault/gdtest#17, released), for Watch:
 
 - A second hands-on pass on the reworked Tests dock and Watch, after
   `gdsuite setup` with the 0.2.9 build.
-- Godot 4.8, and the 4.5 bottom-panel fallback in a window.
+- Godot 4.8.
 - macOS and Linux beyond CI.
 
 ## Next steps

@@ -204,9 +204,8 @@ it ("set by this project").
   the program in this order: the Editor Setting, a link that `gdsuite`
   keeps in `.gdsuite/bin/` (like the test panel's `gdtest` today), then
   `PATH`. When none is found, the panel says how to install GDSuite.
-- **Godot 4.5 and newer,** as the rest of GDSuite. Docks use `EditorDock` on
-  4.6 and newer, and the bottom panel on 4.5; shortcuts fall back to a plain
-  menu on 4.5.
+- **Godot 4.6 and newer,** as the rest of GDSuite. Docks use `EditorDock`,
+  and shortcuts are registered in Editor Settings.
 - **The addon is GDScript that GDSuite checks:** formatted, linted and type
   checked by gdsuite in CI, with tests for its parsing code.
 

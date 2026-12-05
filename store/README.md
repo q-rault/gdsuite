@@ -118,9 +118,9 @@ release (built by `scripts/addon_zip.py`). The store has no upload API, so:
    - **Name**: the version, such as `0.9.0`.
    - **File**: the zip.
    - **Changelog**: the editor part of the GitHub release notes.
-   - **Minimum Godot version**: 4.5.
+   - **Minimum Godot version**: 4.6.
 3. Submit it for review.
 
 Before the first submission, check the zip once by hand: unzip it into an
-empty Godot 4.5 project and into a 4.7 one, enable the plugin, click
+empty Godot 4.6 project and into a 4.7 one, enable the plugin, click
 Download, and see the Problems dock fill in.
