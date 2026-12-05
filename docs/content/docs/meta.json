@@ -17,6 +17,7 @@
     "...writing-tests",
     "---With your team---",
     "ci",
+    "pre-commit",
     "existing-project",
     "configure",
     "---Reference---",
