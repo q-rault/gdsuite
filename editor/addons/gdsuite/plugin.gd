@@ -18,7 +18,7 @@ const Checker = preload("checker.gd")
 const ScriptEdits = preload("script_edits.gd")
 const Status = preload("status.gd")
 const DiskChanges = preload("disk_changes.gd")
-const Installer = preload("installer.gd")
+const ProgramSetup = preload("program_setup.gd")
 
 const TESTS_OFF := "Tests are turned off for this project: [editor] tests = false in gdsuite.toml"
 const NOT_FOUND := "gdsuite not found: install it, or set its path in Editor Settings > GDSuite"
@@ -95,12 +95,7 @@ var _format_shortcut: Shortcut
 var _next_shortcut: Shortcut
 var _previous_shortcut: Shortcut
 var _connected_code_edits := {}
-var _installer: Installer
-## Asks before downloading gdsuite, and lets one choose an install instead.
-var _setup_dialog: ConfirmationDialog
-var _program_dialog: EditorFileDialog
-## While `gdsuite setup` runs.
-var _setting_up := false
+var _setup: ProgramSetup
 
 
 func _get_plugin_name() -> String:
@@ -134,7 +129,7 @@ func _enter_tree() -> void:
 	_tests.test_all_requested.connect(_test_all)
 	_tests.setting_toggled.connect(_on_setting_toggled)
 	_tests.open_config_requested.connect(_open_config)
-	_tests.empty_state.setup_requested.connect(_get_program.bind(true))
+	_tests.empty_state.setup_requested.connect(func() -> void: _setup.get_program(true))
 	_tests.empty_state.folder_chosen.connect(_set_test_folder)
 	_tests.first_test_created.connect(_on_first_test_created)
 	_tests.results_changed.connect(_show_tests_state)
@@ -211,15 +206,12 @@ func _enter_tree() -> void:
 	script_editor.editor_script_changed.connect(_on_script_changed)
 	EditorInterface.get_resource_filesystem().filesystem_changed.connect(_on_filesystem_changed)
 
-	_installer = Installer.new()
-	_installer.progress.connect(_dock.set_status)
-	_installer.finished.connect(_on_downloaded)
-	add_child(_installer)
-	_runner.downloaded = _installer.downloaded_program()
-	_runner.find_program()
-	# Once the editor has drawn itself: a dialog before would be off-centre.
-	_get_program.call_deferred()
-	if _runner.program == "":
+	_setup = ProgramSetup.new()
+	_setup.runner = _runner
+	_setup.dock = _dock
+	_setup.started.connect(_start)
+	add_child(_setup)
+	if not _setup.begin():
 		_dock.set_status(NOT_FOUND)
 		var install := "gdsuite not found. Install GDSuite: " + Problem.INSTALL_DOCS
 		var none := Status.RESULT_NONE
@@ -271,10 +263,6 @@ func _exit_tree() -> void:
 	remove_control_from_container(CONTAINER_TOOLBAR, _tests_button)
 	_check_button.queue_free()
 	_tests_button.queue_free()
-	for dialog: Window in [_setup_dialog, _program_dialog]:
-		if dialog != null:
-			dialog.queue_free()
-	_installer.cancel()
 	_remove_dock(_dock_host)
 	if _tests_docked:
 		_remove_dock(_tests_host)
@@ -632,10 +620,7 @@ func _open_test(file: String, test_name: String) -> void:
 
 
 func _on_filesystem_changed() -> void:
-	# A pull may have brought the addon of another version.
-	var wanted := _installer.wanted_version()
-	if wanted != "" and wanted != _runner.version and not _runner.chosen:
-		_get_program()
+	_setup.files_changed()
 	_read_project_settings()
 	_discover_timer.start()
 	if _runner.program == "":
@@ -795,147 +780,6 @@ func _open_config() -> void:
 	OS.shell_open(path)
 
 
-# --- Getting gdsuite ---------------------------------------------------------
-
-
-## Makes sure GDSuite runs the gdsuite the project's addon was made for, the
-## version the team committed: the one on this computer, or else downloaded
-## once, without asking after the first Download. A gdsuite chosen in Editor
-## Settings is never replaced. `set_up` sets the project up in any case.
-func _get_program(set_up := false) -> void:
-	if _installer.is_downloading() or _setting_up:
-		return
-	var wanted := _installer.wanted_version()
-	var downloaded := _installer.downloaded_program()
-	_runner.downloaded = downloaded
-	var has_link := FileAccess.file_exists(Runner.project_link())
-	if _runner.program != "" and (_runner.version == wanted or wanted == ""):
-		if set_up or (not has_link and _runner.program == downloaded):
-			# Downloaded for another project: this one is not set up yet.
-			_set_up(_runner.program)
-		return
-	if _runner.chosen:
-		var mismatch := "This project uses GDSuite %s; the gdsuite in Editor Settings is %s."
-		_dock.set_status(mismatch % [wanted, _runner.version])
-		return
-	if downloaded != "":
-		_set_up(downloaded)
-	elif Settings.get_personal(Settings.DOWNLOAD) and _installer.can_download():
-		_download()
-	else:
-		_ask()
-
-
-## Asks to download gdsuite, or to choose one: the first time on this
-## computer, or when it cannot be downloaded.
-func _ask() -> void:
-	var release := _installer.release()
-	var text := ""
-	var ok := ""
-	if release.has("error"):
-		text = (
-			"This project uses GDSuite %s, which needs the gdsuite program. "
-			+ "Install it, then choose it here."
-		) % release.version
-		ok = "Open install guide"
-	else:
-		var size := " (%s)" % Installer.mb(release.size) if release.has("size") else ""
-		if _runner.program == "":
-			text = "GDSuite needs to download its program%s to check, format and test your scripts."
-			text = text % size
-		else:
-			text = "This project uses GDSuite %s. Download its program%s?" % [release.version, size]
-		ok = "Download"
-
-	if _setup_dialog == null:
-		_setup_dialog = ConfirmationDialog.new()
-		_setup_dialog.title = "Set up GDSuite"
-		_setup_dialog.cancel_button_text = "Not now"
-		_setup_dialog.dialog_autowrap = true
-		_setup_dialog.add_button("Choose the gdsuite program…", true, "choose")
-		_setup_dialog.confirmed.connect(_on_setup_confirmed)
-		_setup_dialog.custom_action.connect(_on_setup_action)
-		EditorInterface.get_base_control().add_child(_setup_dialog)
-	_setup_dialog.dialog_text = text
-	_setup_dialog.ok_button_text = ok
-	_setup_dialog.popup_centered(Vector2i(480, 0) * EditorInterface.get_editor_scale())
-
-
-func _on_setup_confirmed() -> void:
-	if not _installer.can_download():
-		OS.shell_open(Problem.INSTALL_DOCS)
-		return
-	Settings.set_personal(Settings.DOWNLOAD, true)
-	_show_dock()
-	_download()
-
-
-func _download() -> void:
-	ScriptEdits.toast("Downloading gdsuite %s…" % _installer.wanted_version())
-	_installer.download()
-
-
-func _on_setup_action(action: StringName) -> void:
-	if action == &"choose":
-		_setup_dialog.hide()
-		_choose_program()
-
-
-## Lets one choose the gdsuite program, which then stays in Editor Settings.
-func _choose_program() -> void:
-	if _program_dialog == null:
-		_program_dialog = EditorFileDialog.new()
-		_program_dialog.title = "Choose the gdsuite program"
-		_program_dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
-		_program_dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
-		_program_dialog.file_selected.connect(_on_program_chosen)
-		EditorInterface.get_base_control().add_child(_program_dialog)
-	if _runner.program != "":
-		_program_dialog.current_path = _runner.program
-	_program_dialog.popup_file_dialog()
-
-
-func _on_program_chosen(path: String) -> void:
-	var output := []
-	if OS.execute(path, PackedStringArray(["--version"]), output) != 0:
-		ScriptEdits.toast("%s does not answer as gdsuite does" % path, true)
-		return
-	Settings.set_personal(Settings.PROGRAM, path)
-	_runner.use(path, Runner.version_of(output))
-	_set_up(path)
-
-
-func _on_downloaded(program: String, error: String) -> void:
-	if program == "":
-		_dock.set_status("Could not download gdsuite: %s." % error)
-		ScriptEdits.toast("Could not download gdsuite: " + error, true)
-		return
-	_runner.downloaded = program
-	_set_up(program)
-
-
-## Sets the project up with the gdsuite at `program`, then starts.
-func _set_up(program: String) -> void:
-	_setting_up = true
-	var output := []
-	OS.execute(program, PackedStringArray(["--version"]), output)
-	_runner.use(program, Runner.version_of(output))
-	_dock.set_status("Setting the project up…")
-	var godot := OS.get_executable_path()
-	_runner.run(
-		PackedStringArray(["--godot-exe", godot, "setup"]),
-		func(result: Dictionary) -> void:
-			_setting_up = false
-			if result.code != 0:
-				var why := str(result.output).strip_edges()
-				ScriptEdits.toast("gdsuite setup failed: " + why, true)
-			else:
-				ScriptEdits.toast("GDSuite uses gdsuite %s" % _runner.version)
-			EditorInterface.get_resource_filesystem().scan()
-			_start()
-	)
-
-
 # --- Helpers ----------------------------------------------------------------
 
 
@@ -956,7 +800,7 @@ func _on_menu(id: int) -> void:
 		MENU_TESTS:
 			_show_tests()
 		MENU_SETUP:
-			_choose_program()
+			_setup.choose_program()
 
 
 func _show_dock() -> void:

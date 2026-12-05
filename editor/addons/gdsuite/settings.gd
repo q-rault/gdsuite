@@ -21,9 +21,9 @@ const SHOW_IN_GUTTER := "gdsuite/problems/show_in_gutter"
 const TOP_BAR_CHECK := "gdsuite/top_bar/check"
 const TOP_BAR_TESTS := "gdsuite/top_bar/tests"
 const PROGRAM := "gdsuite/program"
-## Whether the addon downloads the gdsuite a project needs without asking:
-## on after the first Download.
-const DOWNLOAD := "gdsuite/download_program"
+## Whether the addon downloads the gdsuite version a project uses without
+## asking. Off: the Problems dock offers to update.
+const DOWNLOAD := "gdsuite/download_updates"
 
 const DEFAULTS := {
 	AUTOFIX: true,
