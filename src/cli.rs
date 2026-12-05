@@ -73,6 +73,21 @@ Editors use it to compile again only what a save can break."
 Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values are TOML (`true`, `100`, `[\"fmt\"]`); anything else is a string."
     )]
     Config(ConfigArgs),
+    #[command(
+        about = "Run a language server on standard input and output, for VS Code, Rider and other editors",
+        long_about = "Run a language server (LSP) on standard input and output, for VS Code, Rider, Neovim and other editors.
+
+It lints a script as you type, compiles what a save affects with Godot, and formats a script with the project's settings. It adds to Godot's own GDScript language server, which completes and navigates: an editor can use both."
+    )]
+    Lsp(LspArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct LspArgs {
+    /// Accepted for editors that pass it; standard input and output are
+    /// always used.
+    #[arg(long, hide = true)]
+    pub stdio: bool,
 }
 
 #[derive(Debug, Args)]
@@ -107,8 +122,8 @@ impl MigrateFrom {
 #[derive(Debug, Args)]
 pub struct FmtArgs {
     /// Format this file's text and print the result, instead of formatting
-    /// files in place. Editors use it to format unsaved text with the
-    /// project's settings.
+    /// files in place; `-` reads standard input. Editors use it to format
+    /// unsaved text with the project's settings.
     #[arg(long, value_name = "FILE")]
     pub input: Option<PathBuf>,
     #[arg(last = true, action = ArgAction::Append)]
@@ -166,9 +181,9 @@ pub enum OutputModeArg {
 pub struct LintArgs {
     #[arg(long, value_parser = ["json", "text"])]
     pub report: Option<String>,
-    /// Lint this file's text instead of the project's files. Editors use it
-    /// to lint unsaved text with the project's settings; `--as` says which
-    /// script the text is.
+    /// Lint this file's text instead of the project's files; `-` reads
+    /// standard input. Editors use it to lint unsaved text with the project's
+    /// settings; `--as` says which script the text is.
     #[arg(long, value_name = "FILE", requires = "as_path")]
     pub input: Option<PathBuf>,
     /// With `--input`: the script the text is, as a path in the project. Its

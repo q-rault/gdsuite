@@ -66,6 +66,7 @@ pub fn run() -> Result<()> {
         Commands::Dependents(args) => dependents(&context, args),
         Commands::Report(args) => report(&context, args),
         Commands::Config(args) => config_command::run(&context, args.action),
+        Commands::Lsp(_) => crate::lsp::run(),
     }
 }
 
@@ -599,9 +600,7 @@ fn fmt_input(
     input: &Path,
     extra: Vec<String>,
 ) -> Result<()> {
-    let text = fs::read(input)
-        .with_context(|| format!("failed to read {}", input.display()))
-        .map_err(|error| command_error(EXIT_USAGE_ERROR, format!("{error:#}")))?;
+    let text = read_input(input)?;
     let mut cmd_args = vec!["fmt".to_string()];
     cmd_args.extend(strip_passthrough_marker(extra));
     cmd_args.push("-".to_string());
@@ -616,6 +615,19 @@ fn fmt_input(
         ));
     }
     Ok(())
+}
+
+/// The text given to `--input`: the file's, or standard input's for `-`.
+fn read_input(input: &Path) -> Result<Vec<u8>> {
+    let text = if input == Path::new("-") {
+        let mut text = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::stdin(), &mut text)
+            .map(|_| text)
+            .context("failed to read standard input")
+    } else {
+        fs::read(input).with_context(|| format!("failed to read {}", input.display()))
+    };
+    text.map_err(|error| command_error(EXIT_USAGE_ERROR, format!("{error:#}")))
 }
 
 /// Prints `{"files": [...], "project_files": N}`: the given files and those
@@ -671,9 +683,7 @@ fn lint(context: &ProjectContext, args: LintArgs) -> Result<()> {
         (Some(input), Some(as_path)) => {
             // gdtidy reads standard input from the project's root, where the
             // path of the script the text is resolves.
-            let text = fs::read(input)
-                .with_context(|| format!("failed to read {}", input.display()))
-                .map_err(|error| command_error(EXIT_USAGE_ERROR, format!("{error:#}")))?;
+            let text = read_input(input)?;
             let mut cmd_args = lint_args(args.args);
             cmd_args.extend(["-".to_string(), "--stdin-filename".to_string()]);
             cmd_args.push(as_path.trim_start_matches("res://").to_string());
@@ -1236,8 +1246,12 @@ impl JsonLintReport {
         #[derive(Deserialize)]
         struct Report {
             ok: bool,
+            // A report with `tool_error` (Godot not found) has no counts.
+            #[serde(default)]
             files_checked: usize,
+            #[serde(default)]
             errors: usize,
+            #[serde(default)]
             warnings: usize,
             #[serde(default)]
             diagnostics: Vec<Diagnostic>,
