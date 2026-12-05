@@ -1,11 +1,11 @@
 @tool
 extends Node
-## Gets the gdsuite program for a computer that has none: downloads the
-## release this addon was made for from GitHub, checks it against the SHA-256
-## that ships with the addon in download.cfg, and unpacks it in the editor's
-## data folder, where every project finds it. Only the addon of the Asset
-## Store and of the GitHub releases has download.cfg: the addon gdsuite
-## installs in a project comes with gdsuite already.
+## Gets the gdsuite the project's addon was made for: downloads its release
+## from GitHub, checks it against the SHA-256 of download.cfg, and unpacks it
+## in the editor's data folder, where every project finds it. Each version is
+## downloaded once per computer. The addon of the Asset Store and of the
+## GitHub releases ships download.cfg; the one `gdsuite init` installs gets
+## it from the release of its version first.
 
 ## What it is doing, for the Problems dock.
 signal progress(text: String)
@@ -13,6 +13,8 @@ signal progress(text: String)
 signal finished(program: String, error: String)
 
 const MANIFEST := "download.cfg"
+## Where each release keeps its download.cfg.
+const RELEASES := "https://github.com/q-rault/gdsuite/releases/download/v%s/"
 ## The release archive of each platform gdsuite is built for, by OS and
 ## Engine.get_architecture_name(). Windows on Arm runs the x86_64 build.
 const TARGETS := {
@@ -29,28 +31,64 @@ var _http: HTTPRequest
 var _timer: Timer
 var _release := {}
 var _archive := ""
+## Whether the download under way is download.cfg, before the program.
+var _getting_manifest := false
 
 
-## The release for this computer: {version, url, file, sha256, size}. Empty
-## when this addon has no download.cfg; {version, error} when the release has
-## no build for this computer.
-func release() -> Dictionary:
+## The version of gdsuite the project's addon was made for, from its
+## plugin.cfg: the version the team committed. "" when unreadable.
+func wanted_version() -> String:
 	var config := ConfigFile.new()
-	if config.load(get_script().resource_path.get_base_dir().path_join(MANIFEST)) != OK:
-		return {}
-	var version := str(config.get_value("release", "version", ""))
+	if config.load(get_script().resource_path.get_base_dir().path_join("plugin.cfg")) != OK:
+		return ""
+	return str(config.get_value("plugin", "version", ""))
+
+
+## The release of `wanted_version` for this computer: {version, url, file,
+## sha256, size}. Only {version} while its download.cfg is not on this
+## computer yet; {version, error} when it cannot be downloaded.
+func release() -> Dictionary:
+	var version := wanted_version()
 	var platform := "%s:%s" % [OS.get_name(), Engine.get_architecture_name()]
 	var target: String = TARGETS.get(platform, "")
-	if version == "" or target == "" or not config.has_section(target):
+	if version == "" or target == "":
+		var error := "gdsuite has no download for %s" % platform.replace(":", " ")
+		return { "version": version, "error": error }
+	var config := _manifest(version)
+	if config == null:
+		return { "version": version }
+	if not config.has_section(target):
 		var error := "gdsuite %s has no download for %s" % [version, platform.replace(":", " ")]
 		return { "version": version, "error": error }
 	return {
 		"version": version,
-		"url": str(config.get_value("release", "url", "")),
+		"url": str(config.get_value("release", "url", RELEASES % version)),
 		"file": str(config.get_value(target, "file", "")),
 		"sha256": str(config.get_value(target, "sha256", "")).to_lower(),
 		"size": int(config.get_value(target, "size", 0)),
 	}
+
+
+## The download.cfg of `version`: the addon's, or the one fetched from its
+## release before. null when neither is there.
+func _manifest(version: String) -> ConfigFile:
+	for path: String in [
+		get_script().resource_path.get_base_dir().path_join(MANIFEST),
+		_manifest_path(version),
+	]:
+		var config := ConfigFile.new()
+		if config.load(path) == OK and str(config.get_value("release", "version", "")) == version:
+			return config
+	return null
+
+
+static func _manifest_path(version: String) -> String:
+	return program_path(version).get_base_dir().path_join(MANIFEST)
+
+
+## Whether the program can be downloaded for this computer.
+func can_download() -> bool:
+	return not release().has("error")
 
 
 ## Where the program of `version` goes: shared by every project on this
@@ -61,12 +99,12 @@ static func program_path(version: String) -> String:
 	return data.path_join("gdsuite").path_join(version).path_join(name)
 
 
-## The program this addon's release downloaded before, or "".
+## The program of `wanted_version`, when downloaded before; or "".
 func downloaded_program() -> String:
-	var found := release()
-	if not found.has("sha256"):
+	var version := wanted_version()
+	if version == "":
 		return ""
-	var path := program_path(found.version)
+	var path := program_path(version)
 	return path if FileAccess.file_exists(path) else ""
 
 
@@ -79,12 +117,21 @@ func download() -> void:
 	if is_downloading():
 		return
 	_release = release()
-	if not _release.has("sha256"):
-		finished.emit("", _release.get("error", "this addon has no download.cfg"))
+	if _release.has("error"):
+		finished.emit("", _release.error)
 		return
 	var folder := program_path(_release.version).get_base_dir()
 	DirAccess.make_dir_recursive_absolute(folder)
-	_archive = folder.path_join(_release.file + ".part")
+	_getting_manifest = not _release.has("sha256")
+	if _getting_manifest:
+		_archive = _manifest_path(_release.version) + ".part"
+		_start_request(RELEASES % _release.version + MANIFEST)
+	else:
+		_archive = folder.path_join(_release.file + ".part")
+		_start_request(_release.url + _release.file)
+
+
+func _start_request(url: String) -> void:
 	_http = HTTPRequest.new()
 	_http.download_file = _archive
 	_http.use_threads = true
@@ -93,7 +140,7 @@ func download() -> void:
 	_use_proxy(_http)
 	_http.request_completed.connect(_on_downloaded)
 	add_child(_http)
-	var error := _http.request(_release.url + _release.file)
+	var error := _http.request(url)
 	if error != OK:
 		_fail("could not start the download (%s)" % error_string(error))
 		return
@@ -112,7 +159,7 @@ func cancel() -> void:
 
 
 func _show_progress() -> void:
-	if _http == null:
+	if _http == null or _getting_manifest:
 		return
 	var total := maxi(int(_release.size), _http.get_body_size())
 	var done := _http.get_downloaded_bytes()
@@ -124,7 +171,10 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 		_fail("the download failed (%s)" % _result_text(result))
 		return
 	if code != 200:
-		_fail("the download failed: %s answered HTTP %d" % [_release.url, code])
+		_fail("the download failed: GitHub answered HTTP %d" % code)
+		return
+	if _getting_manifest:
+		_got_manifest()
 		return
 	progress.emit("Checking gdsuite %s…" % _release.version)
 	var sha256 := file_sha256(_archive)
@@ -147,6 +197,27 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 		_fail("the downloaded gdsuite does not start: " + "".join(output).strip_edges())
 		return
 	_done(program, "")
+
+
+## Keeps the download.cfg of the release, then downloads the program.
+func _got_manifest() -> void:
+	var path := _manifest_path(_release.version)
+	DirAccess.rename_absolute(_archive, path)
+	_archive = ""
+	_http.queue_free()
+	_http = null
+	if _timer != null:
+		_timer.queue_free()
+		_timer = null
+	_release = release()
+	if not _release.has("sha256"):
+		DirAccess.remove_absolute(path)
+		var missing := "the release of gdsuite %s has no download.cfg" % _release.version
+		_fail(_release.get("error", missing))
+		return
+	_getting_manifest = false
+	_archive = program_path(_release.version).get_base_dir().path_join(_release.file + ".part")
+	_start_request(_release.url + _release.file)
 
 
 func _fail(error: String) -> void:

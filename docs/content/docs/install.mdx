@@ -42,9 +42,15 @@ GDSuite then sets the project up (the table in step 2 below) and checks it.
 The program is kept in Godot's data folder, so your other projects use it
 without downloading it again.
 
-Already installed `gdsuite` with cargo or from an archive? Click **Use an
-existing install** instead, and choose it: nothing is downloaded. You can get
-back to that window from **Project → Tools → GDSuite → Set up gdsuite…**.
+Already installed `gdsuite` with cargo or from an archive? Click **Choose
+the gdsuite program…** instead, and choose the program file: nothing is
+downloaded. It is also in **Project → Tools → GDSuite**.
+
+**In a team**, commit `addons/gdsuite/` with the rest. A teammate who opens
+the project clicks **Download** once on their computer, whatever system it
+runs. The addon says which version of GDSuite the project uses: when a pull
+brings another one, the addon gets it on its own, once per computer, and
+tells you so.
 
 This puts `gdsuite` where the addon finds it, not on your `PATH`: to run
 `gdsuite` in a terminal too, use one of the other tabs.

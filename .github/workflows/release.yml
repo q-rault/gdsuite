@@ -113,7 +113,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: gdsuite-addon
-          path: dist/gdsuite-addon-*.zip
+          # The zip, and download.cfg on its own for the addon gdsuite installs.
+          path: dist/*
 
   publish:
     name: Publish to crates.io

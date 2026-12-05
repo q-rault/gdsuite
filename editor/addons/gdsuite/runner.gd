@@ -8,6 +8,11 @@ const Settings = preload("settings.gd")
 var program := ""
 ## The gdsuite the addon downloaded, tried when no other answers.
 var downloaded := ""
+## The version `program` printed, such as "0.9.0".
+var version := ""
+## Whether `program` is the one chosen in Editor Settings, which the addon
+## never replaces.
+var chosen := false
 var _threads: Array[Thread] = []
 ## Processes `stream` started and that are still running.
 var _pids: Array[int] = []
@@ -35,10 +40,23 @@ func find_program() -> String:
 	for candidate in candidates:
 		var output := []
 		if OS.execute(candidate, PackedStringArray(["--version"]), output) == 0:
-			program = candidate
+			use(candidate, version_of(output))
 			return program
-	program = ""
+	use("", "")
 	return program
+
+
+## Runs `path` from now on, which printed `printed` as its version.
+func use(path: String, printed: String) -> void:
+	program = path
+	version = printed
+	chosen = path != "" and path == str(Settings.get_personal(Settings.PROGRAM))
+
+
+## The version in what `gdsuite --version` printed: "gdsuite 0.9.0".
+static func version_of(output: Array) -> String:
+	var text := "" if output.is_empty() else str(output[0]).strip_edges()
+	return text.get_slice(" ", 1) if text.begins_with("gdsuite ") else text
 
 
 ## The link to gdsuite that `gdsuite setup` makes in the project.

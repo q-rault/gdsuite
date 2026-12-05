@@ -6,8 +6,10 @@ The zip holds addons/gdsuite/ alone, as the Asset Store asks, plus
 addons/gdsuite/download.cfg: the release's archive and SHA-256 for each
 platform. On first enable, an addon with no gdsuite downloads its platform's
 archive and uses it only when the SHA-256 matches, so a given addon version
-always installs the same gdsuite. Publish release (.github/workflows/release.yml)
-runs this once the archives are built.
+always installs the same gdsuite. download.cfg is also written next to the
+zip, as a release file of its own: the addon `gdsuite init` installs has no
+download.cfg, and gets it from the release of its version. Publish release
+(.github/workflows/release.yml) runs this once the archives are built.
 """
 
 import argparse
@@ -111,6 +113,7 @@ def build(tag: str, archives: pathlib.Path, out: pathlib.Path, repo: str) -> pat
             data = file.read_bytes().replace(b"\r\n", b"\n")
             add(zip_file, f"addons/gdsuite/{file.relative_to(ADDON).as_posix()}", data)
         add(zip_file, "addons/gdsuite/download.cfg", manifest.encode("utf8"))
+    (out / "download.cfg").write_text(manifest, encoding="utf8", newline="\n")
     return path
 
 
