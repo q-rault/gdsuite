@@ -1,0 +1,58 @@
+{
+  "name": "gdsuite",
+  "displayName": "GDSuite",
+  "description": "GDScript lint problems as you type, compile errors on save, and formatting, with your Godot project's gdsuite settings",
+  "version": "0.1.0",
+  "publisher": "q-rault",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/q-rault/gdsuite",
+    "directory": "editor/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": ["Linters", "Formatters"],
+  "keywords": ["godot", "gdscript", "lint", "format"],
+  "activationEvents": ["workspaceContains:**/project.godot"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "gdscript",
+        "aliases": ["GDScript", "gdscript"],
+        "extensions": [".gd"]
+      }
+    ],
+    "configuration": {
+      "title": "GDSuite",
+      "properties": {
+        "gdsuite.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The `gdsuite` program. Empty: the one the GDSuite Godot addon installed in the project (`.gdsuite/bin/gdsuite`), else `gdsuite` on the PATH."
+        },
+        "gdsuite.lintOnType": {
+          "type": "boolean",
+          "default": true,
+          "description": "Lint the script being edited a moment after you stop typing, before you save."
+        },
+        "gdsuite.compileOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "After a save, compile what it affects with Godot and list the errors. Needs Godot: `GODOT_EXE`, or the one `gdsuite init` found. Turn it off if Godot's own language server already shows them."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0"
+  },
+  "scripts": {
+    "package": "vsce package"
+  }
+}

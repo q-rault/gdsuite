@@ -1,0 +1,86 @@
+---
+title: VS Code, Rider and other editors
+description: GDSuite's problems and formatting in VS Code, Rider, Neovim and any editor that speaks LSP, with gdsuite lsp.
+---
+
+`gdsuite lsp` is a language server: an editor starts it and shows what it
+finds, with the project's `gdsuite.toml`, as the [Godot addon](/editor) does:
+
+- **Lint problems as you type**, a moment after you stop.
+- **Compile errors after a save**, for the saved script and the scripts and
+  scenes that use it, from Godot itself. It needs Godot, as
+  [`gdsuite compile`](/compiling) does.
+- **Format Document** formats a script as `gdsuite fmt` does.
+
+It completes, navigates and explains nothing: Godot's own GDScript language
+server does that while the Godot editor runs, and an editor can use both.
+GDSuite's problems say `gdsuite`, to tell them from Godot's. If Godot's
+server already shows the compile errors, turn compile on save off to see
+them once.
+
+## VS Code
+
+The GDSuite extension is in [`editor/vscode`](https://github.com/q-rault/gdsuite/tree/main/editor/vscode).
+Build and install it:
+
+```bash
+cd editor/vscode
+npm install
+npx vsce package
+code --install-extension gdsuite-*.vsix
+```
+
+It runs the project's `.gdsuite/bin/gdsuite` (the GDSuite Godot addon
+keeps it there), else `gdsuite` on the PATH, else the `gdsuite.path`
+setting. Keep [godot-tools](https://marketplace.visualstudio.com/items?itemName=geequlim.godot-tools)
+for completion and navigation, and choose GDSuite to format:
+
+```json
+"[gdscript]": {
+  "editor.defaultFormatter": "q-rault.gdsuite",
+  "editor.formatOnSave": true
+}
+```
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `gdsuite.path` | empty | The `gdsuite` program |
+| `gdsuite.lintOnType` | `true` | Lint the script being edited before you save |
+| `gdsuite.compileOnSave` | `true` | Compile what a save affects with Godot |
+
+## Rider and other JetBrains IDEs
+
+Add a language server in **Settings → Languages & Frameworks → Language
+Servers** (IntelliJ IDEA 2026.3 and later), or with the
+[LSP4IJ](https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserDefinedLanguageServer.md)
+plugin in versions without it:
+
+| Field | Value |
+| --- | --- |
+| Executable | `gdsuite`, or the project's `.gdsuite/bin/gdsuite` |
+| Arguments | `lsp` |
+| File name patterns | `*.gd` |
+| Initialization options | `{"compileOnSave": true, "lintOnType": true}` |
+
+## Neovim
+
+```lua
+vim.lsp.config("gdsuite", {
+  cmd = { "gdsuite", "lsp" },
+  filetypes = { "gdscript" },
+  root_markers = { "project.godot" },
+})
+vim.lsp.enable("gdsuite")
+```
+
+## Any other editor
+
+Start `gdsuite lsp` with the script's project anywhere above it: it speaks
+LSP on standard input and output, finds each script's project by its
+`project.godot`, and takes two initialization options, `lintOnType` and
+`compileOnSave` (both `true` by default), also read from the `gdsuite`
+section of `workspace/didChangeConfiguration`.
+
+`[editor] check_lint` and `check_compile` in `gdsuite.toml`, or a `[check]
+steps` without the step, turn a check off for the whole team, as in the
+Godot addon ([Editor settings](/editor/settings)).
