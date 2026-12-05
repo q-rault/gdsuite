@@ -36,8 +36,9 @@ footer, or the Godot Contributors Chat), something like:
 > window: "GDSuite needs to download its program (5 MB) to check, format
 > and test your scripts." with "Download", "Choose the gdsuite program…"
 > and "Not now". When the project's addon later moves to another version, a
-> bar in the addon's dock says so, with an "Update" button; the user can
-> tick "Update automatically" to skip that click from then on. On Download, it
+> bar in the addon's dock says so, with a "Download" button; the user can
+> turn on "Always download the project's version" to skip that click from
+> then on. On Download, it
 > fetches the archive of the matching GitHub release, checks its SHA-256
 > against a manifest shipped inside the addon (so a given addon version
 > always installs the same binary), and keeps it in the editor's data

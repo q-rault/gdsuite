@@ -2,10 +2,10 @@
 extends Node
 ## Gets the gdsuite program the project's addon was made for, the version the
 ## team committed. Nothing is downloaded without a click, unless one turned on
-## Download Updates (the bar's "Update automatically"): the first time, a
-## window asks; when a pull brings another version, a bar at the top of the
-## Problems dock says so, with an Update button, and the old gdsuite keeps
-## running until then. A version already on
+## "Always download the project's version": the first time, a window asks;
+## when a pull brings another version, a bar at the top of the Problems dock
+## says so, with a Download button, and the old gdsuite keeps running until
+## then. A version already on
 ## this computer is used without asking, and a gdsuite chosen in Editor
 ## Settings is never replaced.
 
@@ -45,13 +45,13 @@ func _ready() -> void:
 	_bar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bar.add_child(_bar_label)
 	_update_button = Button.new()
-	_update_button.text = "Update"
+	_update_button.text = "Download"
 	_update_button.pressed.connect(_download)
 	_bar.add_child(_update_button)
 	_always = CheckBox.new()
-	_always.text = "Update automatically"
-	_always.tooltip_text = "From now on, download the version a project uses without asking"
-	_always.toggled.connect(func(on: bool) -> void: Settings.set_personal(Settings.DOWNLOAD, on))
+	_always.text = Settings.LABELS[Settings.DOWNLOAD]
+	_always.tooltip_text = Settings.TOOLTIPS[Settings.DOWNLOAD]
+	_always.toggled.connect(_on_always_toggled)
 	_bar.add_child(_always)
 	dock.add_child(_bar)
 	dock.move_child(_bar, 0)
@@ -107,6 +107,12 @@ func get_program(set_up := false) -> void:
 		_show_bar("this computer has %s" % runner.version, _installer.can_download())
 		if not was_shown:
 			ScriptEdits.toast(_bar_label.text)
+
+
+func _on_always_toggled(on: bool) -> void:
+	Settings.set_personal(Settings.DOWNLOAD, on)
+	if on:
+		_download()
 
 
 func _show_bar(what: String, can_update: bool) -> void:

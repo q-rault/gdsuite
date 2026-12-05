@@ -22,8 +22,8 @@ const TOP_BAR_CHECK := "gdsuite/top_bar/check"
 const TOP_BAR_TESTS := "gdsuite/top_bar/tests"
 const PROGRAM := "gdsuite/program"
 ## Whether the addon downloads the gdsuite version a project uses without
-## asking. Off: the Problems dock offers to update.
-const DOWNLOAD := "gdsuite/download_updates"
+## asking. Off: the Problems dock offers to download it.
+const DOWNLOAD := "gdsuite/always_download_project_version"
 
 const DEFAULTS := {
 	AUTOFIX: true,
@@ -64,6 +64,7 @@ const LABELS := {
 	SHOW_IN_GUTTER: "Problems in the script editor",
 	TOP_BAR_CHECK: "Check in the top bar",
 	TOP_BAR_TESTS: "Test all in the top bar",
+	DOWNLOAD: "Always download the project's version",
 }
 
 const TOOLTIPS := {
@@ -84,6 +85,10 @@ const TOOLTIPS := {
 	SHOW_IN_GUTTER: "Marks the lines with a problem in the script editor",
 	TOP_BAR_CHECK: "The Check icon in the editor's top bar, which shows where the project stands",
 	TOP_BAR_TESTS: "The flask in the editor's top bar, which shows where the tests stand",
+	DOWNLOAD: (
+		"When the project uses another version of gdsuite than this computer has, download it"
+		+ " without asking"
+	),
 }
 
 ## What these settings were before gdsuite 0.8: setting -> its old settings,
