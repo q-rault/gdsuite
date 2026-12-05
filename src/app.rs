@@ -226,6 +226,9 @@ fn setup_impl(
     for kept in &installed.kept {
         output.warn(kept.message());
     }
+    if let Some(message) = installed.newer_message() {
+        output.warn(message);
+    }
     match old_editor_addon_note(context)? {
         Some((note, true)) => output.warn(note),
         Some((note, false)) => output.step(note),
@@ -474,7 +477,16 @@ fn doctor(context: &ProjectContext, cli_godot: Option<&Path>, args: DoctorArgs) 
     }
     // Changing this version's addon is the project's choice. A changed file
     // that stayed behind when the rest was updated can break the addon.
-    if editor_addon::is_installed(&context.root) {
+    if let Some(version) = editor_addon::newer_project_addon(&context.root) {
+        let installed = editor_addon::Installed {
+            newer: Some(version),
+            ..Default::default()
+        };
+        warnings.extend(installed.newer_message());
+        if status == CompatibilityVerdict::Ok {
+            status = CompatibilityVerdict::Warning;
+        }
+    } else if editor_addon::is_installed(&context.root) {
         for kept in editor_addon::changed_files(&context.root)? {
             if kept.other_version {
                 warnings.push(kept.message());
@@ -1001,12 +1013,15 @@ fn load_toolchain_or_error(context: &ProjectContext) -> Result<tooling::Toolchai
     }
     if editor_addon::is_installed(&context.root)
         && let Ok(installed) = editor_addon::install(&context.root)
-        && installed.written > 0
     {
-        eprintln!("gdsuite: updated the GDSuite editor addon in addons/gdsuite");
-        // Only when it was updated: setup and doctor say it every time.
-        for kept in &installed.kept {
-            eprintln!("warning: {}", kept.message());
+        if let Some(message) = installed.newer_message() {
+            eprintln!("warning: {message}");
+        } else if installed.written > 0 {
+            eprintln!("gdsuite: updated the GDSuite editor addon in addons/gdsuite");
+            // Only when it was updated: setup and doctor say it every time.
+            for kept in &installed.kept {
+                eprintln!("warning: {}", kept.message());
+            }
         }
     }
     // After updating gdsuite, or editing [tools], the installed tools lag

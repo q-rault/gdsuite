@@ -32,13 +32,16 @@ The first `gdsuite test` (or `gdsuite init`) puts the addon in
 1. Open the project in Godot.
 2. Go to **Project → Project Settings → Plugins** and turn on **GDSuite**.
 
-The addon runs the `gdsuite` program you installed: the one in your project's
-`.gdsuite/` folder, or on your `PATH`. When it finds none, it offers to use
-one you installed, and the addon of a GitHub release also offers to download
-the version it was made for, checked against the SHA-256 it ships with
-([Install](/install) has both). You can
-also set its path in **Editor Settings → GDSuite → Program**, or get back to
-that offer from **Project → Tools → GDSuite → Set up gdsuite…**.
+The addon runs the version of `gdsuite` it was made for, which is the
+version your project uses. When this computer doesn't have it, the addon
+offers to download it, checked against its SHA-256, or to choose a `gdsuite`
+you installed ([Install](/install) has both). After the first download, it
+gets the next versions on its own, when a pull brings a newer addon; turn
+that off in **Editor Settings → GDSuite → Download Program**.
+
+A program you choose, in **Project → Tools → GDSuite → Choose the gdsuite
+program…** or in **Editor Settings → GDSuite → Program**, is never replaced:
+the Problems dock says when its version is not the project's.
 
 It needs Godot 4.6 or newer, and works best with Godot 4.7 and newer.
 

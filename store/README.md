@@ -33,9 +33,11 @@ footer, or the Godot Contributors Chat), something like:
 > guidelines don't allow in the zip.
 >
 > So on first enable, when the program isn't installed, the addon shows a
-> window: "GDSuite needs its program, gdsuite 0.9.0, to check, format and
-> test your scripts. Download it (5 MB) from github.com/q-rault/gdsuite?"
-> with "Download", "Use an existing install…" and "Not now". On Download, it
+> window: "GDSuite needs to download its program (5 MB) to check, format
+> and test your scripts." with "Download", "Choose the gdsuite program…"
+> and "Not now". After that first click, when the project's addon moves to
+> another version, the addon downloads that version the same way, with a
+> toast, and an editor setting turns this off. On Download, it
 > fetches the archive of the matching GitHub release, checks its SHA-256
 > against a manifest shipped inside the addon (so a given addon version
 > always installs the same binary), and keeps it in the editor's data
@@ -81,7 +83,7 @@ Create it with **Upload Asset**: publisher `q-rault`, asset name
 > On first enable, GDSuite asks to download its program (about 5 MB) from
 > its GitHub releases, and checks the download against the SHA-256 that
 > ships with the addon. If you installed `gdsuite` already (with cargo or
-> from GitHub), choose "Use an existing install" instead.
+> from GitHub), choose "Choose the gdsuite program…" instead.
 >
 > Documentation: https://q-rault.github.io/gdsuite
 

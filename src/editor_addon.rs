@@ -104,6 +104,22 @@ pub struct Installed {
     pub written: usize,
     /// Files someone changed, kept as they are.
     pub kept: Vec<Kept>,
+    /// The version of the project's addon when it is newer than this
+    /// gdsuite: then nothing was written, as an older gdsuite would take the
+    /// project back to its own addon.
+    pub newer: Option<String>,
+}
+
+impl Installed {
+    /// What to tell about the project's addon being newer than this gdsuite.
+    pub fn newer_message(&self) -> Option<String> {
+        self.newer.as_ref().map(|version| {
+            format!(
+                "this project's GDSuite editor addon is {version}, newer than this gdsuite ({}): left as it is; update gdsuite to {version}",
+                env!("CARGO_PKG_VERSION")
+            )
+        })
+    }
 }
 
 /// A file of the addon someone changed.
@@ -139,6 +155,12 @@ enum State {
 /// Writes the addon's files that are missing, or that another gdsuite wrote
 /// and nobody changed since. A file someone changed is kept.
 pub fn install(project_root: &Path) -> Result<Installed> {
+    if let Some(version) = newer_project_addon(project_root) {
+        return Ok(Installed {
+            newer: Some(version),
+            ..Installed::default()
+        });
+    }
     let recorded = read_record(project_root);
     let mut record = recorded.clone();
     let mut installed = Installed::default();
@@ -161,6 +183,56 @@ pub fn install(project_root: &Path) -> Result<Installed> {
     }
     remove_stale_download(project_root)?;
     Ok(installed)
+}
+
+/// The version of the project's addon, when it is newer than this gdsuite.
+pub fn newer_project_addon(project_root: &Path) -> Option<String> {
+    project_version(project_root).filter(|version| is_newer(version, env!("CARGO_PKG_VERSION")))
+}
+
+/// The version in the project's addons/gdsuite/plugin.cfg.
+fn project_version(project_root: &Path) -> Option<String> {
+    let text = fs::read_to_string(project_root.join(DIR).join("plugin.cfg")).ok()?;
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("version="))
+        .map(|value| value.trim().trim_matches('"').to_string())
+}
+
+/// Whether version `a` comes after `b`: major.minor.patch, then a release
+/// after its prereleases (0.9.0-rc.2 < 0.9.0). Unreadable versions are never
+/// newer.
+fn is_newer(a: &str, b: &str) -> bool {
+    fn parse(version: &str) -> Option<([u64; 3], Option<Vec<String>>)> {
+        let (core, pre) = match version.split_once('-') {
+            Some((core, pre)) => (core, Some(pre.split('.').map(String::from).collect())),
+            None => (version, None),
+        };
+        let mut numbers = core.split('.').map(|part| part.parse::<u64>().ok());
+        let parsed = [numbers.next()??, numbers.next()??, numbers.next()??];
+        Some((parsed, pre))
+    }
+    fn compare_pre(a: &[String], b: &[String]) -> std::cmp::Ordering {
+        for (x, y) in a.iter().zip(b) {
+            let order = match (x.parse::<u64>(), y.parse::<u64>()) {
+                (Ok(x), Ok(y)) => x.cmp(&y),
+                _ => x.cmp(y),
+            };
+            if order.is_ne() {
+                return order;
+            }
+        }
+        a.len().cmp(&b.len())
+    }
+    let (Some((a_core, a_pre)), Some((b_core, b_pre))) = (parse(a), parse(b)) else {
+        return false;
+    };
+    let order = a_core.cmp(&b_core).then_with(|| match (&a_pre, &b_pre) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (Some(a), Some(b)) => compare_pre(a, b),
+    });
+    order.is_gt()
 }
 
 /// Removes the download.cfg of another release: the addon is this gdsuite's
@@ -317,6 +389,45 @@ mod tests {
         fs::write(&path, release("0.0.1")).unwrap();
         install(dir.path()).unwrap();
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn compares_versions() {
+        assert!(is_newer("0.10.0", "0.9.0"));
+        assert!(is_newer("1.0.0", "0.99.99"));
+        assert!(is_newer("0.9.0", "0.9.0-rc.2"));
+        assert!(is_newer("0.9.0-rc.10", "0.9.0-rc.2"));
+        assert!(!is_newer("0.9.0", "0.9.0"));
+        assert!(!is_newer("0.8.9", "0.9.0"));
+        assert!(!is_newer("mine", "0.9.0"));
+    }
+
+    /// An older gdsuite would take a project back to its own addon, which
+    /// the team's newer gdsuite would then update again.
+    #[test]
+    fn leaves_a_newer_addon_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        install(dir.path()).unwrap();
+        fs::write(
+            dir.path().join("addons/gdsuite/plugin.cfg"),
+            plugin_cfg("99.0.0"),
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("addons/gdsuite/runner.gd"),
+            "# from 99.0.0\n",
+        )
+        .unwrap();
+        let installed = install(dir.path()).unwrap();
+        assert_eq!(installed.newer.as_deref(), Some("99.0.0"));
+        assert_eq!(installed.written, 0);
+        assert!(
+            installed
+                .newer_message()
+                .unwrap()
+                .contains("update gdsuite to 99.0.0")
+        );
+        assert_eq!(read(dir.path(), "runner.gd"), "# from 99.0.0\n");
     }
 
     /// plugin.cfg as gdsuite 0.7.1 to 0.7.4 wrote it.
