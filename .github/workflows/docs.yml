@@ -2,7 +2,7 @@ name: docs
 # The portal imports the pages in the docs/ folder of gdtest, gdhealth,
 # gdtidy and gdcompile, so those are checked out next to gdsuite, the layout
 # `npm run sync-content` expects, at the tool versions the built gdsuite
-# version pins in .gdsuite-release.toml (each tool's main for a build of main).
+# version was tested with (`tested` in .gdsuite-release.toml; each tool's main for a build of main).
 #
 # PRs build their own docs. Release and prerelease tags, and changes on main
 # to the docs or docs/versions.config.json, rebuild
@@ -70,12 +70,25 @@ jobs:
         working-directory: gdsuite
         env:
           FROM_MAIN: ${{ matrix.main }}
+        # Each tool's `tested = "==X.Y.Z"` in .gdsuite-release.toml is the
+        # version built into this gdsuite, released as tag vX.Y.Z of the tool.
+        # gdcompile was gdtypecheck before 0.8.0.
         run: |
+          tested() {
+            sed -n "/^\[tools\.$1\]/,/^\[/{s/^tested = \"==\([0-9][^\"]*\)\".*/\1/p}" .gdsuite-release.toml | head -1
+          }
           for tool in gdtest gdhealth gdtidy gdcompile; do
             ref=main
             if [ "$FROM_MAIN" != true ]; then
-              pinned=$(sed -n "/^\[tools\.$tool\]/,/^\[/{s/.*tag = \"\([^\"]*\)\".*/\1/p}" .gdsuite-release.toml | head -1)
-              ref=${pinned:-main}
+              version=$(tested "$tool")
+              if [ -z "$version" ] && [ "$tool" = gdcompile ]; then
+                version=$(tested gdtypecheck)
+              fi
+              if [ -n "$version" ]; then
+                ref=v$version
+              else
+                echo "::warning::No tested version of $tool in .gdsuite-release.toml; importing its docs from main."
+              fi
             fi
             echo "$tool=$ref" >> "$GITHUB_OUTPUT"
           done
