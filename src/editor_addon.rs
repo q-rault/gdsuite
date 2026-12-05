@@ -74,6 +74,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("disk_changes.gd.uid"),
     addon_file!("installer.gd"),
     addon_file!("installer.gd.uid"),
+    addon_file!("program_setup.gd"),
+    addon_file!("program_setup.gd.uid"),
 ];
 
 const DIR: &str = "addons/gdsuite/";

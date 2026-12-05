@@ -87,6 +87,7 @@ const SETTINGS := [
 		Settings.CHECK_FORMAT, Settings.CHECK_LINT, Settings.CHECK_COMPILE, Settings.CHECK_HEALTH,
 	]],
 	["Show", [Settings.SHOW_IN_GUTTER, Settings.TOP_BAR_CHECK]],
+	["gdsuite program", [Settings.DOWNLOAD]],
 ]
 
 ## The problems, which the list and the graph show.
