@@ -20,7 +20,7 @@ include = ["/src/**", "/editor/addons/**", "/.gdsuite-release.toml", "/Cargo.tom
 gdhealth = "=0.3.10"
 gdtest = "=0.2.20"
 gdtidy = "=0.4.0"
-gdcompile = "=0.2.8"
+gdcompile = "=0.3.1"
 # Which file of a project uses which: `gdsuite dependents`.
 gdsyntax = "0.1.6"
 anstream = "1.0"
