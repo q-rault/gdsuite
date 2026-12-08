@@ -174,3 +174,20 @@ jobs:
           generate_release_notes: true
           # v1.0.0-rc.1 and the like are prereleases: never marked "Latest".
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+      # `uses: q-rault/gdsuite@v0` (action.yml) runs the action of the latest
+      # stable release of each major. A tag moved with the default token starts
+      # no workflow.
+      - name: Move the action's major tag
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          major="${TAG%%.*}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/refs/tags/${major}" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${major}" -f sha="${GITHUB_SHA}" -F force=true --silent
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${major}" -f sha="${GITHUB_SHA}" --silent
+          fi
+          echo "${major} → ${TAG}" >> "$GITHUB_STEP_SUMMARY"

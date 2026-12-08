@@ -28,6 +28,11 @@ which `doctor` shows) and `Cargo.lock`, runs the tests (only `cargo check` when 
 `release: v<version>` to `main`, pushes the tag and starts Publish release and
 the docs deploy (`docs.yml`). The run summary shows the version it picked.
 
+A stable release also moves the major tag (`v0`, later `v1`) to itself:
+projects run the GitHub Action (`action.yml`) with
+`uses: q-rault/gdsuite@v0`, so they get the action of the latest release.
+Going to 1.0 starts `v1`; update the docs (`ci.mdx`) to it.
+
 Which bump: below 1.0, a change that breaks something (a removed option, a
 setting read differently) is `minor`; anything else is `patch`. Going to 1.0
 is `major`, on purpose.

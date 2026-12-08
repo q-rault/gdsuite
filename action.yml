@@ -1,112 +1,147 @@
-# The GDSuite GitHub Action: installs Godot and gdsuite, runs the check and
-# the tests, and shows lint and compile problems on the pull request's lines
-# (SARIF, GitHub code scanning). See docs/content/docs/ci.mdx.
+# The GDSuite GitHub Action: `uses: q-rault/gdsuite@v0`. It installs the
+# Godot the project is for and GDSuite, runs `gdsuite check` and
+# `gdsuite test`, and shows lint and compile problems on the pull request.
+# Docs: docs/content/docs/ci.mdx. Its steps are in action/gdsuite-action.sh,
+# and .github/workflows/action-e2e.yml tests it.
 name: GDSuite
-description: Format, lint, compile-check and test a Godot project, with problems shown on the pull request
+description: Format-check, lint, compile-check and test a Godot project, and show its problems on pull requests.
 author: Quentin Rault
 branding:
   icon: check-circle
   color: blue
 
 inputs:
-  godot-version:
-    description: "The Godot version to install, such as 4.7 or 4.6.2; empty to install none, for checks that need no Godot"
-    default: '4.7'
-  gdsuite-version:
-    description: 'The gdsuite release to install: latest, or a tag such as v0.10.0'
-    default: latest
   project-root:
-    description: The folder of project.godot
-    default: '.'
+    description: The folder with project.godot (or gdsuite.toml), from the repository's root.
+    default: .
+  godot-version:
+    description: >-
+      The Godot to install, such as 4.6 (its newest stable patch), 4.6.2 or
+      4.7-rc1. Empty: the version in project.godot. Godot 4.6 or newer.
+      none installs no Godot, for checks without it ([check] steps =
+      ["fmt", "lint"] and test: false).
+    default: ''
+  gdsuite-version:
+    description: >-
+      The GDSuite to install, such as 0.9.1 or v0.9.1, or latest. Empty: the version of
+      the project's addon (addons/gdsuite/plugin.cfg), else the latest.
+    default: ''
   check:
-    description: Run `gdsuite check`
+    description: Run `gdsuite check` (true or false).
     default: 'true'
   test:
-    description: Run `gdsuite test`
-    default: 'true'
+    description: Run `gdsuite test` (true, false, or auto when the project has a test/ folder).
+    default: auto
   sarif:
-    description: "Upload lint and compile problems to GitHub code scanning, to show them on the pull request's lines. Needs `permissions: security-events: write`"
-    default: 'false'
+    description: >-
+      Show lint and compile problems on pull requests with code scanning:
+      auto (public repositories), true or false; file writes the SARIF
+      without uploading it (see the sarif-dir output). Uploading needs the
+      `security-events: write` permission.
+    default: auto
+  token:
+    description: The token that uploads the problems to code scanning.
+    default: ${{ github.token }}
+
+outputs:
+  godot-version:
+    description: The Godot release installed, such as 4.6.3-stable; empty with godot-version none.
+    value: ${{ steps.resolve.outputs.godot-version }}
+  godot-exe:
+    description: The path of the Godot program, also in GODOT_EXE.
+    value: ${{ steps.godot.outputs.godot-exe }}
+  gdsuite-version:
+    description: The GDSuite version installed, such as 0.9.1.
+    value: ${{ steps.resolve.outputs.gdsuite-version }}
+  sarif-dir:
+    description: The folder with lint.sarif and compile.sarif, when they were written.
+    value: ${{ steps.sarif.outputs.dir }}
 
 runs:
   using: composite
   steps:
-    - name: Install Godot
-      if: inputs.godot-version != ''
+    - name: Pick the Godot and GDSuite versions
+      id: resolve
       shell: bash
       env:
-        VERSION: ${{ inputs.godot-version }}
-      run: |
-        case "$RUNNER_OS" in
-          Linux) suffix=linux.x86_64 ;;
-          macOS) suffix=macos.universal ;;
-          Windows) suffix=win64.exe ;;
-        esac
-        name="Godot_v${VERSION}-stable_${suffix}"
-        curl -fsSL -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/${name}.zip"
-        unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-        case "$RUNNER_OS" in
-          Linux) exe="$RUNNER_TEMP/godot/${name}" ;;
-          macOS) exe="$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" ;;
-          Windows) exe="$RUNNER_TEMP/godot/Godot_v${VERSION}-stable_win64_console.exe" ;;
-        esac
-        chmod +x "$exe" || true
-        echo "GODOT_EXE=$exe" >> "$GITHUB_ENV"
+        INPUT_PROJECT: ${{ inputs.project-root }}
+        INPUT_GODOT_VERSION: ${{ inputs.godot-version }}
+        INPUT_VERSION: ${{ inputs.gdsuite-version }}
+      run: bash "$GITHUB_ACTION_PATH/action/gdsuite-action.sh" resolve
 
-    - name: Install gdsuite
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        VERSION: ${{ inputs.gdsuite-version }}
-      run: |
-        case "$RUNNER_OS-$RUNNER_ARCH" in
-          Linux-*) target=x86_64-unknown-linux-musl; ext=tar.gz ;;
-          macOS-ARM64) target=aarch64-apple-darwin; ext=tar.gz ;;
-          macOS-*) target=x86_64-apple-darwin; ext=tar.gz ;;
-          Windows-*) target=x86_64-pc-windows-msvc; ext=zip ;;
-        esac
-        tag=()
-        if [ "$VERSION" != latest ]; then tag=("$VERSION"); fi
-        gh release download "${tag[@]}" --repo q-rault/gdsuite --pattern "*-${target}.${ext}" --output "$RUNNER_TEMP/gdsuite.${ext}"
-        mkdir -p "$RUNNER_TEMP/gdsuite-bin"
-        if [ "$ext" = zip ]; then
-          unzip -q -o "$RUNNER_TEMP/gdsuite.zip" gdsuite.exe -d "$RUNNER_TEMP/gdsuite-bin"
-        else
-          tar -xzf "$RUNNER_TEMP/gdsuite.tar.gz" -C "$RUNNER_TEMP/gdsuite-bin" gdsuite
-        fi
-        echo "$RUNNER_TEMP/gdsuite-bin" >> "$GITHUB_PATH"
-
-    - name: gdsuite check
-      if: inputs.check == 'true'
-      shell: bash
-      working-directory: ${{ inputs.project-root }}
-      run: gdsuite check
-
-    - name: gdsuite test
-      if: inputs.test == 'true'
-      shell: bash
-      working-directory: ${{ inputs.project-root }}
-      run: gdsuite test
-
-    # After a failed check too: the problems are what the pull request needs.
-    - name: Problems as SARIF
-      if: always() && inputs.sarif == 'true'
-      shell: bash
-      working-directory: ${{ inputs.project-root }}
-      run: |
-        mkdir -p "$RUNNER_TEMP/sarif"
-        gdsuite lint -- --format sarif > "$RUNNER_TEMP/sarif/lint.sarif" || true
-        if [ -n "${GODOT_EXE:-}" ]; then
-          gdsuite compile -- --format sarif > "$RUNNER_TEMP/sarif/compile.sarif" || true
-        else
-          gdsuite compile -- --fast --format sarif > "$RUNNER_TEMP/sarif/compile.sarif" || true
-        fi
-        # A tool that printed nothing (an older one) has no file to upload.
-        find "$RUNNER_TEMP/sarif" -empty -delete
-
-    - name: Upload SARIF
-      if: always() && inputs.sarif == 'true'
-      uses: github/codeql-action/upload-sarif@v3
+    - name: Restore Godot
+      if: steps.resolve.outputs.godot-version != ''
+      uses: actions/cache@v5
       with:
-        sarif_file: ${{ runner.temp }}/sarif
-        checkout_path: ${{ github.workspace }}/${{ inputs.project-root }}
+        path: ${{ steps.resolve.outputs.godot-dir }}
+        key: gdsuite-action-godot-${{ steps.resolve.outputs.godot-version }}-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Install Godot ${{ steps.resolve.outputs.godot-version }}
+      id: godot
+      if: steps.resolve.outputs.godot-version != ''
+      shell: bash
+      env:
+        INPUT_GODOT_RELEASE: ${{ steps.resolve.outputs.godot-version }}
+        INPUT_GODOT_DIR: ${{ steps.resolve.outputs.godot-dir }}
+      run: bash "$GITHUB_ACTION_PATH/action/gdsuite-action.sh" install-godot
+
+    - name: Install GDSuite ${{ steps.resolve.outputs.gdsuite-version }}
+      shell: bash
+      env:
+        INPUT_GDSUITE_VERSION: ${{ steps.resolve.outputs.gdsuite-version }}
+      run: bash "$GITHUB_ACTION_PATH/action/gdsuite-action.sh" install-gdsuite
+
+    - name: Set up the project's tool sources
+      shell: bash
+      env:
+        INPUT_PROJECT: ${{ inputs.project-root }}
+      run: bash "$GITHUB_ACTION_PATH/action/gdsuite-action.sh" setup
+
+    - name: Test and check
+      id: run
+      shell: bash
+      env:
+        INPUT_PROJECT: ${{ inputs.project-root }}
+        INPUT_CHECK: ${{ inputs.check }}
+        INPUT_TEST: ${{ inputs.test }}
+      run: bash "$GITHUB_ACTION_PATH/action/gdsuite-action.sh" run
+
+    - name: Write the problems as SARIF
+      id: sarif
+      # After a failed test or check too: the problems are what it is for.
+      if: >-
+        !cancelled() && (steps.run.outcome == 'success' || steps.run.outcome == 'failure')
+        && (inputs.sarif == 'true' || inputs.sarif == 'file' || (inputs.sarif == 'auto' && !github.event.repository.private))
+      shell: bash
+      env:
+        INPUT_PROJECT: ${{ inputs.project-root }}
+      run: bash "$GITHUB_ACTION_PATH/action/gdsuite-action.sh" sarif
+
+    # Fails without the security-events permission, on pull requests from
+    # forks, and on private repositories without GitHub Advanced Security:
+    # the check above already failed on the problems.
+    - name: Show lint problems on the pull request
+      id: upload-lint
+      if: ${{ !cancelled() && inputs.sarif != 'file' && steps.sarif.outputs.lint == 'true' }}
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.sarif.outputs.dir }}/lint.sarif
+        category: gdsuite-lint${{ steps.sarif.outputs.category-suffix }}
+        token: ${{ inputs.token }}
+
+    - name: Show compile problems on the pull request
+      id: upload-compile
+      if: ${{ !cancelled() && inputs.sarif != 'file' && steps.sarif.outputs.compile == 'true' }}
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.sarif.outputs.dir }}/compile.sarif
+        category: gdsuite-compile${{ steps.sarif.outputs.category-suffix }}
+        token: ${{ inputs.token }}
+
+    - name: Explain a failed upload
+      if: ${{ !cancelled() && (steps.upload-lint.outcome == 'failure' || steps.upload-compile.outcome == 'failure') }}
+      shell: bash
+      run: |
+        echo "::warning::The problems could not be sent to code scanning, so they will not show on the pull request. Give the job 'permissions: security-events: write' (a private repository also needs GitHub Advanced Security), or set the action's 'sarif' input to false. The check's log lists them."

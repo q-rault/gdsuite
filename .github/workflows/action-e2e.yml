@@ -1,0 +1,152 @@
+name: action e2e
+
+# Runs the GDSuite GitHub Action (action.yml) from this commit, as a project
+# would, on every OS. It installs a real Godot and a released GDSuite, so it
+# tests the action, not this commit's gdsuite (e2e.yml does that).
+on:
+  push:
+    branches: [main]
+    paths: [action.yml, 'action/**', .github/workflows/action-e2e.yml]
+  pull_request:
+    paths: [action.yml, 'action/**', .github/workflows/action-e2e.yml]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck action/gdsuite-action.sh
+
+  # A clean project in a subfolder: Godot from project.godot, the latest
+  # GDSuite, tests found in test/.
+  passes:
+    name: passes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write a project
+        shell: bash
+        run: |
+          mkdir -p game/test
+          printf 'config_version=5\n\n[application]\nconfig/name="e2e"\nconfig/features=PackedStringArray("4.6", "Forward Plus")\n' > game/project.godot
+          printf 'class_name Player\nextends RefCounted\n\nvar health := 10\n\n\nfunc hit(amount: int) -> void:\n\thealth -= amount\n' > game/player.gd
+          printf 'extends GdTest\n\n\nfunc test_hit() -> void:\n\tvar p := Player.new()\n\tp.hit(3)\n\tassert_eq(p.health, 7)\n' > game/test/test_player.gd
+      - uses: ./
+        id: gdsuite
+        with:
+          project-root: game
+          # An upload would add this test project's results to the
+          # repository's code scanning: the "fails" job checks the SARIF.
+          sarif: 'false'
+      - name: Check the outputs
+        shell: bash
+        env:
+          GODOT_VERSION: ${{ steps.gdsuite.outputs.godot-version }}
+          GODOT_PATH: ${{ steps.gdsuite.outputs.godot-exe }}
+          GDSUITE_VERSION: ${{ steps.gdsuite.outputs.gdsuite-version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -x
+          [[ "$GODOT_VERSION" =~ ^4\.6(\.[0-9]+)?-stable$ ]]
+          test -f "$GODOT_PATH"
+          [ "$GODOT_EXE" = "$GODOT_PATH" ]
+          latest=$(curl -fsSLo /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")
+          [ "$GDSUITE_VERSION" = "${latest##*/tag/v}" ]
+          # On the PATH for the job's later steps.
+          gdsuite --version | tr -d '\r' | grep -qx "gdsuite ${GDSUITE_VERSION}"
+          # The tests ran: the first run installs the gdtest addon.
+          test -f game/addons/gdtest/gdtest_worker.gd
+
+  # Problems and a failing test: the action fails, and the SARIF points at
+  # the files from the repository's root.
+  fails:
+    name: fails (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write a project with problems
+        shell: bash
+        run: |
+          mkdir -p broken/test broken/addons/gdsuite
+          # No version in config/features: the input gives it.
+          printf 'config_version=5\n\n[application]\nconfig/name="broken"\n' > broken/project.godot
+          # The project's addon sets the GDSuite version.
+          printf '[plugin]\n\nname="GDSuite"\nversion="0.9.0"\n' > broken/addons/gdsuite/plugin.cfg
+          printf 'extends Node\n\n\nfunc BadName() -> void:\n\tvar health: int = "full"\n' > broken/bad.gd
+          printf 'extends GdTest\n\n\nfunc test_fails() -> void:\n\tassert_eq(1, 2)\n' > broken/test/test_fails.gd
+      - uses: ./
+        id: gdsuite
+        continue-on-error: true
+        with:
+          project-root: broken
+          godot-version: '4.6'
+          # Writes the SARIF, checked below, without adding this test
+          # project's problems to the repository's code scanning.
+          sarif: file
+      - name: Check the failure and the SARIF
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.gdsuite.outcome }}
+          GODOT_VERSION: ${{ steps.gdsuite.outputs.godot-version }}
+          GDSUITE_VERSION: ${{ steps.gdsuite.outputs.gdsuite-version }}
+          SARIF_DIR: ${{ steps.gdsuite.outputs.sarif-dir }}
+        run: |
+          set -x
+          [ "$OUTCOME" = failure ]
+          [[ "$GODOT_VERSION" =~ ^4\.6(\.[0-9]+)?-stable$ ]]
+          [ "$GDSUITE_VERSION" = 0.9.0 ]
+          jq -e '[.runs[].results[].locations[].physicalLocation.artifactLocation | select(.uri == "broken/bad.gd")] | length > 0' "$SARIF_DIR/lint.sarif"
+          jq -e '[.runs[].results[].locations[].physicalLocation.artifactLocation | select(.uri == "broken/bad.gd" and .uriBaseId == null)] | length > 0' "$SARIF_DIR/compile.sarif"
+
+  # godot-version: none, for a check without Godot.
+  no-godot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write a project checked without Godot
+        run: |
+          printf 'config_version=5\n\n[application]\nconfig/name="lint-only"\n' > project.godot
+          printf '[check]\nsteps = ["fmt", "lint"]\n' > gdsuite.toml
+          printf 'extends Node\n\n\nfunc ready() -> void:\n\tpass\n' > main.gd
+      - uses: ./
+        id: gdsuite
+        with:
+          godot-version: none
+          test: 'false'
+          sarif: file
+      - name: Check that no Godot was installed
+        env:
+          GODOT_VERSION: ${{ steps.gdsuite.outputs.godot-version }}
+          SARIF_DIR: ${{ steps.gdsuite.outputs.sarif-dir }}
+        run: |
+          set -x
+          [ -z "$GODOT_VERSION" ] && [ -z "${GODOT_EXE:-}" ]
+          test -s "$SARIF_DIR/lint.sarif"
+
+  # Godot older than 4.6: the action stops before downloading anything.
+  too-old:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write a Godot 4.5 project
+        run: printf 'config_version=5\n\n[application]\nconfig/features=PackedStringArray("4.5")\n' > project.godot
+      - uses: ./
+        id: gdsuite
+        continue-on-error: true
+      - name: Check that it failed
+        env:
+          OUTCOME: ${{ steps.gdsuite.outcome }}
+        run: '[ "$OUTCOME" = failure ]'

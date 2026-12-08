@@ -13,10 +13,7 @@ GDSuite runs the same way in CI as on your computer. If `gdsuite check` and
 
 ## GitHub Actions
 
-The GDSuite action installs Godot and gdsuite, runs `gdsuite check` and
-`gdsuite test`, and can show lint and compile problems on the lines of the
-pull request. Save this as `.github/workflows/gdsuite.yml` in your project
-and push it:
+Save this as `.github/workflows/gdsuite.yml` in your project and push it:
 
 ```yaml
 name: GDSuite
@@ -31,64 +28,52 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write   # for sarif: true
+      security-events: write   # to show problems on pull requests
     steps:
       - uses: actions/checkout@v5
-      - uses: q-rault/gdsuite@v0.10.0
-        with:
-          godot-version: '4.7'   # your project's Godot version
-          sarif: true            # problems on the pull request's lines
+      - uses: q-rault/gdsuite@v0
 ```
 
-| Input | Default | What it does |
-| --- | --- | --- |
-| `godot-version` | `4.7` | The Godot to install. Empty installs none, for checks without Godot: `[check] steps = ["fmt", "lint"]` and `test: false` |
-| `gdsuite-version` | `latest` | The gdsuite release, such as `v0.10.0` |
-| `project-root` | `.` | The folder of `project.godot` |
-| `check` | `true` | Run `gdsuite check` |
-| `test` | `true` | Run `gdsuite test` |
-| `sarif` | `false` | Upload lint and compile problems to GitHub code scanning, which shows them on the pull request. Needs `security-events: write` |
+The GDSuite action:
 
-### By hand
+1. installs the Godot your project is for: the version in `project.godot`,
+   at its newest patch (Godot 4.6 or newer),
+2. installs the GDSuite your project uses: the version of its editor addon
+   (`addons/gdsuite/plugin.cfg`), or the latest release when the project has
+   no addon,
+3. runs `gdsuite test` (when the project has a `test/` folder), then
+   `gdsuite check`, and fails the job when either fails,
+4. shows lint and compile problems on the lines of the pull request (see
+   [below](#show-problems-on-the-pull-request)).
 
-The same steps without the action:
+It runs on Linux, Windows and macOS runners, and keeps Godot in the
+Actions cache, so only the first run downloads it.
+
+### Settings
+
+Give settings under `with:`. All are optional:
 
 ```yaml
-name: GDSuite
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install Godot
-        run: |
-          curl -fsSL -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip
-          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
-          echo "GODOT_EXE=$RUNNER_TEMP/godot/Godot_v4.7-stable_linux.x86_64" >> "$GITHUB_ENV"
-
-      - name: Install GDSuite
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # To stay on one version, see "Stay on one version" below.
-        run: |
-          gh release download --repo q-rault/gdsuite --pattern '*-x86_64-unknown-linux-musl.tar.gz' --output gdsuite.tar.gz
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar -xzf gdsuite.tar.gz -C "$RUNNER_TEMP/bin" gdsuite
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - run: gdsuite check
-      - run: gdsuite test
+      - uses: q-rault/gdsuite@v0
+        with:
+          project-root: game     # the folder with project.godot, if not the root
+          godot-version: '4.6'   # instead of project.godot's: 4.6, 4.6.2, 4.7-rc1, or none
+          gdsuite-version: 0.9.1 # GDSuite, instead of the addon's (or latest)
+          check: true            # run gdsuite check
+          test: auto             # run gdsuite test: true, false, or auto (a test/ folder)
+          sarif: auto            # problems on pull requests: auto (public repositories), true, false, file
 ```
 
-Use the same Godot version as your project: change both `4.7-stable` and the
-file name.
+`godot-version: none` installs no Godot, for checks that don't need it:
+`[check] steps = ["fmt", "lint"]` in `gdsuite.toml`, and `test: false`.
+
+After it, `gdsuite` is on the `PATH` and `GODOT_EXE` points at Godot, so
+later steps can run any `gdsuite` command. Its outputs are `godot-version`
+(such as `4.6.3-stable`), `godot-exe`, `gdsuite-version` and `sarif-dir`
+(the folder with `lint.sarif` and `compile.sarif`).
+
+To check several projects of one repository, use the action once per
+project, each with its own `project-root`.
 
 ## Make code health a gate
 
@@ -115,15 +100,21 @@ To compare, the checkout needs the main branch's history:
 
 Every command accepts `--report json`, which saves its result in
 `reports/gdsuite/`. `gdsuite report ci` then combines them into one
-`ci.json`, with one entry per step:
+`ci.json`, with one entry per step. Turn the action's own run off, and run
+the commands yourself:
 
 ```yaml
+      - uses: q-rault/gdsuite@v0
+        with:
+          check: false
+          test: false
+          sarif: false
       - run: gdsuite check --report json
       - run: gdsuite test --report json
       - run: gdsuite health --report json
       - run: gdsuite report ci
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: gdsuite-reports
@@ -136,43 +127,35 @@ map. The JSON fields are in [Reports](/reference/reports).
 ## Show problems on the pull request
 
 GitHub's code scanning shows lint and compile problems on the lines of a
-pull request. Write them as SARIF and upload them:
+pull request. The action sends them there on public repositories, when the
+job has the `security-events: write` permission, as in the workflow above.
 
-```yaml
-  code-scanning:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      # Check out, and install Godot and GDSuite, as in the job above.
-      - run: gdsuite lint -- --format sarif > lint.sarif || true
-      - run: gdsuite compile -- --format sarif > compile.sarif || true
-      - uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: lint.sarif
-          category: lint
-      - uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: compile.sarif
-          category: compile
-```
-
-`|| true` keeps the job going when there are problems: the `check` job is
-the one that fails. Code scanning needs a public repository, or GitHub
-Advanced Security on a private one.
+Code scanning needs a public repository, or GitHub Advanced Security on a
+private one: set `sarif: true` on a private repository that has it. Without
+the permission, on a pull request from a fork, or without code scanning, the
+action says so in a warning and goes on: the `gdsuite check` log lists the
+problems either way. `sarif: false` turns it off, and `sarif: file` only
+writes the SARIF files, in the `sarif-dir` output, for another tool.
 
 ## Stay on one version
 
-The workflow above installs the latest GDSuite, so a new release can find new
-problems. To choose when to update, give the release after `download`:
+The action installs the GDSuite of the project's editor addon, so CI runs
+the same version as everyone's editor, and changes version when the addon in
+the repository does. A project without the addon gets the latest release,
+so a new release can find new problems: to choose when to update, give the
+version:
 
-```bash
-gh release download v<version> --repo q-rault/gdsuite --pattern '*-x86_64-unknown-linux-musl.tar.gz' --output gdsuite.tar.gz
+```yaml
+      - uses: q-rault/gdsuite@v0
+        with:
+          gdsuite-version: 0.9.1
 ```
 
 Each release lists the versions of the tools it contains; `gdsuite doctor`
 shows them too.
+
+`@v0` follows the latest GDSuite 0.x release of the action itself. To pin
+the action too, use the tag of a release, `q-rault/gdsuite@v<version>`.
 
 ## Other CI services
 

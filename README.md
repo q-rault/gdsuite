@@ -37,6 +37,9 @@ gdsuite test           # run the tests in test/
 gdsuite hook install   # check what changed before each commit
 ```
 
+In GitHub Actions, `uses: q-rault/gdsuite@v0` installs Godot and GDSuite and
+runs the tests and the check ([Run it in CI](https://q-rault.github.io/gdsuite/ci)).
+
 Settings go in one file, `gdsuite.toml`, next to `project.godot`; nothing is
 needed to start. The [docs](https://q-rault.github.io/gdsuite/) cover the
 editor addon, CI, every setting and every command.
