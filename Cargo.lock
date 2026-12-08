@@ -319,7 +319,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4fc2c870ad640cc3e368eab52c52fcbd62a0d43d42909b7fcd887d55c120d99"
 dependencies = [
- "gdsyntax",
+ "gdsyntax 0.1.7",
  "serde_json",
  "unicode-security",
 ]
@@ -346,7 +346,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8acadcc1c1e30219e0454129e8c2bed8adadf3f4b97d5b9cd69901c02968d27"
 dependencies = [
  "clap",
- "gdsyntax",
+ "gdsyntax 0.1.7",
  "globset",
  "regex",
  "serde",
@@ -367,7 +367,7 @@ dependencies = [
  "clap",
  "gdcompile",
  "gdhealth",
- "gdsyntax",
+ "gdsyntax 0.1.7",
  "gdtest",
  "gdtidy",
  "predicates",
@@ -391,10 +391,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "gdtest"
-version = "0.2.20"
+name = "gdsyntax"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8d33a97273deea87d1d3006093ff53da41a3a3db1064448707bf6ff9d55f5f7"
+checksum = "fa02b68444234902ca9ecf7c73bfac74ff8b08ba8664460f4fdd99c2cb159b6c"
+dependencies = [
+ "rowan",
+]
+
+[[package]]
+name = "gdtest"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8880f120b5421acd14e8e4998dc25aee38d46833007c6e250d7da4ab86620ee"
 dependencies = [
  "anyhow",
  "clap",
@@ -413,12 +422,12 @@ dependencies = [
 
 [[package]]
 name = "gdtest-analysis"
-version = "0.2.20"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc56b21acc6f9a5a774fb2ed9a8bac4ece587f8e0101b822326bcf8b2ec8a615"
+checksum = "dfe6167fc8ead0746b06ae0a551e5c63e6dfd05b168a0fa1a328fe7713f5b601"
 dependencies = [
  "anyhow",
- "gdsyntax",
+ "gdsyntax 0.2.0",
  "regex",
  "serde",
  "serde_json",
@@ -427,13 +436,13 @@ dependencies = [
 
 [[package]]
 name = "gdtidy"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "deaad4e03d1b2eb695101fc2c5d27f9e7a837a05aa22b9bc28dab38cc20776df"
+checksum = "8ced09a114643155a3fa1beb77fa35628a844df9a1e9e4a207df2ca3d92781d4"
 dependencies = [
  "anyhow",
  "clap",
- "gdsyntax",
+ "gdsyntax 0.2.0",
  "rayon",
  "regex",
  "serde",
