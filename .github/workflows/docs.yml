@@ -111,6 +111,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 20
+      # The Playground page runs gdanalyzer and gdtidy as WebAssembly.
+      # Older tags have no playground.
+      - uses: dtolnay/rust-toolchain@stable
+        if: hashFiles('gdsuite/docs/playground/Cargo.toml') != ''
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the playground
+        if: hashFiles('gdsuite/docs/playground/Cargo.toml') != ''
+        run: scripts/build-playground.sh
+        working-directory: gdsuite/docs
       - run: npm ci && npm run build
         working-directory: gdsuite/docs
         env:

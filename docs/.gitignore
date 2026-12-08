@@ -8,3 +8,10 @@ next-env.d.ts
 
 # Copied from the tool repositories by `npm run sync-content`
 .generated/
+
+# The playground: built by scripts/build-playground.sh
+/public/playground.wasm
+/playground/target/
+/playground/Cargo.lock
+# A local [patch] to try an unreleased gdtidy or gdanalyzer
+/playground/.cargo/
