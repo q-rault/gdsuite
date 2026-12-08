@@ -13,7 +13,45 @@ GDSuite runs the same way in CI as on your computer. If `gdsuite check` and
 
 ## GitHub Actions
 
-Save this as `.github/workflows/gdsuite.yml` in your project and push it:
+The GDSuite action installs Godot and gdsuite, runs `gdsuite check` and
+`gdsuite test`, and can show lint and compile problems on the lines of the
+pull request. Save this as `.github/workflows/gdsuite.yml` in your project
+and push it:
+
+```yaml
+name: GDSuite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # for sarif: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: q-rault/gdsuite@v0.10.0
+        with:
+          godot-version: '4.7'   # your project's Godot version
+          sarif: true            # problems on the pull request's lines
+```
+
+| Input | Default | What it does |
+| --- | --- | --- |
+| `godot-version` | `4.7` | The Godot to install. Empty installs none, for checks without Godot: `[check] steps = ["fmt", "lint"]` and `test: false` |
+| `gdsuite-version` | `latest` | The gdsuite release, such as `v0.10.0` |
+| `project-root` | `.` | The folder of `project.godot` |
+| `check` | `true` | Run `gdsuite check` |
+| `test` | `true` | Run `gdsuite test` |
+| `sarif` | `false` | Upload lint and compile problems to GitHub code scanning, which shows them on the pull request. Needs `security-events: write` |
+
+### By hand
+
+The same steps without the action:
 
 ```yaml
 name: GDSuite
