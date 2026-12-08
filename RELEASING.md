@@ -64,6 +64,12 @@ to download its platform's archive, and uses it only when the SHA-256
 matches. The zip is built before crates.io publishing, so a failure there
 releases nothing.
 
+`gdsuite-example.zip`, built by the same script, is the example project of
+`examples/starter/` with that addon in it. It has no version in its name, so
+the docs' `releases/latest/download/gdsuite-example.zip` link always gets the
+latest one. e2e checks that the example still has the problems the docs
+describe.
+
 Uploading it to the Godot Asset Store is a manual step: see
 [store/README.md](store/README.md#each-release).
 

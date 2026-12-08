@@ -9,3 +9,10 @@ target-verification*/
 /CLAUDE.md
 
 .DS_STORE
+
+# The example project: what opening it in Godot or running gdsuite writes
+/examples/starter/.godot/
+/examples/starter/.gdsuite/
+/examples/starter/addons/
+/examples/starter/reports/
+/examples/starter/.gitattributes

@@ -1,0 +1,230 @@
+---
+title: Try it in 5 minutes
+description: Open a small example game with a few problems left in on purpose, and watch GDSuite find each one.
+---
+
+**Lantern Keep** is a tiny Godot platformer (a knight, slimes, coins, a
+chest) with a few problems left in on purpose: a messy script, a lint
+warning, a call to a function that doesn't exist, a test that fails and two
+scripts that depend on each other. Open it, and each part of GDSuite finds
+one. Nothing to set up in your own project, nothing to break.
+
+<Steps>
+<Step>
+
+### Get the example
+
+Download
+[gdsuite-example.zip](https://github.com/q-rault/gdsuite/releases/latest/download/gdsuite-example.zip)
+and unzip it. You need [Godot](https://godotengine.org/download) 4.6 or
+newer.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+In Godot's Project Manager, click **Import**, choose
+`lantern-keep/project.godot`, and open it. The GDSuite addon is already in
+it, and turned on: a **Set up GDSuite** window asks to download the
+`gdsuite` program (about 5 MB). Click **Download**.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+With `gdsuite` [installed](/install):
+
+```bash
+cd lantern-keep
+gdsuite setup
+```
+
+</Tab>
+
+</Tabs>
+
+</Step>
+<Step>
+
+### See what's wrong
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Once set up, GDSuite checks the project, and the **Problems** dock lists
+everything at once:
+
+- **Format**: one row at the top, `chest.gd` would be reformatted;
+- **Lint**: `level.gd` has an `else` after a `return` (`no-else-return`);
+- **Compile**: a red × in `coin.gd`, which calls `GameState.add_coin()`, a
+  function that doesn't exist. Godot would only have said so when you ran
+  the game. Two yellow ⚠ are Godot's warnings: a variable never used in
+  `slime.gd`, a parameter never used in `level.gd`;
+- **Health**: a grey • for `game_state.gd` and `hud.gd`, which use each
+  other.
+
+Select a row to read what it means, under the list.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+```bash
+gdsuite check
+```
+
+The check stops at the first step that finds something, formatting:
+
+```text
+error: Formatting issues found (fmt, 6ms)
+pickups/chest.gd: would be reformatted
+
+Found formatting issues in 1 file. Run `gdsuite check --fix` (or `gdsuite fmt`) to format them.
+error: check failed
+```
+
+</Tab>
+
+</Tabs>
+
+</Step>
+<Step>
+
+### Let GDSuite fix what it can
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Click the **Check** icon in the top bar (a page with a tick). It formats
+`chest.gd`, removes the `else` in `level.gd`, and checks again. Those rows
+are gone. Open `chest.gd` to see what formatting changed.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+```bash
+gdsuite check --fix
+```
+
+```text
+pass: Fixes: fixed 1 lint problem, formatted 1 file (fix, 11ms)
+pass: Formatting check passed (fmt, 6ms)
+pass: Lint check passed (lint, 6ms)
+error: Compile check failed (compile, 339ms)
+pickups/coin.gd:10: error[gdscript-error]: Static function "add_coin()" not found in base "GameState".
+gdcompile: 1 error(s), 0 warning(s) (9 scripts)
+
+Found 1 error. Fix it and rerun `gdsuite check`.
+error: check failed
+```
+
+</Tab>
+
+</Tabs>
+
+GDSuite only fixes what can't change what the game does. The error is
+yours.
+
+</Step>
+<Step>
+
+### Fix the error
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Double-click the red row: `coin.gd` opens at line 10. Change `add_coin` to
+`add_coins`, and save. Saving checks the script again, and the row goes.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+In `pickups/coin.gd`, line 10, change `add_coin` to `add_coins`, then:
+
+```bash
+gdsuite check
+```
+
+```text
+pass: Formatting check passed (fmt, 7ms)
+pass: Lint check passed (lint, 8ms)
+pass: Compile check passed (compile, 298ms)
+pass: Health checks passed, with 1 finding to look at (health, 51ms)
+```
+
+</Tab>
+
+</Tabs>
+
+The check passes. The two warnings and the loop between `game_state.gd` and
+`hud.gd` don't fail it: they are worth a look, not a stop. Try fixing them
+too (the warning says how), or see [Code health](/code-health) for what a
+loop costs.
+
+</Step>
+<Step>
+
+### Run the tests
+
+The example has five tests, in `test/`.
+
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Open the **Tests** dock and click **Test all**. Four turn green, one red:
+select `test_heal_stops_at_max_health` to read what it expected and what it
+got.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+```bash
+gdsuite test
+```
+
+```text
+✓ res://test/test_coins.gd :: test_coins_add_up (92 µs)
+✓ res://test/test_player.gd :: test_damage_lowers_health (70 µs)
+✓ res://test/test_player.gd :: test_health_never_goes_below_zero (75 µs)
+✓ res://test/test_coins.gd :: test_best_score_keeps_the_highest (109 µs)
+✗ res://test/test_player.gd :: test_heal_stops_at_max_health (1.28 ms)
+    → expected: 100
+           got: 140
+      at res://test/test_player.gd:22
+        22 | assert_eq(player.health, 100)
+
+5 tests  4 passed 1 failed
+```
+
+</Tab>
+
+</Tabs>
+
+The knight healed above full health: `heal()` in `player/player.gd` forgets
+`MAX_HEALTH`. Change its first line to:
+
+```gdscript
+	health = mini(health + amount, MAX_HEALTH)
+```
+
+Run the tests again: all five pass. That's the whole loop: GDSuite finds
+it, you fix it, the check and the tests say it's done.
+
+</Step>
+</Steps>
+
+## Where next
+
+- Do the same on your own game: [Install](/install), then [Your first 10
+  minutes](/first-steps).
+- Read what each step does, starting with [Formatting](/formatting).
+- The example's sources are in
+  [`examples/starter/`](https://github.com/q-rault/gdsuite/tree/main/examples/starter),
+  with the list of every problem left in it.

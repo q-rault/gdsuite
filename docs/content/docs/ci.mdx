@@ -56,13 +56,16 @@ Give settings under `with:`. All are optional:
 ```yaml
       - uses: q-rault/gdsuite@v0
         with:
-          project: game          # the folder with project.godot, if not the root
-          godot-version: '4.6'   # instead of project.godot's: 4.6, 4.6.2 or 4.7-rc1
-          version: 0.9.1         # GDSuite, instead of the addon's (or latest)
+          project-root: game     # the folder with project.godot, if not the root
+          godot-version: '4.6'   # instead of project.godot's: 4.6, 4.6.2, 4.7-rc1, or none
+          gdsuite-version: 0.9.1 # GDSuite, instead of the addon's (or latest)
           check: true            # run gdsuite check
           test: auto             # run gdsuite test: true, false, or auto (a test/ folder)
           sarif: auto            # problems on pull requests: auto (public repositories), true, false, file
 ```
+
+`godot-version: none` installs no Godot, for checks that don't need it:
+`[check] steps = ["fmt", "lint"]` in `gdsuite.toml`, and `test: false`.
 
 After it, `gdsuite` is on the `PATH` and `GODOT_EXE` points at Godot, so
 later steps can run any `gdsuite` command. Its outputs are `godot-version`
@@ -70,7 +73,7 @@ later steps can run any `gdsuite` command. Its outputs are `godot-version`
 (the folder with `lint.sarif` and `compile.sarif`).
 
 To check several projects of one repository, use the action once per
-project, each with its own `project`.
+project, each with its own `project-root`.
 
 ## Make code health a gate
 
@@ -145,7 +148,7 @@ version:
 ```yaml
       - uses: q-rault/gdsuite@v0
         with:
-          version: 0.9.1
+          gdsuite-version: 0.9.1
 ```
 
 Each release lists the versions of the tools it contains; `gdsuite doctor`

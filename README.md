@@ -43,6 +43,12 @@ Settings go in one file, `gdsuite.toml`, next to `project.godot`; nothing is
 needed to start. The [docs](https://q-rault.github.io/gdsuite/) cover the
 editor addon, CI, every setting and every command.
 
+## Feedback
+
+Something wrong or confusing? [Report a problem](https://github.com/q-rault/gdsuite/issues/new?template=bug.yml),
+or from the editor with **⚙ → Report a Problem…**. Ideas are welcome too:
+[share one](https://github.com/q-rault/gdsuite/issues/new?template=idea.yml).
+
 ## Development
 
 ```bash

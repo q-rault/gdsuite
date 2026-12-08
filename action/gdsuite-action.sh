@@ -35,7 +35,7 @@ output() {
 # PROJECT: the folder the action runs gdsuite in.
 find_project() {
   PROJECT="${INPUT_PROJECT:-.}"
-  [ -d "$PROJECT" ] || die "The project folder '$PROJECT' does not exist. Set the action's 'project' input to the folder with project.godot."
+  [ -d "$PROJECT" ] || die "The project folder '$PROJECT' does not exist. Set the action's 'project-root' input to the folder with project.godot."
 }
 
 # GODOT_PROJECT: the folder with project.godot, the project folder or
@@ -52,7 +52,7 @@ find_godot_project() {
       }' "$dir/gdsuite.toml")
     [ -n "$root" ] && dir="$dir/$root"
   fi
-  [ -f "$dir/project.godot" ] || die "No project.godot in '$dir'. Set the action's 'project' input to the folder with project.godot."
+  [ -f "$dir/project.godot" ] || die "No project.godot in '$dir'. Set the action's 'project-root' input to the folder with project.godot."
   GODOT_PROJECT="$dir"
 }
 
@@ -152,12 +152,16 @@ resolve_gdsuite() {
 }
 
 step_resolve() {
-  resolve_godot
+  if [ "${INPUT_GODOT_VERSION:-}" = none ]; then
+    GODOT_RELEASE=""
+  else
+    resolve_godot
+  fi
   resolve_gdsuite
-  echo "Godot ${GODOT_RELEASE}, GDSuite ${GDSUITE_VERSION}"
+  echo "Godot ${GODOT_RELEASE:-none}, GDSuite ${GDSUITE_VERSION}"
   output godot-version "$GODOT_RELEASE"
   output gdsuite-version "$GDSUITE_VERSION"
-  output godot-dir "${RUNNER_TEMP:-/tmp}/gdsuite-action/godot-${GODOT_RELEASE}"
+  [ -z "$GODOT_RELEASE" ] || output godot-dir "${RUNNER_TEMP:-/tmp}/gdsuite-action/godot-${GODOT_RELEASE}"
 }
 
 # A path as Windows programs and the runner want it, on Windows.
@@ -295,7 +299,12 @@ step_sarif() {
   prefix=$(sarif_prefix "$dir")
   for tool in lint compile; do
     # Problems make these exit with an error: the check step reports them.
-    (cd "$dir" && gdsuite "$tool" -- --format sarif) > "$out/$tool.raw.sarif" || true
+    if [ "$tool" = compile ] && [ -z "${GODOT_EXE:-}" ]; then
+      # Without Godot: the checks gdcompile makes on its own.
+      (cd "$dir" && gdsuite compile -- --fast --format sarif) > "$out/$tool.raw.sarif" || true
+    else
+      (cd "$dir" && gdsuite "$tool" -- --format sarif) > "$out/$tool.raw.sarif" || true
+    fi
     if [ ! -s "$out/$tool.raw.sarif" ]; then
       warn "gdsuite $tool wrote no SARIF: its problems will not show on the pull request"
       rm -f "$out/$tool.raw.sarif"

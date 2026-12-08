@@ -43,7 +43,7 @@ jobs:
       - uses: ./
         id: gdsuite
         with:
-          project: game
+          project-root: game
           # An upload would add this test project's results to the
           # repository's code scanning: the "fails" job checks the SARIF.
           sarif: 'false'
@@ -91,7 +91,7 @@ jobs:
         id: gdsuite
         continue-on-error: true
         with:
-          project: broken
+          project-root: broken
           godot-version: '4.6'
           # Writes the SARIF, checked below, without adding this test
           # project's problems to the repository's code scanning.
@@ -110,6 +110,31 @@ jobs:
           [ "$GDSUITE_VERSION" = 0.9.0 ]
           jq -e '[.runs[].results[].locations[].physicalLocation.artifactLocation | select(.uri == "broken/bad.gd")] | length > 0' "$SARIF_DIR/lint.sarif"
           jq -e '[.runs[].results[].locations[].physicalLocation.artifactLocation | select(.uri == "broken/bad.gd" and .uriBaseId == null)] | length > 0' "$SARIF_DIR/compile.sarif"
+
+  # godot-version: none, for a check without Godot.
+  no-godot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write a project checked without Godot
+        run: |
+          printf 'config_version=5\n\n[application]\nconfig/name="lint-only"\n' > project.godot
+          printf '[check]\nsteps = ["fmt", "lint"]\n' > gdsuite.toml
+          printf 'extends Node\n\n\nfunc ready() -> void:\n\tpass\n' > main.gd
+      - uses: ./
+        id: gdsuite
+        with:
+          godot-version: none
+          test: 'false'
+          sarif: file
+      - name: Check that no Godot was installed
+        env:
+          GODOT_VERSION: ${{ steps.gdsuite.outputs.godot-version }}
+          SARIF_DIR: ${{ steps.gdsuite.outputs.sarif-dir }}
+        run: |
+          set -x
+          [ -z "$GODOT_VERSION" ] && [ -z "${GODOT_EXE:-}" ]
+          test -s "$SARIF_DIR/lint.sarif"
 
   # Godot older than 4.6: the action stops before downloading anything.
   too-old:
