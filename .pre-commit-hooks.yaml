@@ -1,0 +1,8 @@
+# For the pre-commit framework (https://pre-commit.com): checks what Git sees
+# changed, as `gdsuite hook install` does. gdsuite must be installed.
+- id: gdsuite-check
+  name: gdsuite check --changed
+  entry: gdsuite check --changed
+  language: system
+  pass_filenames: false
+  always_run: true
