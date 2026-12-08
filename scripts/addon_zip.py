@@ -36,6 +36,7 @@ EXAMPLE_SKIPPED = {".godot", ".gdsuite", "addons", "reports"}
 # Each target installer.gd maps a platform to. The release builds them all.
 TARGETS = [
     "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
     "x86_64-pc-windows-msvc",
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
