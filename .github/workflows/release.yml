@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.name }}
     # Run by hand, it must be on a release tag, not a branch.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.os }}
@@ -22,23 +22,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-unknown-linux-musl
+          # targets: the targets this job builds, one archive each.
+          - name: x86_64-unknown-linux-musl
+            targets: x86_64-unknown-linux-musl
             os: ubuntu-latest
             archive: tar.gz
           # Built natively on an Arm runner (free on public repositories):
           # Raspberry Pi, Asahi Linux, Arm servers and Arm CI runners.
-          - target: aarch64-unknown-linux-musl
+          - name: aarch64-unknown-linux-musl
+            targets: aarch64-unknown-linux-musl
             os: ubuntu-24.04-arm
             archive: tar.gz
-          - target: x86_64-pc-windows-msvc
+          - name: x86_64-pc-windows-msvc
+            targets: x86_64-pc-windows-msvc
             os: windows-latest
             archive: zip
-          # Cross-compiled on Apple Silicon: Intel runners are scarce and
-          # made every release wait for them.
-          - target: x86_64-apple-darwin
-            os: macos-latest
-            archive: tar.gz
-          - target: aarch64-apple-darwin
+          # Both Macs in one job on Apple Silicon, Intel cross-compiled:
+          # macOS runners are the scarce ones (Intel runners even more), and
+          # a release waited for each macOS job it asked for.
+          - name: apple-darwin
+            targets: aarch64-apple-darwin x86_64-apple-darwin
             os: macos-latest
             archive: tar.gz
 
@@ -51,11 +54,12 @@ jobs:
       # the runner's.
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
+
+      - name: Add the targets
+        run: rustup target add ${{ matrix.targets }}
 
       - name: Install musl tools
-        if: endsWith(matrix.target, '-linux-musl')
+        if: endsWith(matrix.targets, '-linux-musl')
         # musl-gcc, for any dependency that compiles C (none since 0.6, which
         # dropped the HTTPS downloads; kept until a release proves it can go).
         # Refresh the package lists and retry: a lookup failure on the Ubuntu
@@ -67,32 +71,38 @@ jobs:
       # No cache: a tag's run cannot read another tag's cache, so one saved
       # here would never be restored.
       - name: Build
-        run: cargo build --release --target ${{ matrix.target }} --locked
+        shell: bash
+        run: |
+          for target in ${{ matrix.targets }}; do
+            cargo build --release --target "$target" --locked
+          done
 
       - name: Package (Unix)
         if: matrix.archive == 'tar.gz'
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME}"
-          ARCHIVE="gdsuite-${VERSION}-${{ matrix.target }}.tar.gz"
-          cp "target/${{ matrix.target }}/release/gdsuite" .
-          tar czf "${ARCHIVE}" gdsuite README.md LICENSE-MIT LICENSE-APACHE LICENSE.md
-          echo "ARCHIVE=${ARCHIVE}" >> $GITHUB_ENV
+          mkdir -p dist
+          for target in ${{ matrix.targets }}; do
+            cp "target/${target}/release/gdsuite" .
+            tar czf "dist/gdsuite-${VERSION}-${target}.tar.gz" gdsuite README.md LICENSE-MIT LICENSE-APACHE LICENSE.md
+          done
 
       - name: Package (Windows)
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
           $VERSION = $env:GITHUB_REF_NAME
-          $ARCHIVE = "gdsuite-${VERSION}-${{ matrix.target }}.zip"
-          Compress-Archive -Path "target\${{ matrix.target }}\release\gdsuite.exe","README.md","LICENSE-MIT","LICENSE-APACHE","LICENSE.md" -DestinationPath $ARCHIVE
-          "ARCHIVE=${ARCHIVE}" | Out-File -FilePath $env:GITHUB_ENV -Append
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($target in "${{ matrix.targets }}".Split(" ")) {
+            Compress-Archive -Path "target\${target}\release\gdsuite.exe","README.md","LICENSE-MIT","LICENSE-APACHE","LICENSE.md" -DestinationPath "dist\gdsuite-${VERSION}-${target}.zip"
+          }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
-          name: gdsuite-${{ matrix.target }}
-          path: ${{ env.ARCHIVE }}
+          name: gdsuite-${{ matrix.name }}
+          path: dist/*
 
   # The editor addon zip, for the Asset Store and the GitHub release: it
   # ships the SHA-256 of each archive above, which the addon checks when it
