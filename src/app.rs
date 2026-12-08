@@ -14,6 +14,7 @@ use crate::{
     cli::{
         CheckArgs, Cli, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs,
         HealthArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg, ReportArgs, SetupArgs,
+        TypingArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health,
@@ -67,6 +68,8 @@ pub fn run() -> Result<()> {
         Commands::Report(args) => report(&context, args),
         Commands::Config(args) => config_command::run(&context, args.action),
         Commands::Lsp => lsp(),
+
+        Commands::Typing(args) => typing(&context, args),
     }
 }
 
@@ -615,6 +618,79 @@ fn lsp() -> Result<()> {
             ))
         }),
     })
+}
+
+/// `gdsuite typing`: the share of typed declarations.
+fn typing(context: &ProjectContext, args: TypingArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let typing = crate::typing::project_typing(&context.root);
+    if report_mode == "json" {
+        println!("{}", ascii_json(serde_json::to_string_pretty(&typing)?));
+    } else {
+        let mut files: Vec<_> = typing
+            .files
+            .iter()
+            .filter(|f| f.declarations > f.typed)
+            .collect();
+        if args.list {
+            for file in &files {
+                for untyped in &file.untyped {
+                    let (line, what) = untyped.split_once(": ").unwrap_or(("0", untyped));
+                    println!("{}:{line}: {what} has no type", file.file);
+                }
+            }
+        } else {
+            files.sort_by(|a, b| {
+                a.percent()
+                    .total_cmp(&b.percent())
+                    .then(a.file.cmp(&b.file))
+            });
+            for file in files.iter().take(10) {
+                println!(
+                    "{:5.1}%  {}  ({} of {} typed)",
+                    file.percent(),
+                    file.file,
+                    file.typed,
+                    file.declarations
+                );
+            }
+            if files.len() > 10 {
+                println!(
+                    "        ... and {} more scripts not fully typed (--list shows each declaration)",
+                    files.len() - 10
+                );
+            }
+        }
+        println!(
+            "Typed: {}% ({} of {} variables, parameters and returns){}",
+            typing.percent,
+            typing.typed,
+            typing.declarations,
+            if typing.can_add_type > 0 {
+                format!(
+                    "; {} more {} a type gdanalyzer can write (\"Add the type\" in gdsuite lsp)",
+                    typing.can_add_type,
+                    if typing.can_add_type == 1 {
+                        "has"
+                    } else {
+                        "have"
+                    }
+                )
+            } else {
+                String::new()
+            }
+        );
+    }
+    if let Some(min) = args.min
+        && typing.percent < min
+    {
+        return Err(command_error(
+            EXIT_VALIDATION_ERROR,
+            format!("{}% typed, under the {min}% asked for", typing.percent),
+        ));
+    }
+    Ok(())
 }
 
 /// `gdsuite fmt --input FILE`: formats the file's text with the project's

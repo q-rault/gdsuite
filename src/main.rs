@@ -9,6 +9,7 @@ mod lsp;
 mod output;
 mod process;
 mod tooling;
+mod typing;
 mod update;
 
 use std::process::ExitCode;
