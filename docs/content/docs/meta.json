@@ -3,9 +3,11 @@
   "pages": [
     "index",
     "---Get started---",
+    "try-it",
     "install",
     "first-steps",
     "editor",
+    "other-editors",
     "---What GDSuite does---",
     "formatting",
     "linting",

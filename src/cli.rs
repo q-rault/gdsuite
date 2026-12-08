@@ -80,6 +80,13 @@ Before each commit, the hook fixes and formats the GDScript files the commit add
 Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values are TOML (`true`, `100`, `[\"fmt\"]`); anything else is a string."
     )]
     Config(ConfigArgs),
+    #[command(
+        about = "Serve the Language Server Protocol on standard input and output, for editors",
+        long_about = "Serve the Language Server Protocol on standard input and output, for editors (VS Code, Zed, Neovim, Helix, Rider...).
+
+Errors as you type (gdanalyzer, as `gdsuite compile -- --fast`), gdtidy's lint problems on open and save, formatting, the inferred type of untyped declarations on hover and as inlay hints, an \"Add the type\" code action, and a \"Run tests\" code lens on test scripts. Each script uses the project of the closest folder above it with a project.godot."
+    )]
+    Lsp,
 }
 
 #[derive(Debug, Args)]

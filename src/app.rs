@@ -68,6 +68,7 @@ pub fn run() -> Result<()> {
         Commands::Report(args) => report(&context, args),
         Commands::Config(args) => config_command::run(&context, args.action),
         Commands::Hook(args) => run_hook(&context, args),
+        Commands::Lsp => lsp(),
     }
 }
 
@@ -676,6 +677,32 @@ fn forwarded_error(error: anyhow::Error) -> anyhow::Error {
         EXIT_TOOLCHAIN_ERROR
     };
     command_error(code, error.to_string())
+}
+
+/// `gdsuite lsp`: the language server. Each project's tools are found as
+/// gdsuite's commands find them, and tests run as `gdsuite test` does.
+fn lsp() -> Result<()> {
+    crate::lsp::serve(crate::lsp::Tools {
+        gdtidy: Box::new(|root| {
+            let context = ProjectContext::new(root.to_path_buf());
+            Ok(load_toolchain_or_error(&context)?.gdtidy)
+        }),
+        run_tests: Box::new(|root, script| {
+            let exe = std::env::current_exe().context("where gdsuite is")?;
+            let args = [
+                "--project-root".to_string(),
+                root.to_string_lossy().into_owned(),
+                "test".to_string(),
+                "--".to_string(),
+                script.to_string(),
+            ];
+            let output = process::run(&exe, &args, root)?;
+            Ok((
+                output.status.success(),
+                format!("{}{}", output.stdout, output.stderr),
+            ))
+        }),
+    })
 }
 
 /// `gdsuite fmt --input FILE`: formats the file's text with the project's

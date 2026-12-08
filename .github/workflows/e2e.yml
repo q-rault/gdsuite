@@ -93,3 +93,39 @@ jobs:
           test -f addons/gdtest/gdtest_worker.gd
           "$gdsuite" check
           test ! -e gdsuite.toml
+      # The example project of docs/content/docs/try-it.mdx: each problem left
+      # in it on purpose is still found, and fixing them makes everything pass.
+      - name: Try the example project
+        shell: bash
+        run: |
+          gdsuite="$PWD/target/debug/gdsuite"
+          project="$RUNNER_TEMP/example"
+          cp -r examples/starter "$project"
+          cd "$project"
+          "$gdsuite" setup
+          expect_failure() {
+            local out
+            if out=$("$@" 2>&1); then echo "$out"; echo "expected a failure: $*"; exit 1; fi
+            echo "$out"
+            printf '%s\n' "$out" > out.txt
+          }
+          expect_failure "$gdsuite" check
+          grep -q 'pickups/chest.gd: would be reformatted' out.txt
+          expect_failure "$gdsuite" lint
+          grep -q 'levels/level.gd:.*no-else-return' out.txt
+          expect_failure "$gdsuite" compile
+          grep -q 'pickups/coin.gd:10: error' out.txt
+          grep -q 'enemies/slime.gd:.*unused-variable' out.txt
+          grep -q 'levels/level.gd:.*unused-parameter' out.txt
+          expect_failure "$gdsuite" test
+          grep -q '4 passed' out.txt
+          grep -q '1 failed' out.txt
+          grep -q 'test_heal_stops_at_max_health' out.txt
+          "$gdsuite" health
+          grep -q 'game_state.gd -> ui/hud.gd' reports/code-health/summary.txt
+          # The fixes the README and try-it.mdx give.
+          expect_failure "$gdsuite" check --fix
+          perl -pi -e 's/GameState\.add_coin\(/GameState.add_coins(/' pickups/coin.gd
+          perl -pi -e 's/^\thealth \+= amount$/\thealth = mini(health + amount, MAX_HEALTH)/' player/player.gd
+          "$gdsuite" check
+          "$gdsuite" test
