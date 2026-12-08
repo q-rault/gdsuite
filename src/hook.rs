@@ -160,17 +160,20 @@ pub fn install(context: &ProjectContext, options: &Options) -> Result<Installed>
     let backup = PathBuf::from(format!("{}{BACKUP_SUFFIX}", hook.display()));
     let by_hand = run_command(&repository.prefix, command);
     let replace = |why: &'static str| -> Result<Installed> {
-        if backup.exists() {
-            fs::remove_file(&hook)
-                .with_context(|| format!("failed to remove {}", hook.display()))?;
-        } else {
-            fs::rename(&hook, &backup)
-                .with_context(|| format!("failed to move {} aside", hook.display()))?;
-        }
+        // An earlier backup is kept: this hook goes next to it, numbered.
+        let backup = (1..)
+            .map(|n| match n {
+                1 => backup.clone(),
+                n => PathBuf::from(format!("{}.{n}", backup.display())),
+            })
+            .find(|path| !path.exists())
+            .expect("a free backup name");
+        fs::rename(&hook, &backup)
+            .with_context(|| format!("failed to move {} aside", hook.display()))?;
         write_hook(&hook, &fresh)?;
         Ok(Installed::Replaced {
             hook: hook.clone(),
-            backup: backup.clone(),
+            backup,
             why,
         })
     };

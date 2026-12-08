@@ -301,6 +301,22 @@ fn a_hook_in_another_language_is_left_alone() {
         fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite")).unwrap(),
         theirs
     );
+
+    // Replaced again, the next hook is kept next to the first backup.
+    fs::write(repo.hook(), theirs.replace("print", "print ")).unwrap();
+    set_executable(&repo.hook());
+    repo.gdsuite()
+        .args(["hook", "install", "--force"])
+        .assert()
+        .success();
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite")).unwrap(),
+        theirs
+    );
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite.2")).unwrap(),
+        theirs.replace("print", "print ")
+    );
 }
 
 #[test]
