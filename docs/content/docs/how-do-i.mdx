@@ -13,7 +13,7 @@ changes one key without opening the file, keeping its comments.
 | Format every script | `gdsuite fmt` ([Formatting](/formatting)) |
 | See what formatting would change, without changing it | `gdsuite fmt -- --check`, or `--diff` |
 | Fix everything that can be fixed safely, then check | `gdsuite check --fix` ([what can be fixed](/linting#what-can-be-fixed)) |
-| Format and lint the scripts of each commit, edited in any editor | `gdsuite hook install` ([Check before each commit](/pre-commit)) |
+| Check each commit, whatever editor the scripts were written in | `gdsuite hook install` ([Check before each commit](/pre-commit)) |
 | Keep a block exactly as I wrote it | `# fmt: off` before it, `# fmt: on` after ([Formatting](/formatting#settings)) |
 | Silence a lint rule on one line | `# lint: ignore=rule-name` at the end of the line ([Linting](/linting#when-you-disagree-with-a-rule)) |
 | Turn a lint rule off for the project | `gdsuite config add lint.disable rule-name` |

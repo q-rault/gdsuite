@@ -85,8 +85,12 @@ impl Repo {
         command
     }
 
+    /// The hook that fixes, formats and lints the staged scripts.
     fn install(&self) {
-        self.gdsuite().args(["hook", "install"]).assert().success();
+        self.gdsuite()
+            .args(["hook", "install", "--staged"])
+            .assert()
+            .success();
     }
 }
 
@@ -219,7 +223,7 @@ fn an_existing_hook_keeps_running_after_gdsuite() {
     set_executable(&repo.hook());
 
     repo.gdsuite()
-        .args(["hook", "install"])
+        .args(["hook", "install", "--staged"])
         .assert()
         .success()
         .stdout(predicate::str::contains("pre-commit.before-gdsuite"));
@@ -282,6 +286,69 @@ fn a_hook_in_another_language_is_left_alone() {
         .failure()
         .stderr(predicate::str::contains("gdsuite --project-root"));
     assert_eq!(fs::read_to_string(repo.hook()).unwrap(), theirs);
+
+    // --force replaces it, and keeps it.
+    repo.gdsuite()
+        .args(["hook", "install", "--force"])
+        .assert()
+        .success();
+    assert!(
+        fs::read_to_string(repo.hook())
+            .unwrap()
+            .contains(">>> gdsuite")
+    );
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite")).unwrap(),
+        theirs
+    );
+}
+
+#[test]
+fn the_hook_runs_check_changed_unless_asked_for_staged() {
+    let repo = Repo::new();
+    repo.gdsuite().args(["hook", "install"]).assert().success();
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(
+        hook.contains("--project-root 'game' check --changed\n"),
+        "{hook}"
+    );
+
+    repo.gdsuite()
+        .args(["hook", "install", "--staged", "--check-only"])
+        .assert()
+        .success();
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(
+        hook.contains("--project-root 'game' hook run --check-only\n"),
+        "{hook}"
+    );
+    assert_eq!(hook.matches(">>> gdsuite").count(), 1, "{hook}");
+}
+
+#[test]
+fn the_hook_an_earlier_build_wrote_is_replaced_and_removed() {
+    let repo = Repo::new();
+    let old = "#!/bin/sh\n# Installed by `gdsuite hook install`: checks what the commit changes.\nexec gdsuite check --changed\n";
+    fs::write(repo.hook(), old).unwrap();
+    set_executable(&repo.hook());
+
+    repo.install();
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(hook.contains("hook run"), "{hook}");
+    assert!(!hook.contains("exec gdsuite"), "{hook}");
+    assert!(
+        !repo
+            .root
+            .join(".git/hooks/pre-commit.before-gdsuite")
+            .exists()
+    );
+
+    fs::write(repo.hook(), old).unwrap();
+    repo.gdsuite()
+        .args(["hook", "uninstall"])
+        .assert()
+        .success();
+    assert!(!repo.hook().exists());
 }
 
 #[test]

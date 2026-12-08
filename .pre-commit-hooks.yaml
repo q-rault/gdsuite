@@ -1,0 +1,16 @@
+# For the pre-commit framework (https://pre-commit.com). gdsuite must be
+# installed. gdsuite-check checks what Git sees changed, as `gdsuite hook
+# install` does; gdsuite-staged fixes, formats and lints the staged scripts,
+# as `gdsuite hook install --staged` does.
+- id: gdsuite-check
+  name: gdsuite check --changed
+  entry: gdsuite check --changed
+  language: system
+  pass_filenames: false
+  always_run: true
+- id: gdsuite-staged
+  name: gdsuite hook run
+  entry: gdsuite hook run
+  language: system
+  files: \.gd$
+  pass_filenames: false

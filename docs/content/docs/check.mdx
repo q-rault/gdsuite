@@ -61,6 +61,17 @@ the scripts, for the steps the check has: no formatting without `fmt`. What
 is left is for the steps to report. See [what can be
 fixed](/linting#what-can-be-fixed) for the list of fixes.
 
+## Only what changed, before each commit
+
+`gdsuite check --changed` checks only what Git sees changed or new, staged
+or not: the changed scripts are formatted and linted, they and the files
+that use them are compiled, and only the tests they can affect run. Code
+health, which is about the whole project, is skipped. When nothing changed,
+it passes in an instant.
+
+To run it before each commit, `gdsuite hook install`: see [Check before
+each commit](/pre-commit).
+
 ## Code health
 
 The `health` step lists what [code health](/code-health) found, with the

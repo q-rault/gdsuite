@@ -67,10 +67,10 @@ Editors use it to compile again only what a save can break."
     #[command(about = "Print a saved JSON report, or combine them with `ci`")]
     Report(ReportArgs),
     #[command(
-        about = "Install, remove or run the Git pre-commit hook that formats and lints staged scripts",
+        about = "Install, remove or run the Git pre-commit hook",
         long_about = "Install, remove or run the Git pre-commit hook.
 
-Before each commit, the hook fixes and formats the GDScript files the commit adds or changes, stages them again, then lints them; the commit stops on a problem left. It checks the staged text, which is what the commit records. A file with changes that are not staged is checked, not fixed. `git commit --no-verify` skips the hook once."
+Before each commit, the hook runs `gdsuite check --changed`. With `install --staged`, it instead fixes and formats the GDScript files the commit adds or changes, stages them again, then lints them, checking the staged text, which is what the commit records: fast, and without Godot. `git commit --no-verify` skips the hook once."
     )]
     Hook(HookArgs),
     #[command(
@@ -146,14 +146,29 @@ pub struct HookArgs {
 #[derive(Debug, Subcommand)]
 pub enum HookAction {
     /// Install the pre-commit hook in the project's Git repository, or bring
-    /// it up to date. An existing hook is kept: gdsuite's lines go first in it
-    Install(HookRunArgs),
+    /// it up to date. An existing shell hook is kept: gdsuite's lines go
+    /// first in it
+    Install(HookInstallArgs),
     /// Remove gdsuite's lines from the pre-commit hook, and the hook when
     /// nothing else is left in it
     Uninstall,
-    /// What the hook runs: fix, format and lint the staged GDScript files.
+    /// What `install --staged` runs: fix, format and lint the staged GDScript files.
     /// Other hook managers (pre-commit, Lefthook, Husky) can run it too
     Run(HookRunArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct HookInstallArgs {
+    /// Run `gdsuite hook run` instead of `gdsuite check --changed`: fix,
+    /// format and lint the staged scripts only, without Godot
+    #[arg(long)]
+    pub staged: bool,
+    /// With `--staged`: change no file, only check
+    #[arg(long, requires = "staged")]
+    pub check_only: bool,
+    /// Replace a pre-commit hook gdsuite can't add to, keeping a copy of it
+    #[arg(long)]
+    pub force: bool,
 }
 
 #[derive(Debug, Args)]
@@ -309,6 +324,12 @@ pub struct CheckArgs {
     /// formatting. Only for the steps the check runs.
     #[arg(long)]
     pub fix: bool,
+    /// Check only what Git sees changed or new: the changed scripts are
+    /// formatted and linted, they and the files that use them compiled, and
+    /// the tests they can affect run. Code health is skipped. For a
+    /// pre-commit hook: `gdsuite hook install`.
+    #[arg(long)]
+    pub changed: bool,
 }
 
 #[derive(Debug, Args)]

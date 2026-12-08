@@ -24,6 +24,9 @@ const END: &str = "# <<< gdsuite pre-commit hook <<<";
 /// What a hook that was there before is kept as, the first time gdsuite
 /// changes it.
 const BACKUP_SUFFIX: &str = ".before-gdsuite";
+/// What marks the hook an earlier build of `gdsuite hook install` wrote,
+/// which was gdsuite's alone.
+const LEGACY_MARKER: &str = "# Installed by `gdsuite hook install`";
 const DOCS: &str = "https://q-rault.github.io/gdsuite/pre-commit";
 
 /// What `gdsuite hook install` did.
@@ -35,29 +38,29 @@ pub enum Installed {
         hook: PathBuf,
         backup: PathBuf,
     },
-    /// Git ignored the hook that was there, as it was not executable: it was
-    /// moved aside, and a new hook written.
+    /// The hook that was there was moved aside, and a new hook written:
+    /// `why` says why.
     Replaced {
         hook: PathBuf,
         backup: PathBuf,
+        why: &'static str,
     },
 }
 
 impl Installed {
     pub fn message(&self) -> String {
         match self {
-            Self::Created(hook) => format!(
-                "installed the pre-commit hook in {}: each commit now formats and lints its GDScript files",
-                hook.display()
-            ),
+            Self::Created(hook) => {
+                format!("installed the pre-commit hook in {}", hook.display())
+            }
             Self::Updated(hook) => format!("updated the gdsuite part of {}", hook.display()),
             Self::Added { hook, backup } => format!(
                 "added gdsuite to the pre-commit hook already in {}, before what it did; the hook as it was is kept as {}",
                 hook.display(),
                 backup.display()
             ),
-            Self::Replaced { hook, backup } => format!(
-                "installed the pre-commit hook in {}; the one there was not executable, so Git ignored it: it is kept as {}",
+            Self::Replaced { hook, backup, why } => format!(
+                "installed the pre-commit hook in {}; the one there {why}: it is kept as {}",
                 hook.display(),
                 backup.display()
             ),
@@ -125,35 +128,76 @@ fn repository(root: &Path) -> Result<Repository> {
     })
 }
 
+/// How `gdsuite hook install` sets the hook up.
+#[derive(Default)]
+pub struct Options {
+    /// Run `gdsuite hook run` instead of `gdsuite check --changed`.
+    pub staged: bool,
+    /// With `staged`: `gdsuite hook run --check-only`.
+    pub check_only: bool,
+    /// Replace a hook gdsuite can't add to.
+    pub force: bool,
+}
+
+impl Options {
+    /// What the hook runs, after `gdsuite --project-root DIR`.
+    fn command(&self) -> &'static str {
+        match (self.staged, self.check_only) {
+            (false, _) => "check --changed",
+            (true, false) => "hook run",
+            (true, true) => "hook run --check-only",
+        }
+    }
+}
+
 /// Installs the hook, or brings gdsuite's part of it up to date.
-pub fn install(context: &ProjectContext, check_only: bool) -> Result<Installed> {
+pub fn install(context: &ProjectContext, options: &Options) -> Result<Installed> {
     let repository = repository(&context.root)?;
     let hook = repository.hook.clone();
-    let block = block(&repository.prefix, check_only);
-    if let Some(manager) = hook_manager(&hook) {
+    let command = options.command();
+    let block = block(&repository.prefix, command);
+    let fresh = format!("#!/bin/sh\n{block}");
+    let backup = PathBuf::from(format!("{}{BACKUP_SUFFIX}", hook.display()));
+    let by_hand = run_command(&repository.prefix, command);
+    let replace = |why: &'static str| -> Result<Installed> {
+        if backup.exists() {
+            fs::remove_file(&hook)
+                .with_context(|| format!("failed to remove {}", hook.display()))?;
+        } else {
+            fs::rename(&hook, &backup)
+                .with_context(|| format!("failed to move {} aside", hook.display()))?;
+        }
+        write_hook(&hook, &fresh)?;
+        Ok(Installed::Replaced {
+            hook: hook.clone(),
+            backup: backup.clone(),
+            why,
+        })
+    };
+    if in_husky(&hook) {
         bail!(
-            "{manager} manages this repository's Git hooks, and would undo a change to {}: add `{}` to its pre-commit hook instead, as {DOCS} shows",
-            hook.display(),
-            run_command(&repository.prefix, check_only)
+            "Husky manages this repository's Git hooks, and would undo a change to {}: add `{by_hand}` to .husky/pre-commit instead, as {DOCS} shows",
+            hook.display()
         );
     }
-    let backup = PathBuf::from(format!("{}{BACKUP_SUFFIX}", hook.display()));
     let existing = match fs::read(&hook) {
-        Ok(bytes) => Some(bytes),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            write_hook(&hook, &fresh)?;
+            return Ok(Installed::Created(hook));
+        }
         Err(error) => {
             return Err(error).with_context(|| format!("failed to read {}", hook.display()));
         }
     };
-    let Some(existing) = existing else {
-        write_hook(&hook, &format!("#!/bin/sh\n{block}"))?;
-        return Ok(Installed::Created(hook));
-    };
     let Ok(text) = String::from_utf8(existing) else {
+        if options.force {
+            return replace("was a program");
+        }
         bail!(
-            "{} is a program, not a script gdsuite can add to: run `{}` from it, as {DOCS} shows",
+            "{} is a program, not a script gdsuite can add to: run `{by_hand}` from it, or pass --force to replace it (it is kept as {}). See {DOCS}",
             hook.display(),
-            run_command(&repository.prefix, check_only)
+            backup.display()
         );
     };
     if let Some(updated) = replace_block(&text, &block) {
@@ -163,17 +207,30 @@ pub fn install(context: &ProjectContext, check_only: bool) -> Result<Installed> 
         make_executable(&hook)?;
         return Ok(Installed::Updated(hook));
     }
+    if text.contains(LEGACY_MARKER) {
+        write_hook(&hook, &fresh)?;
+        return Ok(Installed::Updated(hook));
+    }
+    if let Some(manager) = hook_manager(&text) {
+        if options.force {
+            return replace("was another tool's");
+        }
+        bail!(
+            "{manager} manages this repository's Git hooks, and would undo a change to {}: add `{by_hand}` to its configuration instead, as {DOCS} shows, or pass --force to replace its hook",
+            hook.display()
+        );
+    }
     if !is_executable(&hook) {
-        fs::rename(&hook, &backup)
-            .with_context(|| format!("failed to move {} aside", hook.display()))?;
-        write_hook(&hook, &format!("#!/bin/sh\n{block}"))?;
-        return Ok(Installed::Replaced { hook, backup });
+        return replace("was not executable, so Git ignored it");
     }
     let Some((first_line, rest)) = shell_script(&text) else {
+        if options.force {
+            return replace("was not a shell script");
+        }
         bail!(
-            "{} is not a shell script, so gdsuite can't add to it: run `{}` from it, as {DOCS} shows",
+            "{} is not a shell script, so gdsuite can't add to it: run `{by_hand}` from it, or pass --force to replace it (it is kept as {}). See {DOCS}",
             hook.display(),
-            run_command(&repository.prefix, check_only)
+            backup.display()
         );
     };
     if !backup.exists() {
@@ -192,6 +249,11 @@ pub fn uninstall(context: &ProjectContext) -> Result<Uninstalled> {
         return Ok(Uninstalled::NotInstalled(hook));
     };
     let Some(rest) = replace_block(&text, "") else {
+        if text.contains(LEGACY_MARKER) {
+            fs::remove_file(&hook)
+                .with_context(|| format!("failed to remove {}", hook.display()))?;
+            return Ok(Uninstalled::Removed(hook));
+        }
         return Ok(Uninstalled::NotInstalled(hook));
     };
     let only_shebang = rest
@@ -205,19 +267,16 @@ pub fn uninstall(context: &ProjectContext) -> Result<Uninstalled> {
     Ok(Uninstalled::Edited(hook))
 }
 
-/// The tool that keeps the repository's hooks, when one does: changing its
-/// hook files by hand is undone the next time it installs them.
-fn hook_manager(hook: &Path) -> Option<&'static str> {
-    let in_path = |name: &str| {
-        hook.components()
-            .any(|part| part.as_os_str().to_string_lossy().contains(name))
-    };
-    if in_path(".husky") {
-        return Some("Husky");
-    }
-    let text = fs::read(hook).ok()?;
-    let text = String::from_utf8_lossy(&text);
-    let text = replace_block(&text, "").unwrap_or_else(|| text.into_owned());
+/// Whether Husky keeps the repository's hooks, in `core.hooksPath`: a change
+/// to its hook files is undone the next time it installs them.
+fn in_husky(hook: &Path) -> bool {
+    hook.components()
+        .any(|part| part.as_os_str().to_string_lossy().contains(".husky"))
+}
+
+/// The tool that wrote the hook `text`, when one did: changing it by hand is
+/// undone the next time that tool installs it.
+fn hook_manager(text: &str) -> Option<&'static str> {
     if text.contains("pre-commit.com") || text.contains("pre_commit") {
         Some("pre-commit")
     } else if text.contains("lefthook") {
@@ -264,23 +323,19 @@ fn replace_block(text: &str, block: &str) -> Option<String> {
 
 /// The command the hook runs, as a person would type it from the
 /// repository's root.
-fn run_command(prefix: &str, check_only: bool) -> String {
-    let mut command = String::from("gdsuite");
+fn run_command(prefix: &str, command: &str) -> String {
+    let mut line = String::from("gdsuite");
     if !prefix.is_empty() {
-        command += &format!(" --project-root {}", quote(prefix.trim_end_matches('/')));
+        line += &format!(" --project-root {}", quote(prefix.trim_end_matches('/')));
     }
-    command += " hook run";
-    if check_only {
-        command += " --check-only";
-    }
-    command
+    format!("{line} {command}")
 }
 
 /// gdsuite's lines in the hook. Git runs a pre-commit hook from the
 /// repository's root. The hook runs the gdsuite the project uses (the link
 /// `gdsuite setup` keeps in `.gdsuite/bin`), else the one on the PATH, else
 /// the one that installed the hook.
-fn block(prefix: &str, check_only: bool) -> String {
+fn block(prefix: &str, command: &str) -> String {
     let project = if prefix.is_empty() {
         ".".to_string()
     } else {
@@ -291,10 +346,9 @@ fn block(prefix: &str, check_only: bool) -> String {
         .ok()
         .map(|path| shell_path(&process::normalize_windows_path(&path)))
         .unwrap_or_default();
-    let flags = if check_only { " --check-only" } else { "" };
     format!(
         "{BEGIN}
-# Formats and lints the GDScript files each commit adds or changes.
+# Runs `gdsuite {command}` before each commit.
 # `gdsuite hook uninstall` removes these lines; `git commit --no-verify`
 # skips them once. See {DOCS}
 gdsuite_hook() {{
@@ -303,7 +357,7 @@ gdsuite_hook() {{
 \t\t*/*) [ -f \"$gdsuite\" ] && [ -x \"$gdsuite\" ] || continue ;;
 \t\t*) command -v \"$gdsuite\" >/dev/null 2>&1 || continue ;;
 \t\tesac
-\t\t\"$gdsuite\" --project-root {project} hook run{flags}
+\t\t\"$gdsuite\" --project-root {project} {command}
 \t\treturn
 \tdone
 \techo 'gdsuite pre-commit hook: gdsuite was not found. Install it, or commit with --no-verify.' >&2
@@ -791,8 +845,8 @@ mod tests {
 
     #[test]
     fn the_block_is_replaced_and_removed_whole() {
-        let hook = format!("#!/bin/sh\n{}echo theirs\n", block("", false));
-        let updated = replace_block(&hook, &block("game/", true)).unwrap();
+        let hook = format!("#!/bin/sh\n{}echo theirs\n", block("", "check --changed"));
+        let updated = replace_block(&hook, &block("game/", "hook run --check-only")).unwrap();
         assert!(updated.contains("--project-root 'game' hook run --check-only"));
         assert!(updated.ends_with("echo theirs\n"));
         assert_eq!(

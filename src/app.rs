@@ -88,7 +88,7 @@ fn init(context: &ProjectContext, cli_godot: Option<&Path>, args: InitArgs) -> R
     )?;
     if args.hook {
         output.step("installing the Git pre-commit hook");
-        let installed = hook::install(context, false)
+        let installed = hook::install(context, &hook::Options::default())
             .map_err(|error| command_error(EXIT_SETUP_ERROR, format!("{error:#}")))?;
         output.step(installed.message());
     }
@@ -99,8 +99,13 @@ fn init(context: &ProjectContext, cli_godot: Option<&Path>, args: InitArgs) -> R
 fn run_hook(context: &ProjectContext, args: HookArgs) -> Result<()> {
     let output = OutputContext::new(OutputMode::Pretty, CommandScope::Hook);
     match args.action {
-        HookAction::Install(run) => {
-            let installed = hook::install(context, run.check_only)
+        HookAction::Install(install) => {
+            let options = hook::Options {
+                staged: install.staged,
+                check_only: install.check_only,
+                force: install.force,
+            };
+            let installed = hook::install(context, &options)
                 .map_err(|error| command_error(EXIT_SETUP_ERROR, format!("{error:#}")))?;
             output.ok(installed.message());
         }
@@ -976,10 +981,68 @@ fn test(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
 
     let toolchain = load_toolchain_or_error(context)?;
     install_test_addons_if_needed(context, &config, &toolchain)?;
+    let user_args = !strip_passthrough_marker(args.args.clone()).is_empty();
     let args = default_test_args(&config, args.args);
+    if !user_args {
+        precheck_tests(context, &toolchain, &config.commands.default_test_target)?;
+    }
     process::run_checked_streaming(&toolchain.gdtest, &args, &context.root)
         .map_err(forwarded_error)?;
     Ok(())
+}
+
+/// Before Godot starts: the test scripts' GDScript errors, found in
+/// milliseconds by `gdcompile --fast`, which reports only errors Godot
+/// reports too. A test script with one could not run, so the tests stop
+/// there, with the line and message, instead of after Godot's start-up.
+/// Missing files are left to the tests: they fail only when a line runs.
+fn precheck_tests(
+    context: &ProjectContext,
+    toolchain: &tooling::Toolchain,
+    target: &str,
+) -> Result<()> {
+    if !context
+        .root
+        .join(target.trim_start_matches("res://"))
+        .exists()
+    {
+        return Ok(());
+    }
+    let args = ["--fast", "--no-warnings", "--format", "json", target].map(String::from);
+    // A gdcompile without --fast (before 0.3) or that fails: no precheck.
+    let Ok(output) = process::run(&toolchain.gdcompile, &args, &context.root) else {
+        return Ok(());
+    };
+    let Ok(report) = serde_json::from_str::<serde_json::Value>(&output.stdout) else {
+        return Ok(());
+    };
+    let errors: Vec<String> = report["diagnostics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["rule"] == "gdscript" && d["severity"] == "error")
+        .map(|d| {
+            format!(
+                "{}:{}: error: {}",
+                d["file"].as_str().unwrap_or("?"),
+                d["line"],
+                d["message"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    if errors.is_empty() {
+        return Ok(());
+    }
+    for error in &errors {
+        println!("{error}");
+    }
+    Err(command_error(
+        EXIT_VALIDATION_ERROR,
+        format!(
+            "{} error(s) in the test scripts, found before starting Godot: fix them, then run the tests again",
+            errors.len()
+        ),
+    ))
 }
 
 fn run_health(context: &ProjectContext, args: HealthArgs) -> Result<()> {
@@ -1061,8 +1124,102 @@ fn check(context: &ProjectContext, args: CheckArgs) -> Result<()> {
     if args.fix {
         steps.push(run_fix_step(context, &config)?);
     }
-    steps.extend(run_check_steps(context, &config)?);
+    let changed = if args.changed {
+        Some(changed_files(context)?)
+    } else {
+        None
+    };
+    steps.extend(run_check_steps(context, &config, changed.as_ref())?);
     finish_check_pipeline(context, &config, report_mode, steps)
+}
+
+/// What `check --changed` checks: the files Git sees changed (staged or
+/// not) or new, and for the compile step the files that use them.
+struct Changed {
+    /// Changed scripts, relative to the project root.
+    scripts: Vec<String>,
+    /// Changed scripts, scenes, resources and shaders, and those that use
+    /// them, relative to the project root.
+    compile: Vec<String>,
+}
+
+fn changed_files(context: &ProjectContext) -> Result<Changed> {
+    let git = |args: &[&str]| -> Result<Vec<String>> {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&context.root)
+            .output()
+            .map_err(|error| {
+                command_error(EXIT_USAGE_ERROR, format!("--changed needs Git: {error}"))
+            })?;
+        if !output.status.success() {
+            return Err(command_error(
+                EXIT_USAGE_ERROR,
+                format!(
+                    "--changed needs the project in a Git repository: {}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                ),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(str::to_string)
+            .collect())
+    };
+    // Paths relative to the project root, which may be below the
+    // repository's.
+    let mut files = match git(&["diff", "--name-only", "--relative", "HEAD"]) {
+        Ok(files) => files,
+        // No commit yet: everything staged is new.
+        Err(_) => git(&["diff", "--name-only", "--relative", "--cached"])?,
+    };
+    files.extend(git(&["ls-files", "--others", "--exclude-standard"])?);
+    files.sort();
+    files.dedup();
+    files.retain(|file| context.root.join(file).is_file());
+    let scripts = files
+        .iter()
+        .filter(|file| file.ends_with(".gd"))
+        .cloned()
+        .collect();
+    let compiled: Vec<String> = files
+        .iter()
+        .filter(|file| {
+            [
+                ".gd",
+                ".tscn",
+                ".tres",
+                ".gdshader",
+                ".gdshaderinc",
+                ".godot",
+            ]
+            .iter()
+            .any(|extension| file.ends_with(extension))
+        })
+        .map(|file| format!("res://{file}"))
+        .collect();
+    let compile = if compiled.is_empty() {
+        Vec::new()
+    } else {
+        gdsyntax::project::Graph::build(&context.root)
+            .dependents_of(&compiled)
+            .into_iter()
+            .filter(|file| {
+                [".gd", ".tscn", ".tres", ".gdshader"]
+                    .iter()
+                    .any(|extension| file.ends_with(extension))
+            })
+            .map(|file| file.trim_start_matches("res://").to_string())
+            .filter(|file| context.root.join(file).is_file())
+            .collect()
+    };
+    Ok(Changed { scripts, compile })
+}
+
+/// A step `check --changed` does not run.
+fn nothing_changed(name: &str, summary: &str) -> CheckStepResult {
+    CheckStepResult::passed(StepReport::ok(name, 0, summary), summary, name, 0)
 }
 
 fn report(context: &ProjectContext, args: ReportArgs) -> Result<()> {
@@ -1909,15 +2066,32 @@ impl CheckStepResult {
 fn run_check_steps(
     context: &ProjectContext,
     config: &GdsuiteConfig,
+    changed: Option<&Changed>,
 ) -> Result<Vec<CheckStepResult>> {
     let mut steps = Vec::new();
 
     for step in &config.check.steps {
+        let scripts = changed.map(|c| c.scripts.as_slice());
         let result = match step {
-            CheckStep::Fmt => run_fmt_step(context)?,
-            CheckStep::Lint => run_lint_step(context)?,
-            CheckStep::Compile => run_compile_step(context, config)?,
-            CheckStep::Test => run_test_step(context, config)?,
+            CheckStep::Fmt if scripts.is_some_and(<[String]>::is_empty) => {
+                nothing_changed("fmt", "no changed scripts")
+            }
+            CheckStep::Lint if scripts.is_some_and(<[String]>::is_empty) => {
+                nothing_changed("lint", "no changed scripts")
+            }
+            CheckStep::Compile if changed.is_some_and(|c| c.compile.is_empty()) => {
+                nothing_changed("compile", "no changed files")
+            }
+            // Code health is about the whole project, and its history.
+            CheckStep::Health if changed.is_some() => {
+                nothing_changed("health", "skipped with --changed")
+            }
+            CheckStep::Fmt => run_fmt_step(context, scripts)?,
+            CheckStep::Lint => run_lint_step(context, scripts)?,
+            CheckStep::Compile => {
+                run_compile_step(context, config, changed.map(|c| c.compile.as_slice()))?
+            }
+            CheckStep::Test => run_test_step(context, config, changed.is_some())?,
             CheckStep::Health => run_health_check_step(context, config)?,
         };
         let failed = result.report.status == "failed";
@@ -1983,11 +2157,22 @@ fn run_fix_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<Chec
     ))
 }
 
-fn run_fmt_step(context: &ProjectContext) -> Result<CheckStepResult> {
+/// The paths a step runs on: the changed scripts, or the whole project.
+fn step_paths(paths: Option<&[String]>) -> Vec<String> {
+    match paths {
+        Some(paths) => paths.to_vec(),
+        None => vec![".".to_string()],
+    }
+}
+
+fn run_fmt_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     warn_unconverted_configs(context);
-    let cmd_args = ["fmt", "--check", "--format", "json", "."].map(String::from);
+    let mut cmd_args = ["fmt", "--check", "--format", "json"]
+        .map(String::from)
+        .to_vec();
+    cmd_args.extend(step_paths(scripts));
     let output = process::run(&toolchain.gdtidy, &cmd_args, &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let duration_ms = started.elapsed().as_millis();
@@ -2015,11 +2200,12 @@ fn run_fmt_step(context: &ProjectContext) -> Result<CheckStepResult> {
     ))
 }
 
-fn run_lint_step(context: &ProjectContext) -> Result<CheckStepResult> {
+fn run_lint_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     warn_unconverted_configs(context);
-    let output = process::run(&toolchain.gdtidy, &lint_args(Vec::new()), &context.root)
+    let paths = scripts.map(<[String]>::to_vec).unwrap_or_default();
+    let output = process::run(&toolchain.gdtidy, &lint_args(paths), &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let lint_report = JsonLintReport::from_output(&output);
     let findings = lint_report
@@ -2064,7 +2250,11 @@ fn run_lint_step(context: &ProjectContext) -> Result<CheckStepResult> {
     ))
 }
 
-fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<CheckStepResult> {
+fn run_compile_step(
+    context: &ProjectContext,
+    config: &GdsuiteConfig,
+    targets: Option<&[String]>,
+) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     let mut args = config.compile.flags(&[]);
@@ -2073,7 +2263,7 @@ fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<
     if !config.compile.warnings_as_errors {
         args.push("--no-warnings".to_string());
     }
-    args.push(".".to_string());
+    args.extend(step_paths(targets));
     let output = process::run(&toolchain.gdcompile, &args, &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let duration_ms = started.elapsed().as_millis();
@@ -2099,9 +2289,17 @@ fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<
     ))
 }
 
-fn run_test_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<CheckStepResult> {
-    let report =
-        run_test_step_with_args(context, vec![config.commands.default_test_target.clone()])?;
+fn run_test_step(
+    context: &ProjectContext,
+    config: &GdsuiteConfig,
+    changed: bool,
+) -> Result<CheckStepResult> {
+    let mut args = vec![config.commands.default_test_target.clone()];
+    // The tests the uncommitted changes can affect, as gdtest finds them.
+    if changed {
+        args.push("--changed-only".to_string());
+    }
+    let report = run_test_step_with_args(context, args)?;
     let duration_ms = report.duration_ms;
     if report.status == "ok" {
         return Ok(CheckStepResult::passed(
