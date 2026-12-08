@@ -46,6 +46,7 @@ The editor addon uses these; other editors can too.
 | `gdsuite fmt --input <FILE>` | Print the file's text formatted with the project's settings, and change no file: formats unsaved text |
 | `gdsuite lint --input <FILE> --as <PATH>` | Lint the file's text as the script at PATH, with its settings, and report its problems under PATH: lints unsaved text |
 | `gdsuite health --quick --report json` | The findings and the dependency graph in about a second, without Git history or a report on disk |
+| `gdsuite lsp` | A language server on standard input and output, for [other editors](/other-editors): errors as you type, lint, formatting, inferred types, tests |
 | `gdsuite dependents FILE...` | Print, as JSON, FILE... and the files that use them, directly or not. The editor compiles only these after a save |
 
 ## Passing options to a tool

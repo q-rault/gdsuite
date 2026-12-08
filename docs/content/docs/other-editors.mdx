@@ -1,0 +1,64 @@
+---
+title: In other editors
+description: gdsuite lsp, a language server for VS Code, Neovim, Helix, Zed, Rider and any editor that speaks the Language Server Protocol.
+---
+
+`gdsuite lsp` is a **language server**: editors that speak the Language
+Server Protocol start it and talk to it over standard input and output. It
+works next to Godot's own language server, or without Godot running at all.
+
+| What you get | Where it comes from |
+| --- | --- |
+| Errors as you type, with Godot's messages | gdanalyzer, as [`gdsuite compile -- --fast`](/compiling): never an error Godot would not report |
+| Lint problems, when a file is opened or saved | [gdtidy lint](/linting), with the project's settings |
+| Format document | [gdtidy fmt](/formatting), with the project's settings |
+| The type of an untyped declaration, on hover and as an inlay hint | gdanalyzer's inferred type: `var speed = 4.0` shows `: float` |
+| **Add the type**, a code action on that line | Writes `var speed: float = 4.0`, only when the type can be written and breaks nothing. Types are only ever added when you ask |
+| **▶ Run tests**, a code lens on test scripts (`test_*.gd`, `*_test.gd`) | `gdsuite test` on that file |
+
+Each script uses the project of the closest folder above it with a
+`project.godot`. Open scripts are checked as they are in the editor, saved or
+not; the others as they are on disk.
+
+## Neovim
+
+With Neovim 0.11 or later:
+
+```lua
+vim.lsp.config("gdsuite", {
+  cmd = { "gdsuite", "lsp" },
+  filetypes = { "gdscript" },
+  root_markers = { "project.godot" },
+})
+vim.lsp.enable("gdsuite")
+```
+
+Inlay hints are off by default in Neovim: `vim.lsp.inlay_hint.enable(true)`.
+
+## Helix
+
+In `languages.toml`:
+
+```toml
+[language-server.gdsuite]
+command = "gdsuite"
+args = ["lsp"]
+
+[[language]]
+name = "gdscript"
+language-servers = ["gdsuite"]
+```
+
+## VS Code, Zed, Rider
+
+These editors start a language server from an extension or plugin. Until
+gdsuite has its own, a generic one can run it: in VS Code, for example, an
+extension that starts any language server for a language, set to run
+`gdsuite lsp` for `gdscript` files.
+
+## With Godot's language server
+
+Godot's editor serves completion and go-to-definition for GDScript on port
+6005. Editors can use both servers: Godot's for completion, gdsuite's for
+errors without Godot, lint, formatting and types. If both report errors,
+turn off one of them in the editor so the same mistake is not shown twice.
