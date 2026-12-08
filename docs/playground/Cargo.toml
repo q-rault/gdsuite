@@ -1,0 +1,27 @@
+# The playground of the docs (docs/content/docs/playground.mdx): gdanalyzer
+# and gdtidy built as WebAssembly, run in the browser. Not part of the
+# gdsuite package. Build it with `scripts/build.sh` from docs/.
+[package]
+name = "gdsuite-playground"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gdanalyzer = "0.5"
+# `gdtidy::embed` is new in 0.5.
+gdtidy = "0.5"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Its own workspace: gdsuite's builds never include it.
+[workspace]

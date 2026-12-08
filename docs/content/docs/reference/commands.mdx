@@ -18,6 +18,7 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite test` | Run the [tests](/testing) in `default_test_target` (`test/`) |
 | `gdsuite health` | Measure [code health](/code-health), and write its full report in `reports/code-health/` |
 | `gdsuite check` | Run the [check](/check) steps in order, stopping at the first that fails. `--fix` first fixes what can be fixed safely |
+| `gdsuite typing` | How much of the project's GDScript is [statically typed](/compiling#how-much-is-typed), per script and in all. `--min <PERCENT>` fails under it, `--list` lists each untyped declaration |
 | `gdsuite report [NAME]` | Print a saved [report](/reference/reports): `latest` (the default), `check`, `test`, `health`, or `ci` to combine them |
 | `gdsuite hook install\|uninstall\|run` | Install or remove the Git [pre-commit hook](/pre-commit) that fixes, formats and lints the staged scripts before each commit; `run` is what it runs. `--check-only` changes no file |
 | `gdsuite config get\|set\|unset\|add\|remove KEY [VALUE]` | Read or change `gdsuite.toml`, keeping its comments. Keys are dotted (`lint.disable`, `editor.test_on_save`); a change gdsuite can't read is undone |
