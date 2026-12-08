@@ -75,6 +75,12 @@ gdsuite test -- --watch                       # run again on every save
 Everything after `--` goes to the test runner as is: [Filters, tags and
 coverage](/writing-tests/running) lists all the options.
 
+Before starting Godot, `gdsuite test` checks the test scripts for GDScript
+errors, the way [`gdsuite compile -- --fast`](/compiling) does: a test script
+that would not compile stops the run at once, with its line and message,
+instead of after Godot has started. It only reports errors Godot reports
+too. With arguments after `--`, the tests run without this check.
+
 Each test file runs in its own Godot process, without a window, several at
 once: a crash in one test file doesn't stop the others.
 

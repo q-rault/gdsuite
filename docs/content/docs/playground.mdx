@@ -1,0 +1,15 @@
+---
+title: Playground
+description: Paste GDScript and see its errors, inferred types, lint problems and formatting, in your browser, without installing anything.
+---
+
+Type or paste a script: it is checked as you type, **in your browser**.
+Nothing is sent anywhere. The same code runs in `gdsuite compile -- --fast`,
+[`gdsuite lint`](/linting), [`gdsuite fmt`](/formatting) and
+[`gdsuite lsp`](/other-editors), built as WebAssembly.
+
+<Playground />
+
+The script is checked alone: names from other scripts of a project
+(`class_name`s, autoloads) are unknown here, so their types are too. On your
+project, `gdsuite compile -- --fast` checks every script with the others.

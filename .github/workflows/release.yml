@@ -25,6 +25,11 @@ jobs:
           - target: x86_64-unknown-linux-musl
             os: ubuntu-latest
             archive: tar.gz
+          # Built natively on an Arm runner (free on public repositories):
+          # Raspberry Pi, Asahi Linux, Arm servers and Arm CI runners.
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+            archive: tar.gz
           - target: x86_64-pc-windows-msvc
             os: windows-latest
             archive: zip
@@ -50,7 +55,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install musl tools
-        if: matrix.target == 'x86_64-unknown-linux-musl'
+        if: endsWith(matrix.target, '-linux-musl')
         # musl-gcc, for any dependency that compiles C (none since 0.6, which
         # dropped the HTTPS downloads; kept until a release proves it can go).
         # Refresh the package lists and retry: a lookup failure on the Ubuntu

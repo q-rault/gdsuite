@@ -19,6 +19,7 @@ const RELEASES := "https://github.com/q-rault/gdsuite/releases/download/v%s/"
 ## Engine.get_architecture_name(). Windows on Arm runs the x86_64 build.
 const TARGETS := {
 	"Linux:x86_64": "x86_64-unknown-linux-musl",
+	"Linux:arm64": "aarch64-unknown-linux-musl",
 	"Windows:x86_64": "x86_64-pc-windows-msvc",
 	"Windows:arm64": "x86_64-pc-windows-msvc",
 	"macOS:x86_64": "x86_64-apple-darwin",

@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     cli::{
         CheckArgs, Cli, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs,
-        HealthArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg, ReportArgs, SetupArgs,
+        HealthArgs, HookAction, HookArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg,
+        ReportArgs, SetupArgs, TypingArgs, UnusedArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health,
@@ -66,6 +67,11 @@ pub fn run() -> Result<()> {
         Commands::Dependents(args) => dependents(&context, args),
         Commands::Report(args) => report(&context, args),
         Commands::Config(args) => config_command::run(&context, args.action),
+        Commands::Lsp => lsp(),
+        Commands::Unused(args) => unused(&context, args),
+        Commands::Signals(args) => signals(&context, args),
+        Commands::Typing(args) => typing(&context, args),
+        Commands::Hook(args) => hook(&context, args),
     }
 }
 
@@ -590,6 +596,167 @@ fn forwarded_error(error: anyhow::Error) -> anyhow::Error {
     command_error(code, error.to_string())
 }
 
+/// `gdsuite lsp`: the language server. Each project's tools are found as
+/// gdsuite's commands find them, and tests run as `gdsuite test` does.
+fn lsp() -> Result<()> {
+    crate::lsp::serve(crate::lsp::Tools {
+        gdtidy: Box::new(|root| {
+            let context = ProjectContext::new(root.to_path_buf());
+            Ok(load_toolchain_or_error(&context)?.gdtidy)
+        }),
+        run_tests: Box::new(|root, script| {
+            let exe = std::env::current_exe().context("where gdsuite is")?;
+            let args = [
+                "--project-root".to_string(),
+                root.to_string_lossy().into_owned(),
+                "test".to_string(),
+                "--".to_string(),
+                script.to_string(),
+            ];
+            let output = process::run(&exe, &args, root)?;
+            Ok((
+                output.status.success(),
+                format!("{}{}", output.stdout, output.stderr),
+            ))
+        }),
+    })
+}
+
+/// `gdsuite typing`: the share of typed declarations.
+fn typing(context: &ProjectContext, args: TypingArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let typing = crate::typing::project_typing(&context.root);
+    if report_mode == "json" {
+        println!("{}", ascii_json(serde_json::to_string_pretty(&typing)?));
+    } else {
+        let mut files: Vec<_> = typing
+            .files
+            .iter()
+            .filter(|f| f.declarations > f.typed)
+            .collect();
+        if args.list {
+            for file in &files {
+                for untyped in &file.untyped {
+                    let (line, what) = untyped.split_once(": ").unwrap_or(("0", untyped));
+                    println!("{}:{line}: {what} has no type", file.file);
+                }
+            }
+        } else {
+            files.sort_by(|a, b| {
+                a.percent()
+                    .total_cmp(&b.percent())
+                    .then(a.file.cmp(&b.file))
+            });
+            for file in files.iter().take(10) {
+                println!(
+                    "{:5.1}%  {}  ({} of {} typed)",
+                    file.percent(),
+                    file.file,
+                    file.typed,
+                    file.declarations
+                );
+            }
+            if files.len() > 10 {
+                println!(
+                    "        ... and {} more scripts not fully typed (--list shows each declaration)",
+                    files.len() - 10
+                );
+            }
+        }
+        println!(
+            "Typed: {}% ({} of {} variables, parameters and returns){}",
+            typing.percent,
+            typing.typed,
+            typing.declarations,
+            if typing.can_add_type > 0 {
+                format!(
+                    "; {} more {} a type gdanalyzer can write (\"Add the type\" in gdsuite lsp)",
+                    typing.can_add_type,
+                    if typing.can_add_type == 1 {
+                        "has"
+                    } else {
+                        "have"
+                    }
+                )
+            } else {
+                String::new()
+            }
+        );
+    }
+    if let Some(min) = args.min
+        && typing.percent < min
+    {
+        return Err(command_error(
+            EXIT_VALIDATION_ERROR,
+            format!("{}% typed, under the {min}% asked for", typing.percent),
+        ));
+    }
+    Ok(())
+}
+
+/// `gdsuite unused`: declarations nothing names. A list to look at, not a
+/// check: it never fails.
+fn unused(context: &ProjectContext, args: UnusedArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let found = crate::unused::unused(&context.root);
+    if report_mode == "json" {
+        println!("{}", ascii_json(serde_json::to_string_pretty(&found)?));
+        return Ok(());
+    }
+    for item in &found {
+        println!(
+            "{}:{}: {} {} is never used",
+            item.file, item.line, item.kind, item.name
+        );
+    }
+    println!(
+        "{} unused declaration{} (names nothing else in the project mentions)",
+        found.len(),
+        if found.len() == 1 { "" } else { "s" }
+    );
+    Ok(())
+}
+
+/// `gdsuite signals`: the signal map. A map to read: it never fails.
+fn signals(context: &ProjectContext, args: UnusedArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let found = crate::signals::signals(&context.root);
+    if report_mode == "json" {
+        println!("{}", ascii_json(serde_json::to_string_pretty(&found)?));
+        return Ok(());
+    }
+    for signal in &found {
+        println!(
+            "{}  ({})  emitted {} time(s), connected {} time(s)",
+            signal.name,
+            signal.declared.join(", "),
+            signal.emitted.len(),
+            signal.connected.len()
+        );
+    }
+    let never = |what: &str, list: Vec<&crate::signals::SignalUses>| {
+        if list.is_empty() {
+            return;
+        }
+        println!("\nNever {what}:");
+        for signal in list {
+            println!("  {}: signal {}", signal.declared.join(", "), signal.name);
+        }
+    };
+    never(
+        "emitted",
+        found.iter().filter(|s| s.emitted.is_empty()).collect(),
+    );
+    never(
+        "connected",
+        found.iter().filter(|s| s.connected.is_empty()).collect(),
+    );
+    Ok(())
+}
+
 /// `gdsuite fmt --input FILE`: formats the file's text with the project's
 /// settings and prints it, changing no file. gdtidy reads standard input from
 /// the project's root, where it finds the project's settings.
@@ -723,10 +890,68 @@ fn test(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
 
     let toolchain = load_toolchain_or_error(context)?;
     install_test_addons_if_needed(context, &config, &toolchain)?;
+    let user_args = !strip_passthrough_marker(args.args.clone()).is_empty();
     let args = default_test_args(&config, args.args);
+    if !user_args {
+        precheck_tests(context, &toolchain, &config.commands.default_test_target)?;
+    }
     process::run_checked_streaming(&toolchain.gdtest, &args, &context.root)
         .map_err(forwarded_error)?;
     Ok(())
+}
+
+/// Before Godot starts: the test scripts' GDScript errors, found in
+/// milliseconds by `gdcompile --fast`, which reports only errors Godot
+/// reports too. A test script with one could not run, so the tests stop
+/// there, with the line and message, instead of after Godot's start-up.
+/// Missing files are left to the tests: they fail only when a line runs.
+fn precheck_tests(
+    context: &ProjectContext,
+    toolchain: &tooling::Toolchain,
+    target: &str,
+) -> Result<()> {
+    if !context
+        .root
+        .join(target.trim_start_matches("res://"))
+        .exists()
+    {
+        return Ok(());
+    }
+    let args = ["--fast", "--no-warnings", "--format", "json", target].map(String::from);
+    // A gdcompile without --fast (before 0.3) or that fails: no precheck.
+    let Ok(output) = process::run(&toolchain.gdcompile, &args, &context.root) else {
+        return Ok(());
+    };
+    let Ok(report) = serde_json::from_str::<serde_json::Value>(&output.stdout) else {
+        return Ok(());
+    };
+    let errors: Vec<String> = report["diagnostics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["rule"] == "gdscript" && d["severity"] == "error")
+        .map(|d| {
+            format!(
+                "{}:{}: error: {}",
+                d["file"].as_str().unwrap_or("?"),
+                d["line"],
+                d["message"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    if errors.is_empty() {
+        return Ok(());
+    }
+    for error in &errors {
+        println!("{error}");
+    }
+    Err(command_error(
+        EXIT_VALIDATION_ERROR,
+        format!(
+            "{} error(s) in the test scripts, found before starting Godot: fix them, then run the tests again",
+            errors.len()
+        ),
+    ))
 }
 
 fn run_health(context: &ProjectContext, args: HealthArgs) -> Result<()> {
@@ -808,8 +1033,176 @@ fn check(context: &ProjectContext, args: CheckArgs) -> Result<()> {
     if args.fix {
         steps.push(run_fix_step(context, &config)?);
     }
-    steps.extend(run_check_steps(context, &config)?);
+    let changed = if args.changed {
+        Some(changed_files(context)?)
+    } else {
+        None
+    };
+    steps.extend(run_check_steps(context, &config, changed.as_ref())?);
     finish_check_pipeline(context, &config, report_mode, steps)
+}
+
+/// What `check --changed` checks: the files Git sees changed (staged or
+/// not) or new, and for the compile step the files that use them.
+struct Changed {
+    /// Changed scripts, relative to the project root.
+    scripts: Vec<String>,
+    /// Changed scripts, scenes, resources and shaders, and those that use
+    /// them, relative to the project root.
+    compile: Vec<String>,
+}
+
+fn changed_files(context: &ProjectContext) -> Result<Changed> {
+    let git = |args: &[&str]| -> Result<Vec<String>> {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&context.root)
+            .output()
+            .map_err(|error| {
+                command_error(EXIT_USAGE_ERROR, format!("--changed needs Git: {error}"))
+            })?;
+        if !output.status.success() {
+            return Err(command_error(
+                EXIT_USAGE_ERROR,
+                format!(
+                    "--changed needs the project in a Git repository: {}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                ),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(str::to_string)
+            .collect())
+    };
+    // Paths relative to the project root, which may be below the
+    // repository's.
+    let mut files = match git(&["diff", "--name-only", "--relative", "HEAD"]) {
+        Ok(files) => files,
+        // No commit yet: everything staged is new.
+        Err(_) => git(&["diff", "--name-only", "--relative", "--cached"])?,
+    };
+    files.extend(git(&["ls-files", "--others", "--exclude-standard"])?);
+    files.sort();
+    files.dedup();
+    files.retain(|file| context.root.join(file).is_file());
+    let scripts = files
+        .iter()
+        .filter(|file| file.ends_with(".gd"))
+        .cloned()
+        .collect();
+    let compiled: Vec<String> = files
+        .iter()
+        .filter(|file| {
+            [
+                ".gd",
+                ".tscn",
+                ".tres",
+                ".gdshader",
+                ".gdshaderinc",
+                ".godot",
+            ]
+            .iter()
+            .any(|extension| file.ends_with(extension))
+        })
+        .map(|file| format!("res://{file}"))
+        .collect();
+    let compile = if compiled.is_empty() {
+        Vec::new()
+    } else {
+        gdsyntax::project::Graph::build(&context.root)
+            .dependents_of(&compiled)
+            .into_iter()
+            .filter(|file| {
+                [".gd", ".tscn", ".tres", ".gdshader"]
+                    .iter()
+                    .any(|extension| file.ends_with(extension))
+            })
+            .map(|file| file.trim_start_matches("res://").to_string())
+            .filter(|file| context.root.join(file).is_file())
+            .collect()
+    };
+    Ok(Changed { scripts, compile })
+}
+
+/// A step `check --changed` does not run.
+fn nothing_changed(name: &str, summary: &str) -> CheckStepResult {
+    CheckStepResult::passed(StepReport::ok(name, 0, summary), summary, name, 0)
+}
+
+/// The line that marks a pre-commit hook as gdsuite's.
+const HOOK_MARKER: &str = "# Installed by `gdsuite hook install`";
+
+/// `gdsuite hook install|uninstall`: a Git pre-commit hook that runs
+/// `gdsuite check --changed`.
+fn hook(context: &ProjectContext, args: HookArgs) -> Result<()> {
+    let git = |args: &[&str]| -> Result<String> {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&context.root)
+            .output()
+            .map_err(|error| command_error(EXIT_USAGE_ERROR, format!("Git is needed: {error}")))?;
+        if !output.status.success() {
+            return Err(command_error(
+                EXIT_USAGE_ERROR,
+                "the project is not in a Git repository".to_string(),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    };
+    let hooks = context
+        .root
+        .join(git(&["rev-parse", "--git-path", "hooks"])?);
+    let path = hooks.join("pre-commit");
+    let ours = fs::read_to_string(&path).is_ok_and(|text| text.contains(HOOK_MARKER));
+    match args.action {
+        HookAction::Install => {
+            if path.exists() && !ours && !args.force {
+                return Err(command_error(
+                    EXIT_USAGE_ERROR,
+                    format!(
+                        "{} exists and is not gdsuite's; add `gdsuite check --changed` to it, or pass --force to replace it",
+                        path.display()
+                    ),
+                ));
+            }
+            // Hooks run from the top of the repository.
+            let prefix = git(&["rev-parse", "--show-prefix"])?;
+            let root = if prefix.is_empty() {
+                ".".to_string()
+            } else {
+                prefix.trim_end_matches('/').to_string()
+            };
+            // gdsuite on the PATH, or else this one, wherever it is.
+            let this = std::env::current_exe()
+                .map(|exe| exe.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_else(|_| "gdsuite".to_string());
+            let script = format!(
+                "#!/bin/sh\n{HOOK_MARKER}: checks what the commit changes.\n# Skip it once with `git commit --no-verify`.\ngdsuite=$(command -v gdsuite || echo \"{this}\")\nexec \"$gdsuite\" --project-root \"{root}\" check --changed\n"
+            );
+            fs::create_dir_all(&hooks)?;
+            fs::write(&path, script)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+            }
+            println!(
+                "gdsuite: installed {}: each commit runs `gdsuite check --changed`",
+                path.display()
+            );
+        }
+        HookAction::Uninstall => {
+            if !ours {
+                println!("gdsuite: no gdsuite pre-commit hook to remove");
+                return Ok(());
+            }
+            fs::remove_file(&path)?;
+            println!("gdsuite: removed {}", path.display());
+        }
+    }
+    Ok(())
 }
 
 fn report(context: &ProjectContext, args: ReportArgs) -> Result<()> {
@@ -1656,15 +2049,32 @@ impl CheckStepResult {
 fn run_check_steps(
     context: &ProjectContext,
     config: &GdsuiteConfig,
+    changed: Option<&Changed>,
 ) -> Result<Vec<CheckStepResult>> {
     let mut steps = Vec::new();
 
     for step in &config.check.steps {
+        let scripts = changed.map(|c| c.scripts.as_slice());
         let result = match step {
-            CheckStep::Fmt => run_fmt_step(context)?,
-            CheckStep::Lint => run_lint_step(context)?,
-            CheckStep::Compile => run_compile_step(context, config)?,
-            CheckStep::Test => run_test_step(context, config)?,
+            CheckStep::Fmt if scripts.is_some_and(<[String]>::is_empty) => {
+                nothing_changed("fmt", "no changed scripts")
+            }
+            CheckStep::Lint if scripts.is_some_and(<[String]>::is_empty) => {
+                nothing_changed("lint", "no changed scripts")
+            }
+            CheckStep::Compile if changed.is_some_and(|c| c.compile.is_empty()) => {
+                nothing_changed("compile", "no changed files")
+            }
+            // Code health is about the whole project, and its history.
+            CheckStep::Health if changed.is_some() => {
+                nothing_changed("health", "skipped with --changed")
+            }
+            CheckStep::Fmt => run_fmt_step(context, scripts)?,
+            CheckStep::Lint => run_lint_step(context, scripts)?,
+            CheckStep::Compile => {
+                run_compile_step(context, config, changed.map(|c| c.compile.as_slice()))?
+            }
+            CheckStep::Test => run_test_step(context, config, changed.is_some())?,
             CheckStep::Health => run_health_check_step(context, config)?,
         };
         let failed = result.report.status == "failed";
@@ -1730,11 +2140,22 @@ fn run_fix_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<Chec
     ))
 }
 
-fn run_fmt_step(context: &ProjectContext) -> Result<CheckStepResult> {
+/// The paths a step runs on: the changed scripts, or the whole project.
+fn step_paths(paths: Option<&[String]>) -> Vec<String> {
+    match paths {
+        Some(paths) => paths.to_vec(),
+        None => vec![".".to_string()],
+    }
+}
+
+fn run_fmt_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     warn_unconverted_configs(context);
-    let cmd_args = ["fmt", "--check", "--format", "json", "."].map(String::from);
+    let mut cmd_args = ["fmt", "--check", "--format", "json"]
+        .map(String::from)
+        .to_vec();
+    cmd_args.extend(step_paths(scripts));
     let output = process::run(&toolchain.gdtidy, &cmd_args, &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let duration_ms = started.elapsed().as_millis();
@@ -1762,11 +2183,12 @@ fn run_fmt_step(context: &ProjectContext) -> Result<CheckStepResult> {
     ))
 }
 
-fn run_lint_step(context: &ProjectContext) -> Result<CheckStepResult> {
+fn run_lint_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     warn_unconverted_configs(context);
-    let output = process::run(&toolchain.gdtidy, &lint_args(Vec::new()), &context.root)
+    let paths = scripts.map(<[String]>::to_vec).unwrap_or_default();
+    let output = process::run(&toolchain.gdtidy, &lint_args(paths), &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let lint_report = JsonLintReport::from_output(&output);
     let findings = lint_report
@@ -1811,7 +2233,11 @@ fn run_lint_step(context: &ProjectContext) -> Result<CheckStepResult> {
     ))
 }
 
-fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<CheckStepResult> {
+fn run_compile_step(
+    context: &ProjectContext,
+    config: &GdsuiteConfig,
+    targets: Option<&[String]>,
+) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     let mut args = config.compile.flags(&[]);
@@ -1820,7 +2246,7 @@ fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<
     if !config.compile.warnings_as_errors {
         args.push("--no-warnings".to_string());
     }
-    args.push(".".to_string());
+    args.extend(step_paths(targets));
     let output = process::run(&toolchain.gdcompile, &args, &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let duration_ms = started.elapsed().as_millis();
@@ -1846,9 +2272,17 @@ fn run_compile_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<
     ))
 }
 
-fn run_test_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<CheckStepResult> {
-    let report =
-        run_test_step_with_args(context, vec![config.commands.default_test_target.clone()])?;
+fn run_test_step(
+    context: &ProjectContext,
+    config: &GdsuiteConfig,
+    changed: bool,
+) -> Result<CheckStepResult> {
+    let mut args = vec![config.commands.default_test_target.clone()];
+    // The tests the uncommitted changes can affect, as gdtest finds them.
+    if changed {
+        args.push("--changed-only".to_string());
+    }
+    let report = run_test_step_with_args(context, args)?;
     let duration_ms = report.duration_ms;
     if report.status == "ok" {
         return Ok(CheckStepResult::passed(

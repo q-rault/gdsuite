@@ -73,6 +73,56 @@ Editors use it to compile again only what a save can break."
 Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values are TOML (`true`, `100`, `[\"fmt\"]`); anything else is a string."
     )]
     Config(ConfigArgs),
+    #[command(
+        about = "Serve the Language Server Protocol on standard input and output, for editors",
+        long_about = "Serve the Language Server Protocol on standard input and output, for editors (VS Code, Zed, Neovim, Helix, Rider...).
+
+Errors as you type (gdanalyzer, as `gdsuite compile -- --fast`), gdtidy's lint problems on open and save, formatting, the inferred type of untyped declarations on hover and as inlay hints, an \"Add the type\" code action, and a \"Run tests\" code lens on test scripts. Each script uses the project of the closest folder above it with a project.godot."
+    )]
+    Lsp,
+    #[command(
+        about = "Measure how much of the project's GDScript is statically typed",
+        long_about = "Measure how much of the project's GDScript is statically typed: variables, function parameters and returns with a written type or `:=`, per script and in all.
+
+`--min 80` fails under 80%: in CI, raise it as the project gets typed, so typing can only go up. gdanalyzer counts the untyped declarations whose type it can write: `gdsuite lsp`'s \"Add the type\" writes them, one at a time."
+    )]
+    Typing(TypingArgs),
+    #[command(
+        about = "List functions, signals and constants nothing in the project names",
+        long_about = "List functions, signals and constants nothing in the project names.
+
+A name counts as used when it appears anywhere else in the project's scripts, scenes, resources and config files, strings and comments included, so what it lists is very likely dead. Names starting with `_` (engine callbacks), gdtest's test_ and bench_ functions and addons/ are left out. Code that builds a name at run time (`call(\"do_\" + action)`) can still use what it lists: check before deleting."
+    )]
+    Unused(UnusedArgs),
+    #[command(
+        about = "Map the project's signals: where each is emitted and connected, and which never are",
+        long_about = "Map the project's signals: where each is declared, emitted (`died.emit()`, `emit_signal(\"died\")`) and connected (`died.connect(...)`, `connect(\"died\", ...)`, `await died`, a scene's [connection]), and list those never emitted or never connected.
+
+Signals are matched by name: two signals with one name share their uses, and a name built at run time is not seen."
+    )]
+    Signals(UnusedArgs),
+    #[command(
+        about = "Install or remove a Git pre-commit hook that runs `gdsuite check --changed`"
+    )]
+    Hook(HookArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct UnusedArgs {
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct TypingArgs {
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+    /// Fail when less than this percent is typed
+    #[arg(long, value_name = "PERCENT")]
+    pub min: Option<f64>,
+    /// List every untyped declaration
+    #[arg(long)]
+    pub list: bool,
 }
 
 #[derive(Debug, Args)]
@@ -220,6 +270,12 @@ pub struct CheckArgs {
     /// formatting. Only for the steps the check runs.
     #[arg(long)]
     pub fix: bool,
+    /// Check only what Git sees changed or new: the changed scripts are
+    /// formatted and linted, they and the files that use them compiled, and
+    /// the tests they can affect run. Code health is skipped. For a
+    /// pre-commit hook: `gdsuite hook install`.
+    #[arg(long)]
+    pub changed: bool,
 }
 
 #[derive(Debug, Args)]
@@ -227,4 +283,21 @@ pub struct ReportArgs {
     #[arg(default_value = "latest")]
     #[arg(help = "Saved report name or `ci` to aggregate check/test/health artifacts")]
     pub name: String,
+}
+
+#[derive(Debug, Args)]
+pub struct HookArgs {
+    #[command(subcommand)]
+    pub action: HookAction,
+    /// Replace a pre-commit hook that is not gdsuite's
+    #[arg(long, global = true)]
+    pub force: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookAction {
+    /// Write .git/hooks/pre-commit
+    Install,
+    /// Remove gdsuite's pre-commit hook
+    Uninstall,
 }

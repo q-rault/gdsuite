@@ -18,6 +18,11 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite test` | Run the [tests](/testing) in `default_test_target` (`test/`) |
 | `gdsuite health` | Measure [code health](/code-health), and write its full report in `reports/code-health/` |
 | `gdsuite check` | Run the [check](/check) steps in order, stopping at the first that fails. `--fix` first fixes what can be fixed safely |
+| `gdsuite typing` | How much of the project's GDScript is [statically typed](/compiling#how-much-is-typed), per script and in all. `--min <PERCENT>` fails under it, `--list` lists each untyped declaration |
+| `gdsuite unused` | List the functions, signals and constants nothing in the project names (scripts, scenes, resources, strings and comments included). Names starting with `_`, `test_*` and `bench_*` functions and `addons/` are left out. A list to check, not a gate: it never fails |
+| `gdsuite signals` | Map the project's signals: where each is declared, emitted and connected (in scripts and scenes), and which are never emitted or never connected. Matched by name |
+| `gdsuite check --changed` | Check only what Git sees changed: see [Only what changed](/check#only-what-changed-before-each-commit) |
+| `gdsuite hook install\|uninstall` | Install or remove a Git pre-commit hook that runs `gdsuite check --changed`; `--force` replaces a hook that is not gdsuite's |
 | `gdsuite report [NAME]` | Print a saved [report](/reference/reports): `latest` (the default), `check`, `test`, `health`, or `ci` to combine them |
 | `gdsuite config get\|set\|unset\|add\|remove KEY [VALUE]` | Read or change `gdsuite.toml`, keeping its comments. Keys are dotted (`lint.disable`, `editor.test_on_save`); a change gdsuite can't read is undone |
 
@@ -46,6 +51,7 @@ The editor addon uses these; other editors can too.
 | `gdsuite fmt --input <FILE>` | Print the file's text formatted with the project's settings, and change no file: formats unsaved text |
 | `gdsuite lint --input <FILE> --as <PATH>` | Lint the file's text as the script at PATH, with its settings, and report its problems under PATH: lints unsaved text |
 | `gdsuite health --quick --report json` | The findings and the dependency graph in about a second, without Git history or a report on disk |
+| `gdsuite lsp` | A language server on standard input and output, for [other editors](/other-editors): errors as you type, lint, formatting, inferred types, tests |
 | `gdsuite dependents FILE...` | Print, as JSON, FILE... and the files that use them, directly or not. The editor compiles only these after a save |
 
 ## Passing options to a tool

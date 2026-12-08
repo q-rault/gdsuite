@@ -5,9 +5,13 @@ mod config;
 mod config_command;
 mod editor_addon;
 mod health;
+mod lsp;
 mod output;
 mod process;
+mod signals;
 mod tooling;
+mod typing;
+mod unused;
 mod update;
 
 use std::process::ExitCode;
