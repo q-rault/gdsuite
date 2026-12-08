@@ -20,7 +20,7 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Commands {
     #[command(about = "Add GDSuite to a project: write gdsuite.toml and install the test addons")]
-    Init(OutputArgs),
+    Init(InitArgs),
     #[command(
         about = "Convert GUT or gdUnit4 tests to gdtest, in copies, leaving the originals",
         long_about = "Convert GUT or gdUnit4 tests to gdtest.\n\nThe converted copies go to .gdtest_rewrite/<framework> (or --out), with a report of what could not be converted. The originals are left untouched: `gdsuite migrate gut test/`."
@@ -67,6 +67,13 @@ Editors use it to compile again only what a save can break."
     #[command(about = "Print a saved JSON report, or combine them with `ci`")]
     Report(ReportArgs),
     #[command(
+        about = "Install, remove or run the Git pre-commit hook",
+        long_about = "Install, remove or run the Git pre-commit hook.
+
+Before each commit, the hook runs `gdsuite check --changed`. With `install --staged`, it instead fixes and formats the GDScript files the commit adds or changes, stages them again, then lints them, checking the staged text, which is what the commit records: fast, and without Godot. `git commit --no-verify` skips the hook once."
+    )]
+    Hook(HookArgs),
+    #[command(
         about = "Read or change gdsuite.toml, keeping its comments",
         long_about = "Read or change gdsuite.toml, keeping its comments and layout.
 
@@ -101,10 +108,6 @@ A name counts as used when it appears anywhere else in the project's scripts, sc
 Signals are matched by name: two signals with one name share their uses, and a name built at run time is not seen."
     )]
     Signals(UnusedArgs),
-    #[command(
-        about = "Install or remove a Git pre-commit hook that runs `gdsuite check --changed`"
-    )]
-    Hook(HookArgs),
 }
 
 #[derive(Debug, Args)]
@@ -123,6 +126,57 @@ pub struct TypingArgs {
     /// List every untyped declaration
     #[arg(long)]
     pub list: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct InitArgs {
+    #[command(flatten)]
+    pub output: OutputArgs,
+    /// Also install the Git pre-commit hook, as `gdsuite hook install` does
+    #[arg(long)]
+    pub hook: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct HookArgs {
+    #[command(subcommand)]
+    pub action: HookAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookAction {
+    /// Install the pre-commit hook in the project's Git repository, or bring
+    /// it up to date. An existing shell hook is kept: gdsuite's lines go
+    /// first in it
+    Install(HookInstallArgs),
+    /// Remove gdsuite's lines from the pre-commit hook, and the hook when
+    /// nothing else is left in it
+    Uninstall,
+    /// What `install --staged` runs: fix, format and lint the staged GDScript files.
+    /// Other hook managers (pre-commit, Lefthook, Husky) can run it too
+    Run(HookRunArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct HookInstallArgs {
+    /// Run `gdsuite hook run` instead of `gdsuite check --changed`: fix,
+    /// format and lint the staged scripts only, without Godot
+    #[arg(long)]
+    pub staged: bool,
+    /// With `--staged`: change no file, only check
+    #[arg(long, requires = "staged")]
+    pub check_only: bool,
+    /// Replace a pre-commit hook gdsuite can't add to, keeping a copy of it
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct HookRunArgs {
+    /// Change no file: only check the staged scripts, and stop the commit
+    /// when one needs formatting or fixing
+    #[arg(long)]
+    pub check_only: bool,
 }
 
 #[derive(Debug, Args)]
@@ -283,21 +337,4 @@ pub struct ReportArgs {
     #[arg(default_value = "latest")]
     #[arg(help = "Saved report name or `ci` to aggregate check/test/health artifacts")]
     pub name: String,
-}
-
-#[derive(Debug, Args)]
-pub struct HookArgs {
-    #[command(subcommand)]
-    pub action: HookAction,
-    /// Replace a pre-commit hook that is not gdsuite's
-    #[arg(long, global = true)]
-    pub force: bool,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum HookAction {
-    /// Write .git/hooks/pre-commit
-    Install,
-    /// Remove gdsuite's pre-commit hook
-    Uninstall,
 }

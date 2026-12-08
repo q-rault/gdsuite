@@ -69,25 +69,8 @@ that use them are compiled, and only the tests they can affect run. Code
 health, which is about the whole project, is skipped. When nothing changed,
 it passes in an instant.
 
-To run it before each commit:
-
-```bash
-gdsuite hook install      # writes .git/hooks/pre-commit
-gdsuite hook uninstall    # removes it
-```
-
-`git commit --no-verify` skips it once. `gdsuite hook install` leaves a
-pre-commit hook that is not gdsuite's alone; `--force` replaces it. With the
-[pre-commit](https://pre-commit.com) framework, add to
-`.pre-commit-config.yaml`:
-
-```yaml
-repos:
-  - repo: https://github.com/q-rault/gdsuite
-    rev: v0.10.0  # or any later release
-    hooks:
-      - id: gdsuite-check
-```
+To run it before each commit, `gdsuite hook install`: see [Check before
+each commit](/pre-commit).
 
 ## Code health
 

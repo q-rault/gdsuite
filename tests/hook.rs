@@ -1,0 +1,396 @@
+//! The Git pre-commit hook, end to end: real Git repositories, real commits,
+//! and the gdtidy built into gdsuite.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Output,
+};
+
+use assert_cmd::Command;
+use predicates::prelude::*;
+use tempfile::TempDir;
+
+const FORMATTED: &str = "extends Node\n\n\nfunc g() -> void:\n\tpass\n";
+const UNFORMATTED: &str = "extends Node\nfunc g( ) -> void:\n\tpass\n";
+
+struct Repo {
+    _dir: TempDir,
+    /// The repository's root.
+    root: PathBuf,
+    /// The Godot project, in `game/`.
+    project: PathBuf,
+}
+
+impl Repo {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("repo");
+        let project = root.join("game");
+        fs::create_dir_all(&project).unwrap();
+        fs::write(project.join("project.godot"), "[application]\n").unwrap();
+        let repo = Self {
+            _dir: dir,
+            root,
+            project,
+        };
+        repo.git(&["init", "-q"]);
+        repo.git(&["config", "user.email", "test@example.com"]);
+        repo.git(&["config", "user.name", "Test"]);
+        repo.git(&["config", "core.autocrlf", "false"]);
+        repo.write("game/base.gd", FORMATTED);
+        repo.git(&["add", "-A"]);
+        repo.git(&["commit", "-q", "-m", "base"]);
+        repo
+    }
+
+    fn git_output(&self, args: &[&str]) -> Output {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(&self.root)
+            .output()
+            .unwrap()
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        let output = self.git_output(args);
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        let path = self.root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn read(&self, path: &str) -> String {
+        fs::read_to_string(self.root.join(path)).unwrap()
+    }
+
+    fn hook(&self) -> PathBuf {
+        self.root.join(".git/hooks/pre-commit")
+    }
+
+    fn gdsuite(&self) -> Command {
+        let mut command = Command::cargo_bin("gdsuite").unwrap();
+        command
+            .current_dir(&self.root)
+            .arg("--project-root")
+            .arg(&self.project);
+        command
+    }
+
+    /// The hook that fixes, formats and lints the staged scripts.
+    fn install(&self) {
+        self.gdsuite()
+            .args(["hook", "install", "--staged"])
+            .assert()
+            .success();
+    }
+}
+
+#[cfg(unix)]
+fn set_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(not(unix))]
+fn set_executable(_path: &Path) {}
+
+#[test]
+fn a_commit_formats_its_scripts_and_stages_them_again() {
+    let repo = Repo::new();
+    repo.install();
+    repo.write("game/player.gd", UNFORMATTED);
+    repo.git(&["add", "game/player.gd"]);
+
+    let commit = repo.git_output(&["commit", "-q", "-m", "player"]);
+
+    assert!(commit.status.success(), "{commit:?}");
+    assert_eq!(repo.git(&["show", "HEAD:game/player.gd"]), FORMATTED);
+    assert_eq!(repo.read("game/player.gd"), FORMATTED);
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_lint_problem_stops_the_commit() {
+    let repo = Repo::new();
+    repo.install();
+    repo.write(
+        "game/player.gd",
+        "extends Node\n\n\nfunc g() -> void:\n\tvar Speed := 1\n\tprint(Speed)\n",
+    );
+    repo.git(&["add", "game/player.gd"]);
+
+    let commit = repo.git_output(&["commit", "-q", "-m", "player"]);
+
+    assert!(!commit.status.success());
+    let stderr = String::from_utf8_lossy(&commit.stderr);
+    assert!(stderr.contains("player.gd:5:"), "{stderr}");
+    assert!(stderr.contains("--no-verify"), "{stderr}");
+    assert_eq!(repo.git(&["rev-list", "--count", "HEAD"]).trim(), "1");
+}
+
+#[test]
+fn a_script_with_unstaged_changes_is_checked_not_fixed() {
+    let repo = Repo::new();
+    repo.install();
+    repo.write("game/player.gd", UNFORMATTED);
+    repo.git(&["add", "game/player.gd"]);
+    repo.write("game/player.gd", &format!("{UNFORMATTED}# not staged\n"));
+
+    let commit = repo.git_output(&["commit", "-q", "-m", "player"]);
+
+    assert!(!commit.status.success());
+    let stderr = String::from_utf8_lossy(&commit.stderr);
+    assert!(
+        stderr.contains("player.gd: would be reformatted"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("not staged"), "{stderr}");
+    // Nothing was changed or staged.
+    assert_eq!(
+        repo.read("game/player.gd"),
+        format!("{UNFORMATTED}# not staged\n")
+    );
+    assert_eq!(repo.git(&["show", ":game/player.gd"]), UNFORMATTED);
+}
+
+#[test]
+fn check_only_changes_nothing() {
+    let repo = Repo::new();
+    repo.write("game/player.gd", UNFORMATTED);
+    repo.git(&["add", "game/player.gd"]);
+
+    repo.gdsuite()
+        .args(["hook", "run", "--check-only"])
+        .assert()
+        .code(12)
+        .stderr(predicate::str::contains("player.gd: would be reformatted"));
+
+    assert_eq!(repo.read("game/player.gd"), UNFORMATTED);
+}
+
+#[test]
+fn committing_named_files_keeps_the_fix_in_the_index() {
+    let repo = Repo::new();
+    repo.install();
+    repo.write(
+        "game/base.gd",
+        &format!("{FORMATTED}func h( ) -> void:\n\tpass\n"),
+    );
+
+    // `git commit FILE` commits through a temporary index.
+    let commit = repo.git_output(&["commit", "-q", "-m", "h", "game/base.gd"]);
+
+    assert!(commit.status.success(), "{commit:?}");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn scripts_gdsuite_check_leaves_out_are_left_out() {
+    let repo = Repo::new();
+    repo.install();
+    repo.write("game/addons/thing/thing.gd", UNFORMATTED);
+    repo.write("game/generated/data.gd", UNFORMATTED);
+    repo.write(
+        "game/gdsuite.toml",
+        "[lint]\nexclude = [\"generated\"]\n\n[fmt]\nexclude = [\"generated\"]\n",
+    );
+    // Outside the project.
+    repo.write("tools/script.gd", UNFORMATTED);
+    repo.git(&["add", "-A"]);
+
+    let commit = repo.git_output(&["commit", "-q", "-m", "others"]);
+
+    assert!(commit.status.success(), "{commit:?}");
+    assert_eq!(repo.read("game/addons/thing/thing.gd"), UNFORMATTED);
+    assert_eq!(repo.read("game/generated/data.gd"), UNFORMATTED);
+    assert_eq!(repo.read("tools/script.gd"), UNFORMATTED);
+}
+
+#[test]
+fn an_existing_hook_keeps_running_after_gdsuite() {
+    let repo = Repo::new();
+    let theirs = "#!/bin/sh\necho theirs > hook-ran.txt\n";
+    fs::write(repo.hook(), theirs).unwrap();
+    set_executable(&repo.hook());
+
+    repo.gdsuite()
+        .args(["hook", "install", "--staged"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("pre-commit.before-gdsuite"));
+    // Installing again changes nothing.
+    repo.install();
+
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(hook.starts_with("#!/bin/sh\n# >>> gdsuite"), "{hook}");
+    assert_eq!(hook.matches(">>> gdsuite").count(), 1, "{hook}");
+    assert!(hook.ends_with("echo theirs > hook-ran.txt\n"), "{hook}");
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite")).unwrap(),
+        theirs
+    );
+
+    repo.write("game/player.gd", UNFORMATTED);
+    repo.git(&["add", "game/player.gd"]);
+    let commit = repo.git_output(&["commit", "-q", "-m", "player"]);
+    assert!(commit.status.success(), "{commit:?}");
+    assert!(repo.root.join("hook-ran.txt").exists());
+    assert_eq!(repo.git(&["show", "HEAD:game/player.gd"]), FORMATTED);
+
+    repo.gdsuite()
+        .args(["hook", "uninstall"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("leaving the rest"));
+    assert_eq!(fs::read_to_string(repo.hook()).unwrap(), theirs);
+}
+
+#[test]
+fn uninstall_removes_a_hook_gdsuite_wrote() {
+    let repo = Repo::new();
+    repo.install();
+    assert!(repo.hook().exists());
+
+    repo.gdsuite()
+        .args(["hook", "uninstall"])
+        .assert()
+        .success();
+    assert!(!repo.hook().exists());
+
+    repo.gdsuite()
+        .args(["hook", "uninstall"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("nothing to remove"));
+}
+
+#[test]
+fn a_hook_in_another_language_is_left_alone() {
+    let repo = Repo::new();
+    let theirs = "#!/usr/bin/env python3\nprint('theirs')\n";
+    fs::write(repo.hook(), theirs).unwrap();
+    set_executable(&repo.hook());
+
+    repo.gdsuite()
+        .args(["hook", "install"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("gdsuite --project-root"));
+    assert_eq!(fs::read_to_string(repo.hook()).unwrap(), theirs);
+
+    // --force replaces it, and keeps it.
+    repo.gdsuite()
+        .args(["hook", "install", "--force"])
+        .assert()
+        .success();
+    assert!(
+        fs::read_to_string(repo.hook())
+            .unwrap()
+            .contains(">>> gdsuite")
+    );
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite")).unwrap(),
+        theirs
+    );
+
+    // Replaced again, the next hook is kept next to the first backup.
+    fs::write(repo.hook(), theirs.replace("print", "print ")).unwrap();
+    set_executable(&repo.hook());
+    repo.gdsuite()
+        .args(["hook", "install", "--force"])
+        .assert()
+        .success();
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite")).unwrap(),
+        theirs
+    );
+    assert_eq!(
+        fs::read_to_string(repo.root.join(".git/hooks/pre-commit.before-gdsuite.2")).unwrap(),
+        theirs.replace("print", "print ")
+    );
+}
+
+#[test]
+fn the_hook_runs_check_changed_unless_asked_for_staged() {
+    let repo = Repo::new();
+    repo.gdsuite().args(["hook", "install"]).assert().success();
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(
+        hook.contains("--project-root 'game' check --changed\n"),
+        "{hook}"
+    );
+
+    repo.gdsuite()
+        .args(["hook", "install", "--staged", "--check-only"])
+        .assert()
+        .success();
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(
+        hook.contains("--project-root 'game' hook run --check-only\n"),
+        "{hook}"
+    );
+    assert_eq!(hook.matches(">>> gdsuite").count(), 1, "{hook}");
+}
+
+#[test]
+fn the_hook_an_earlier_build_wrote_is_replaced_and_removed() {
+    let repo = Repo::new();
+    let old = "#!/bin/sh\n# Installed by `gdsuite hook install`: checks what the commit changes.\nexec gdsuite check --changed\n";
+    fs::write(repo.hook(), old).unwrap();
+    set_executable(&repo.hook());
+
+    repo.install();
+    let hook = fs::read_to_string(repo.hook()).unwrap();
+    assert!(hook.contains("hook run"), "{hook}");
+    assert!(!hook.contains("exec gdsuite"), "{hook}");
+    assert!(
+        !repo
+            .root
+            .join(".git/hooks/pre-commit.before-gdsuite")
+            .exists()
+    );
+
+    fs::write(repo.hook(), old).unwrap();
+    repo.gdsuite()
+        .args(["hook", "uninstall"])
+        .assert()
+        .success();
+    assert!(!repo.hook().exists());
+}
+
+#[test]
+fn a_hook_manager_is_left_alone() {
+    let repo = Repo::new();
+    repo.git(&["config", "core.hooksPath", ".husky/_"]);
+
+    repo.gdsuite()
+        .args(["hook", "install"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Husky"));
+    assert!(!repo.root.join(".husky").exists());
+}
+
+#[test]
+fn install_needs_a_git_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("project.godot"), "").unwrap();
+    Command::cargo_bin("gdsuite")
+        .unwrap()
+        .arg("--project-root")
+        .arg(dir.path())
+        .env("GIT_CEILING_DIRECTORIES", dir.path().parent().unwrap())
+        .args(["hook", "install"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("git init"));
+}

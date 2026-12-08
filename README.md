@@ -34,6 +34,7 @@ cd path/to/my-game     # the folder with project.godot
 gdsuite check          # format check, lint, compile check, code health
 gdsuite check --fix    # fix what can be fixed safely, then check
 gdsuite test           # run the tests in test/
+gdsuite hook install   # check what changed before each commit
 ```
 
 Settings go in one file, `gdsuite.toml`, next to `project.godot`; nothing is

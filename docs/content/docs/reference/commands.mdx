@@ -7,7 +7,7 @@ description: Every gdsuite command, its options, and how to pass options to the 
 
 | Command | What it does |
 | --- | --- |
-| `gdsuite init` | Optional: write a `gdsuite.toml` with every setting at its default, and install the test addons |
+| `gdsuite init` | Optional: write a `gdsuite.toml` with every setting at its default, and install the test addons. `--hook` also installs the [pre-commit hook](/pre-commit) |
 | `gdsuite setup` | Install the tools `[tools]` asks for, and repair the test addons |
 | `gdsuite update` | Bring a project set up by GDSuite 0.4 or earlier up to date: removes old tool versions from `[tools]` and the downloaded tools from `.gdsuite/` |
 | `gdsuite migrate gut\|gdunit4 [paths]` | Convert GUT or gdUnit4 tests to gdtest, in copies (`.gdtest_rewrite/<framework>`, or `--out`), leaving the originals ([Coming from GUT](/existing-project/from-gut)) |
@@ -22,8 +22,8 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite unused` | List the functions, signals and constants nothing in the project names (scripts, scenes, resources, strings and comments included). Names starting with `_`, `test_*` and `bench_*` functions and `addons/` are left out. A list to check, not a gate: it never fails |
 | `gdsuite signals` | Map the project's signals: where each is declared, emitted and connected (in scripts and scenes), and which are never emitted or never connected. Matched by name |
 | `gdsuite check --changed` | Check only what Git sees changed: see [Only what changed](/check#only-what-changed-before-each-commit) |
-| `gdsuite hook install\|uninstall` | Install or remove a Git pre-commit hook that runs `gdsuite check --changed`; `--force` replaces a hook that is not gdsuite's |
 | `gdsuite report [NAME]` | Print a saved [report](/reference/reports): `latest` (the default), `check`, `test`, `health`, or `ci` to combine them |
+| `gdsuite hook install\|uninstall\|run` | Install or remove the Git [pre-commit hook](/pre-commit), which runs `gdsuite check --changed`. `install --staged` runs `gdsuite hook run` instead: fix, format and lint the staged scripts, without Godot (`--check-only` changes no file). `--force` replaces a hook gdsuite can't add to |
 | `gdsuite config get\|set\|unset\|add\|remove KEY [VALUE]` | Read or change `gdsuite.toml`, keeping its comments. Keys are dotted (`lint.disable`, `editor.test_on_save`); a change gdsuite can't read is undone |
 
 ## Options
