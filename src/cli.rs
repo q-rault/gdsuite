@@ -101,6 +101,10 @@ A name counts as used when it appears anywhere else in the project's scripts, sc
 Signals are matched by name: two signals with one name share their uses, and a name built at run time is not seen."
     )]
     Signals(UnusedArgs),
+    #[command(
+        about = "Install or remove a Git pre-commit hook that runs `gdsuite check --changed`"
+    )]
+    Hook(HookArgs),
 }
 
 #[derive(Debug, Args)]
@@ -266,6 +270,12 @@ pub struct CheckArgs {
     /// formatting. Only for the steps the check runs.
     #[arg(long)]
     pub fix: bool,
+    /// Check only what Git sees changed or new: the changed scripts are
+    /// formatted and linted, they and the files that use them compiled, and
+    /// the tests they can affect run. Code health is skipped. For a
+    /// pre-commit hook: `gdsuite hook install`.
+    #[arg(long)]
+    pub changed: bool,
 }
 
 #[derive(Debug, Args)]
@@ -273,4 +283,21 @@ pub struct ReportArgs {
     #[arg(default_value = "latest")]
     #[arg(help = "Saved report name or `ci` to aggregate check/test/health artifacts")]
     pub name: String,
+}
+
+#[derive(Debug, Args)]
+pub struct HookArgs {
+    #[command(subcommand)]
+    pub action: HookAction,
+    /// Replace a pre-commit hook that is not gdsuite's
+    #[arg(long, global = true)]
+    pub force: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookAction {
+    /// Write .git/hooks/pre-commit
+    Install,
+    /// Remove gdsuite's pre-commit hook
+    Uninstall,
 }
