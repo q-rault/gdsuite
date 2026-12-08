@@ -96,7 +96,7 @@ repos:
   - repo: https://github.com/q-rault/gdsuite
     rev: v0.10.0  # or any later release
     hooks:
-      - id: gdsuite-check    # or gdsuite-staged, for `gdsuite hook run`
+      - id: gdsuite-check    # or gdsuite-staged (a release after v0.10.0)
 ```
 
 pre-commit stops the commit when a hook changes a file: when gdsuite fixed
