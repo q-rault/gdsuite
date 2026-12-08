@@ -96,3 +96,20 @@ the **Compile** filter; double-click one to open the script at its line.
 [Compile findings](/reference/compile-findings) lists every rule, its limits,
 and what the check does to your project (such as creating `.uid` files for new
 scripts, as the editor does).
+
+## How much is typed
+
+Static types let Godot, and gdsuite, catch more mistakes before the game
+runs. `gdsuite typing` measures how much of your code has them: variables,
+function parameters and returns with a written type (`var speed: float`,
+`-> void`) or `:=`. Constants, `for` variables and lambdas are left out.
+
+```bash
+gdsuite typing             # the least typed scripts, and the project's percentage
+gdsuite typing --list      # every untyped declaration, as file:line
+gdsuite typing --min 80    # fails under 80%: in CI, raise it as you go
+```
+
+It also counts the untyped declarations whose type gdanalyzer can work out:
+in an editor with [`gdsuite lsp`](/other-editors), **Add the type** writes
+them one at a time.

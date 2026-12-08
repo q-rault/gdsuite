@@ -80,6 +80,25 @@ Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values ar
 Errors as you type (gdanalyzer, as `gdsuite compile -- --fast`), gdtidy's lint problems on open and save, formatting, the inferred type of untyped declarations on hover and as inlay hints, an \"Add the type\" code action, and a \"Run tests\" code lens on test scripts. Each script uses the project of the closest folder above it with a project.godot."
     )]
     Lsp,
+    #[command(
+        about = "Measure how much of the project's GDScript is statically typed",
+        long_about = "Measure how much of the project's GDScript is statically typed: variables, function parameters and returns with a written type or `:=`, per script and in all.
+
+`--min 80` fails under 80%: in CI, raise it as the project gets typed, so typing can only go up. gdanalyzer counts the untyped declarations whose type it can write: `gdsuite lsp`'s \"Add the type\" writes them, one at a time."
+    )]
+    Typing(TypingArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct TypingArgs {
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+    /// Fail when less than this percent is typed
+    #[arg(long, value_name = "PERCENT")]
+    pub min: Option<f64>,
+    /// List every untyped declaration
+    #[arg(long)]
+    pub list: bool,
 }
 
 #[derive(Debug, Args)]
