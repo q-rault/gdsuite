@@ -826,10 +826,68 @@ fn test(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
 
     let toolchain = load_toolchain_or_error(context)?;
     install_test_addons_if_needed(context, &config, &toolchain)?;
+    let user_args = !strip_passthrough_marker(args.args.clone()).is_empty();
     let args = default_test_args(&config, args.args);
+    if !user_args {
+        precheck_tests(context, &toolchain, &config.commands.default_test_target)?;
+    }
     process::run_checked_streaming(&toolchain.gdtest, &args, &context.root)
         .map_err(forwarded_error)?;
     Ok(())
+}
+
+/// Before Godot starts: the test scripts' GDScript errors, found in
+/// milliseconds by `gdcompile --fast`, which reports only errors Godot
+/// reports too. A test script with one could not run, so the tests stop
+/// there, with the line and message, instead of after Godot's start-up.
+/// Missing files are left to the tests: they fail only when a line runs.
+fn precheck_tests(
+    context: &ProjectContext,
+    toolchain: &tooling::Toolchain,
+    target: &str,
+) -> Result<()> {
+    if !context
+        .root
+        .join(target.trim_start_matches("res://"))
+        .exists()
+    {
+        return Ok(());
+    }
+    let args = ["--fast", "--no-warnings", "--format", "json", target].map(String::from);
+    // A gdcompile without --fast (before 0.3) or that fails: no precheck.
+    let Ok(output) = process::run(&toolchain.gdcompile, &args, &context.root) else {
+        return Ok(());
+    };
+    let Ok(report) = serde_json::from_str::<serde_json::Value>(&output.stdout) else {
+        return Ok(());
+    };
+    let errors: Vec<String> = report["diagnostics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["rule"] == "gdscript" && d["severity"] == "error")
+        .map(|d| {
+            format!(
+                "{}:{}: error: {}",
+                d["file"].as_str().unwrap_or("?"),
+                d["line"],
+                d["message"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    if errors.is_empty() {
+        return Ok(());
+    }
+    for error in &errors {
+        println!("{error}");
+    }
+    Err(command_error(
+        EXIT_VALIDATION_ERROR,
+        format!(
+            "{} error(s) in the test scripts, found before starting Godot: fix them, then run the tests again",
+            errors.len()
+        ),
+    ))
 }
 
 fn run_health(context: &ProjectContext, args: HealthArgs) -> Result<()> {
