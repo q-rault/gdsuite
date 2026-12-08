@@ -378,12 +378,12 @@ dependencies = [
 
 [[package]]
 name = "gdhealth"
-version = "0.3.10"
+version = "0.3.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8acadcc1c1e30219e0454129e8c2bed8adadf3f4b97d5b9cd69901c02968d27"
+checksum = "4b60d574eb2a8e98d919200f346b1bafafc5ec43ad7575b0393919ac745d119a"
 dependencies = [
  "clap",
- "gdsyntax 0.1.7",
+ "gdsyntax 0.2.0",
  "globset",
  "regex",
  "serde",
