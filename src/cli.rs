@@ -94,6 +94,13 @@ Errors as you type (gdanalyzer, as `gdsuite compile -- --fast`), gdtidy's lint p
 A name counts as used when it appears anywhere else in the project's scripts, scenes, resources and config files, strings and comments included, so what it lists is very likely dead. Names starting with `_` (engine callbacks), gdtest's test_ and bench_ functions and addons/ are left out. Code that builds a name at run time (`call(\"do_\" + action)`) can still use what it lists: check before deleting."
     )]
     Unused(UnusedArgs),
+    #[command(
+        about = "Map the project's signals: where each is emitted and connected, and which never are",
+        long_about = "Map the project's signals: where each is declared, emitted (`died.emit()`, `emit_signal(\"died\")`) and connected (`died.connect(...)`, `connect(\"died\", ...)`, `await died`, a scene's [connection]), and list those never emitted or never connected.
+
+Signals are matched by name: two signals with one name share their uses, and a name built at run time is not seen."
+    )]
+    Signals(UnusedArgs),
 }
 
 #[derive(Debug, Args)]

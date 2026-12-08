@@ -69,6 +69,7 @@ pub fn run() -> Result<()> {
         Commands::Config(args) => config_command::run(&context, args.action),
         Commands::Lsp => lsp(),
         Commands::Unused(args) => unused(&context, args),
+        Commands::Signals(args) => signals(&context, args),
         Commands::Typing(args) => typing(&context, args),
     }
 }
@@ -713,6 +714,44 @@ fn unused(context: &ProjectContext, args: UnusedArgs) -> Result<()> {
         "{} unused declaration{} (names nothing else in the project mentions)",
         found.len(),
         if found.len() == 1 { "" } else { "s" }
+    );
+    Ok(())
+}
+
+/// `gdsuite signals`: the signal map. A map to read: it never fails.
+fn signals(context: &ProjectContext, args: UnusedArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let found = crate::signals::signals(&context.root);
+    if report_mode == "json" {
+        println!("{}", ascii_json(serde_json::to_string_pretty(&found)?));
+        return Ok(());
+    }
+    for signal in &found {
+        println!(
+            "{}  ({})  emitted {} time(s), connected {} time(s)",
+            signal.name,
+            signal.declared.join(", "),
+            signal.emitted.len(),
+            signal.connected.len()
+        );
+    }
+    let never = |what: &str, list: Vec<&crate::signals::SignalUses>| {
+        if list.is_empty() {
+            return;
+        }
+        println!("\nNever {what}:");
+        for signal in list {
+            println!("  {}: signal {}", signal.declared.join(", "), signal.name);
+        }
+    };
+    never(
+        "emitted",
+        found.iter().filter(|s| s.emitted.is_empty()).collect(),
+    );
+    never(
+        "connected",
+        found.iter().filter(|s| s.connected.is_empty()).collect(),
     );
     Ok(())
 }

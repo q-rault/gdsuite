@@ -8,6 +8,7 @@ mod health;
 mod lsp;
 mod output;
 mod process;
+mod signals;
 mod tooling;
 mod typing;
 mod unused;
