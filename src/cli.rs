@@ -87,6 +87,19 @@ Errors as you type (gdanalyzer, as `gdsuite compile -- --fast`), gdtidy's lint p
 `--min 80` fails under 80%: in CI, raise it as the project gets typed, so typing can only go up. gdanalyzer counts the untyped declarations whose type it can write: `gdsuite lsp`'s \"Add the type\" writes them, one at a time."
     )]
     Typing(TypingArgs),
+    #[command(
+        about = "List functions, signals and constants nothing in the project names",
+        long_about = "List functions, signals and constants nothing in the project names.
+
+A name counts as used when it appears anywhere else in the project's scripts, scenes, resources and config files, strings and comments included, so what it lists is very likely dead. Names starting with `_` (engine callbacks), gdtest's test_ and bench_ functions and addons/ are left out. Code that builds a name at run time (`call(\"do_\" + action)`) can still use what it lists: check before deleting."
+    )]
+    Unused(UnusedArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct UnusedArgs {
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
 }
 
 #[derive(Debug, Args)]
