@@ -354,7 +354,7 @@ version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d3fa4eced386a0654af33a3005be370c29eb557dd38febb4d05c6910b449f5f"
 dependencies = [
- "gdsyntax 0.2.0",
+ "gdsyntax",
  "serde_json",
  "unicode-security",
 ]
@@ -368,7 +368,7 @@ dependencies = [
  "anyhow",
  "clap",
  "gdanalyzer",
- "gdsyntax 0.2.0",
+ "gdsyntax",
  "regex",
  "serde",
  "serde_json",
@@ -383,7 +383,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4b60d574eb2a8e98d919200f346b1bafafc5ec43ad7575b0393919ac745d119a"
 dependencies = [
  "clap",
- "gdsyntax 0.2.0",
+ "gdsyntax",
  "globset",
  "regex",
  "serde",
@@ -405,7 +405,7 @@ dependencies = [
  "gdanalyzer",
  "gdcompile",
  "gdhealth",
- "gdsyntax 0.1.7",
+ "gdsyntax",
  "gdtest",
  "gdtidy",
  "lsp-server",
@@ -419,15 +419,6 @@ dependencies = [
  "toml",
  "toml_edit",
  "which",
-]
-
-[[package]]
-name = "gdsyntax"
-version = "0.1.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "061eb00cd712d8d03b2115fe60feb5de4eb6c6077494d4e0654a101c86cd3366"
-dependencies = [
- "rowan",
 ]
 
 [[package]]
@@ -467,7 +458,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dfe6167fc8ead0746b06ae0a551e5c63e6dfd05b168a0fa1a328fe7713f5b601"
 dependencies = [
  "anyhow",
- "gdsyntax 0.2.0",
+ "gdsyntax",
  "regex",
  "serde",
  "serde_json",
@@ -482,7 +473,7 @@ checksum = "8ced09a114643155a3fa1beb77fa35628a844df9a1e9e4a207df2ca3d92781d4"
 dependencies = [
  "anyhow",
  "clap",
- "gdsyntax 0.2.0",
+ "gdsyntax",
  "rayon",
  "regex",
  "serde",
