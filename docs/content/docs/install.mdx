@@ -252,7 +252,35 @@ replaces a newer addon: it says to update `gdsuite` instead.
 A project first set up by GDSuite 0.4 or earlier needs `gdsuite update` once:
 see [Troubleshooting](/troubleshooting#common-problems).
 
-## Next
+## 3. Your project's first check
 
-[Your first 10 minutes](/first-steps) walks you through a first check, a fix
-and a test, in the editor or in a terminal.
+<Tabs groupId="where" persist items={['In the Godot editor', 'In a terminal']}>
+
+<Tab value="In the Godot editor">
+
+Open the project: GDSuite checks it once the editor is ready, without
+changing anything, and the **Problems** dock lists what it found. Click the
+**Check** icon in the top bar (a page with a tick) to fix what can be fixed
+safely, then check again.
+
+</Tab>
+
+<Tab value="In a terminal">
+
+```bash
+gdsuite check --fix
+```
+
+</Tab>
+
+</Tabs>
+
+On a project that already has code, expect a long list at first: most of it
+is formatting and safe lint fixes, which the fix takes care of. If your
+project uses Git, commit before, so you can review what changed. What is
+left needs you; [First steps](/first-steps) shows how to read and fix each
+kind of problem.
+
+Then add a first test. In the editor, the **Tests** dock offers **Create a
+first test**: it writes `test/test_example.gd`, opens it and runs it. In a
+terminal, see [Your first test](/testing/first-test).

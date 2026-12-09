@@ -12,19 +12,19 @@
     "lint-rules",
     "lint-settings",
     "lint-options",
-    "---Errors & warnings---",
+    "---Godot errors & warnings---",
     "warnings",
     "compile-findings",
     "compile-options",
+    "---Code health---",
+    "health-metrics",
+    "health-settings",
+    "health-options",
     "---Testing---",
     "test-settings",
     "test-options",
     "assertions",
     "mock-api",
-    "scene-runner-api",
-    "---Code health---",
-    "health-metrics",
-    "health-settings",
-    "health-options"
+    "scene-runner-api"
   ]
 }

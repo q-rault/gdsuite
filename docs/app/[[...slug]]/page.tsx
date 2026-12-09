@@ -3,13 +3,19 @@ import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/components/mdx';
 import { source } from '@/lib/source';
 import { VersionNotice } from '@/components/version-switcher';
+import { MovedPage } from '@/components/moved-page';
+import { movedPages } from '@/lib/docs/moved-pages';
 
 export default async function Page(props: {
   params: Promise<{ slug?: string[] }>;
 }) {
   const params = await props.params;
   const page = source.getPage(params.slug);
-  if (!page) notFound();
+  if (!page) {
+    const movedTo = movedPages[params.slug?.join('/') ?? ''];
+    if (movedTo) return <MovedPage to={movedTo} />;
+    notFound();
+  }
 
   const MDX = page.data.body;
 
@@ -26,7 +32,9 @@ export default async function Page(props: {
 }
 
 export function generateStaticParams() {
-  return source.generateParams();
+  // The old addresses of pages that moved stay, as redirects.
+  const moved = Object.keys(movedPages).map((route) => ({ slug: route.split('/') }));
+  return [...source.generateParams(), ...moved];
 }
 
 export async function generateMetadata(props: {
@@ -34,7 +42,10 @@ export async function generateMetadata(props: {
 }) {
   const params = await props.params;
   const page = source.getPage(params.slug);
-  if (!page) notFound();
+  if (!page) {
+    if (movedPages[params.slug?.join('/') ?? '']) return { title: 'Moved', robots: { index: false } };
+    notFound();
+  }
 
   return {
     title: page.data.title,

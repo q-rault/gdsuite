@@ -96,11 +96,11 @@ fn every_command_and_option_is_in_the_commands_page() {
 
 #[test]
 fn every_check_step_is_in_the_check_page() {
-    let docs = page("check.mdx");
+    let docs = page("check/index.mdx");
     for step in ["fmt", "lint", "compile", "test", "health"] {
         assert!(
             docs.contains(&format!("| `{step}` |")),
-            "check.mdx has no row for the {step} step"
+            "check/index.mdx has no row for the {step} step"
         );
     }
 }

@@ -19,32 +19,31 @@ gdsuite test
 
 ## What it does for you
 
+**Check your code**: [`gdsuite check`](/check), or the editor's **Check**
+button, runs four steps, the same way on your computer and in CI:
+
 <Cards>
-  <Card title="Formatting" href="/formatting">
+  <Card title="Formatting" href="/check/formatting">
     Spaces, indentation and blank lines laid out the same way in every script,
     following Godot's style guide. It never changes what your code does.
   </Card>
-  <Card title="Linting" href="/linting">
+  <Card title="Linting" href="/check/linting">
     Points at code that works but is probably a mistake, or hard to read: a
     variable you never use, a function that is far too long.
   </Card>
-  <Card title="Compiling" href="/compiling">
-    Finds the errors Godot would show you, in every script, shader and scene
-    of the project, including the ones you haven't opened today.
+  <Card title="Godot errors & warnings" href="/check/compiling">
+    The errors and warnings Godot would show you, in every script, shader and
+    scene of the project, including the ones you haven't opened today.
   </Card>
-  <Card title="Testing" href="/testing">
-    Small scripts that play a piece of your game and check the result, so you
-    know a change didn't break something that used to work.
-  </Card>
-  <Card title="Code health" href="/code-health">
+  <Card title="Code health" href="/check/code-health">
     Shows which scripts have grown too big or too tangled, before they become
     painful to change.
   </Card>
-  <Card title="The check" href="/check">
-    One command formats, lints, compiles and measures, the same way on your
-    machine and on a server. Tests run on their own.
-  </Card>
 </Cards>
+
+**Test your game**: [`gdsuite test`](/testing), or the editor's **Tests**
+dock, runs small scripts that play a piece of your game and check the
+result, so you know a change didn't break something that used to work.
 
 ## A taste
 
@@ -113,14 +112,19 @@ the code you write.
 ## Start here
 
 <Cards>
-  <Card title="Install GDSuite" href="/install">
-    From the Godot Asset Store, a GitHub release, or cargo.
+  <Card title="New to Godot, or to tools like this" href="/first-steps">
+    Try GDSuite on an example game, in the Godot editor, in about 10 minutes.
   </Card>
-  <Card title="Your first 10 minutes" href="/first-steps">
-    A first check, a fix and a test, in the editor or in a terminal.
+  <Card title="Solo, in the editor or a terminal" href="/install">
+    Add GDSuite to your game and run a first check, then find the button or
+    command for each task in How do I….
+  </Card>
+  <Card title="A team working in parallel" href="/ci">
+    Check every pull request in CI, and each commit before it is made, with
+    the same settings for everyone.
   </Card>
 </Cards>
 
-Already know what you're after? [How do I…](/how-do-i) gives the command or
-setting for common tasks, and the [reference](/reference/commands) lists
-every command, option and setting.
+Rather not install anything yet? Paste a script in the
+[Playground](/playground). The [reference](/reference/commands) lists every
+command, option and setting.

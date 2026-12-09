@@ -2,7 +2,7 @@
 
 A tiny Godot 4.6 platformer (a knight, slimes, coins, a chest and a HUD) with
 a few problems left in on purpose, so you can see each part of GDSuite find
-one. [Try GDSuite in 5 minutes](https://q-rault.github.io/gdsuite/try-it)
+one. [First steps](https://q-rault.github.io/gdsuite/first-steps)
 walks through it.
 
 ## Get it

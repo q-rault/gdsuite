@@ -12,12 +12,15 @@ import {
   type ProductDocsSource,
   type ProductId,
 } from './product-sources';
+import { movedLink } from './moved-pages';
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const CODE_FENCE_WITH_FILE_RE =
   /```(\w+)([^\n`]*?)\sfile="([^"]+)"(?:\sregion="([^"]+)")?([^\n`]*)\n([\s\S]*?)```/g;
 // `/docs/page`, `/docs/page#a`, and the tool's home: `/docs`, `/docs#a`.
 const ABSOLUTE_DOC_LINK_RE = /\]\(\/docs(?:\/([^)#]*))?(#[^)]+)?\)/g;
+// A link to a page of the portal itself, such as `/configure#a`.
+const PORTAL_LINK_RE = /\]\((\/(?!docs(?:[/#)]|$))[^)\s]*)\)/g;
 const RELATIVE_DOC_LINK_RE = /\]\(((?:\.\.\/|\.\/)?[^)#]+?)(#[^)]+)?\)/g;
 const RELATIVE_IMPORT_RE =
   /^\s*import\s.+?from\s+['"](\.\/|\.\.\/)/m;
@@ -269,7 +272,13 @@ function rewriteImportedPage(
     },
   );
 
-  return rewrittenAbsolute.replace(RELATIVE_DOC_LINK_RE, (match, target, hash = '') => {
+  // Links to portal pages that moved go to where they are now.
+  const rewrittenPortal = rewrittenAbsolute.replace(
+    PORTAL_LINK_RE,
+    (_match, link) => `](${movedLink(link)})`,
+  );
+
+  return rewrittenPortal.replace(RELATIVE_DOC_LINK_RE, (match, target, hash = '') => {
     if (
       target.startsWith('http://') ||
       target.startsWith('https://') ||
