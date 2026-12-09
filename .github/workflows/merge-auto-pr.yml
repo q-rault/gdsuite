@@ -1,8 +1,10 @@
 # Reusable: merges a PR a workflow opened on an `auto/...` branch (update-
 # crate.yml, pin-tools.yml, gdanalyzer's fidelity PR) once CI passed on its
-# latest commit. With `release`, a merged `auto/update-...` PR is then
-# released as a patch (Cut release), so the update reaches the next
-# repository in the chain: gdanalyzer -> gdcompile -> gdsuite.
+# latest commit. With `release`, a merged `auto/update-...` PR that only
+# changed dependency files (Cargo.toml, Cargo.lock) is then released as a
+# patch (Cut release), so the update reaches the next repository in the
+# chain: gdanalyzer -> gdcompile -> gdsuite. When someone had to push code
+# to the PR to make CI pass, nothing is released: that is a person's call.
 #
 # Each repository calls it on its ci workflow's runs:
 #
@@ -58,14 +60,20 @@ jobs:
             exit 0
           fi
           # Only the commit CI passed on: a newer push waits for its own run.
+          others=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json files \
+            --jq '[.files[].path | select(. != "Cargo.toml" and . != "Cargo.lock")] | length')
           gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
           echo "merged=true" >> "$GITHUB_OUTPUT"
+          if [ "$others" = 0 ]; then echo "only-dependencies=true" >> "$GITHUB_OUTPUT"; fi
           echo "Merged #${pr}." >> "$GITHUB_STEP_SUMMARY"
 
       # Cut release waits for CI on main, then releases. The default token
       # can start it (workflow_dispatch is the exception to its rule).
       - name: Release it as a patch
-        if: inputs.release && steps.merge.outputs.merged == 'true' && startsWith(github.event.workflow_run.head_branch, 'auto/update-')
+        if: >-
+          inputs.release && steps.merge.outputs.merged == 'true'
+          && steps.merge.outputs.only-dependencies == 'true'
+          && startsWith(github.event.workflow_run.head_branch, 'auto/update-')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
