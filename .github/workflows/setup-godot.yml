@@ -1,0 +1,31 @@
+name: setup-godot
+
+# Tests .github/actions/setup-godot, which every GD* repository's CI uses.
+on:
+  pull_request:
+    paths: ['.github/actions/setup-godot/**', '.github/workflows/setup-godot.yml']
+  push:
+    branches: [main]
+    paths: ['.github/actions/setup-godot/**', '.github/workflows/setup-godot.yml']
+  workflow_dispatch:
+
+jobs:
+  setup:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS runners are scarce: pull requests don't wait for one.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        godot: ['4.7', '4.6.2']
+    steps:
+      - uses: actions/checkout@v5
+      - id: godot
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ matrix.godot }}
+      - name: GODOT_EXE runs Godot
+        shell: bash
+        run: |
+          "$GODOT_EXE" --version | grep -F "${{ matrix.godot }}"
+          [ "$GODOT_EXE" = "${{ steps.godot.outputs.godot-exe }}" ]
