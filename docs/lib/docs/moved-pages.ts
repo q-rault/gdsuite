@@ -17,14 +17,14 @@ export const movedPages: Record<string, string> = {
   'writing-tests/running': 'testing/running',
   'writing-tests/advanced': 'testing/advanced',
   // One reference page per action, its options and settings together.
-  'reference/format-options': 'reference/fmt#options-of-gdtidy-fmt',
+  'reference/format-options': 'reference/fmt#options',
   'reference/format-settings': 'reference/fmt#settings',
-  'reference/lint-options': 'reference/lint#options-of-gdtidy-lint',
+  'reference/lint-options': 'reference/lint#options',
   'reference/lint-settings': 'reference/lint#settings',
-  'reference/compile-options': 'reference/compile#options-of-gdcompile',
-  'reference/test-options': 'reference/test#options-of-gdtest',
+  'reference/compile-options': 'reference/compile#options',
+  'reference/test-options': 'reference/test#options',
   'reference/test-settings': 'reference/test#settings',
-  'reference/health-options': 'reference/health#options-of-gdhealth',
+  'reference/health-options': 'reference/health#options',
   'reference/health-settings': 'reference/health#settings',
 };
 

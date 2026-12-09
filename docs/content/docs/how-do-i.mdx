@@ -41,7 +41,7 @@ changes one key without opening the file, keeping its comments.
 | Run only the tests my changes can affect | `gdsuite test --changed-only` ([Filters, tags and coverage](/testing/running)) |
 | Run tests again on every save | `gdsuite test --watch`, or **Tests → On save** in the [editor](/editor/tests) |
 | Replay a failed property test | `gdsuite test --seed <seed>` (the failure prints the seed) |
-| Write JUnit XML for CI | `gdsuite test --reporter junit` ([options](/reference/test#options-of-gdtest)) |
+| Write JUnit XML for CI | `gdsuite test --reporter junit` ([options](/reference/test#options)) |
 | Use other settings in CI | `[test.profile.ci]`, then `gdsuite test --profile ci` ([Configure](/configure#settings-that-differ-between-your-computer-and-ci)) |
 | Leave helper scripts out | `[test]` then `exclude = ["test/helpers/**"]` ([Tests: options & settings](/reference/test#settings)) |
 | Run the tests in `gdsuite check` | `gdsuite config add check.steps test` ([the check](/check#the-steps)) |
