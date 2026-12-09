@@ -360,14 +360,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "gdcompile"
-version = "0.4.0"
+name = "gdanalyzer"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52fe96bfb9b9d45ebf501482da02caae325563bb19b69aa430da5fde02afdbc6"
+checksum = "31005cf64d6acb6f922193f4349bdf3fa18f0f7ae5927300bdabe7276bb38e39"
+dependencies = [
+ "gdsyntax",
+ "serde_json",
+ "unicode-security",
+]
+
+[[package]]
+name = "gdcompile"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c607a430bc63cacbe7b8c2dd7d9629223bbcbc02a43e194eebea890b66a731fc"
 dependencies = [
  "anyhow",
  "clap",
- "gdanalyzer",
+ "gdanalyzer 0.6.0",
  "gdsyntax",
  "regex",
  "serde",
@@ -402,7 +413,7 @@ dependencies = [
  "anyhow",
  "assert_cmd",
  "clap",
- "gdanalyzer",
+ "gdanalyzer 0.5.0",
  "gdcompile",
  "gdhealth",
  "gdsyntax",
