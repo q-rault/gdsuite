@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { GODOT_COLORS as C, highlight } from '@/components/gdscript-highlight';
 
 /** What the playground's WebAssembly module returns for a script. */
 type Result = {
@@ -110,6 +111,11 @@ export function playgroundUrl(state: PlaygroundState): string {
 
 const LEVEL_NAMES = ['Ignore', 'Warn', 'Error'];
 
+/** The editor's line height, in pixels: the margin and the text follow it. */
+const LINE_HEIGHT = 20;
+
+type PanelTab = 'errors' | 'warnings' | 'lint' | 'formatted' | 'types';
+
 /**
  * A GDScript editor that checks the script in the browser as you type:
  * gdanalyzer's errors and inferred types, gdtidy's lint and formatting, all
@@ -189,154 +195,305 @@ export function Playground({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const heading = 'mb-1.5 mt-4 text-sm font-medium text-fd-muted-foreground';
-  const list = 'm-0 list-none space-y-1 p-0 text-sm';
-  return (
-    <div className="not-prose my-6 grid gap-4 lg:grid-cols-2">
-      <div className="min-w-0">
-        <p className={heading}>Your script</p>
-        <textarea
-          aria-label="GDScript"
-          spellCheck={false}
-          value={source}
-          onChange={(event) => setSource(event.target.value)}
-          onKeyDown={(event) => {
-            // Tab indents, as in Godot's editor.
-            if (event.key !== 'Tab') return;
-            event.preventDefault();
-            const area = event.currentTarget;
-            const { selectionStart: start, selectionEnd: end } = area;
-            setSource(source.slice(0, start) + '\t' + source.slice(end));
-            requestAnimationFrame(() => area.setSelectionRange(start + 1, start + 1));
-          }}
-          className={`${compact ? 'h-48' : 'h-[28rem]'} w-full resize-y rounded-lg border bg-fd-card p-3 font-mono text-sm [tab-size:4]`}
-        />
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-          <label>
-            Godot{' '}
-            <select
-              value={godot}
-              onChange={(e) => setGodot(e.target.value as GodotVersion)}
-              className="rounded border bg-fd-card px-1"
-            >
-              <option value="4.7">4.7</option>
-              <option value="4.6">4.6</option>
-            </select>
-          </label>
-          <label>
-            Warnings{' '}
-            <select
-              value={preset}
-              onChange={(e) => setPreset(e.target.value)}
-              className="rounded border bg-fd-card px-1"
-            >
-              <option value="defaults">Godot&apos;s defaults</option>
-              <option value="all">Every warning on</option>
-              {preset === 'custom' && <option value="custom">Custom</option>}
-            </select>
-          </label>
-          {compact ? (
-            <a href={playgroundUrl({ source, godot, levels })} className="underline">
-              Open in Playground
-            </a>
-          ) : (
-            <button type="button" onClick={share} className="rounded border px-2 py-0.5">
-              {copied ? 'Link copied' : 'Share link'}
-            </button>
-          )}
-        </div>
-        {!compact && defaults.length > 0 && (
-          <details className="mt-2 text-sm">
-            <summary className="cursor-pointer">
-              Each warning&apos;s level (as in Project Settings → Debug → GDScript)
-            </summary>
-            <div className="mt-2 grid max-h-64 grid-cols-1 gap-1 overflow-auto sm:grid-cols-2">
-              {defaults.map((w) => (
-                <label key={w.code} className="flex items-center justify-between gap-2">
-                  <code className="truncate text-xs">{w.code.toLowerCase()}</code>
-                  <select
-                    value={levels[w.code] ?? w.level}
-                    onChange={(e) => {
-                      const level = Number(e.target.value);
-                      setLevels((old) => {
-                        const next = { ...old };
-                        if (level === w.level) delete next[w.code];
-                        else next[w.code] = level;
-                        return next;
-                      });
-                    }}
-                    className="rounded border bg-fd-card px-1"
-                  >
-                    {LEVEL_NAMES.map((name, i) => (
-                      <option key={name} value={i}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [caretLine, setCaretLine] = useState(1);
+  const [tab, setTab] = useState<PanelTab | null>(null);
+
+  const lines = source.split('\n');
+  // The worst finding of each line, for its mark in the margin.
+  const marks = new Map<number, 'error' | 'warning'>();
+  for (const w of result?.warnings ?? []) marks.set(w.line, 'warning');
+  for (const d of result?.lint ?? []) if (!marks.has(d.line)) marks.set(d.line, 'warning');
+  for (const e of result?.errors ?? []) marks.set(e.line, 'error');
+  const firstError = result?.errors[0];
+
+  const tabs: { id: PanelTab; label: string; count?: number }[] = [
+    { id: 'errors', label: 'Errors', count: result?.errors.length },
+    { id: 'warnings', label: 'Warnings', count: result?.warnings.length },
+    { id: 'lint', label: 'Lint', count: result?.lint.length },
+    ...(compact
+      ? []
+      : [
+          { id: 'formatted' as const, label: 'Formatted' },
+          { id: 'types' as const, label: 'Inferred types', count: result?.inferred.length },
+        ]),
+  ];
+  // Until one is picked, the panel shows the first tab with something in it.
+  const shown: PanelTab =
+    tab ?? (result?.errors.length ? 'errors' : result?.warnings.length ? 'warnings' : result?.lint.length ? 'lint' : 'errors');
+
+  /** Puts the caret at the start of `line`, as clicking a problem in Godot does. */
+  const goTo = (line: number) => {
+    const area = textareaRef.current;
+    if (!area) return;
+    const offset = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+    area.focus();
+    area.setSelectionRange(offset, offset);
+    setCaretLine(line);
+    const scroller = area.closest('[data-scroller]');
+    if (scroller) scroller.scrollTop = Math.max(0, (line - 4) * LINE_HEIGHT);
+  };
+  const updateCaret = (area: HTMLTextAreaElement) =>
+    setCaretLine(area.value.slice(0, area.selectionStart).split('\n').length);
+
+  const row = 'flex cursor-pointer gap-3 px-3 py-0.5 hover:bg-white/5';
+  const lineNumber = (line: number) => <span style={{ color: C.lineNumber }}>{line}</span>;
+  const panel = (() => {
+    if (failure) return <p className="px-3 py-1" style={{ color: C.error }}>The playground could not start: {failure}</p>;
+    if (!result) return <p className="px-3 py-1" style={{ color: C.lineNumber }}>Loading…</p>;
+    const none = <p className="px-3 py-1" style={{ color: C.lineNumber }}>None.</p>;
+    switch (shown) {
+      case 'errors':
+        return result.errors.length === 0
+          ? none
+          : result.errors.map((e) => (
+              <div key={`${e.line}:${e.message}`} className={row} onClick={() => goTo(e.line)}>
+                {lineNumber(e.line)}
+                <span style={{ color: C.error }}>{e.message}</span>
+              </div>
+            ));
+      case 'warnings':
+        return result.warnings.length === 0
+          ? none
+          : result.warnings.map((w) => (
+              <div key={`${w.line}:${w.column}:${w.code}`} className={row} onClick={() => goTo(w.line)}>
+                {lineNumber(w.line)}
+                <span style={{ color: C.warning }}>{w.message}</span>
+                <span className="ms-auto shrink-0" style={{ color: C.lineNumber }}>{w.code.toLowerCase()}</span>
+              </div>
+            ));
+      case 'lint':
+        if (result.lint_error) return <p className="px-3 py-1">Not linted: {result.lint_error}</p>;
+        return result.lint.length === 0
+          ? none
+          : result.lint.map((d) => (
+              <div key={`${d.line}:${d.column}:${d.rule}`} className={row} onClick={() => goTo(d.line)}>
+                {lineNumber(d.line)}
+                <span style={{ color: C.warning }}>{d.message}</span>
+                <span className="ms-auto shrink-0" style={{ color: C.lineNumber }}>{d.rule}</span>
+              </div>
+            ));
+      case 'formatted':
+        return result.format_error ? (
+          <p className="px-3 py-1">Not formatted: {result.format_error}</p>
+        ) : (
+          <div>
+            <div className="flex items-center gap-3 px-3 py-1" style={{ color: C.lineNumber }}>
+              {result.formatted === source ? 'Already formatted.' : 'What gdsuite fmt makes of it:'}
+              {result.formatted !== null && result.formatted !== source && (
+                <button
+                  type="button"
+                  onClick={() => setSource(result.formatted ?? source)}
+                  className="rounded px-2 py-0.5"
+                  style={{ background: C.border, color: C.text }}
+                >
+                  Format the script
+                </button>
+              )}
             </div>
-          </details>
-        )}
-      </div>
-      <div className="min-w-0">
-        {failure && <p className="text-sm text-red-600 dark:text-red-400">The playground could not start: {failure}</p>}
-        {!result && !failure && <p className={heading}>Loading…</p>}
-        {result && (
-          <>
-            <p className={heading}>Errors (gdanalyzer, as Godot reports them)</p>
-            <ul className={list}>
-              {result.errors.length === 0 && <li>None.</li>}
-              {result.errors.map((e) => (
-                <li key={`${e.line}:${e.message}`} className="text-red-600 dark:text-red-400">
-                  Line {e.line}: {e.message}
-                </li>
-              ))}
-            </ul>
-            <p className={heading}>Warnings (gdanalyzer, with these settings)</p>
-            <ul className={list}>
-              {result.warnings.length === 0 && <li>None.</li>}
-              {result.warnings.map((w) => (
-                <li key={`${w.line}:${w.column}:${w.code}`} className="text-amber-700 dark:text-amber-400">
-                  Line {w.line}: {w.message} <code>{w.code}</code>
-                </li>
-              ))}
-            </ul>
-            {!compact && <p className={heading}>Inferred types (hover in an editor with gdsuite lsp)</p>}
-            {!compact && (
-              <ul className={list}>
-                {result.inferred.length === 0 && <li>None.</li>}
-                {result.inferred.map((d) => (
-                  <li key={`${d.line}:${d.name}`}>
-                    Line {d.line}:{' '}
-                    <code>
-                      {d.name}: {d.type}
-                    </code>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className={heading}>Lint (gdtidy)</p>
-            <ul className={list}>
-              {result.lint_error && <li>Not linted: {result.lint_error}</li>}
-              {!result.lint_error && result.lint.length === 0 && <li>None.</li>}
-              {result.lint.map((d) => (
-                <li key={`${d.line}:${d.column}:${d.rule}`}>
-                  Line {d.line}: {d.message} <code>{d.rule}</code>
-                </li>
-              ))}
-            </ul>
-            {!compact && <p className={heading}>Formatted (gdtidy)</p>}
-            {compact ? null : result.format_error ? (
-              <p className="text-sm">Not formatted: {result.format_error}</p>
-            ) : (
-              <pre className="max-h-[28rem] overflow-auto rounded-lg border bg-fd-card p-3 text-sm [tab-size:4]">
-                {result.formatted}
+            <pre className="m-0 px-3 pb-2 [tab-size:4]">{highlight(result.formatted ?? '')}</pre>
+          </div>
+        );
+      case 'types':
+        return result.inferred.length === 0
+          ? none
+          : result.inferred.map((d) => (
+              <div key={`${d.line}:${d.name}`} className={row} onClick={() => goTo(d.line)}>
+                {lineNumber(d.line)}
+                <span>
+                  {d.name}: <span style={{ color: C.type }}>{d.type}</span>
+                </span>
+              </div>
+            ));
+    }
+  })();
+
+  const editorHeight = compact ? 'h-56' : 'h-[26rem]';
+  return (
+    <div className="not-prose my-6">
+      <div
+        className="overflow-hidden rounded-lg border font-mono text-[13px] shadow-sm"
+        style={{ background: C.background, color: C.text, borderColor: C.border }}
+      >
+        {/* The script editor's tab, as in Godot. */}
+        <div className="flex items-end gap-1 px-2 pt-1.5" style={{ background: C.panel }}>
+          <span
+            className="flex items-center gap-1.5 rounded-t-md px-3 py-1 font-sans text-xs"
+            style={{ background: C.background }}
+          >
+            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
+              <path fill={C.function} d="M3 2h7l3 3v9H3z" opacity=".35" />
+              <path fill={C.function} d="M5 7h6v1.2H5zm0 2.5h6v1.2H5zm0 2.5h4v1.2H5z" />
+            </svg>
+            player.gd
+          </span>
+        </div>
+        <div data-scroller className={`${editorHeight} overflow-auto`}>
+          <div className="flex min-h-full min-w-full w-max">
+            {/* Line numbers, with each line's worst finding. */}
+            <div
+              aria-hidden
+              className="sticky left-0 z-10 select-none py-1 text-right"
+              style={{ background: C.gutter, color: C.lineNumber }}
+            >
+              {lines.map((_, index) => {
+                const line = index + 1;
+                const mark = marks.get(line);
+                return (
+                  <div key={line} className="flex items-center gap-1 pe-3 ps-1" style={{ height: LINE_HEIGHT }}>
+                    <span className="w-3 text-center text-[11px]" style={{ color: mark === 'error' ? C.error : C.warning }}>
+                      {mark === 'error' ? '✕' : mark === 'warning' ? '⚠' : ''}
+                    </span>
+                    <span className="min-w-[2ch]" style={line === caretLine ? { color: C.text } : undefined}>
+                      {line}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="relative grow py-1 ps-2">
+              {/* The current line, and lines with an error, as Godot marks them. */}
+              {lines.map((_, index) => {
+                const line = index + 1;
+                const background = marks.get(line) === 'error' ? C.errorLine : line === caretLine ? C.currentLine : null;
+                return background ? (
+                  <div
+                    key={line}
+                    aria-hidden
+                    className="absolute inset-x-0"
+                    style={{ top: 4 + index * LINE_HEIGHT, height: LINE_HEIGHT, background }}
+                  />
+                ) : null;
+              })}
+              <pre aria-hidden className="relative m-0 whitespace-pre pe-4 [tab-size:4]" style={{ lineHeight: `${LINE_HEIGHT}px` }}>
+                {highlight(source)}
+                {'\n'}
               </pre>
-            )}
-          </>
+              <textarea
+                ref={textareaRef}
+                aria-label="GDScript"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
+                wrap="off"
+                value={source}
+                onChange={(event) => {
+                  setSource(event.target.value);
+                  updateCaret(event.target);
+                }}
+                onSelect={(event) => updateCaret(event.currentTarget)}
+                onKeyDown={(event) => {
+                  // Tab indents, as in Godot's editor.
+                  if (event.key !== 'Tab') return;
+                  event.preventDefault();
+                  const area = event.currentTarget;
+                  const { selectionStart: start, selectionEnd: end } = area;
+                  setSource(source.slice(0, start) + '\t' + source.slice(end));
+                  requestAnimationFrame(() => area.setSelectionRange(start + 1, start + 1));
+                }}
+                className="absolute inset-0 resize-none overflow-hidden border-0 bg-transparent py-1 ps-2 pe-4 font-mono text-[13px] text-transparent outline-none [tab-size:4]"
+                style={{ lineHeight: `${LINE_HEIGHT}px`, caretColor: C.text }}
+              />
+            </div>
+          </div>
+        </div>
+        {/* The status bar under the script: the first error, as Godot shows it. */}
+        <div
+          className="flex items-center gap-3 border-t px-3 py-1 font-sans text-xs"
+          style={{ borderColor: C.border, background: C.panel }}
+        >
+          {firstError ? (
+            <span className="truncate" style={{ color: C.error }}>
+              Error at ({firstError.line}, {firstError.column}): {firstError.message}
+            </span>
+          ) : (
+            <span style={{ color: C.lineNumber }}>{result ? 'No errors.' : ' '}</span>
+          )}
+          <span className="ms-auto flex shrink-0 gap-3">
+            <span style={{ color: C.error }}>✕ {result?.errors.length ?? 0}</span>
+            <span style={{ color: C.warning }}>⚠ {(result?.warnings.length ?? 0) + (result?.lint.length ?? 0)}</span>
+          </span>
+        </div>
+        {/* The bottom panel, with a tab for each kind of finding. */}
+        <div className={`${compact ? 'h-28' : 'h-44'} overflow-auto border-t py-1 font-sans text-[13px]`} style={{ borderColor: C.border }}>
+          {panel}
+        </div>
+        <div className="flex flex-wrap gap-1 border-t px-2 py-1 font-sans text-xs" style={{ borderColor: C.border, background: C.panel }}>
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className="rounded px-2 py-0.5"
+              style={shown === t.id ? { background: C.border, color: C.text } : { color: C.lineNumber }}
+            >
+              {t.label}
+              {t.count ? ` (${t.count})` : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+        <label>
+          Godot{' '}
+          <select
+            value={godot}
+            onChange={(e) => setGodot(e.target.value as GodotVersion)}
+            className="rounded border bg-fd-card px-1"
+          >
+            <option value="4.7">4.7</option>
+            <option value="4.6">4.6</option>
+          </select>
+        </label>
+        <label>
+          Warnings{' '}
+          <select value={preset} onChange={(e) => setPreset(e.target.value)} className="rounded border bg-fd-card px-1">
+            <option value="defaults">Godot&apos;s defaults</option>
+            <option value="all">Every warning on</option>
+            {preset === 'custom' && <option value="custom">Custom</option>}
+          </select>
+        </label>
+        {compact ? (
+          <a href={playgroundUrl({ source, godot, levels })} className="underline">
+            Open in Playground
+          </a>
+        ) : (
+          <button type="button" onClick={share} className="rounded border px-2 py-0.5">
+            {copied ? 'Link copied' : 'Share link'}
+          </button>
         )}
       </div>
+      {!compact && defaults.length > 0 && (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer">Each warning&apos;s level (as in Project Settings → Debug → GDScript)</summary>
+          <div className="mt-2 grid max-h-64 grid-cols-1 gap-1 overflow-auto sm:grid-cols-2">
+            {defaults.map((w) => (
+              <label key={w.code} className="flex items-center justify-between gap-2">
+                <code className="truncate text-xs">{w.code.toLowerCase()}</code>
+                <select
+                  value={levels[w.code] ?? w.level}
+                  onChange={(e) => {
+                    const level = Number(e.target.value);
+                    setLevels((old) => {
+                      const next = { ...old };
+                      if (level === w.level) delete next[w.code];
+                      else next[w.code] = level;
+                      return next;
+                    });
+                  }}
+                  className="rounded border bg-fd-card px-1"
+                >
+                  {LEVEL_NAMES.map((name, i) => (
+                    <option key={name} value={i}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
