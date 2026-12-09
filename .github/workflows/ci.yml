@@ -53,6 +53,17 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
+      # Two versions of a GD* crate means a tool was built against an older
+      # library: the binary would carry both (gdanalyzer's engine data is
+      # 1.6 MB per Godot version) and they could disagree.
+      - name: One version of each GD* crate
+        run: |
+          dups=$(grep -A1 '^name = "gd' Cargo.lock | grep -o '^name = "[^"]*"' | sort | uniq -d)
+          if [ -n "$dups" ]; then
+            echo "::error::Several versions of: $dups. Update the tools that use the older one."
+            grep -A1 '^name = "gd' Cargo.lock
+            exit 1
+          fi
       - name: clippy (Linux)
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: clippy (Windows)
