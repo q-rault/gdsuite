@@ -13,6 +13,10 @@ tool's major or minor version changed, patch otherwise.
 
 With --github-output FILE (GitHub Actions), it writes `changed`, `title` and
 `body` for the pin-tools workflow.
+
+The docs' playground (docs/playground) builds gdanalyzer and gdtidy as
+WebAssembly: it follows the versions in gdsuite's Cargo.lock.
+`--check-playground` only checks that it does (CI).
 """
 
 from __future__ import annotations
@@ -29,12 +33,40 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / ".gdsuite-release.toml"
 CARGO_TOML = ROOT / "Cargo.toml"
+PLAYGROUND_TOML = ROOT / "docs" / "playground" / "Cargo.toml"
+PLAYGROUND_CRATES = ("gdanalyzer", "gdtidy")
 TOOL = re.compile(
     r'^\[tools\.(?P<tool>[a-z0-9_-]+)\]\s*\n'
     r'acquire = \{ kind = "bundled" \}\s*\n'
     r'tested = "==(?P<tested>[^"]+)"',
     re.MULTILINE,
 )
+
+
+def locked_version(crate: str) -> str:
+    lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
+    versions = re.findall(rf'^name = "{crate}"\nversion = "([^"]+)"', lock, flags=re.MULTILINE)
+    if len(versions) != 1:
+        raise SystemExit(f"ERROR: {crate} is in Cargo.lock {len(versions)} times")
+    return versions[0]
+
+
+def sync_playground(write: bool) -> list[str]:
+    """The playground's requirements that differ from gdsuite's Cargo.lock,
+    as `crate old -> new`; with `write`, sets them."""
+    text = PLAYGROUND_TOML.read_text(encoding="utf-8")
+    changed = []
+    for crate in PLAYGROUND_CRATES:
+        new = locked_version(crate)
+        match = re.search(rf'^{crate} = "([^"]+)"', text, flags=re.MULTILINE)
+        if match is None:
+            raise SystemExit(f"ERROR: `{crate} = \"...\"` not found in {PLAYGROUND_TOML}")
+        if match.group(1) != new:
+            changed.append(f"{crate} {match.group(1)} -> {new}")
+            text = text[: match.start(1)] + new + text[match.end(1) :]
+    if write and changed:
+        PLAYGROUND_TOML.write_text(text, encoding="utf-8", newline="\n")
+    return changed
 
 
 def latest_version(crate: str) -> str | None:
@@ -66,7 +98,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--github-output", type=Path)
+    parser.add_argument("--check-playground", action="store_true")
     args = parser.parse_args()
+
+    if args.check_playground:
+        stale = sync_playground(write=False)
+        for line in stale:
+            print(f"error: docs/playground builds {line} (gdsuite's Cargo.lock); run scripts/pin_tools.py")
+        return 1 if stale else 0
 
     manifest = MANIFEST.read_text(encoding="utf-8")
     changes = []
@@ -130,6 +169,8 @@ def main() -> int:
         else:
             # A crate new to Cargo.lock: resolve it, and only it.
             subprocess.run(["cargo", "update", "--workspace"], cwd=ROOT, check=True)
+    for line in sync_playground(write=True):
+        print(f"playground: {line}")
 
     if args.github_output:
         lines = [
