@@ -24,8 +24,9 @@ the zip. Tags with a prerelease suffix
 | dry run | pick the version and run the tests, push nothing |
 
 It updates the version in `Cargo.toml`, `.gdsuite-release.toml` (`[suite]`,
-which `doctor` shows) and `Cargo.lock`, runs the tests (only `cargo check` when main's CI already passed on that commit), commits
-`release: v<version>` to `main`, pushes the tag and starts Publish release and
+which `doctor` shows) and `Cargo.lock`, runs the tests (only `cargo check` when main's CI already passed on that commit), merges
+`release: v<version>` into `main` through a pull request it opens and merges
+itself (`main` takes no direct push), pushes the tag and starts Publish release and
 the docs deploy (`docs.yml`). The run summary shows the version it picked.
 
 A stable release also moves the major tag (`v0`, later `v1`) to itself:
