@@ -1,0 +1,9 @@
+config_version=5
+
+[application]
+
+config/name="vscode-test"
+
+[debug]
+
+gdscript/warnings/unused_variable=2

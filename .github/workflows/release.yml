@@ -131,11 +131,38 @@ jobs:
           # The zip, and download.cfg on its own for the addon gdsuite installs.
           path: dist/*
 
+  # The VS Code extension (editors/vscode), at gdsuite's version: a .vsix on
+  # the release, installable with "Install from VSIX...".
+  vscode:
+    name: Package the VS Code extension
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Package
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          npm version --no-git-tag-version "${TAG#v}"
+          npx vsce package --out "gdsuite-${TAG}.vsix"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: gdsuite-vscode
+          path: editors/vscode/gdsuite-*.vsix
+
   publish:
     name: Publish to crates.io
     # After the addon zip: once on crates.io, a version cannot be published
     # again, so whatever can fail runs first.
-    needs: [build, addon]
+    needs: [build, addon, vscode]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -167,7 +194,7 @@ jobs:
 
   release:
     name: Create GitHub release
-    needs: [build, addon, publish]
+    needs: [build, addon, vscode, publish]
     runs-on: ubuntu-latest
 
     steps:
@@ -202,3 +229,28 @@ jobs:
             gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${major}" -f sha="${GITHUB_SHA}" --silent
           fi
           echo "${major} → ${TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+  # The same .vsix on the VS Code Marketplace and Open VSX, once their tokens
+  # are set as repository secrets (VSCE_PAT, OVSX_PAT): skipped until then.
+  vscode-marketplaces:
+    name: Publish the VS Code extension
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Download the .vsix
+        uses: actions/download-artifact@v7
+        with:
+          name: gdsuite-vscode
+      - name: VS Code Marketplace
+        if: env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce publish --packagePath gdsuite-*.vsix
+      - name: Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish gdsuite-*.vsix
