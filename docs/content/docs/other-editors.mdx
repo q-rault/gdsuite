@@ -49,12 +49,23 @@ name = "gdscript"
 language-servers = ["gdsuite"]
 ```
 
-## VS Code, Zed, Rider
+## VS Code
 
-These editors start a language server from an extension or plugin. Until
-gdsuite has its own, a generic one can run it: in VS Code, for example, an
-extension that starts any language server for a language, set to run
-`gdsuite lsp` for `gdscript` files.
+Each [GitHub release](https://github.com/q-rault/gdsuite/releases/latest)
+has the gdsuite extension, `gdsuite-vX.Y.Z.vsix`. In VS Code, open the
+Extensions view, then **⋯ › Install from VSIX...** and pick it. It starts
+`gdsuite lsp` for `.gd` files; set `gdsuite.path` if `gdsuite` is not on the
+`PATH`. **gdsuite: Restart the language server** restarts it, after an
+update for example.
+
+It works with the godot-tools extension: see
+[With Godot's language server](#with-godots-language-server).
+
+## Zed, Rider
+
+These editors start a language server from an extension or plugin, which
+gdsuite doesn't have yet. A generic one can run `gdsuite lsp` for
+GDScript files.
 
 ## With Godot's language server
 

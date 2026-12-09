@@ -1,0 +1,78 @@
+{
+  "name": "gdsuite",
+  "displayName": "gdsuite",
+  "description": "GDScript errors and warnings as you type, without Godot: Godot's messages, gdtidy's lint and formatting, inferred types and tests, through gdsuite lsp.",
+  "version": "0.0.0",
+  "publisher": "q-rault",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/q-rault/gdsuite",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://github.com/q-rault/gdsuite",
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "keywords": [
+    "godot",
+    "gdscript",
+    "lint",
+    "format",
+    "language server"
+  ],
+  "activationEvents": [
+    "onLanguage:gdscript",
+    "workspaceContains:**/project.godot"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "gdscript",
+        "aliases": [
+          "GDScript",
+          "gdscript"
+        ],
+        "extensions": [
+          ".gd"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "gdsuite",
+      "properties": {
+        "gdsuite.path": {
+          "type": "string",
+          "default": "gdsuite",
+          "markdownDescription": "The `gdsuite` executable: a path, or a name found on the `PATH`.",
+          "scope": "machine-overridable"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "gdsuite.restart",
+        "title": "Restart the language server",
+        "category": "gdsuite"
+      }
+    ]
+  },
+  "scripts": {
+    "package": "vsce package",
+    "check": "node --check extension.js",
+    "test": "node test/run.js"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.0.0"
+  }
+}
