@@ -8,8 +8,7 @@
     "install",
     "first-steps",
     "editor",
-    "other-editors",
-    "---What GDSuite does---",
+    "---What GDSuite checks---",
     "formatting",
     "linting",
     "compiling",
@@ -26,8 +25,9 @@
     "---Reference---",
     "how-do-i",
     "...reference",
-    "---Help---",
     "troubleshooting",
-    "under-the-hood"
+    "---Under the hood---",
+    "under-the-hood",
+    "godot-versions"
   ]
 }

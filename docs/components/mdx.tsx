@@ -4,7 +4,9 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import { BeforeAfter } from '@/components/before-after';
+import { GodotApiChanges, WarningList } from '@/components/godot-reference';
 import { Playground } from '@/components/playground';
+import { TryIt } from '@/components/try-it';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -12,11 +14,14 @@ export function getMDXComponents(components?: MDXComponents) {
     Accordion,
     Accordions,
     BeforeAfter,
+    GodotApiChanges,
     Playground,
     Step,
     Steps,
     Tabs,
     Tab,
+    TryIt,
+    WarningList,
     ...components,
   } satisfies MDXComponents;
 }

@@ -15,3 +15,6 @@ next-env.d.ts
 /playground/Cargo.lock
 # A local [patch] to try an unreleased gdtidy or gdanalyzer
 /playground/.cargo/
+
+# Written by scripts/build-playground.sh (docs/playground/examples/reference.rs)
+/lib/generated/

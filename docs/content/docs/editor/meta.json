@@ -1,4 +1,4 @@
 {
-  "title": "In the Godot editor",
-  "pages": ["index", "problems", "tests", "settings"]
+  "title": "In your editor",
+  "pages": ["---Godot---", "index", "problems", "tests", "settings", "---Other editors---", "vscode", "zed", "other-editors"]
 }
