@@ -28,12 +28,13 @@ func _run() -> void:
 
 	# The project as it opens: the check found a problem of each kind, and
 	# the tests ran, one failing. coin.gd is open at its error.
-	EditorInterface.edit_script(load("res://pickups/coin.gd"), 10)
+	var coin: Script = load("res://pickups/coin.gd")
+	EditorInterface.edit_script(coin, 10)
 	await _wait(15.0)
 	suite.call("_run_tests_and_show", PackedStringArray())
 	await _wait(15.0)
 	suite.call("_show_dock")
-	EditorInterface.edit_script(load("res://pickups/coin.gd"), 10)
+	EditorInterface.edit_script(coin, 10)
 	await _wait(1.5)
 	await _shot("welcome.png")
 	_save_marks("welcome.json", {
@@ -89,13 +90,14 @@ func _shot(name: String, region: Rect2i = Rect2i()) -> void:
 ## Where each named control is in the screenshot, for the marks drawn over it.
 func _save_marks(name: String, marks: Dictionary) -> void:
 	var size := EditorInterface.get_base_control().get_viewport().get_texture().get_size()
-	var out := {"width": size.x, "height": size.y, "marks": {}}
+	var out := { "width": size.x, "height": size.y, "marks": {} }
 	for key: String in marks:
 		var rect: Rect2 = marks[key]
 		if not rect.has_area():
 			print("capture: no mark for ", key)
 			continue
-		out.marks[key] = {"x": rect.position.x, "y": rect.position.y, "w": rect.size.x, "h": rect.size.y}
+		var at := rect.position
+		out.marks[key] = { "x": at.x, "y": at.y, "w": rect.size.x, "h": rect.size.y }
 	var file := FileAccess.open(_out.path_join(name), FileAccess.WRITE)
 	file.store_string(JSON.stringify(out, "  ") + "\n")
 	print("capture: saved ", name)

@@ -281,7 +281,7 @@ func _check_files(paths: PackedStringArray) -> void:
 func format_check(paths: PackedStringArray) -> void:
 	if runner.program == "":
 		return
-	var args := PackedStringArray(["fmt", "--", "--check", "--format", "json"])
+	var args := PackedStringArray(["fmt", "--check", "--format", "json"])
 	dock.set_running(Problem.SOURCE_FORMAT, true)
 	runner.run(args + _targets(paths), _on_format_check_done.bind(paths))
 
@@ -487,7 +487,7 @@ func fix(to_lint: Array, to_format: Array, done := Callable()) -> void:
 				format_files.append(path)
 	var commands := []
 	for group in _groups(lint_files):
-		commands.append(PackedStringArray(["lint", "--", "--fix"]) + _targets(group))
+		commands.append(PackedStringArray(["lint", "--fix"]) + _targets(group))
 	for group in _groups(format_files):
 		commands.append(PackedStringArray(["fmt", "--"]) + _targets(group))
 	_run_all(commands, func() -> void: _on_fixed(files, done))
@@ -523,7 +523,7 @@ func _fix_saved(script: GDScript) -> void:
 	var text := script.source_code
 	if Problem.is_checked(Problem.SOURCE_LINT):
 		var file := PackedStringArray([path])
-		runner.run_now(PackedStringArray(["lint", "--", "--fix"]) + _targets(file))
+		runner.run_now(PackedStringArray(["lint", "--fix"]) + _targets(file))
 		text = FileAccess.get_file_as_string(path)
 	if Problem.is_checked(Problem.SOURCE_FORMAT):
 		var formatted: Variant = format_text(text)

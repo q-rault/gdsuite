@@ -324,7 +324,7 @@ const INLINE_CODE_RE = /`([^`\n]+)`/g;
 
 /**
  * Shows the tool's commands as a GDSuite user runs them, in code blocks and
- * inline code: `gdtest --filter x` becomes `gdsuite test -- --filter x`.
+ * inline code: `gdtest --filter x` becomes `gdsuite test --filter x`.
  */
 function rewriteCommands(source: ProductDocsSource, contents: string): string {
   const rewriteLine = (line: string) => {
