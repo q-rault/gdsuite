@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     cli::{
-        CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, HealthArgs,
-        HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg,
-        ReportArgs, SetupArgs, TypingArgs, UnusedArgs,
+        CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, GodotArgs,
+        HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputModeArg,
+        ReportArgs, SetupArgs, TypingArgs, UnusedArgs, UpdateArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -43,20 +43,22 @@ static CLI_GODOT: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn run() -> Result<()> {
     let cli = crate::cli::parse();
-    if let Some(godot) = &cli.godot_exe {
-        let _ = CLI_GODOT.set(godot.clone());
+    if let Some(godot) = cli.godot_exe() {
+        let _ = CLI_GODOT.set(godot.to_path_buf());
     }
     let root = fs::canonicalize(&cli.project_root)
         .with_context(|| format!("invalid project root {}", cli.project_root.display()))?;
     let context = ProjectContext::new(process::normalize_windows_path(&root));
     tooling::load_dotenv_if_present(&context)?;
 
+    let cli_godot = cli.godot_exe().map(Path::to_path_buf);
+    let cli_godot = cli_godot.as_deref();
     match cli.command {
-        Commands::Init(args) => init(&context, cli.godot_exe.as_deref(), args),
+        Commands::Init(args) => init(&context, cli_godot, args),
         Commands::Migrate(args) => migrate(&context, args),
-        Commands::Setup(args) => setup(&context, cli.godot_exe.as_deref(), args),
-        Commands::Update(args) => update_tools(&context, cli.godot_exe.as_deref(), args),
-        Commands::Doctor(args) => doctor(&context, cli.godot_exe.as_deref(), args),
+        Commands::Setup(args) => setup(&context, cli_godot, args),
+        Commands::Update(args) => update_tools(&context, cli_godot, args),
+        Commands::Doctor(args) => doctor(&context, cli_godot, args),
         Commands::Fmt(args) => fmt(&context, args),
         Commands::Lint(args) => lint(&context, args),
         Commands::Compile(args) => compile(&context, args),
@@ -81,6 +83,7 @@ fn init(context: &ProjectContext, cli_godot: Option<&Path>, args: InitArgs) -> R
         cli_godot,
         SetupArgs {
             output: args.output,
+            godot: args.godot,
             sync_product_configs: false,
         },
         &output,
@@ -208,10 +211,13 @@ fn setup(context: &ProjectContext, cli_godot: Option<&Path>, args: SetupArgs) ->
 fn update_tools(
     context: &ProjectContext,
     cli_godot: Option<&Path>,
-    args: OutputArgs,
+    args: UpdateArgs,
 ) -> Result<()> {
     load_config_or_error(context)?;
-    let output = OutputContext::new(resolve_output_mode(args.output), CommandScope::Update);
+    let output = OutputContext::new(
+        resolve_output_mode(args.output.output),
+        CommandScope::Update,
+    );
     let text = fs::read_to_string(&context.config_path)
         .with_context(|| format!("failed to read {}", context.config_path.display()))?;
     let release = tooling::release_manifest();
@@ -245,7 +251,8 @@ fn update_tools(
         context,
         cli_godot,
         SetupArgs {
-            output: args,
+            output: args.output.clone(),
+            godot: args.godot,
             sync_product_configs: false,
         },
         &output,
@@ -2443,6 +2450,7 @@ fn run_test_step_with_args(context: &ProjectContext, forwarded: Vec<String>) -> 
         context,
         ForwardReportArgs {
             report: Some("text".to_string()),
+            godot: GodotArgs { godot_exe: None },
             args: forwarded,
         },
     ) {

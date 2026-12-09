@@ -211,7 +211,7 @@ func _set_up(program: String) -> void:
 	dock.set_status("Setting the project up…")
 	var godot := OS.get_executable_path()
 	runner.run(
-		PackedStringArray(["--godot-exe", godot, "setup"]),
+		PackedStringArray(["setup", "--godot-exe", godot]),
 		func(result: Dictionary) -> void:
 			_setting_up = false
 			if result.code != 0:

@@ -33,12 +33,12 @@ Every command takes:
 | Option | Default | Description |
 | --- | --- | --- |
 | `--project-root <DIR>` | `.` | The Godot project |
-| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
 
 Some also take:
 
 | Option | Commands | Description |
 | --- | --- | --- |
+| `--godot-exe <PATH>` | `init`, `setup`, `update`, `doctor`, `compile`, `test`, `check` | The Godot 4 program. By default: the one `init` remembered, then `GODOT_EXE`, then one found on this computer |
 | `--output pretty\|plain\|json` | `init`, `setup`, `update`, `doctor` | `pretty` for people (the default), `plain` for stable lines in scripts and CI logs, `json` for programs |
 | `--report text\|json` | `lint`, `compile`, `test`, `health`, `check` | Print the result as text or JSON. `lint` and `compile` give the same JSON shape; `test`, `health` and `check` also save it in `reports/gdsuite/` |
 
@@ -69,13 +69,12 @@ gdsuite health --compare main    # mark what is new since main
 ```
 
 - `gdsuite <command> --help` lists the tool's options after gdsuite's own.
-- Put gdsuite's own options (`--report`, `--input`) first: after the first
-  option gdsuite doesn't know, everything goes to the tool.
+- gdsuite's own options (`--report`, `--input`) can go anywhere:
+  `gdsuite lint --fix --report json`. After `--`, everything goes to the tool.
 - `gdsuite test` keeps the default target (`test/`) unless you name one
   first: `gdsuite test test/combat/ --filter slash`.
 - `gdsuite health` runs gdhealth's `health` unless you start with another
   of its subcommands: `gdsuite health graph`.
-- `--` before the tool's options still works, as in GDSuite 0.14 and earlier.
 
 Each action has a page with its options, gdsuite's and the tool's, and its
 settings:
