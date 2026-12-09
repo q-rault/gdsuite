@@ -36,7 +36,9 @@ function start(context) {
 
 async function restart(context) {
   if (client) {
-    await client.stop();
+    // A client that never started (gdsuite not found) can't be stopped.
+    await client.stop().catch(() => {});
+    client = undefined;
   }
   await start(context);
 }

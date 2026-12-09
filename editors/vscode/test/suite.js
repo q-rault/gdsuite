@@ -5,9 +5,12 @@ const path = require("path");
 const vscode = require("vscode");
 
 exports.run = async function () {
+  // gdsuite.path, as a user who installs gdsuite after the extension; then a
+  // restart.
   await vscode.workspace
     .getConfiguration("gdsuite")
     .update("path", process.env.GDSUITE, vscode.ConfigurationTarget.Global);
+  await vscode.commands.executeCommand("gdsuite.restart");
   const file = vscode.Uri.file(path.resolve(__dirname, "fixture", "player.gd"));
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
   let diagnostics = [];
