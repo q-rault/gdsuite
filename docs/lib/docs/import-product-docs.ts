@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   AUTHORED_CONTENT_DIR,
+  GENERATED_ROOT,
   GENERATED_CONTENT_DIR,
 } from './imported-docs';
 import {
@@ -47,7 +48,24 @@ function main() {
   if (unresolved.length > 0) {
     throw new Error(`links to pages that are not imported:\n${[...new Set(unresolved)].join('\n')}`);
   }
+  writeEditSources(imported);
   console.log(`synced docs content: ${imported.length} imported tool pages`);
+}
+
+/**
+ * Where each imported page comes from, for its "Edit this page" link:
+ * the route without its slash, to the repository and the file in it.
+ */
+function writeEditSources(imported: ImportedDocPage[]) {
+  const sources: Record<string, { repo: string; path: string }> = {};
+  for (const page of imported) {
+    const repoRoot = productSources[page.product].repoRoot;
+    sources[page.route.slice(1)] = {
+      repo: page.product,
+      path: path.relative(repoRoot, page.sourcePath).split(path.sep).join('/'),
+    };
+  }
+  fs.writeFileSync(path.join(GENERATED_ROOT, 'edit-sources.json'), `${JSON.stringify(sources, null, 2)}\n`);
 }
 
 function prepareGeneratedTree() {

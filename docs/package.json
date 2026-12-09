@@ -5,7 +5,7 @@
   "scripts": {
     "sync-content": "node --import tsx ./lib/docs/import-product-docs.ts",
     "build": "npm run sync-content && next build",
-    "dev": "npm run sync-content && next dev --turbopack",
+    "dev": "node scripts/dev.mjs",
     "start": "next start",
     "postinstall": "fumadocs-mdx"
   },
