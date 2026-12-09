@@ -47,7 +47,7 @@ jobs:
           # later command has to use what setup remembered.
           godot="$GODOT_EXE"
           unset GODOT_EXE
-          "$gdsuite" --godot-exe "$godot" init
+          "$gdsuite" init --godot-exe "$godot"
           "$gdsuite" doctor
           "$gdsuite" test
           "$gdsuite" check
