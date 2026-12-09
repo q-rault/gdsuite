@@ -1,3 +1,4 @@
+import type React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,10 +31,18 @@ function readFidelity(): Fidelity | null {
 const percent = (part: number, whole: number) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : '–');
 const n = (value: number) => value.toLocaleString('en-US');
 
-const MUTATIONS: Record<string, string> = {
-  'missing-method': 'A method that doesn’t exist (`x.movex()`)',
+const MUTATIONS: Record<string, React.ReactNode> = {
+  'missing-method': (
+    <>
+      A method that doesn&apos;t exist (<code>x.movex()</code>)
+    </>
+  ),
   'undeclared-local': 'A misspelled local variable',
-  'wrong-variable-type': 'A variable of the wrong type (`var a: String = 1`)',
+  'wrong-variable-type': (
+    <>
+      A variable of the wrong type (<code>var a: String = 1</code>)
+    </>
+  ),
   'wrong-return-type': 'A function’s return type changed',
   'argument-too-few': 'An argument too few',
   'argument-too-many': 'An argument too many',
