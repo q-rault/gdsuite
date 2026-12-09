@@ -37,12 +37,51 @@ gdsuite test           # run the tests in test/
 gdsuite hook install   # check what changed before each commit
 ```
 
-In GitHub Actions, `uses: q-rault/gdsuite@v0` installs Godot and GDSuite and
-runs the tests and the check ([Run it in CI](https://q-rault.github.io/gdsuite/ci)).
 
 Settings go in one file, `gdsuite.toml`, next to `project.godot`; nothing is
 needed to start. The [docs](https://q-rault.github.io/gdsuite/) cover the
 editor addon, CI, every setting and every command.
+
+## GitHub Action
+
+The GDSuite action installs the Godot your project is for and GDSuite, runs
+`gdsuite test` and `gdsuite check`, and shows lint and compile problems on
+the lines of the pull request. It runs on Linux, Windows and macOS runners,
+and keeps Godot in the Actions cache.
+
+```yaml
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # to show problems on pull requests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: q-rault/gdsuite@v0
+```
+
+Every input is optional:
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `project-root` | `.` | The folder with `project.godot`, from the repository's root |
+| `godot-version` | The one in `project.godot`, at its newest patch | `4.6`, `4.6.2`, `4.7-rc1`, or `none` for checks that don't need Godot |
+| `gdsuite-version` | The project's editor addon version, else the latest | A GDSuite version, such as `0.15.0`, or `latest` |
+| `check` | `true` | Run `gdsuite check` |
+| `test` | `auto` | Run `gdsuite test`: `true`, `false`, or `auto` (when there is a `test/` folder) |
+| `sarif` | `auto` | Problems on pull requests: `auto` (public repositories), `true`, `false`, or `file` |
+| `token` | `github.token` | The token that uploads the problems to code scanning |
+
+Afterwards `gdsuite` is on the `PATH` and `GODOT_EXE` points at Godot, so
+later steps can run any `gdsuite` command. More in [Run it in
+CI](https://q-rault.github.io/gdsuite/ci).
 
 ## Feedback
 
