@@ -4,8 +4,9 @@ description: Check your code and test your Godot game, in the editor or in CI.
 ---
 
 GDSuite is a Godot addon and a command-line program for the GDScript you
-write: one **Check** lays out your scripts, points at likely mistakes and finds
-the errors Godot would only show when the game reaches them; **Tests** play
+write: one **Check** lays out your scripts, points at likely mistakes and lists
+Godot's errors and warnings for the whole project at once, not just the
+script you have open; **Tests** play
 pieces of your game and tell you when a change broke one.
 
 **[Try it on an example game →](/first-steps)**, about 10 minutes, nothing to
@@ -16,8 +17,8 @@ install but Godot. Or [install it in your project](/install).
   alt="The Godot editor on the example game, just opened: coin.gd shows an error in the margin at line 10, and the Problems dock below lists a problem of each kind — a script to format, an unknown function, two unused variables, an else after return, and two scripts that use each other. The Check and Tests buttons are at the right of the top bar."
   notes={[
     { mark: ['check', 'tests'], label: 'Check and Tests, in the top bar', at: 'below' },
-    { mark: 'error', label: 'An error Godot only shows when a coin is picked up', at: 'left' },
-    { mark: 'problems', label: 'Every problem of the project, by script', at: 'left' },
+    { mark: 'error', label: 'Godot’s error in the open script', at: 'left' },
+    { mark: 'problems', label: 'Every problem of the project, opened or not', at: 'left' },
   ]}
 />
 
@@ -130,8 +131,10 @@ func coins_text(count: int) -> String:
 <Tab value="Godot errors & warnings">
 
 `pickups/coin.gd` calls `add_coin()`, but `GameState` has `add_coins()`.
-The game runs until the player picks up a coin, then stops. The check finds
-it without running the game, along with the warnings Godot would show:
+The Godot editor shows it once you open `coin.gd`; until then, nothing says
+so, and the game stops when the player picks up a coin. The check compiles
+every script, scene and shader with Godot itself, so this error and the
+warnings come up together, whichever scripts are open, and in CI too:
 
 ```gdscript
 func _on_body_entered(body: Node2D) -> void:

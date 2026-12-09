@@ -61,8 +61,8 @@ everything at once:
 - **Format**: one row at the top, `chest.gd` would be reformatted;
 - **Lint**: `level.gd` has an `else` after a `return` (`no-else-return`);
 - **Compile**: a red × in `coin.gd`, which calls `GameState.add_coin()`, a
-  function that doesn't exist. Godot would only have said so when you ran
-  the game. Two yellow ⚠ are Godot's warnings: a variable never used in
+  function that doesn't exist. Godot shows it too, but only once you open
+  `coin.gd`. Two yellow ⚠ are Godot's warnings: a variable never used in
   `slime.gd`, a parameter never used in `level.gd`;
 - **Health**: a grey • for `game_state.gd` and `hud.gd`, which use each
   other.
@@ -180,9 +180,9 @@ The check passes. The two warnings and the loop between `game_state.gd` and
 too (the warning says how), or see [Code health](/check/code-health) for what a
 loop costs.
 
-Godot itself would only have found the error when a player picked up a
-coin. GDSuite finds it in every script, including the ones you haven't
-opened.
+The Godot editor shows errors in the scripts you open; the check finds them
+in every script, scene and shader at once, including the ones nobody opened
+since the change that broke them.
 
 </Step>
 <Step>
