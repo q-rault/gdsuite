@@ -1,0 +1,59 @@
+# Takes the editor screenshots of the docs again (docs/scripts/
+# editor-screenshots.sh) with the addon as it is on the branch run, on Linux
+# under a virtual display, and opens or updates a pull request with them on
+# the `auto/screenshots` branch. Run it by hand after a change to the addon
+# that the screenshots show.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  take:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test
+          save-if: false
+      - run: cargo build --locked
+      - uses: ./.github/actions/setup-godot
+        id: godot
+        with:
+          version: '4.7'
+      # A display for the editor, and software OpenGL to draw it with.
+      - name: Install a virtual display
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - name: Take the screenshots
+        env:
+          GODOT_EDITOR_ARGS: --rendering-driver opengl3
+        run: |
+          export PATH="$PWD/target/debug:$PATH"
+          xvfb-run -a -s "-screen 0 1700x1100x24" bash docs/scripts/editor-screenshots.sh
+      - name: Open or update the pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          # The repository token's pull requests run no CI.
+          token: ${{ secrets.PIN_TOOLS_TOKEN }}
+          branch: auto/screenshots
+          base: ${{ github.ref_name }}
+          title: 'Docs: the editor screenshots, taken again'
+          body: |
+            The editor screenshots of the docs, taken again by the Screenshots workflow from `${{ github.ref_name }}` (${{ github.sha }}), with the addon as it is there.
+
+            Look at each image before merging: a dock that moved, a mark in the wrong place.
+          commit-message: 'Docs: the editor screenshots, taken again'
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          add-paths: docs/public/screenshots/editor-*
+          delete-branch: true
