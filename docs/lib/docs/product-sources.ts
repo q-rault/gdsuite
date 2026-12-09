@@ -68,26 +68,33 @@ export const productSources: Record<ProductId, ProductDocsSource> = {
     'gdtest',
     [
       { tool: 'gdtest migrate', suite: 'gdsuite migrate' },
-      { tool: 'gdtest', suite: 'gdsuite test --' },
+      { tool: 'gdtest', suite: 'gdsuite test' },
     ],
     'test',
   ),
-  gdhealth: source('gdhealth', [{ tool: 'gdhealth', suite: 'gdsuite health --' }], 'health'),
+  gdhealth: source(
+    'gdhealth',
+    [
+      { tool: 'gdhealth health', suite: 'gdsuite health' },
+      { tool: 'gdhealth', suite: 'gdsuite health' },
+    ],
+    'health',
+  ),
   gdtidy: source('gdtidy', [
-    { tool: 'gdtidy fmt', suite: 'gdsuite fmt --' },
-    { tool: 'gdtidy lint', suite: 'gdsuite lint --' },
+    { tool: 'gdtidy fmt', suite: 'gdsuite fmt' },
+    { tool: 'gdtidy lint', suite: 'gdsuite lint' },
   ]),
-  gdcompile: source('gdcompile', [{ tool: 'gdcompile', suite: 'gdsuite compile --' }]),
+  gdcompile: source('gdcompile', [{ tool: 'gdcompile', suite: 'gdsuite compile' }]),
 };
 
 export const importSpecs: ImportSpec[] = [
-  // Writing tests
-  { product: 'gdtest', page: 'guide-first-test', to: 'writing-tests/first-test', title: 'Your first test' },
-  { product: 'gdtest', page: 'scene-runner', to: 'writing-tests/scenes', title: 'Testing scenes and input' },
-  { product: 'gdtest', page: 'mocking', to: 'writing-tests/mocks', title: 'Replacing dependencies' },
-  { product: 'gdtest', page: 'snapshots', to: 'writing-tests/snapshots', title: 'Snapshot tests' },
-  { product: 'gdtest', page: 'running-tests', to: 'writing-tests/running', title: 'Filters, tags and coverage', sections: ['Reading a failure', 'Choosing what runs', 'Tags', 'Focus and skip', 'Coverage', 'CI'], intro: true },
-  { product: 'gdtest', page: 'running-tests', to: 'writing-tests/advanced', title: 'Property tests, benchmarks and more', description: 'HTML reports, property tests, benchmarks and mutation testing.', sections: ['HTML report', 'Property tests', 'Benchmarks', 'Mutation testing'] },
+  // Testing: writing and running tests
+  { product: 'gdtest', page: 'guide-first-test', to: 'testing/first-test', title: 'Your first test' },
+  { product: 'gdtest', page: 'scene-runner', to: 'testing/scenes', title: 'Testing scenes and input' },
+  { product: 'gdtest', page: 'mocking', to: 'testing/mocks', title: 'Replacing dependencies' },
+  { product: 'gdtest', page: 'snapshots', to: 'testing/snapshots', title: 'Snapshot tests' },
+  { product: 'gdtest', page: 'running-tests', to: 'testing/running', title: 'Filters, tags and coverage', sections: ['Reading a failure', 'Choosing what runs', 'Tags', 'Focus and skip', 'Coverage', 'CI'], intro: true },
+  { product: 'gdtest', page: 'running-tests', to: 'testing/advanced', title: 'Property tests, benchmarks and more', description: 'HTML reports, property tests, benchmarks and mutation testing.', sections: ['HTML report', 'Property tests', 'Benchmarks', 'Mutation testing'] },
 
   // Adding GDSuite to an existing project
   { product: 'gdtidy', page: 'migrate-from-gdtoolkit', to: 'existing-project/from-gdtoolkit', title: 'Coming from gdtoolkit' },

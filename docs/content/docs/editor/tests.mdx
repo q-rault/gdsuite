@@ -22,7 +22,7 @@ explains what a test is, and offers:
 - **My tests are elsewhere…**: choose the folder your tests are in. It is
   saved in `gdsuite.toml` as `[commands] default_test_target`, which `gdsuite
   test` uses too, and the dock lists that folder.
-- **How to write tests**: opens [Testing](/testing).
+- **How to write tests**: opens [Test your game](/testing).
 
 A test is a script named `test_*.gd` that `extends GdTest`, with a function
 named `test_*` for each test:
@@ -39,9 +39,9 @@ func test_damage_lowers_health() -> void:
 	player.free()
 ```
 
-Save one in the folder, and it appears in the dock. [Your first 10
-minutes](/first-steps#write-your-first-test) walks through it, and [Your first
-test](/writing-tests/first-test) goes further.
+Save one in the folder, and it appears in the dock. [First
+steps](/first-steps#write-a-test-of-your-own) walks through it, and [Your first
+test](/testing/first-test) goes further.
 
 When the project isn't set up yet, the dock says **Set GDSuite up to run
 tests** instead, with a **Set up GDSuite…** button. In a terminal, `gdsuite
@@ -100,7 +100,7 @@ expected and got, **at** which line (click it to open the script there), that
 line of code, and the test's local variables then. For the local variables,
 turn on **Project Settings → Debug → GDScript → Always Track Local
 Variables**; see [reading a
-failure](/writing-tests/running#reading-a-failure).
+failure](/testing/running#reading-a-failure).
 
 After a run, the scripts with a failed test are unfolded; the rest of the
 list keeps its order and what you unfolded.
@@ -121,7 +121,7 @@ only the tests it can affect: those that use it, directly or through other
 scripts, scenes and resources (`extends`, `preload`/`load`, `class_name`,
 autoloads), and the scenes they loaded when they last ran. A change to
 `project.godot` or an autoload runs them all. See [what a change
-affects](/writing-tests/running#only-what-your-change-affects).
+affects](/testing/running#only-what-your-change-affects).
 
 - Several saves in a row make one run.
 - A save during a run stops it and starts another, with the tests the save

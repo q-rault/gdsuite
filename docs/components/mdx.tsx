@@ -7,6 +7,7 @@ import { BeforeAfter } from '@/components/before-after';
 import { Fidelity } from '@/components/fidelity';
 import { GodotApiChanges, WarningList } from '@/components/godot-reference';
 import { Playground } from '@/components/playground';
+import { ToolMap } from '@/components/tool-map';
 import { TryIt } from '@/components/try-it';
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -22,6 +23,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Steps,
     Tabs,
     Tab,
+    ToolMap,
     TryIt,
     WarningList,
     ...components,

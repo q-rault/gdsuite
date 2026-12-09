@@ -10,12 +10,12 @@ changes one key without opening the file, keeping its comments.
 
 | I want to… | Do this |
 | --- | --- |
-| Format every script | `gdsuite fmt` ([Formatting](/formatting)) |
+| Format every script | `gdsuite fmt` ([Formatting](/check/formatting)) |
 | See what formatting would change, without changing it | `gdsuite fmt --check`, or `--diff` |
-| Fix everything that can be fixed safely, then check | `gdsuite check --fix` ([what can be fixed](/linting#what-can-be-fixed)) |
+| Fix everything that can be fixed safely, then check | `gdsuite check --fix` ([what can be fixed](/check/linting#what-can-be-fixed)) |
 | Check each commit, whatever editor the scripts were written in | `gdsuite hook install` ([Check before each commit](/pre-commit)) |
-| Keep a block exactly as I wrote it | `# fmt: off` before it, `# fmt: on` after ([Formatting](/formatting#settings)) |
-| Silence a lint rule on one line | `# lint: ignore=rule-name` at the end of the line ([Linting](/linting#when-you-disagree-with-a-rule)) |
+| Keep a block exactly as I wrote it | `# fmt: off` before it, `# fmt: on` after ([Formatting](/check/formatting#settings)) |
+| Silence a lint rule on one line | `# lint: ignore=rule-name` at the end of the line ([Linting](/check/linting#when-you-disagree-with-a-rule)) |
 | Turn a lint rule off for the project | `gdsuite config add lint.disable rule-name` |
 | Turn on a rule that is off by default | `gdsuite config add lint.enable max-function-lines` ([Lint rules](/reference/lint-rules#all-rules)) |
 | Change a rule's limit | `[lint.rules.max-line-length]` then `max = 130` ([Lint rules](/reference/lint-rules)) |
@@ -26,8 +26,8 @@ changes one key without opening the file, keeping its comments.
 
 | I want to… | Do this |
 | --- | --- |
-| Find errors in every script, shader and scene | `gdsuite compile` ([Compiling](/compiling)) |
-| Silence a Godot warning | **Project Settings → Debug → GDScript**, or `@warning_ignore("name")` on the line ([Compiling](/compiling#change-whats-reported)) |
+| Find errors in every script, shader and scene | `gdsuite compile` ([Compiling](/check/compiling)) |
+| Silence a Godot warning | **Project Settings → Debug → GDScript**, or `@warning_ignore("name")` on the line ([Compiling](/check/compiling#change-whats-reported)) |
 | Fail the check on Godot's warnings | `[compile]` then `warnings_as_errors = true` |
 | Also check calls on my own classes | `[compile]` then `strict = true`, or `gdsuite compile --strict` once |
 | Only errors, faster | `gdsuite compile --no-warnings` |
@@ -38,7 +38,7 @@ changes one key without opening the file, keeping its comments.
 | --- | --- |
 | Run one test file | `gdsuite test test/test_player.gd` |
 | Run the tests whose name matches | `gdsuite test --filter inventory` |
-| Run only the tests my changes can affect | `gdsuite test --changed-only` ([Filters, tags and coverage](/writing-tests/running)) |
+| Run only the tests my changes can affect | `gdsuite test --changed-only` ([Filters, tags and coverage](/testing/running)) |
 | Run tests again on every save | `gdsuite test --watch`, or **Tests → On save** in the [editor](/editor/tests) |
 | Replay a failed property test | `gdsuite test --seed <seed>` (the failure prints the seed) |
 | Write JUnit XML for CI | `gdsuite test --reporter junit` ([options](/reference/test-options)) |
@@ -66,6 +66,6 @@ changes one key without opening the file, keeping its comments.
 | Convert GUT or gdUnit4 tests | `gdsuite migrate gut test/` or `gdsuite migrate gdunit4 test/` ([Coming from GUT](/existing-project/from-gut)) |
 | Leave a step out of the check, and the editor | Remove it from `[check] steps` ([Turn a feature off](/configure#turn-a-feature-off)) |
 | Hide the Tests dock for the team | `gdsuite config set editor.tests false` |
-| Make the whole team run tests on save | `gdsuite config set editor.test_on_save true` ([Editor settings](/editor/settings#the-same-choice-for-the-whole-team)) |
+| Make the whole team run tests on save | `gdsuite config set editor.test_on_save true` ([Addon settings](/editor/settings#the-same-choice-for-the-whole-team)) |
 | Know what an exit code means | [Exit codes](/reference/commands#exit-codes) |
 | Give an AI coding assistant these docs | Point it at [llms.txt](https://q-rault.github.io/gdsuite/llms.txt), or the whole site as one file, [llms-full.txt](https://q-rault.github.io/gdsuite/llms-full.txt) |

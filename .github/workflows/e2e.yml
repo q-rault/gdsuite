@@ -75,7 +75,7 @@ jobs:
           test -f addons/gdtest/gdtest_worker.gd
           "$gdsuite" check
           test ! -e gdsuite.toml
-      # The example project of docs/content/docs/try-it.mdx: each problem left
+      # The example project of docs/content/docs/first-steps.mdx: each problem left
       # in it on purpose is still found, and fixing them makes everything pass.
       - name: Try the example project
         shell: bash
@@ -105,9 +105,13 @@ jobs:
           grep -q 'test_heal_stops_at_max_health' out.txt
           "$gdsuite" health
           grep -q 'game_state.gd -> ui/hud.gd' reports/code-health/summary.txt
-          # The fixes the README and try-it.mdx give.
+          # The fixes the README and first-steps.mdx give.
           expect_failure "$gdsuite" check --fix
           perl -pi -e 's/GameState\.add_coin\(/GameState.add_coins(/' pickups/coin.gd
           perl -pi -e 's/^\thealth \+= amount$/\thealth = mini(health + amount, MAX_HEALTH)/' player/player.gd
           "$gdsuite" check
-          "$gdsuite" test
+          # The test first-steps.mdx has you write.
+          printf 'extends GdTest\n\n\nfunc test_heal_by_zero_changes_nothing() -> void:\n\tvar player := Player.new()\n\tplayer.heal(0)\n\tassert_eq(player.health, Player.MAX_HEALTH)\n\tplayer.free()\n' > test/test_heal.gd
+          "$gdsuite" test > out.txt 2>&1 || { cat out.txt; exit 1; }
+          cat out.txt
+          grep -q '6 passed' out.txt

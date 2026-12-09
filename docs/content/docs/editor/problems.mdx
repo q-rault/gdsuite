@@ -3,9 +3,9 @@ title: The Problems dock
 description: Every problem in the project, on the right line, with what it means and how to fix it.
 ---
 
-The **Problems** dock lists what [formatting](/formatting),
-[linting](/linting), the [compile check](/compiling) and [code
-health](/code-health) found, by script, including scripts you haven't opened:
+The **Problems** dock lists what [formatting](/check/formatting),
+[linting](/check/linting), the [compile check](/check/compiling) and [code
+health](/check/code-health) found, by script, including scripts you haven't opened:
 a broken reference in a scene, a script loading a file that was renamed.
 
 It fills itself: opening the project checks it, without changing anything,
@@ -111,7 +111,7 @@ you're editing and its neighbours.
 - A health problem's **Show in the graph** selects its script there.
 
 Health in the editor is a quick look: it skips what needs Git history. **⚙ →
-Open the full health report** runs [`gdsuite health`](/code-health) and opens
+Open the full health report** runs [`gdsuite health`](/check/code-health) and opens
 its report in your browser, ordered by how often each script changes.
 
 ## Layout

@@ -14,10 +14,12 @@ type StaticFolderProps = {
   children: ReactNode;
 };
 
+// A folder is always open: its index page, then its pages indented under
+// it, so "Check your code" shows the steps it runs.
 function StaticFolder({ item, children }: StaticFolderProps) {
   return (
     <>
-      {item.index && (
+      {item.index ? (
         <SidebarItem
           href={item.index.url}
           icon={item.index.icon ?? item.icon}
@@ -25,8 +27,10 @@ function StaticFolder({ item, children }: StaticFolderProps) {
         >
           {item.index.name}
         </SidebarItem>
+      ) : (
+        <p className="px-2 py-1.5 text-sm font-medium text-fd-foreground">{item.name}</p>
       )}
-      {children}
+      <div className="ms-3 border-s border-fd-border ps-1">{children}</div>
     </>
   );
 }

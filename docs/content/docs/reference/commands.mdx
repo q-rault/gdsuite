@@ -12,13 +12,13 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite update` | Bring a project set up by GDSuite 0.4 or earlier up to date: removes old tool versions from `[tools]` and the downloaded tools from `.gdsuite/` |
 | `gdsuite migrate gut\|gdunit4 [paths]` | Convert GUT or gdUnit4 tests to gdtest, in copies (`.gdtest_rewrite/<framework>`, or `--out`), leaving the originals ([Coming from GUT](/existing-project/from-gut)) |
 | `gdsuite doctor` | Show where Godot and each tool are, their versions, and what is missing |
-| `gdsuite fmt` | [Format](/formatting) the project's scripts |
-| `gdsuite lint` | [Lint](/linting) the project's scripts |
-| `gdsuite compile` | [Compile](/compiling) the project's scripts, shaders and scenes with Godot, writing nothing |
+| `gdsuite fmt` | [Format](/check/formatting) the project's scripts |
+| `gdsuite lint` | [Lint](/check/linting) the project's scripts |
+| `gdsuite compile` | [Compile](/check/compiling) the project's scripts, shaders and scenes with Godot, writing nothing |
 | `gdsuite test` | Run the [tests](/testing) in `default_test_target` (`test/`) |
-| `gdsuite health` | Measure [code health](/code-health), and write its full report in `reports/code-health/` |
+| `gdsuite health` | Measure [code health](/check/code-health), and write its full report in `reports/code-health/` |
 | `gdsuite check` | Run the [check](/check) steps in order, stopping at the first that fails. `--fix` first fixes what can be fixed safely |
-| `gdsuite typing` | How much of the project's GDScript is [statically typed](/compiling#how-much-is-typed), per script and in all. `--min <PERCENT>` fails under it, `--list` lists each untyped declaration |
+| `gdsuite typing` | How much of the project's GDScript is [statically typed](/check/compiling#how-much-is-typed), per script and in all. `--min <PERCENT>` fails under it, `--list` lists each untyped declaration |
 | `gdsuite unused` | List the functions, signals and constants nothing in the project names (scripts, scenes, resources, strings and comments included). Names starting with `_`, `test_*` and `bench_*` functions and `addons/` are left out. A list to check, not a gate: it never fails |
 | `gdsuite signals` | Map the project's signals: where each is declared, emitted and connected (in scripts and scenes), and which are never emitted or never connected. Matched by name |
 | `gdsuite check --changed` | Check only what Git sees changed: see [Only what changed](/check#only-what-changed-before-each-commit) |
@@ -83,7 +83,7 @@ The options of each tool, as you pass them through `gdsuite`:
 - [Lint options](/reference/lint-options)
 - [Compile options](/reference/compile-options)
 - [Test options](/reference/test-options), and [Filters, tags and
-  coverage](/writing-tests/running) for how to use them
+  coverage](/testing/running) for how to use them
 - [Health options](/reference/health-options)
 
 ## Exit codes

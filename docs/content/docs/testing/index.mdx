@@ -1,5 +1,5 @@
 ---
-title: Testing
+title: Test your game
 description: Small scripts that play a piece of your game and check the result, so a change never quietly breaks it.
 ---
 
@@ -41,7 +41,7 @@ miss:
 - **Things that broke before**: when you fix a bug, add a test that would have
   caught it, so it never comes back.
 - **Scenes and input**: press "jump" in a test, wait a few frames, check the
-  character left the ground ([Testing scenes and input](/writing-tests/scenes)).
+  character left the ground ([Testing scenes and input](/testing/scenes)).
 
 ## Write tests
 
@@ -58,9 +58,9 @@ A test file:
 Inside a test, `assert_eq(actual, expected)` and its friends check results. A
 failed check is reported and the other tests keep running.
 
-[Your first test](/writing-tests/first-test) shows the shape of a test file,
-with setup shared between tests. The [Writing tests](/writing-tests/first-test)
-section goes on with scenes, replacing dependencies, and snapshots.
+[Your first test](/testing/first-test) shows the shape of a test file,
+with setup shared between tests. The pages after it go on with scenes,
+replacing dependencies, and snapshots.
 
 ## Run tests
 
@@ -73,11 +73,11 @@ gdsuite test --watch                       # run again on every save
 ```
 
 Options `gdsuite` doesn't know go to the test runner as is: [Filters, tags
-and coverage](/writing-tests/running) lists them all. Name test targets first
+and coverage](/testing/running) lists them all. Name test targets first
 to run them instead of `test/`: `gdsuite test test/combat/ --filter slash`.
 
 Before starting Godot, `gdsuite test` checks the test scripts for GDScript
-errors, the way [`gdsuite compile --fast`](/compiling) does: a test script
+errors, the way [`gdsuite compile --fast`](/check/compiling) does: a test script
 that would not compile stops the run at once, with its line and message,
 instead of after Godot has started. It only reports errors Godot reports
 too. When you name test targets, the tests run without this check.

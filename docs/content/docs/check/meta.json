@@ -1,0 +1,4 @@
+{
+  "title": "Check your code",
+  "pages": ["formatting", "linting", "compiling", "code-health"]
+}

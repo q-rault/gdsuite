@@ -9,9 +9,9 @@ works next to Godot's own language server, or without Godot running at all.
 
 | What you get | Where it comes from |
 | --- | --- |
-| Errors and warnings as you type, with Godot's messages | gdanalyzer, as [`gdsuite compile --fast`](/compiling#as-you-type): never an error Godot would not report. Warnings follow the project's settings: one set to "error" is an error |
-| Lint problems, when a file is opened or saved | [gdtidy lint](/linting), with the project's settings |
-| Format document | [gdtidy fmt](/formatting), with the project's settings |
+| Errors and warnings as you type, with Godot's messages | gdanalyzer, as [`gdsuite compile --fast`](/check/compiling#as-you-type): never an error Godot would not report. Warnings follow the project's settings: one set to "error" is an error |
+| Lint problems, when a file is opened or saved | [gdtidy lint](/check/linting), with the project's settings |
+| Format document | [gdtidy fmt](/check/formatting), with the project's settings |
 | The type of an untyped declaration, on hover and as an inlay hint | gdanalyzer's inferred type: `var speed = 4.0` shows `: float` |
 | **Add the type**, a code action on that line | Writes `var speed: float = 4.0`, only when the type can be written and breaks nothing. Types are only ever added when you ask |
 | **▶ Run tests**, a code lens on test scripts (`test_*.gd`, `*_test.gd`) | `gdsuite test` on that file |

@@ -1,6 +1,6 @@
 ---
 title: Check your code
-description: One command runs formatting, lint, compiling and code health, the same way everywhere. Tests run on their own.
+description: One command runs formatting, linting, Godot errors & warnings and code health, the same way everywhere. Tests run on their own.
 ---
 
 `gdsuite check` runs the checks one after the other, and stops at the first
@@ -27,11 +27,11 @@ dock for the check and a Tests dock for the tests.
 
 | Step | What it does | It fails when | Fix it with |
 | --- | --- | --- | --- |
-| `fmt` | Checks [formatting](/formatting), changes nothing | A script isn't formatted | `gdsuite check --fix` |
-| `lint` | Runs the [linter](/linting) | A rule reports a problem | `gdsuite check --fix`, then by hand |
-| `compile` | [Compiles](/compiling) scripts, shaders and scenes with Godot | Godot reports an error | By hand |
+| `fmt` | Checks [formatting](/check/formatting), changes nothing | A script isn't formatted | `gdsuite check --fix` |
+| `lint` | Runs the [linter](/check/linting) | A rule reports a problem | `gdsuite check --fix`, then by hand |
+| `compile` | [Compiles](/check/compiling) scripts, shaders and scenes with Godot | Godot reports an error | By hand |
 | `test` | Runs your [tests](/testing) (not by default) | A test fails | By hand |
-| `health` | Measures [code health](/code-health), and lists its findings | Code health could not run, or a finding is at the level of `health_fail_on` | By hand |
+| `health` | Measures [code health](/check/code-health), and lists its findings | Code health could not run, or a finding is at the level of `health_fail_on` | By hand |
 
 Tests are left out by default because they take longer than the rest. Run
 `gdsuite test` separately, or add them:
@@ -59,7 +59,7 @@ pass: Formatting check passed (fmt, 10ms)
 It applies the lint fixes that can't change what the code does, then formats
 the scripts, for the steps the check has: no formatting without `fmt`. What
 is left is for the steps to report. See [what can be
-fixed](/linting#what-can-be-fixed) for the list of fixes.
+fixed](/check/linting#what-can-be-fixed) for the list of fixes.
 
 ## Only what changed, before each commit
 
@@ -74,7 +74,7 @@ each commit](/pre-commit).
 
 ## Code health
 
-The `health` step lists what [code health](/code-health) found, with the
+The `health` step lists what [code health](/check/code-health) found, with the
 script and the line:
 
 ```text
@@ -87,7 +87,7 @@ Findings don't fail the check by default: code health is something to look
 at, not a rule. To fail on them, set `health_fail_on` to `"critical"` or
 `"warning"`. Only what a change adds then fails it, so a project with old
 findings can turn it on without fixing them all first: see [Fail the check on
-findings](/code-health#fail-the-check-on-findings).
+findings](/check/code-health#fail-the-check-on-findings).
 
 ## When it fails
 
