@@ -3,11 +3,14 @@ import path from 'node:path';
 import {
   AUTHORED_CONTENT_DIR,
   GENERATED_ROOT,
+  PARTS_DIR,
   GENERATED_CONTENT_DIR,
 } from './imported-docs';
 import {
+  combinedPages,
   importSpecs,
   productSources,
+  type CombinedPage,
   type ImportSpec,
   type ImportedDocPage,
   type ProductDocsSource,
@@ -41,8 +44,12 @@ function main() {
 
   const imported: ImportedDocPage[] = [];
   for (const spec of importSpecs) {
-    if (!available.has(spec.product)) continue;
+    if (!available.has(spec.product) || spec.heading) continue;
     imported.push(importPage(spec));
+  }
+  for (const [to, page] of Object.entries(combinedPages)) {
+    const parts = importSpecs.filter((spec) => spec.to === to && available.has(spec.product));
+    imported.push(importCombined(to, page, parts));
   }
 
   if (unresolved.length > 0) {
@@ -74,6 +81,46 @@ function prepareGeneratedTree() {
 }
 
 function importPage(spec: ImportSpec): ImportedDocPage {
+  const { sourcePath, text } = renderSpec(spec);
+  if (spec.title) return writePage(spec.to, replaceTitle(text, spec.title), spec.product, sourcePath);
+  return writePage(spec.to, text, spec.product, sourcePath);
+}
+
+/** A page made of a file of content/parts and parts of the tools' pages. */
+function importCombined(to: string, page: CombinedPage, parts: ImportSpec[]): ImportedDocPage {
+  const authored = (file?: string) =>
+    file ? fs.readFileSync(path.join(PARTS_DIR, file), 'utf8').replace(/\r\n/g, '\n').trim() + '\n\n' : '';
+  let body = authored(page.before);
+  for (const part of parts) {
+    let text = renderSpec(part).text.replace(FRONTMATTER_RE, '').trim();
+    if (part.unwrap) text = text.replace(/^#{2,} .*\n+/, '');
+    body += `## ${part.heading}\n\n${demoteHeadings(text)}\n\n`;
+  }
+  body += authored(page.after);
+  const frontmatter = `---\ntitle: ${JSON.stringify(page.title)}\ndescription: ${JSON.stringify(page.description)}\n---\n\n`;
+  const first = parts[0];
+  const sourcePath = first ? renderSpec(first).sourcePath : path.join(PARTS_DIR, page.before ?? '');
+  return writePage(to, frontmatter + body.trimEnd() + '\n', first?.product ?? 'gdtidy', sourcePath);
+}
+
+/** Each heading outside code blocks one level down: `## a` becomes `### a`. */
+function demoteHeadings(text: string): string {
+  return mapOutsideFences(text, (fence) => fence, (outside) => outside.replace(/^(#{2,5}) /gm, '#$1 '));
+}
+
+function writePage(to: string, text: string, product: ProductId, sourcePath: string): ImportedDocPage {
+  const outputPath = path.join(GENERATED_CONTENT_DIR, `${to}.mdx`);
+  if (fs.existsSync(outputPath)) {
+    throw new Error(`${to} is both an authored page and imported`);
+  }
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, text);
+  const { title, description } = parseFrontmatter(text);
+  return { product, sourcePath, outputPath, route: `/${to}`, title, description };
+}
+
+/** A tool's page, or the part of it a spec takes, rewritten for the portal. */
+function renderSpec(spec: ImportSpec): { sourcePath: string; text: string } {
   const source = productSources[spec.product];
   const sourcePath = path.join(source.contentDir, `${spec.page}.mdx`);
   assertPathExists(sourcePath, `${source.id} has no page ${spec.page}.mdx at ${sourcePath}`);
@@ -92,17 +139,7 @@ function importPage(spec: ImportSpec): ImportedDocPage {
   rewritten = rewriteImportedPage(source, rewritten, routeFor(source));
   rewritten = rewriteCommands(source, rewritten);
   rewritten = rewriteSettings(source, rewritten);
-  if (spec.title) rewritten = replaceTitle(rewritten, spec.title);
-
-  const outputPath = path.join(GENERATED_CONTENT_DIR, `${spec.to}.mdx`);
-  if (fs.existsSync(outputPath)) {
-    throw new Error(`${spec.to} is both an authored page and imported from ${source.id}`);
-  }
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, rewritten);
-
-  const { title, description } = parseFrontmatter(rewritten);
-  return { product: source.id, sourcePath, outputPath, route: `/${spec.to}`, title, description };
+  return { sourcePath, text: rewritten };
 }
 
 /** Where a page of a tool lives: in the portal when imported, else on the tool's site. */

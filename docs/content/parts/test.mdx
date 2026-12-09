@@ -1,0 +1,14 @@
+`gdsuite test` runs the [tests](/testing) with gdtest, in
+`[commands] default_test_target` (`test/`) unless you name a target first.
+Its options and gdtest's work together: `gdsuite test test/combat/ --filter
+slash`. How to use them is in [Filters, tags and coverage](/testing/running).
+
+## Options of gdsuite test
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--report text\|json` | `text` | Print the result as text or JSON |
+| `--project-root <DIR>` | `.` | The Godot project |
+| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+
+Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).

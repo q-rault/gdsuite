@@ -1,0 +1,15 @@
+`gdsuite lint` [lints](/check/linting) the project's scripts with gdtidy. Its
+options and gdtidy's work together: `gdsuite lint --fix player/`. Each rule
+is in [Lint rules](/reference/lint-rules).
+
+## Options of gdsuite lint
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--report text\|json` | `text` | Print the result as text or JSON |
+| `--input <FILE>` | | Lint the file's text instead of the project's files. Editors use it for unsaved text |
+| `--as <PATH>` | | With `--input`: the script the text is. Its settings apply, and its problems are reported under it |
+| `--project-root <DIR>` | `.` | The Godot project |
+| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+
+Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).

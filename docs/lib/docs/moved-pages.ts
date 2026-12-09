@@ -16,12 +16,27 @@ export const movedPages: Record<string, string> = {
   'writing-tests/snapshots': 'testing/snapshots',
   'writing-tests/running': 'testing/running',
   'writing-tests/advanced': 'testing/advanced',
+  // One reference page per action, its options and settings together.
+  'reference/format-options': 'reference/fmt#options-of-gdtidy-fmt',
+  'reference/format-settings': 'reference/fmt#settings',
+  'reference/lint-options': 'reference/lint#options-of-gdtidy-lint',
+  'reference/lint-settings': 'reference/lint#settings',
+  'reference/compile-options': 'reference/compile#options-of-gdcompile',
+  'reference/test-options': 'reference/test#options-of-gdtest',
+  'reference/test-settings': 'reference/test#settings',
+  'reference/health-options': 'reference/health#options-of-gdhealth',
+  'reference/health-settings': 'reference/health#settings',
 };
 
-/** `/old#a` → `/new#a`; other links unchanged. */
+/**
+ * `/old#a` → `/new#a`, and `/old` → `/new#where` when the old page is now a
+ * section of the new one; other links unchanged.
+ */
 export function movedLink(link: string): string {
   const match = /^\/([^#?]*)(.*)$/.exec(link);
   if (!match) return link;
   const target = movedPages[match[1].replace(/\/$/, '')];
-  return target ? `/${target}${match[2]}` : link;
+  if (!target) return link;
+  const rest = match[2];
+  return rest.includes('#') ? `/${target.split('#')[0]}${rest}` : `/${target}${rest}`;
 }
