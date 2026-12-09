@@ -16,7 +16,8 @@ With --github-output FILE (GitHub Actions), it writes `changed`, `title` and
 
 The docs' playground (docs/playground) builds gdanalyzer and gdtidy as
 WebAssembly: it follows the versions in gdsuite's Cargo.lock.
-`--check-playground` only checks that it does (CI).
+`--check-playground` only checks that it does (CI); `--sync-playground`
+only makes it (after a gdanalyzer update, update-gdanalyzer.yml).
 """
 
 from __future__ import annotations
@@ -99,7 +100,13 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--github-output", type=Path)
     parser.add_argument("--check-playground", action="store_true")
+    parser.add_argument("--sync-playground", action="store_true")
     args = parser.parse_args()
+
+    if args.sync_playground:
+        for line in sync_playground(write=True):
+            print(f"playground: {line}")
+        return 0
 
     if args.check_playground:
         stale = sync_playground(write=False)

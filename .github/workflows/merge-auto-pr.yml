@@ -1,0 +1,73 @@
+# Reusable: merges a PR a workflow opened on an `auto/...` branch (update-
+# crate.yml, pin-tools.yml, gdanalyzer's fidelity PR) once CI passed on its
+# latest commit. With `release`, a merged `auto/update-...` PR is then
+# released as a patch (Cut release), so the update reaches the next
+# repository in the chain: gdanalyzer -> gdcompile -> gdsuite.
+#
+# Each repository calls it on its ci workflow's runs:
+#
+#   on:
+#     workflow_run: { workflows: [ci], types: [completed], branches: [auto/update-gdanalyzer] }
+#   permissions: { actions: write }
+#   jobs:
+#     merge:
+#       uses: q-rault/gdsuite/.github/workflows/merge-auto-pr.yml@main
+#       with: { release: true }
+#       secrets: { token: '${{ secrets.DEPENDENCY_PR_TOKEN }}' }
+#
+# `token` must be the one that opened the PR: a merge with the default
+# token would start no workflow on main.
+name: Merge an automatic PR
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Cut a patch release after merging an auto/update-... PR
+        type: boolean
+        default: false
+    secrets:
+      token:
+        required: false
+
+jobs:
+  merge:
+    # Only this repository's own branch: a fork can name a branch the same.
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && startsWith(github.event.workflow_run.head_branch, 'auto/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge the PR
+        id: merge
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No token given: merge the PR from ${BRANCH} by hand (see PUBLISHING.md)"
+            exit 0
+          fi
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number,headRepositoryOwner \
+            --jq ".[] | select(.headRepositoryOwner.login == \"${GITHUB_REPOSITORY_OWNER}\") | .number")
+          if [ -z "$pr" ]; then
+            echo "No open PR from ${BRANCH}."
+            exit 0
+          fi
+          # Only the commit CI passed on: a newer push waits for its own run.
+          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          echo "Merged #${pr}." >> "$GITHUB_STEP_SUMMARY"
+
+      # Cut release waits for CI on main, then releases. The default token
+      # can start it (workflow_dispatch is the exception to its rule).
+      - name: Release it as a patch
+        if: inputs.release && steps.merge.outputs.merged == 'true' && startsWith(github.event.workflow_run.head_branch, 'auto/update-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run cut-release.yml --repo "$GITHUB_REPOSITORY" -f bump=patch
+          echo "Started Cut release (patch)." >> "$GITHUB_STEP_SUMMARY"

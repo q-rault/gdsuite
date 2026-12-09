@@ -1,0 +1,36 @@
+# Keeps one PR open that moves gdanalyzer (gdsuite lsp, and the docs'
+# playground) to its latest release: update-crate.yml. gdanalyzer's Publish
+# release starts it; it can also be run from the Actions tab. Merge automatic
+# PRs merges it once CI passes. The tools built in follow with pin-tools.yml.
+name: Update gdanalyzer
+run-name: Update gdanalyzer${{ inputs.release && format(' after {0}', inputs.release) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: The gdanalyzer release that started this run (only names the run)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-gdanalyzer
+  cancel-in-progress: false
+
+jobs:
+  update:
+    uses: ./.github/workflows/update-crate.yml
+    with:
+      crate: gdanalyzer
+      release: ${{ inputs.release }}
+      after: python3 scripts/pin_tools.py --sync-playground
+      add-paths: |
+        Cargo.toml
+        Cargo.lock
+        docs/playground/Cargo.toml
+    secrets:
+      token: ${{ secrets.PIN_TOOLS_TOKEN }}

@@ -103,7 +103,7 @@ contract.
 
 It opens a PR from the `auto/pin-tools` branch, or updates the one already
 open, so tools released one after another end up in the same PR. Once CI
-passes on its latest commit, `merge-pin-tools.yml` merges it (with
+passes on its latest commit, `merge-auto-prs.yml` merges it (with
 `PIN_TOOLS_TOKEN`); when CI fails, it stays open for a fix pushed to its
 branch. Then run Cut release: the PR says which bump it suggests (minor when
 a tool's major or minor version changed, patch otherwise). Cut release runs
@@ -112,6 +112,20 @@ nothing when it fails.
 
 To pin by hand: `python scripts/pin_tools.py`, or `--dry-run` to see what it
 would change.
+
+gdanalyzer, which `gdsuite lsp` and the docs' playground build in directly,
+follows the same way: gdanalyzer's Publish release starts
+`update-gdanalyzer.yml`, which keeps a PR open on `auto/update-gdanalyzer`
+(the requirement in `Cargo.toml`, `Cargo.lock`, and the playground's), merged
+by `merge-auto-prs.yml` once CI passes.
+
+### The workflows the GD* repositories share
+
+`update-crate.yml` and `merge-auto-pr.yml` are reusable (`workflow_call`):
+each GD* repository keeps a caller of a few lines (`update-gdsyntax.yml`,
+`update-gdanalyzer.yml`, `merge-auto-prs.yml`) that names the crate, the
+token, and whether a merged update is released as a patch at once (gdcompile
+and gdhealth: the update then reaches gdsuite's pin PR without a click).
 
 ## One-time setup: the `PIN_TOOLS_TOKEN` secret
 
