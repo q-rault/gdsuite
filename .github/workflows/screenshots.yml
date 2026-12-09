@@ -1,7 +1,8 @@
 # Takes the editor screenshots of the docs again (docs/scripts/
 # editor-screenshots.sh) with the addon as it is on the branch run, on Linux
-# under a virtual display, and opens or updates a pull request with them on
-# the `auto/screenshots` branch. Run it by hand after a change to the addon
+# under a virtual display, makes the Asset Store media from them
+# (store/compose.py), and opens or updates a pull request with them on the
+# `auto/screenshots` branch. Run it by hand after a change to the addon
 # that the screenshots show.
 name: Screenshots
 
@@ -33,7 +34,8 @@ jobs:
       - name: Install a virtual display
         run: |
           sudo apt-get -o Acquire::Retries=5 update
-          sudo apt-get -o Acquire::Retries=5 install -y xvfb libgl1-mesa-dri libglx-mesa0
+          sudo apt-get -o Acquire::Retries=5 install -y xvfb libgl1-mesa-dri libglx-mesa0 fonts-inter fonts-dejavu-core
+          python3 -m pip install --user pillow
       - name: Take the screenshots
         env:
           GODOT_EDITOR_ARGS: --rendering-driver opengl3
@@ -47,13 +49,15 @@ jobs:
           token: ${{ secrets.PIN_TOOLS_TOKEN }}
           branch: auto/screenshots
           base: ${{ github.ref_name }}
-          title: 'Docs: the editor screenshots, taken again'
+          title: 'Docs and Asset Store: the editor screenshots, taken again'
           body: |
-            The editor screenshots of the docs, taken again by the Screenshots workflow from `${{ github.ref_name }}` (${{ github.sha }}), with the addon as it is there.
+            The editor screenshots of the docs and the Asset Store media, taken again by the Screenshots workflow from `${{ github.ref_name }}` (${{ github.sha }}), with the addon as it is there.
 
             Look at each image before merging: a dock that moved, a mark in the wrong place.
           commit-message: 'Docs: the editor screenshots, taken again'
           author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
           committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
-          add-paths: docs/public/screenshots/editor-*
+          add-paths: |
+            docs/public/screenshots/editor-*
+            store/media/*
           delete-branch: true

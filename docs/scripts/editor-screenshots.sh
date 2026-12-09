@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Takes the screenshots of the editor (docs/public/screenshots/editor-*.png):
+# Takes the screenshots of the editor (docs/public/screenshots/editor-*.png),
+# and makes the Asset Store's media from them (store/media/*.png, with
+# store/compose.py, when Python has Pillow):
 # opens a copy of the example project (examples/starter) in the Godot editor
 # with GDSuite's addon and a capture plugin (docs/scripts/capture), lets it
 # check the project and run the tests, and saves what the editor shows, as
@@ -52,6 +54,7 @@ cat > "$godot_dir/editor_data/editor_settings-$version.tres" <<'SETTINGS'
 [resource]
 interface/editor/localization/editor_language = "en"
 interface/editor/display_scale = 2
+interface/editor/single_window_mode = true
 SETTINGS
 
 example="$work/example"
@@ -60,10 +63,14 @@ mkdir -p "$example/addons/capture"
 cp "$repo/docs/scripts/capture/plugin.cfg" "$repo/docs/scripts/capture/plugin.gd" "$example/addons/capture/"
 cd "$example"
 GODOT_EXE="$godot" gdsuite setup >/dev/null 2>&1 || true
+mkdir -p "$work/shots"
+# For the Asset Store's terminal: `gdsuite check --fix` on another copy, as
+# it prints it.
+cp -R "$example" "$work/terminal"
+(cd "$work/terminal" && GODOT_EXE="$godot" gdsuite check --fix >"$work/shots/check.txt" 2>&1 || true)
 # The example turns the GDSuite plugin on already: add the capture one.
 sed -i.bak 's|^enabled=PackedStringArray(.*)$|enabled=PackedStringArray("res://addons/gdsuite/plugin.cfg", "res://addons/capture/plugin.cfg")|' project.godot
 "$godot" --headless --import >/dev/null 2>&1 || true
-mkdir -p "$work/shots"
 # GODOT_EDITOR_ARGS: more for the editor, such as --rendering-driver opengl3
 # under xvfb.
 # shellcheck disable=SC2086
@@ -72,3 +79,12 @@ for name in welcome.png welcome.json problems.png tests.png overview.png overvie
   cp "$work/shots/$name" "$shots/editor-$name"
 done
 echo "saved $shots/editor-*"
+# KEEP_RAW: a folder to keep the editor's screenshots in, before cropping.
+if [ -n "${KEEP_RAW:-}" ]; then
+  mkdir -p "$KEEP_RAW" && cp "$work/shots/"* "$KEEP_RAW/"
+fi
+if python3 -c 'import PIL' 2>/dev/null; then
+  python3 "$repo/store/compose.py" "$work/shots" "$repo/store/media"
+else
+  echo "no Pillow (pip install pillow): the Asset Store media are left as they are"
+fi

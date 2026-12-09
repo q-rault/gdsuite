@@ -1,9 +1,9 @@
 @tool
 extends EditorPlugin
-## Takes the docs screenshots of the editor, on the example project
-## (examples/starter), for docs/scripts/editor-screenshots.sh. Each one is a
-## PNG and, for the ones with numbered marks, a JSON of where the controls
-## the marks point at are, in the PNG's pixels.
+## Takes the screenshots of the editor, on the example project
+## (examples/starter), for docs/scripts/editor-screenshots.sh: the docs' and
+## the Asset Store's. Each one is a PNG and, for the ones with marks or parts
+## to crop, a JSON of where those are, in the PNG's pixels.
 
 var _out := OS.get_environment("SHOTS_DIR")
 
@@ -63,6 +63,40 @@ func _run() -> void:
 		"gutter": _gutter(),
 		"tests_dock": _in_image(suite.get("_tests_host")),
 	})
+
+	# For the Asset Store. Formatting: chest.gd, written in a hurry, then
+	# formatted, without the bottom docks.
+	var bottom: Control = suite.get("_dock_host").get_parent()
+	bottom.hide()
+	EditorInterface.edit_script(load("res://pickups/chest.gd"), 1)
+	await _wait(2.0)
+	await _shot("format_before.png")
+	_save_marks("format_before.json", { "code": _text_rect(_code_edit()) })
+	suite.call("_on_menu", 0)  # Format script
+	await _wait(5.0)
+	await _shot("format_after.png")
+	_save_marks("format_after.json", { "code": _text_rect(_code_edit()) })
+	bottom.show()
+
+	# Code health: which script uses which, hud.gd selected.
+	suite.call("_show_dock")
+	EditorInterface.edit_script(load("res://game_state.gd"), 1)
+	var problems: Control = suite.get("_dock")
+	var graph_button: Button = problems.get("_graph_button")
+	graph_button.button_pressed = true
+	graph_button.pressed.emit()
+	await _wait(3.0)
+	problems.get("_graph").call("_select", "res://ui/hud.gd")
+	await _wait(1.0)
+	await _shot("graph.png")
+	_save_marks("graph.json", { "dock": _in_image(suite.get("_dock_host")) })
+
+	# The first launch: the window that offers to download the program.
+	var setup: Node = suite.get("_setup")
+	setup.call("_ask")
+	await _wait(2.0)
+	await _shot("setup.png")
+	_save_marks("setup.json", { "dialog": _window_rect(setup.get("_setup_dialog")) })
 	get_tree().quit()
 
 
@@ -106,6 +140,25 @@ func _save_marks(name: String, marks: Dictionary) -> void:
 ## Where `control` is in the screenshot, in its pixels.
 func _in_image(control: Control) -> Rect2:
 	return control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
+
+
+## Where an embedded window is in the screenshot, its title bar included.
+func _window_rect(window: Window) -> Rect2:
+	var title := window.get_theme_constant("title_height")
+	return Rect2(window.position - Vector2i(0, title), window.size + Vector2i(0, title))
+
+
+## The part of `code` its text takes, with the line numbers.
+func _text_rect(code: CodeEdit) -> Rect2:
+	var right := 0.0
+	var bottom := 0.0
+	for line in code.get_line_count():
+		var end := code.get_rect_at_line_column(line, code.get_line(line).length())
+		right = maxf(right, end.end.x)
+		bottom = maxf(bottom, end.end.y)
+	var pad := 24 * EditorInterface.get_editor_scale()
+	var area := Rect2(Vector2.ZERO, Vector2(right + pad * 2, bottom + pad))
+	return code.get_global_transform_with_canvas() * area
 
 
 func _code_edit() -> CodeEdit:
