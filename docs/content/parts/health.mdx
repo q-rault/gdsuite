@@ -1,16 +1,13 @@
 `gdsuite health` measures [code health](/check/code-health) with gdhealth, and
-writes its full report in `reports/code-health/`. Its options and gdhealth's
-work together: `gdsuite health --compare main`; start with another gdhealth
-subcommand to run it instead: `gdsuite health graph`. What each finding means
+writes its full report in `reports/code-health/`. What each finding means
 is in [Health metrics](/reference/health-metrics).
 
-## Options of gdsuite health
+Put `--report` before the other options: from the first option `gdsuite` doesn't know, the rest goes to gdhealth as written.
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `--report text\|json` | `text` | Print the result as text or JSON |
-| `--quick` | | The findings and nothing else: no Git history, no report written. With `--report json`, also the dependency graph. Editors use it |
-| `--project-root <DIR>` | `.` | The Godot project |
-| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+## gdsuite options
 
-Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).
+| Option | Replaces | Default | Description |
+| --- | --- | --- | --- |
+| `--report text\|json` | | `text` | Print the result as text, or as the JSON every `gdsuite` check gives, and save it in `reports/gdsuite/` |
+| `--quick` | | | The findings and nothing else, in about a second: no Git history, no report written. With `--report json`, also the dependency graph. For editors |
+| `--project-root <DIR>` | `--root` | `.` | The Godot project, if not the current folder |

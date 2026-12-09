@@ -1,13 +1,12 @@
 `gdsuite fmt` [formats](/check/formatting) the project's scripts with gdtidy.
-Its options and gdtidy's work together: `gdsuite fmt --check`. How each
+For example: `gdsuite fmt --check`. How each
 change looks is in [Formatting style](/reference/formatting-style).
 
-## Options of gdsuite fmt
+Put `--input` before the other options: from the first option `gdsuite` doesn't know, the rest goes to gdtidy as written.
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `--input <FILE>` | | Print the file's text formatted with the project's settings, and change no file. Editors use it for unsaved text |
-| `--project-root <DIR>` | `.` | The Godot project |
-| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+## gdsuite options
 
-Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).
+| Option | Replaces | Default | Description |
+| --- | --- | --- | --- |
+| `--input <FILE>` | | | Print the file's text formatted with the project's settings, and change no file. For editors, to format unsaved text |
+| `--project-root <DIR>` |  | `.` | The Godot project, if not the current folder |

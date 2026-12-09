@@ -1,14 +1,14 @@
 `gdsuite test` runs the [tests](/testing) with gdtest, in
 `[commands] default_test_target` (`test/`) unless you name a target first.
-Its options and gdtest's work together: `gdsuite test test/combat/ --filter
+For example: `gdsuite test test/combat/ --filter
 slash`. How to use them is in [Filters, tags and coverage](/testing/running).
 
-## Options of gdsuite test
+Put `--report` before the other options: from the first option `gdsuite` doesn't know, the rest goes to gdtest as written.
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `--report text\|json` | `text` | Print the result as text or JSON |
-| `--project-root <DIR>` | `.` | The Godot project |
-| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+## gdsuite options
 
-Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).
+| Option | Replaces | Default | Description |
+| --- | --- | --- | --- |
+| `--report text\|json` | | `text` | Print the result as text, or as the JSON every `gdsuite` check gives, and save it in `reports/gdsuite/` |
+| `--project-root <DIR>` | `--project-path` | `.` | The Godot project, if not the current folder |
+| `--godot-exe <PATH>` | `--godot-exe` | Remembered by `gdsuite init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |

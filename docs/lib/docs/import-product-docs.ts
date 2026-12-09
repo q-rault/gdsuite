@@ -90,10 +90,21 @@ function importPage(spec: ImportSpec): ImportedDocPage {
 function importCombined(to: string, page: CombinedPage, parts: ImportSpec[]): ImportedDocPage {
   const authored = (file?: string) =>
     file ? fs.readFileSync(path.join(PARTS_DIR, file), 'utf8').replace(/\r\n/g, '\n').trim() + '\n\n' : '';
-  let body = authored(page.before);
+  // The part written here may list gdsuite's own options under
+  // `## gdsuite options`: they join the tool's table instead of a table of
+  // their own, as a reader doesn't care which program reads an option.
+  let before = authored(page.before);
+  let own: OptionRow[] = [];
+  const ownSection = /^## gdsuite options\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(before);
+  if (ownSection) {
+    own = parseOptionRows(ownSection[1]);
+    before = before.replace(ownSection[0], '');
+  }
+  let body = before;
   for (const part of parts) {
     let text = renderSpec(part).text.replace(FRONTMATTER_RE, '').trim();
     if (part.unwrap) text = text.replace(/^#{2,} .*\n+/, '');
+    if (part.heading === 'Options' && own.length > 0) text = mergeOptions(text, own, page.into);
     body += `## ${part.heading}\n\n${demoteHeadings(text)}\n\n`;
   }
   body += authored(page.after);
@@ -101,6 +112,99 @@ function importCombined(to: string, page: CombinedPage, parts: ImportSpec[]): Im
   const first = parts[0];
   const sourcePath = first ? renderSpec(first).sourcePath : path.join(PARTS_DIR, page.before ?? '');
   return writePage(to, frontmatter + body.trimEnd() + '\n', first?.product ?? 'gdtidy', sourcePath);
+}
+
+/** An option of gdsuite: the tool's options it replaces, then its cells. */
+type OptionRow = { option: string; replaces: string[]; fallback: string; cells: Record<string, string> };
+
+/**
+ * Rows of a table `| Option | Replaces | Default | Description |`: `Replaces`
+ * names the tool's options this one stands for (`--root`), as gdsuite passes
+ * them itself.
+ */
+function parseOptionRows(text: string): OptionRow[] {
+  const lines = text.split('\n').filter((line) => line.startsWith('|'));
+  const header = splitRow(lines[0]).map((cell) => cell.toLowerCase());
+  return lines.slice(2).map((line) => {
+    const cells = Object.fromEntries(splitRow(line).map((cell, at) => [header[at], cell]));
+    const flags = (cell = '') => [...cell.matchAll(/`(-[^`\s]+)/g)].map((match) => match[1]);
+    const description = cells.description ?? '';
+    const fallback = cells.default ? `${description}. Default: ${cells.default}` : description;
+    return { option: cells.option, replaces: flags(cells.replaces), fallback, cells };
+  });
+}
+
+function splitRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
+}
+
+/**
+ * The tool's options with gdsuite's in them: a row of the tool's that one of
+ * gdsuite's replaces becomes gdsuite's, and the others go at the end of the
+ * table under `into` (a heading), or of the first table.
+ */
+function mergeOptions(text: string, own: OptionRow[], into?: string): string {
+  const lines = text.split('\n');
+  const flagOf = (line: string) => /^\|\s*`(-[^`\s,]+)/.exec(line)?.[1];
+  const tables: { header: string[]; start: number; end: number; heading: string }[] = [];
+  let heading = '';
+  let inFence = false;
+  for (let at = 0; at < lines.length; at += 1) {
+    if (lines[at].startsWith('```')) inFence = !inFence;
+    if (inFence) continue;
+    if (/^#+ /.test(lines[at])) heading = lines[at].replace(/^#+ /, '');
+    if (lines[at].startsWith('|') && lines[at + 1]?.startsWith('|') && /^\|[\s:|-]+\|$/.test(lines[at + 1])) {
+      let end = at + 2;
+      while (lines[end]?.startsWith('|')) end += 1;
+      tables.push({ header: splitRow(lines[at]).map((cell) => cell.toLowerCase()), start: at, end, heading });
+      at = end - 1;
+    }
+  }
+  const optionTables = tables.filter((table) => ['flag', 'option'].includes(table.header[0]));
+  if (optionTables.length === 0) throw new Error('no table of options to add gdsuite\'s to');
+  const rowFor = (header: string[], row: OptionRow) =>
+    '| ' +
+    header
+      .map((name, at) =>
+        at === 0 ? row.option : name === 'description' ? (header.includes('default') ? row.cells.description : row.fallback) : row.cells[name] || '—',
+      )
+      .join(' | ') +
+    ' |';
+  const target = optionTables.find((table) => into && table.heading === into) ?? optionTables[0];
+  const added: string[] = [];
+  for (const row of own) {
+    const names = [flagOf(`| ${row.option}`), ...row.replaces];
+    let replaced = false;
+    for (const table of optionTables) {
+      for (let at = table.start + 2; at < table.end; at += 1) {
+        if (names.includes(flagOf(lines[at]))) {
+          lines[at] = replaced ? '' : rowFor(table.header, row);
+          replaced = true;
+        }
+      }
+    }
+    if (!replaced) added.push(rowFor(target.header, row));
+  }
+  lines.splice(target.end, 0, ...added);
+  // In the examples too, a tool's option gdsuite replaces is gdsuite's.
+  const rename = (code: string) =>
+    own.reduce((text, row) => {
+      const name = flagOf(`| ${row.option}`) ?? '';
+      return row.replaces
+        .filter((flag) => flag !== name)
+        .reduce((done, flag) => done.replace(new RegExp(`(?<![\\w-])${flag}(?![\\w-])`, 'g'), name), text);
+    }, code);
+  const renamed = mapOutsideFences(lines.join('\n'), rename, (outside) =>
+    outside.replace(INLINE_CODE_RE, (_match, code) => `\`${rename(code)}\``),
+  ).split('\n');
+  return renamed
+    .filter((line, at) => line !== '' || !renamed[at - 1]?.startsWith('|') || !renamed[at + 1]?.startsWith('|'))
+    .join('\n');
 }
 
 /** Each heading outside code blocks one level down: `## a` becomes `### a`. */

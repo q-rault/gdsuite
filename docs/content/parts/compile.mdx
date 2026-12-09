@@ -1,15 +1,14 @@
 `gdsuite compile` [compiles](/check/compiling) the project's scripts, shaders
-and scenes with Godot, through gdcompile, and writes nothing. Its options and
-gdcompile's work together: `gdsuite compile --strict`. What it reports is in
+and scenes with Godot, through gdcompile, and writes nothing. For example: `gdsuite compile --strict`. What it reports is in
 [Compile findings](/reference/compile-findings) and [Godot's
 warnings](/reference/warnings).
 
-## Options of gdsuite compile
+Put `--report` before the other options: from the first option `gdsuite` doesn't know, the rest goes to gdcompile as written.
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `--report text\|json` | `text` | Print the result as text or JSON |
-| `--project-root <DIR>` | `.` | The Godot project |
-| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+## gdsuite options
 
-Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).
+| Option | Replaces | Default | Description |
+| --- | --- | --- | --- |
+| `--report text\|json` | | `text` | Print the result as text, or as the JSON every `gdsuite` check gives (`--format` gives gdcompile's own) |
+| `--project-root <DIR>` | `--project-root` | `.` | The Godot project, if not the current folder |
+| `--godot-exe <PATH>` | `--godot-exe` | Remembered by `gdsuite init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |

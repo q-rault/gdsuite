@@ -55,6 +55,8 @@ export type CombinedPage = {
   description: string;
   before?: string;
   after?: string;
+  /** The heading of the tool's table gdsuite's own options join; the first table otherwise. */
+  into?: string;
 };
 
 export type ImportedDocPage = {
@@ -122,20 +124,20 @@ export const importSpecs: ImportSpec[] = [
 
   // Reference, by feature: what each reports, then its settings and options.
   { product: 'gdtidy', page: 'formatting', to: 'reference/formatting-style', title: 'Formatting style', description: 'Every change formatting makes, and how to keep a part of a script as written.' },
-  { product: 'gdtidy', page: 'cli-reference', to: 'reference/fmt', heading: 'Options of gdtidy fmt', unwrap: true, sections: ['`gdtidy fmt`'] },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/fmt', heading: 'Options', unwrap: true, sections: ['`gdtidy fmt`'] },
   { product: 'gdtidy', page: 'configuration', to: 'reference/fmt', heading: 'Settings', sections: ['fmt', 'exclude'] },
   { product: 'gdtidy', page: 'rules', to: 'reference/lint-rules', title: 'Lint rules', description: 'Every lint rule, its default and options, and how to turn it on or off.' },
-  { product: 'gdtidy', page: 'cli-reference', to: 'reference/lint', heading: 'Options of gdtidy lint', unwrap: true, sections: ['`gdtidy lint`'] },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/lint', heading: 'Options', unwrap: true, sections: ['`gdtidy lint`'] },
   { product: 'gdtidy', page: 'configuration', to: 'reference/lint', heading: 'Settings', sections: ['lint', 'exclude'] },
   { product: 'gdcompile', page: 'what-it-reports', to: 'reference/compile-findings', title: 'Compile findings', description: 'What the compile check reports, how to change it, and what it can\'t see.' },
-  { product: 'gdcompile', page: 'cli-reference', to: 'reference/compile', heading: 'Options of gdcompile' },
-  { product: 'gdtest', page: 'cli-reference', to: 'reference/test', heading: 'Options of gdtest' },
+  { product: 'gdcompile', page: 'cli-reference', to: 'reference/compile', heading: 'Options' },
+  { product: 'gdtest', page: 'cli-reference', to: 'reference/test', heading: 'Options' },
   { product: 'gdtest', page: 'configuration', to: 'reference/test', heading: 'Settings' },
   { product: 'gdtest', page: 'assertions', to: 'reference/assertions', title: 'Assertions' },
   { product: 'gdtest', page: 'ref-mock-api', to: 'reference/mock-api', title: 'Mock API' },
   { product: 'gdtest', page: 'ref-scene-runner-api', to: 'reference/scene-runner-api', title: 'Scene runner API' },
   { product: 'gdhealth', page: 'interpreting-reports', to: 'reference/health-metrics', title: 'Health metrics', description: 'What each number and finding means, and the setting that changes it.' },
-  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health', heading: 'Options of gdhealth' },
+  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health', heading: 'Options' },
   { product: 'gdhealth', page: 'configuration', to: 'reference/health', heading: 'Settings' },
 ];
 
@@ -161,6 +163,7 @@ export const combinedPages: Record<string, CombinedPage> = {
     title: 'Tests: options & settings',
     description: 'Every option of gdsuite test, and the [test] section of gdsuite.toml with its profiles.',
     before: 'test.mdx',
+    into: 'Output',
   },
   'reference/health': {
     title: 'Code health: options & settings',
