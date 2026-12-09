@@ -195,7 +195,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           major="${TAG%%.*}"
-          if gh api "repos/${GITHUB_REPOSITORY}/git/refs/tags/${major}" --silent 2>/dev/null; then
+          # git/ref (singular): git/refs/tags/v0 also matches v0.1.0, v0.10.0...
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${major}" --silent 2>/dev/null; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${major}" -f sha="${GITHUB_SHA}" -F force=true --silent
           else
             gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${major}" -f sha="${GITHUB_SHA}" --silent
