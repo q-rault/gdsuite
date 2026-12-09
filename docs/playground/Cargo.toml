@@ -11,7 +11,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gdanalyzer = "0.8.1"
+gdanalyzer = "0.8.2"
 # `gdtidy::embed` is new in 0.5.
 gdtidy = "0.5.0"
 serde_json = "1"
