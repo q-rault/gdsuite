@@ -61,11 +61,23 @@ update for example.
 It works with the godot-tools extension: see
 [With Godot's language server](#with-godots-language-server).
 
-## Zed, Rider
+## Zed
 
-These editors start a language server from an extension or plugin, which
-gdsuite doesn't have yet. A generic one can run `gdsuite lsp` for
-GDScript files.
+The gdsuite extension for Zed adds `gdsuite lsp` to the GDScript language of
+the **GDScript** extension, which it needs. Until it is in Zed's extension
+list, install it from a copy of gdsuite's repository: in Zed, run
+**zed: install dev extension** and pick its `editors/zed` folder.
+
+It finds `gdsuite` on the `PATH`, or where Zed's settings say:
+
+```json
+{ "lsp": { "gdsuite": { "binary": { "path": "/path/to/gdsuite" } } } }
+```
+
+## Rider
+
+Rider starts a language server from a plugin, which gdsuite doesn't have
+yet. A generic one can run `gdsuite lsp` for GDScript files.
 
 ## With Godot's language server
 
