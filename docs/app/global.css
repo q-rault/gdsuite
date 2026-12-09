@@ -5,3 +5,19 @@
 :root {
   --fd-layout-width: 86rem;
 }
+
+/* The page background: a light wash at the top in light mode, and the
+   theme's own dark background (with a faint wash) in dark mode. Text
+   colours come from the theme, so they follow the mode too. */
+.site-body {
+  color: var(--color-fd-foreground);
+  background:
+    radial-gradient(circle at top, rgba(210, 230, 255, 0.4), transparent 40%),
+    linear-gradient(180deg, #fffdf8 0%, #ffffff 18%, #f8fbff 100%);
+}
+
+.dark .site-body {
+  background:
+    radial-gradient(circle at top, rgba(90, 130, 200, 0.12), transparent 40%),
+    var(--color-fd-background);
+}

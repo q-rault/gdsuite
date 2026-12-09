@@ -280,7 +280,7 @@ export function Playground({
         )}
       </div>
       <div className="min-w-0">
-        {failure && <p className="text-sm text-red-600">The playground could not start: {failure}</p>}
+        {failure && <p className="text-sm text-red-600 dark:text-red-400">The playground could not start: {failure}</p>}
         {!result && !failure && <p className={heading}>Loading…</p>}
         {result && (
           <>
