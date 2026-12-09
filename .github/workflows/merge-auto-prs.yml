@@ -1,0 +1,22 @@
+# Merges the PRs workflows open (pin-tools.yml on auto/pin-tools,
+# update-gdanalyzer.yml on auto/update-gdanalyzer) once CI passed on their
+# latest commit, so a release reaches main without a click: merge-auto-pr.yml.
+# Merging releases nothing here: Cut release does.
+#
+# Merges with PIN_TOOLS_TOKEN, the token that opened the PR: a merge with the
+# default token would start no workflow on main.
+name: Merge automatic PRs
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [auto/pin-tools, auto/update-gdanalyzer]
+
+permissions: {}
+
+jobs:
+  merge:
+    uses: ./.github/workflows/merge-auto-pr.yml
+    secrets:
+      token: ${{ secrets.PIN_TOOLS_TOKEN }}

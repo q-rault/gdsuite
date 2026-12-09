@@ -1,0 +1,120 @@
+# Reusable: keeps one PR open, on the `auto/update-<crate>` branch, that
+# moves a crate to its latest stable release: its `<crate> = "..."`
+# requirement in Cargo.toml, and Cargo.lock. A newer release updates the
+# same PR. Each GD* repository calls it from a few lines, such as
+# update-gdanalyzer.yml:
+#
+#   on:
+#     workflow_dispatch:
+#       inputs:
+#         release: { description: The release that started this run, default: '' }
+#   permissions: { contents: write, pull-requests: write }
+#   jobs:
+#     update:
+#       uses: q-rault/gdsuite/.github/workflows/update-crate.yml@main
+#       with: { crate: gdanalyzer, release: '${{ inputs.release }}' }
+#       secrets: { token: '${{ secrets.DEPENDENCY_PR_TOKEN }}' }
+#
+# The crate's Publish release starts the caller after each stable release.
+# `token` opens the PR: one pushed with the default token would not run CI,
+# so merge-auto-pr.yml would never merge it.
+name: Update a crate
+
+on:
+  workflow_call:
+    inputs:
+      crate:
+        description: The crate to move to its latest stable release
+        type: string
+        required: true
+      release:
+        description: The release that started this run (only for the summary)
+        type: string
+        default: ''
+      after:
+        description: A command run after the update, such as one that syncs a second manifest
+        type: string
+        default: ''
+      add-paths:
+        description: The files the PR may change, one per line
+        type: string
+        default: |
+          Cargo.toml
+          Cargo.lock
+    secrets:
+      token:
+        required: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      CRATE: ${{ inputs.crate }}
+      STARTED_BY: ${{ inputs.release }}
+      HAS_PR_TOKEN: ${{ secrets.token != '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Move ${{ inputs.crate }} to its latest release
+        id: update
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          latest=$(curl -fsSL -A "${repo}-update-${CRATE} (github.com/${GITHUB_REPOSITORY})" \
+            "https://crates.io/api/v1/crates/${CRATE}" | jq -r .crate.max_stable_version)
+          required=$(sed -n -E "s/^${CRATE} = \"([^\"]+)\"$/\1/p" Cargo.toml)
+          locked=$(cargo metadata --format-version 1 --locked | jq -r ".packages[] | select(.name == \"${CRATE}\") | .version" | head -1)
+          echo "${CRATE}: required ${required}, locked ${locked}, latest ${latest}"
+          if [ -z "$required" ]; then
+            echo "::error::Cargo.toml has no ${CRATE} = \"X.Y.Z\" line"
+            exit 1
+          fi
+          if [ "$required" = "$latest" ] && [ "$locked" = "$latest" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "${CRATE} is already at its latest release, ${latest}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          sed -i -E "s/^${CRATE} = \"[^\"]+\"$/${CRATE} = \"${latest}\"/" Cargo.toml
+          # crates.io's index can lag the release by a few minutes.
+          for attempt in $(seq 1 20); do
+            if cargo update -p "$CRATE" --precise "$latest"; then break; fi
+            if [ "$attempt" = 20 ]; then exit 1; fi
+            sleep 30
+          done
+
+          {
+            echo "changed=true"
+            echo "title=Update ${CRATE} to ${latest}"
+            echo "body<<BODY_END"
+            echo "Moves ${CRATE} from ${locked} to [${latest}](https://github.com/q-rault/${CRATE}/releases/tag/v${latest})."
+            echo
+            echo "If CI fails, the new ${CRATE} needs changes here: push them to this branch."
+            echo "Once CI passes, Merge automatic PRs merges it."
+            echo "BODY_END"
+          } >> "$GITHUB_OUTPUT"
+          echo "${CRATE} ${locked} → ${latest}${STARTED_BY:+ (after ${STARTED_BY})}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the follow-up command
+        if: steps.update.outputs.changed == 'true' && inputs.after != ''
+        run: ${{ inputs.after }}
+
+      - name: Check the PR token
+        if: steps.update.outputs.changed == 'true' && env.HAS_PR_TOKEN != 'true'
+        run: echo "::warning::No PR token given, so CI will not run on the PR and it won't be merged by itself (see PUBLISHING.md)"
+
+      - name: Open or update the PR
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.token || github.token }}
+          branch: auto/update-${{ inputs.crate }}
+          base: main
+          title: ${{ steps.update.outputs.title }}
+          body: ${{ steps.update.outputs.body }}
+          commit-message: ${{ steps.update.outputs.title }}
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          add-paths: ${{ inputs.add-paths }}
+          delete-branch: true
