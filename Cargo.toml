@@ -37,7 +37,7 @@ which = "8.0"
 # `gdsuite lsp`: the protocol, and gdanalyzer for errors and inferred types.
 lsp-server = "0.7"
 lsp-types = "0.95"
-gdanalyzer = "0.6"
+gdanalyzer = "0.8"
 
 [dev-dependencies]
 assert_cmd = "2.0"
