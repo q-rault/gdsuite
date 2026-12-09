@@ -68,6 +68,25 @@ Godot's own, so you change them as in Godot:
   **Advanced Settings** to see it). Set each warning to *Ignore*, *Warn* or
   *Error*. The name in brackets in the output is the setting's:
   `unused-variable` is **Unused Variable**.
+- **For a folder**: in the same place, **Directory Rules** lists folders
+  whose scripts report no warning (*Exclude*) or do (*Include*), the deepest
+  folder winning. By default `res://addons/` is excluded: a plugin's warnings
+  are not yours to fix. Add your own, such as a folder of generated or
+  vendored scripts:
+
+  ```ini
+  # project.godot, as the editor writes it
+  [debug]
+  gdscript/warnings/directory_rules={
+  "res://addons/": 0,
+  "res://addons/my_plugin/": 1,
+  "res://third_party/": 0
+  }
+  ```
+
+  `0` is *Exclude*, `1` *Include*: here the addons stay quiet except your own
+  `my_plugin`. Errors are reported in every folder. Godot 4.5 has
+  **Exclude Addons** instead, which GDSuite reads too.
 - **On one line or function**: `@warning_ignore("unused_variable")` above it.
 
 [Godot's warnings](/reference/warnings) lists each of them, with its default
@@ -128,16 +147,5 @@ scripts, as the editor does).
 ## How much is typed
 
 Static types let Godot, and gdsuite, catch more mistakes before the game
-runs. `gdsuite typing` measures how much of your code has them: variables,
-function parameters and returns with a written type (`var speed: float`,
-`-> void`) or `:=`. Constants, `for` variables and lambdas are left out.
-
-```bash
-gdsuite typing             # the least typed scripts, and the project's percentage
-gdsuite typing --list      # every untyped declaration, as file:line
-gdsuite typing --min 80    # fails under 80%: in CI, raise it as you go
-```
-
-It also counts the untyped declarations whose type gdanalyzer can work out:
-in an editor with [`gdsuite lsp`](/editor/other-editors), **Add the type** writes
-them one at a time.
+runs. `gdsuite typing` measures how much of your code has them: see
+[Explore your project](/explore#how-much-is-typed).
