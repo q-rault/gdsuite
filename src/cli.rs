@@ -11,10 +11,33 @@ use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 pub struct Cli {
     #[arg(long, global = true, default_value = ".")]
     pub project_root: PathBuf,
-    #[arg(long, global = true)]
-    pub godot_exe: Option<PathBuf>,
     #[command(subcommand)]
     pub command: Commands,
+}
+
+impl Cli {
+    /// `--godot-exe`, which only the commands that run Godot take.
+    pub fn godot_exe(&self) -> Option<&std::path::Path> {
+        let godot = match &self.command {
+            Commands::Init(args) => &args.godot,
+            Commands::Setup(args) => &args.godot,
+            Commands::Update(args) => &args.godot,
+            Commands::Doctor(args) => &args.godot,
+            Commands::Compile(args) | Commands::Test(args) => &args.godot,
+            Commands::Check(args) => &args.godot,
+            _ => return None,
+        };
+        godot.godot_exe.as_deref()
+    }
+}
+
+/// For the commands that run Godot.
+#[derive(Debug, Clone, Args)]
+pub struct GodotArgs {
+    /// The Godot 4 program. By default: the one `gdsuite init` remembered,
+    /// then GODOT_EXE, then one found on this computer
+    #[arg(long, value_name = "PATH")]
+    pub godot_exe: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -32,7 +55,7 @@ pub enum Commands {
         about = "Bring a project set up by gdsuite 0.4 or earlier up to date",
         long_about = "Bring a project set up by gdsuite 0.4 or earlier up to date: use the tools built into this gdsuite.\n\nRelease pins of gdsuite's tools are removed from [tools] in gdsuite.toml, and the tools older versions downloaded are removed from .gdsuite/. crates.io sources move to the built-in version. Other sources (a folder, a Git repository, another release) are kept."
     )]
-    Update(OutputArgs),
+    Update(UpdateArgs),
     #[command(about = "Show where Godot and each tool are, their versions, and what is missing")]
     Doctor(DoctorArgs),
     #[command(
@@ -139,6 +162,8 @@ pub struct TypingArgs {
 pub struct InitArgs {
     #[command(flatten)]
     pub output: OutputArgs,
+    #[command(flatten)]
+    pub godot: GodotArgs,
     /// Also install the Git pre-commit hook, as `gdsuite hook install` does
     #[arg(long)]
     pub hook: bool,
@@ -222,8 +247,7 @@ pub struct FmtArgs {
     /// project's settings.
     #[arg(long, value_name = "FILE")]
     pub input: Option<PathBuf>,
-    /// Options and paths for the tool behind this command (see below).
-    /// `--` before them still works.
+    /// Options and paths for the tool behind this command (see below)
     #[arg(
         value_name = "TOOL ARGS",
         trailing_var_arg = true,
@@ -256,6 +280,8 @@ pub enum ConfigAction {
 pub struct SetupArgs {
     #[command(flatten)]
     pub output: OutputArgs,
+    #[command(flatten)]
+    pub godot: GodotArgs,
     #[arg(long, hide = true, help = "Deprecated; has no effect")]
     pub sync_product_configs: bool,
 }
@@ -270,6 +296,16 @@ pub struct OutputArgs {
 pub struct DoctorArgs {
     #[command(flatten)]
     pub output: OutputArgs,
+    #[command(flatten)]
+    pub godot: GodotArgs,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct UpdateArgs {
+    #[command(flatten)]
+    pub output: OutputArgs,
+    #[command(flatten)]
+    pub godot: GodotArgs,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -292,8 +328,7 @@ pub struct LintArgs {
     /// settings apply, and its problems are reported under it.
     #[arg(long = "as", value_name = "PATH", requires = "input")]
     pub as_path: Option<String>,
-    /// Options and paths for the tool behind this command (see below).
-    /// `--` before them still works.
+    /// Options and paths for the tool behind this command (see below)
     #[arg(
         value_name = "TOOL ARGS",
         trailing_var_arg = true,
@@ -311,8 +346,7 @@ pub struct DependentsArgs {
 
 #[derive(Debug, Args)]
 pub struct ForwardArgs {
-    /// Options and paths for the tool behind this command (see below).
-    /// `--` before them still works.
+    /// Options and paths for the tool behind this command (see below)
     #[arg(
         value_name = "TOOL ARGS",
         trailing_var_arg = true,
@@ -325,8 +359,9 @@ pub struct ForwardArgs {
 pub struct ForwardReportArgs {
     #[arg(long, value_parser = ["json", "text"])]
     pub report: Option<String>,
-    /// Options and paths for the tool behind this command (see below).
-    /// `--` before them still works.
+    #[command(flatten)]
+    pub godot: GodotArgs,
+    /// Options and paths for the tool behind this command (see below)
     #[arg(
         value_name = "TOOL ARGS",
         trailing_var_arg = true,
@@ -343,8 +378,7 @@ pub struct HealthArgs {
     /// With `--report json`, also prints the dependency graph. Editors use it.
     #[arg(long, conflicts_with = "args")]
     pub quick: bool,
-    /// Options and paths for the tool behind this command (see below).
-    /// `--` before them still works.
+    /// Options and paths for the tool behind this command (see below)
     #[arg(
         value_name = "TOOL ARGS",
         trailing_var_arg = true,
@@ -357,6 +391,8 @@ pub struct HealthArgs {
 pub struct CheckArgs {
     #[arg(long, value_parser = ["json", "text"])]
     pub report: Option<String>,
+    #[command(flatten)]
+    pub godot: GodotArgs,
     /// Fix what can be fixed first: lint problems with a safe fix, then
     /// formatting. Only for the steps the check runs.
     #[arg(long)]
@@ -407,8 +443,73 @@ pub fn parse() -> Cli {
             });
         }
     }
+    let args = own_options_first(&command, args);
     let mut matches = command.get_matches_from(args);
     Cli::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit())
+}
+
+/// The command line with gdsuite's own options moved before the tool's, for
+/// the commands that pass options on to a tool: everything after the first
+/// option gdsuite doesn't know goes to the tool, so `gdsuite lint --fix
+/// --report json` would give `--report` to gdtidy. After a `--`, everything
+/// is the tool's.
+fn own_options_first(command: &clap::Command, args: Vec<OsString>) -> Vec<OsString> {
+    // gdsuite's options and whether each takes a value: the global ones, then
+    // the command's.
+    let options = |command: &clap::Command| -> Vec<(String, bool)> {
+        command
+            .get_arguments()
+            .filter_map(|arg| {
+                let takes_value = arg.get_action().takes_values();
+                Some((format!("--{}", arg.get_long()?), takes_value))
+            })
+            .collect()
+    };
+    let global = options(command);
+    let takes_value = |known: &[(String, bool)], arg: &OsString| {
+        let arg = arg.to_str()?;
+        let name = arg.split_once('=').map_or(arg, |(name, _)| name);
+        let (_, value) = known.iter().find(|(known, _)| known == name)?;
+        Some(*value && !arg.contains('='))
+    };
+    // The command: the first argument that is not an option or its value.
+    let mut at = 1;
+    while at < args.len() {
+        match takes_value(&global, &args[at]) {
+            Some(value) => at += if value { 2 } else { 1 },
+            None => break,
+        }
+    }
+    let Some(name) = args.get(at).and_then(|arg| arg.to_str()) else {
+        return args;
+    };
+    if !FORWARDING.iter().any(|(forwarding, _)| *forwarding == name) {
+        return args;
+    }
+    let Some(sub) = command.find_subcommand(name) else {
+        return args;
+    };
+    let known: Vec<_> = global.into_iter().chain(options(sub)).collect();
+    let (head, rest) = args.split_at(at + 1);
+    let (mut own, mut tool) = (Vec::new(), Vec::new());
+    let mut rest = rest.iter();
+    while let Some(arg) = rest.next() {
+        if arg == "--" {
+            tool.push(arg.clone());
+            tool.extend(rest.cloned());
+            break;
+        }
+        match takes_value(&known, arg) {
+            Some(value) => {
+                own.push(arg.clone());
+                if value && let Some(value) = rest.next() {
+                    own.push(value.clone());
+                }
+            }
+            None => tool.push(arg.clone()),
+        }
+    }
+    head.iter().cloned().chain(own).chain(tool).collect()
 }
 
 /// The tool's own `--help`, from the copy built into this gdsuite.
@@ -456,6 +557,107 @@ mod tests {
             forwarded(&["health", "--fail-on", "critical"]),
             ["--fail-on", "critical"]
         );
+    }
+
+    fn reordered(args: &[&str]) -> Vec<String> {
+        let args = std::iter::once("gdsuite")
+            .chain(args.iter().copied())
+            .map(OsString::from)
+            .collect();
+        own_options_first(&Cli::command(), args)
+            .into_iter()
+            .skip(1)
+            .map(|arg| arg.into_string().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn gdsuite_options_count_anywhere_on_the_line() {
+        assert_eq!(
+            reordered(&["lint", "--fix", "--report", "json", "src"]),
+            ["lint", "--report", "json", "--fix", "src"]
+        );
+        assert_eq!(
+            reordered(&[
+                "test",
+                "--filter",
+                "combat",
+                "--godot-exe=/g",
+                "--report=json"
+            ]),
+            [
+                "test",
+                "--godot-exe=/g",
+                "--report=json",
+                "--filter",
+                "combat"
+            ]
+        );
+        assert_eq!(
+            reordered(&["compile", "--fast", "--project-root", "game"]),
+            ["compile", "--project-root", "game", "--fast"]
+        );
+        assert_eq!(
+            reordered(&[
+                "--project-root",
+                "game",
+                "fmt",
+                "--check",
+                "--input",
+                "a.gd"
+            ]),
+            [
+                "--project-root",
+                "game",
+                "fmt",
+                "--input",
+                "a.gd",
+                "--check"
+            ]
+        );
+        let args = ["gdsuite", "lint", "--fix", "--report", "json"].map(OsString::from);
+        let cli = Cli::try_parse_from(own_options_first(&Cli::command(), args.to_vec())).unwrap();
+        let Commands::Lint(lint) = cli.command else {
+            panic!("not lint")
+        };
+        assert_eq!(lint.report.as_deref(), Some("json"));
+        assert_eq!(lint.args, ["--fix"]);
+    }
+
+    #[test]
+    fn after_a_double_dash_everything_is_the_tool_s() {
+        assert_eq!(
+            reordered(&["lint", "--fix", "--", "--report", "json"]),
+            ["lint", "--fix", "--", "--report", "json"]
+        );
+    }
+
+    #[test]
+    fn other_commands_are_left_as_they_are() {
+        assert_eq!(
+            reordered(&["config", "set", "lint.disable", "--report"]),
+            ["config", "set", "lint.disable", "--report"]
+        );
+    }
+
+    #[test]
+    fn only_the_commands_that_run_godot_take_godot_exe() {
+        for command in ["fmt", "lint", "health", "config", "report", "typing"] {
+            let parsed = Cli::try_parse_from(["gdsuite", command, "--godot-exe", "/g"]);
+            if let Ok(cli) = parsed {
+                assert!(cli.godot_exe().is_none(), "{command} took --godot-exe");
+            }
+        }
+        for command in [
+            "init", "setup", "update", "doctor", "compile", "test", "check",
+        ] {
+            let cli = Cli::try_parse_from(["gdsuite", command, "--godot-exe", "/g"]).unwrap();
+            assert_eq!(
+                cli.godot_exe(),
+                Some(std::path::Path::new("/g")),
+                "{command}"
+            );
+        }
     }
 
     #[test]
