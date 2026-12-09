@@ -1,0 +1,53 @@
+name: Set up Godot
+description: >-
+  Downloads an official Godot build (cached), and sets GODOT_EXE to its
+  console executable. Linux, Windows and macOS runners. Used by every GD*
+  repository's CI: q-rault/gdsuite/.github/actions/setup-godot@main.
+inputs:
+  version:
+    description: Godot version, as in the release name (4.7, 4.6.2).
+    required: true
+outputs:
+  godot-exe:
+    description: The Godot executable.
+    value: ${{ steps.install.outputs.exe }}
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/godot-${{ inputs.version }}
+        key: godot-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Install Godot ${{ inputs.version }}
+      id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        CACHED: ${{ steps.cache.outputs.cache-hit }}
+      run: |
+        dir="$RUNNER_TEMP/godot-$VERSION"
+        name="Godot_v${VERSION}-stable"
+        case "$RUNNER_OS" in
+          Linux)   file="${name}_linux.x86_64.zip";       exe="$dir/${name}_linux.x86_64" ;;
+          Windows) file="${name}_win64.exe.zip";          exe="$dir/${name}_win64_console.exe" ;;
+          macOS)   file="${name}_macos.universal.zip";    exe="$dir/Godot.app/Contents/MacOS/Godot" ;;
+          *) echo "::error::No Godot build for $RUNNER_OS"; exit 1 ;;
+        esac
+        if [ "$CACHED" != "true" ] || [ ! -e "$exe" ]; then
+          mkdir -p "$dir"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/$file"
+          # Git Bash on Windows has no unzip; 7z is on every hosted image.
+          if command -v unzip > /dev/null; then
+            unzip -q -o "$RUNNER_TEMP/godot.zip" -d "$dir"
+          else
+            7z x -y -o"$dir" "$RUNNER_TEMP/godot.zip" > /dev/null
+          fi
+          rm "$RUNNER_TEMP/godot.zip"
+        fi
+        chmod +x "$exe" || true
+        "$exe" --version
+        echo "GODOT_EXE=$exe" >> "$GITHUB_ENV"
+        echo "exe=$exe" >> "$GITHUB_OUTPUT"
