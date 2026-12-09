@@ -7,7 +7,7 @@ name: Alert on failure
 
 on:
   workflow_run:
-    workflows: [ci, audit, docs, action e2e, vscode, pin-tools, Merge pin PR, Cache cleanup, Cut release, Publish release]
+    workflows: [ci, audit, docs, action e2e, vscode, zed, pin-tools, Merge pin PR, Cache cleanup, Cut release, Publish release]
     types: [completed]
 
 permissions:
