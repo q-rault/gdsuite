@@ -34,6 +34,17 @@ projects run the GitHub Action (`action.yml`) with
 `uses: q-rault/gdsuite@v0`, so they get the action of the latest release.
 Going to 1.0 starts `v1`; update the docs (`ci.mdx`) to it.
 
+Moving it takes the `RELEASE_TAG_TOKEN` secret: a fine-grained token on this
+repository only, with **Contents** and **Workflows** read and write. GitHub
+refuses `github.token` a tag moved onto commits that change
+`.github/workflows`. Without the secret, or once it expires, the release
+warns and that step fails; move the tag by hand over SSH (an HTTPS token
+needs the `workflow` scope too):
+
+```bash
+git fetch --tags && git push -f origin "$(git rev-parse v0.14.0^{commit})":refs/tags/v0
+```
+
 Which bump: below 1.0, a change that breaks something (a removed option, a
 setting read differently) is `minor`; anything else is `patch`. Going to 1.0
 is `major`, on purpose.

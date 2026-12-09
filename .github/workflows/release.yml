@@ -215,12 +215,20 @@ jobs:
       # `uses: q-rault/gdsuite@v0` (action.yml) runs the action of the latest
       # stable release of each major. A tag moved with the default token starts
       # no workflow.
+      # RELEASE_TAG_TOKEN: a fine-grained token on this repository with
+      # Contents and Workflows read and write. github.token cannot move a tag
+      # onto a commit that changes .github/workflows since the tag's last
+      # place (GitHub answers 403), which most releases do.
       - name: Move the action's major tag
         if: ${{ !contains(github.ref_name, '-') }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN || github.token }}
+          HAS_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN != '' }}
           TAG: ${{ github.ref_name }}
         run: |
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::warning::RELEASE_TAG_TOKEN is not set: moving the major tag fails if this release changed a workflow (see RELEASING.md)"
+          fi
           major="${TAG%%.*}"
           # git/ref (singular): git/refs/tags/v0 also matches v0.1.0, v0.10.0...
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${major}" --silent 2>/dev/null; then
