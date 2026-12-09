@@ -108,6 +108,14 @@ jobs:
           repository: q-rault/gdcompile
           ref: ${{ steps.tools.outputs.gdcompile }}
           path: gdcompile
+      # "How close to Godot" reads gdanalyzer's docs/fidelity.json: the latest
+      # weekly measurement, which says which gdanalyzer it measured.
+      - uses: actions/checkout@v5
+        with:
+          repository: q-rault/gdanalyzer
+          ref: main
+          path: gdanalyzer
+          sparse-checkout: docs
       - uses: actions/setup-node@v5
         with:
           node-version: 20
