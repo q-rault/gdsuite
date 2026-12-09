@@ -64,6 +64,8 @@ jobs:
             grep -A1 '^name = "gd' Cargo.lock
             exit 1
           fi
+      - name: The playground builds the same gdanalyzer and gdtidy
+        run: python3 scripts/pin_tools.py --check-playground
       - name: clippy (Linux)
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: clippy (Windows)

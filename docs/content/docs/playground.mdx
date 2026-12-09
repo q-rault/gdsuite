@@ -1,6 +1,6 @@
 ---
 title: Playground
-description: Paste GDScript and see its errors, inferred types, lint problems and formatting, in your browser, without installing anything.
+description: Paste GDScript and see its errors, Godot's warnings, inferred types, lint problems and formatting, in your browser, without installing anything.
 ---
 
 Type or paste a script: it is checked as you type, **in your browser**.
@@ -9,6 +9,14 @@ Nothing is sent anywhere. The same code runs in `gdsuite compile -- --fast`,
 [`gdsuite lsp`](/other-editors), built as WebAssembly.
 
 <Playground />
+
+- **Godot**: the engine API the script is checked against. A class or an
+  argument that 4.7 added is an error with 4.6, as in Godot 4.6.
+- **Warnings**: Godot's defaults, every warning on, or each warning's level,
+  as in **Project Settings → Debug → GDScript**. A warning set to *Error* is
+  reported with the errors, as Godot does.
+- **Share link** puts the script and the settings in the page's address,
+  after the `#`: they stay in the link, and are never sent to a server.
 
 The script is checked alone: names from other scripts of a project
 (`class_name`s, autoloads) are unknown here, so their types are too. On your

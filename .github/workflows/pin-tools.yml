@@ -56,4 +56,5 @@ jobs:
             .gdsuite-release.toml
             Cargo.toml
             Cargo.lock
+            docs/playground/Cargo.toml
           delete-branch: true
