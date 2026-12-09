@@ -8,7 +8,15 @@ same checks as `gdsuite check`, and its Tests dock runs `gdsuite test`, with
 the same `gdsuite.toml`, so what is green in the editor is green in the
 terminal and in CI.
 
-![The Godot editor with the GDSuite addon: a test script with a ✓ or ✗ next to each test, the Tests dock below it, and the Check and Tests icons at the right of the top bar](/screenshots/editor-overview.png)
+<AnnotatedShot
+  name="overview"
+  alt="The Godot editor on the example game with the GDSuite addon: test_player.gd open, a green ✓ or red ✗ in the margin next to each test, and the Tests dock below with four tests passed and one failed, selected, showing expected 100, got 140. The Check and Tests buttons are at the right of the top bar."
+  notes={[
+    { mark: ['check', 'tests'], label: 'Check and Tests: check the project, run every test', at: 'below' },
+    { mark: 'gutter', label: 'Each test’s ✓ or ✗, in its script', at: 'left' },
+    { mark: 'tests_dock', label: 'The Tests dock, and the Problems dock in the tab next to it', at: 'left' },
+  ]}
+/>
 
 <Cards>
   <Card title="The Problems dock" href="/editor/problems">
@@ -19,7 +27,7 @@ terminal and in CI.
     Run all tests, one script or one test, again on save, and read why one
     failed.
   </Card>
-  <Card title="Editor settings" href="/editor/settings">
+  <Card title="Addon settings" href="/editor/settings">
     What each ⚙ setting does, and how to set one for the whole team.
   </Card>
 </Cards>
