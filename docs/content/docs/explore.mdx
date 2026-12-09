@@ -1,0 +1,96 @@
+---
+title: Explore your project
+description: What nothing uses, where each signal goes, how much is typed, which script uses which. Lists to read, not checks that fail.
+---
+
+Four commands answer questions about the whole project: before a clean-up,
+when you join a project, or to see where it stands. None of them is a step of
+[Check](/check): they don't fail, apart from `typing --min` if you ask for it.
+
+The outputs below are from the example game of [First steps](/first-steps).
+
+## What nothing uses
+
+`gdsuite unused` lists the functions, signals and constants that nothing in
+the project names: not a script, a scene, a resource, a string or a comment.
+
+```bash
+gdsuite unused
+```
+
+```text
+levels/level.gd:18: func coins_text is never used
+1 unused declaration (names nothing else in the project mentions)
+```
+
+It is a list to check, not a verdict: a function called by name from a
+plugin, or from a string built at run time, looks unused. Left out on purpose:
+names starting with `_` (Godot calls `_ready` and its kind), `test_*` and
+`bench_*` functions, and `addons/`.
+
+## Signals
+
+`gdsuite signals` maps each signal: where it is declared, how many times it is
+emitted and connected, in scripts and in scenes, and which never are.
+
+```bash
+gdsuite signals
+```
+
+```text
+died  (player/player.gd:6)  emitted 1 time(s), connected 1 time(s)
+health_changed  (player/player.gd:5)  emitted 2 time(s), connected 1 time(s)
+opened  (pickups/chest.gd:4)  emitted 1 time(s), connected 0 time(s)
+
+Never connected:
+  pickups/chest.gd:4: signal opened
+```
+
+A signal nobody connects to is often a feature half done, or one whose
+listener was removed. Signals are matched by name, so two signals with the
+same name in different scripts are counted together.
+
+## How much is typed
+
+Static types let Godot, and gdsuite, catch more mistakes before the game runs.
+`gdsuite typing` measures how much of your code has them: variables, function
+parameters and returns with a written type (`var speed: float`, `-> void`) or
+`:=`. Constants, `for` variables and lambdas are left out.
+
+```bash
+gdsuite typing             # the least typed scripts, and the project's percentage
+gdsuite typing --list      # every untyped declaration, as file:line
+gdsuite typing --min 80    # fails under 80%: in CI, raise it as you go
+```
+
+```text
+ 83.3%  pickups/chest.gd  (5 of 6 typed)
+Typed: 98.5% (66 of 67 variables, parameters and returns); 1 more has a type gdanalyzer can write ("Add the type" in gdsuite lsp)
+```
+
+The last line counts the untyped declarations whose type gdanalyzer can work
+out: in an editor with [`gdsuite lsp`](/editor/other-editors), **Add the
+type** writes them one at a time.
+
+## Which script uses which
+
+[Code health](/check/code-health) builds a graph of the project: which script
+uses which. Two places show it:
+
+- **In the Godot editor**, the Problems dock's [**Graph**
+  view](/editor/problems#code-health-and-the-graph): each script with what it
+  uses and what uses it, and its problems' count. **Current** shows the script
+  you are editing and its neighbours.
+- **In your browser**, after `gdsuite health`:
+  `reports/code-health/browser/emerge.html`, the whole project, with loops
+  such as `game_state.gd ↔ ui/hud.gd` and, in a Git repository, the scripts
+  that change most.
+
+`gdsuite dependents FILE` answers the reverse question for one file: which
+files a change to it can affect, as JSON, for tools and agents.
+
+## Go further
+
+- [Commands](/reference/commands) lists each command's options.
+- [Health metrics](/reference/health-metrics) explains what the graph and the
+  report measure.

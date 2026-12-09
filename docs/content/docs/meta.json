@@ -10,6 +10,7 @@
     "---What GDSuite does---",
     "check",
     "testing",
+    "explore",
     "---With your team---",
     "ci",
     "pre-commit",
