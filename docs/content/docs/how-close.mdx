@@ -1,0 +1,42 @@
+---
+title: How close to Godot
+description: How often gdanalyzer, which checks your scripts as you type, reports what Godot reports, measured every week, and what it doesn't do yet.
+---
+
+Errors and warnings as you type, in [your editor](/editor/other-editors),
+the [Playground](/playground) and `gdsuite compile -- --fast`, come from
+gdanalyzer, a port of Godot's GDScript analyzer. The
+[compile check](/compiling), which runs Godot itself, has the last word.
+Here is how close gdanalyzer gets, measured against Godot every week.
+
+## The rule: never an error Godot wouldn't report
+
+When gdanalyzer can't be sure, as on a value whose type nothing says, it
+stays silent. So it can miss some of what Godot reports, never the other
+way round: the last column below must stay at 0, and the weekly run fails
+otherwise.
+
+## The numbers
+
+<Fidelity />
+
+- **Real projects**: Godot's demo projects, checked with their own settings,
+  then with every warning on.
+- **Mistakes put in**: copies of the same projects, with one mistake put in
+  each of some of their scripts. Real code is mostly correct, so this
+  measures what it finds on the code you are writing.
+- **Godot's own tests**: all of the analyzer tests of Godot's repository
+  give the same result in gdanalyzer.
+
+## What it doesn't do yet
+
+- A scene autoload is not typed by its root's script: Godot only does it
+  in the editor.
+- The values of resources (`preload("stats.tres").power`) are not read.
+- Two warnings aren't reported: `redundant-static-unload` and
+  `deprecated-keyword`. [Godot's warnings](/reference/warnings) says which.
+- A packed array built in a constant (`const A := PackedInt32Array([1])`)
+  is accepted, where Godot says it isn't a constant expression.
+
+What is left is listed in gdanalyzer's
+[roadmap](https://github.com/q-rault/gdanalyzer/blob/main/docs/roadmap.md).
