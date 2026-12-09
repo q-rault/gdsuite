@@ -4,7 +4,7 @@ description: Paste GDScript and see its errors, Godot's warnings, inferred types
 ---
 
 Type or paste a script: it is checked as you type, **in your browser**.
-Nothing is sent anywhere. The same code runs in `gdsuite compile -- --fast`,
+Nothing is sent anywhere. The same code runs in `gdsuite compile --fast`,
 [`gdsuite lint`](/linting), [`gdsuite fmt`](/formatting) and
 [`gdsuite lsp`](/editor/other-editors), built as WebAssembly.
 
@@ -20,4 +20,4 @@ Nothing is sent anywhere. The same code runs in `gdsuite compile -- --fast`,
 
 The script is checked alone: names from other scripts of a project
 (`class_name`s, autoloads) are unknown here, so their types are too. On your
-project, `gdsuite compile -- --fast` checks every script with the others.
+project, `gdsuite compile --fast` checks every script with the others.

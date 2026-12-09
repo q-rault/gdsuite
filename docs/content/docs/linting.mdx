@@ -61,8 +61,8 @@ what the [compile check](/compiling) finds.
 
 ```bash
 gdsuite lint                    # the whole project
-gdsuite lint -- player/         # only this folder
-gdsuite lint -- --fix           # repair what is safe to repair, list the rest
+gdsuite lint player/         # only this folder
+gdsuite lint --fix           # repair what is safe to repair, list the rest
 ```
 
 Each problem is one line: file, line, column, severity, the rule's name in brackets,

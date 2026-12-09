@@ -41,7 +41,7 @@ editor, but don't fail the check, unless you ask them to.
 | | As you type | The compile check |
 | --- | --- | --- |
 | **Runs** | gdanalyzer, a port of Godot's GDScript analyzer | Godot itself, without a window |
-| **Where** | [Your editor](/editor/other-editors), the [Playground](/playground), `gdsuite compile -- --fast` | `gdsuite compile`, [`gdsuite check`](/check), the [Problems dock](/editor/problems) |
+| **Where** | [Your editor](/editor/other-editors), the [Playground](/playground), `gdsuite compile --fast` | `gdsuite compile`, [`gdsuite check`](/check), the [Problems dock](/editor/problems) |
 | **Takes** | milliseconds | a few seconds |
 | **Checks** | scripts | scripts, shaders, scenes and resources |
 
@@ -105,7 +105,7 @@ paths built while the game runs, or shader code inside a scene.
 
 ```bash
 gdsuite compile                     # the whole project
-gdsuite compile -- player/ ui/      # only these folders
+gdsuite compile player/ ui/      # only these folders
 ```
 
 It starts Godot without a window, so it takes a few seconds rather than a few

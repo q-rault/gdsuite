@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use std::{ffi::OsString, path::PathBuf, process::Command};
 
-use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -35,22 +35,29 @@ pub enum Commands {
     Update(OutputArgs),
     #[command(about = "Show where Godot and each tool are, their versions, and what is missing")]
     Doctor(DoctorArgs),
-    #[command(about = "Format the project's scripts; arguments after -- go to `gdtidy fmt`")]
+    #[command(
+        about = "Format the project's scripts; other options go to `gdtidy fmt`",
+        long_about = "Format the project's scripts.\n\nOptions gdsuite doesn't know, and paths, go to `gdtidy fmt`: `gdsuite fmt --check`, `gdsuite fmt --diff player/`. Without a path, the whole project."
+    )]
     Fmt(FmtArgs),
-    #[command(about = "Lint the project's scripts; arguments after -- go to `gdtidy lint`")]
+    #[command(
+        about = "Lint the project's scripts; other options go to `gdtidy lint`",
+        long_about = "Lint the project's scripts.\n\nOptions gdsuite doesn't know, and paths, go to `gdtidy lint`: `gdsuite lint --fix`, `gdsuite lint player/`. Without a path, the whole project."
+    )]
     Lint(LintArgs),
     #[command(
-        about = "Compile the project's scripts, shaders and scenes with Godot, writing nothing; arguments after -- go to gdcompile"
+        about = "Compile the project's scripts, shaders and scenes with Godot, writing nothing; other options go to gdcompile",
+        long_about = "Compile the project's scripts, shaders and scenes with Godot, writing nothing.\n\nOptions gdsuite doesn't know, and paths, go to gdcompile: `gdsuite compile --fast`, `gdsuite compile --strict player/`. Without a path, the whole project."
     )]
     Compile(ForwardReportArgs),
     #[command(
-        about = "Run the tests; arguments after -- go to gdtest",
-        long_about = "Run the tests in [commands] default_test_target (test/).\n\nArguments after -- go to gdtest, in place of the default target: `gdsuite test -- test/ --filter combat`, `gdsuite test -- --help`."
+        about = "Run the tests; other options go to gdtest",
+        long_about = "Run the tests in [commands] default_test_target (test/).\n\nOptions gdsuite doesn't know, and targets, go to gdtest: `gdsuite test --filter combat`. Targets replace the default one; put them first: `gdsuite test test/combat/ --filter slash`."
     )]
     Test(ForwardReportArgs),
     #[command(
-        about = "Measure code health; arguments after -- go to gdhealth",
-        long_about = "Measure code health, and write the full report in reports/code-health/.\n\nArguments after -- go to gdhealth and replace the default `health` subcommand, so start with it: `gdsuite health -- health --fail-on critical`."
+        about = "Measure code health; other options go to gdhealth",
+        long_about = "Measure code health, and write the full report in reports/code-health/.\n\nOptions gdsuite doesn't know go to `gdhealth health`: `gdsuite health --fail-on critical`. Start with another gdhealth subcommand to run it instead: `gdsuite health graph`."
     )]
     Health(HealthArgs),
     #[command(
@@ -84,7 +91,7 @@ Keys are dotted: `lint.disable`, `editor.test_on_save`, `check.steps`. Values ar
         about = "Serve the Language Server Protocol on standard input and output, for editors",
         long_about = "Serve the Language Server Protocol on standard input and output, for editors (VS Code, Zed, Neovim, Helix, Rider...).
 
-Errors as you type (gdanalyzer, as `gdsuite compile -- --fast`), gdtidy's lint problems on open and save, formatting, the inferred type of untyped declarations on hover and as inlay hints, an \"Add the type\" code action, and a \"Run tests\" code lens on test scripts. Each script uses the project of the closest folder above it with a project.godot."
+Errors as you type (gdanalyzer, as `gdsuite compile --fast`), gdtidy's lint problems on open and save, formatting, the inferred type of untyped declarations on hover and as inlay hints, an \"Add the type\" code action, and a \"Run tests\" code lens on test scripts. Each script uses the project of the closest folder above it with a project.godot."
     )]
     Lsp,
     #[command(
@@ -215,7 +222,13 @@ pub struct FmtArgs {
     /// project's settings.
     #[arg(long, value_name = "FILE")]
     pub input: Option<PathBuf>,
-    #[arg(last = true, action = ArgAction::Append)]
+    /// Options and paths for the tool behind this command (see below).
+    /// `--` before them still works.
+    #[arg(
+        value_name = "TOOL ARGS",
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
     pub args: Vec<String>,
 }
 
@@ -279,7 +292,13 @@ pub struct LintArgs {
     /// settings apply, and its problems are reported under it.
     #[arg(long = "as", value_name = "PATH", requires = "input")]
     pub as_path: Option<String>,
-    #[arg(last = true, action = ArgAction::Append)]
+    /// Options and paths for the tool behind this command (see below).
+    /// `--` before them still works.
+    #[arg(
+        value_name = "TOOL ARGS",
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
     pub args: Vec<String>,
 }
 
@@ -292,7 +311,13 @@ pub struct DependentsArgs {
 
 #[derive(Debug, Args)]
 pub struct ForwardArgs {
-    #[arg(last = true, action = ArgAction::Append)]
+    /// Options and paths for the tool behind this command (see below).
+    /// `--` before them still works.
+    #[arg(
+        value_name = "TOOL ARGS",
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
     pub args: Vec<String>,
 }
 
@@ -300,7 +325,13 @@ pub struct ForwardArgs {
 pub struct ForwardReportArgs {
     #[arg(long, value_parser = ["json", "text"])]
     pub report: Option<String>,
-    #[arg(last = true, action = ArgAction::Append)]
+    /// Options and paths for the tool behind this command (see below).
+    /// `--` before them still works.
+    #[arg(
+        value_name = "TOOL ARGS",
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
     pub args: Vec<String>,
 }
 
@@ -312,7 +343,13 @@ pub struct HealthArgs {
     /// With `--report json`, also prints the dependency graph. Editors use it.
     #[arg(long, conflicts_with = "args")]
     pub quick: bool,
-    #[arg(last = true, action = ArgAction::Append)]
+    /// Options and paths for the tool behind this command (see below).
+    /// `--` before them still works.
+    #[arg(
+        value_name = "TOOL ARGS",
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
     pub args: Vec<String>,
 }
 
@@ -337,4 +374,104 @@ pub struct ReportArgs {
     #[arg(default_value = "latest")]
     #[arg(help = "Saved report name or `ci` to aggregate check/test/health artifacts")]
     pub name: String,
+}
+
+/// The commands that pass the arguments they don't know on to a tool, and
+/// the tool, as `gdsuite tool` runs it: `gdsuite fmt --check` runs
+/// `gdtidy fmt --check`.
+pub const FORWARDING: [(&str, &[&str]); 5] = [
+    ("fmt", &["gdtidy", "fmt"]),
+    ("lint", &["gdtidy", "lint"]),
+    ("compile", &["gdcompile"]),
+    ("test", &["gdtest"]),
+    ("health", &["gdhealth", "health"]),
+];
+
+/// Parses gdsuite's command line. `gdsuite fmt --help` also shows the
+/// options of the tool behind `fmt`, since they work on `gdsuite fmt` too.
+pub fn parse() -> Cli {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    let mut command = Cli::command();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        let forwarding = args
+            .iter()
+            .skip(1)
+            .find_map(|arg| FORWARDING.iter().find(|(name, _)| arg == name));
+        if let Some((name, tool)) = forwarding
+            && let Some(help) = tool_help(tool)
+        {
+            let tool = tool.join(" ");
+            let text = format!("Options of `{tool}`, which work here too:\n\n{help}");
+            command = command.mut_subcommand(*name, |sub| {
+                sub.after_help(text.clone()).after_long_help(text)
+            });
+        }
+    }
+    let mut matches = command.get_matches_from(args);
+    Cli::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit())
+}
+
+/// The tool's own `--help`, from the copy built into this gdsuite.
+fn tool_help(tool: &[&str]) -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let output = Command::new(exe)
+        .arg(crate::bundled::TOOL_SUBCOMMAND)
+        .args(tool)
+        .arg("--help")
+        .output()
+        .ok()?;
+    let help = String::from_utf8(output.stdout).ok()?;
+    // Its usage line names the tool, not gdsuite: the options are what matters.
+    let options = help
+        .find("Options:\n")
+        .map_or(help.as_str(), |at| &help[at + "Options:\n".len()..]);
+    Some(options.trim_end().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn forwarded(args: &[&str]) -> Vec<String> {
+        let cli = Cli::try_parse_from(std::iter::once("gdsuite").chain(args.iter().copied()))
+            .expect("parses");
+        match cli.command {
+            Commands::Fmt(args) => args.args,
+            Commands::Lint(args) => args.args,
+            Commands::Compile(args) | Commands::Test(args) => args.args,
+            Commands::Health(args) => args.args,
+            other => panic!("not a forwarding command: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn options_gdsuite_does_not_know_go_to_the_tool_without_a_double_dash() {
+        assert_eq!(forwarded(&["fmt", "--check", "src"]), ["--check", "src"]);
+        assert_eq!(forwarded(&["compile", "--fast"]), ["--fast"]);
+        assert_eq!(
+            forwarded(&["test", "--filter", "combat"]),
+            ["--filter", "combat"]
+        );
+        assert_eq!(
+            forwarded(&["health", "--fail-on", "critical"]),
+            ["--fail-on", "critical"]
+        );
+    }
+
+    #[test]
+    fn a_double_dash_still_works() {
+        let args = forwarded(&["fmt", "--", "--check"]);
+        assert_eq!(args.last().map(String::as_str), Some("--check"));
+        assert!(args.len() <= 2, "{args:?}");
+    }
+
+    #[test]
+    fn gdsuite_reads_its_own_options_before_the_tool_ones() {
+        let cli = Cli::try_parse_from(["gdsuite", "lint", "--report", "json", "--fix"]).unwrap();
+        let Commands::Lint(args) = cli.command else {
+            panic!("lint")
+        };
+        assert_eq!(args.report.as_deref(), Some("json"));
+        assert_eq!(args.args, ["--fix"]);
+    }
 }

@@ -24,20 +24,21 @@ fn fmt_defaults_to_dot() {
 
 #[test]
 fn fmt_forwards_args_and_keeps_explicit_targets() {
-    let fixture = Fixture::new();
-    fixture.seed_project();
-    fixture.seed_installed_toolchain();
+    for args in [
+        &["fmt", "--check", "src", "test"][..],
+        &["fmt", "--", "--check", "src", "test"][..],
+    ] {
+        let fixture = Fixture::new();
+        fixture.seed_project();
+        fixture.seed_installed_toolchain();
 
-    fixture
-        .cmd()
-        .args(["fmt", "--", "--check", "src", "test"])
-        .assert()
-        .success();
+        fixture.cmd().args(args).assert().success();
 
-    assert_eq!(
-        fixture.read_log("gdtidy-fmt-args.txt"),
-        "fmt --check src test"
-    );
+        assert_eq!(
+            fixture.read_log("gdtidy-fmt-args.txt"),
+            "fmt --check src test"
+        );
+    }
 }
 
 #[test]
@@ -244,18 +245,37 @@ fn lint_with_its_own_format_passes_gdtidy_output_through() {
 }
 
 #[test]
-fn test_forwards_args_exactly() {
+fn test_keeps_the_default_target_in_front_of_options() {
+    for args in [
+        &["test", "--filter", "combat"][..],
+        &["test", "--", "--filter", "combat"][..],
+    ] {
+        let fixture = Fixture::new();
+        fixture.seed_project();
+        fixture.seed_installed_toolchain();
+
+        fixture.cmd().args(args).assert().success();
+
+        assert_eq!(fixture.read_log("gdtest-args.txt"), "test/ --filter combat");
+    }
+}
+
+#[test]
+fn test_targets_replace_the_default_one() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_installed_toolchain();
 
     fixture
         .cmd()
-        .args(["test", "--", "--filter", "combat"])
+        .args(["test", "test/combat/", "--filter", "slash"])
         .assert()
         .success();
 
-    assert_eq!(fixture.read_log("gdtest-args.txt"), "--filter combat");
+    assert_eq!(
+        fixture.read_log("gdtest-args.txt"),
+        "test/combat/ --filter slash"
+    );
 }
 
 #[test]
@@ -295,6 +315,24 @@ fn health_forwards_args_exactly() {
     assert_eq!(
         fixture.read_log("gdhealth-args.txt"),
         "scan --fail-on critical"
+    );
+}
+
+#[test]
+fn health_options_alone_go_to_the_default_subcommand() {
+    let fixture = Fixture::new();
+    fixture.seed_project();
+    fixture.seed_installed_toolchain();
+
+    fixture
+        .cmd()
+        .args(["health", "--fail-on", "critical"])
+        .assert()
+        .success();
+
+    assert_eq!(
+        fixture.read_log("gdhealth-args.txt"),
+        "health --fail-on critical"
     );
 }
 

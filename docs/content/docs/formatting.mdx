@@ -52,9 +52,9 @@ func take_damage(amount: int) -> void:
 
 ```bash
 gdsuite fmt                 # format every script in the project
-gdsuite fmt -- player/      # only this folder
-gdsuite fmt -- --check      # change nothing, list the scripts that would change
-gdsuite fmt -- --diff       # change nothing, show the changes
+gdsuite fmt player/      # only this folder
+gdsuite fmt --check      # change nothing, list the scripts that would change
+gdsuite fmt --diff       # change nothing, show the changes
 ```
 
 `addons/`, hidden folders and folders with a `.gdignore` file are skipped, as
