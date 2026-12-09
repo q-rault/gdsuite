@@ -1,119 +1,228 @@
 ---
 title: Welcome to GDSuite
-description: Keep a Godot project tidy, correct and easy to change, with one tool.
+description: Check your code and test your Godot game, in the editor or in CI.
 ---
 
-GDSuite watches over your GDScript while you build your game. It tidies the
-layout of your scripts, points at likely mistakes, finds errors in scripts you
-haven't opened, runs your tests, and tells you which scripts are getting too
-big to change safely.
+GDSuite is a Godot addon and a command-line program for the GDScript you
+write: one **Check** lays out your scripts, points at likely mistakes and finds
+the errors Godot would only show when the game reaches them; **Tests** play
+pieces of your game and tell you when a change broke one.
 
-It works in two places, from the same settings: inside the Godot editor,
-with a **Check** button, a list of the project's problems and a panel for
-your tests, and in a terminal, for those who like it there and for CI:
+**[Try it on an example game →](/first-steps)**, about 10 minutes, nothing to
+install but Godot. Or [install it in your project](/install).
 
-```bash
-gdsuite check
-gdsuite test
-```
+<AnnotatedShot
+  name="welcome"
+  alt="The Godot editor on the example game, just opened: coin.gd shows an error in the margin at line 10, and the Problems dock below lists a problem of each kind — a script to format, an unknown function, two unused variables, an else after return, and two scripts that use each other. The Check and Tests buttons are at the right of the top bar."
+  notes={[
+    { mark: ['check', 'tests'], label: 'Check and Tests, in the top bar', at: 'below' },
+    { mark: 'error', label: 'An error Godot only shows when a coin is picked up', at: 'left' },
+    { mark: 'problems', label: 'Every problem of the project, by script', at: 'left' },
+  ]}
+/>
 
-## What it does for you
-
-**Check your code**: [`gdsuite check`](/check), or the editor's **Check**
-button, runs four steps, the same way on your computer and in CI:
+## Two things it does
 
 <Cards>
-  <Card title="Formatting" href="/check/formatting">
-    Spaces, indentation and blank lines laid out the same way in every script,
-    following Godot's style guide. It never changes what your code does.
+  <Card title="Check your code">
+    The **Check** button, or `gdsuite check`. Four steps, the same way on your
+    computer and in CI:
+
+    - [Formatting](/check/formatting): the same layout in every script, following Godot's style guide.
+    - [Linting](/check/linting): code that works but is probably a mistake, or hard to read.
+    - [Godot errors & warnings](/check/compiling): in every script, scene and shader, opened or not.
+    - [Code health](/check/code-health): scripts growing too big or too tangled to change safely.
+
+    [All about Check →](/check)
   </Card>
-  <Card title="Linting" href="/check/linting">
-    Points at code that works but is probably a mistake, or hard to read: a
-    variable you never use, a function that is far too long.
-  </Card>
-  <Card title="Godot errors & warnings" href="/check/compiling">
-    The errors and warnings Godot would show you, in every script, shader and
-    scene of the project, including the ones you haven't opened today.
-  </Card>
-  <Card title="Code health" href="/check/code-health">
-    Shows which scripts have grown too big or too tangled, before they become
-    painful to change.
+  <Card title="Test your game">
+    The **Tests** dock, or `gdsuite test`. Tests are short GDScript functions
+    that play a piece of your game in Godot and check the result: if you can
+    write a function that heals the player, you can write one that checks it.
+
+    [All about Tests →](/testing)
   </Card>
 </Cards>
 
-**Test your game**: [`gdsuite test`](/testing), or the editor's **Tests**
-dock, runs small scripts that play a piece of your game and check the
-result, so you know a change didn't break something that used to work.
+## What it finds
 
-## A taste
+All from the example game of [First steps](/first-steps), as the check and the
+tests report it.
 
-Here is what formatting does to a script written in a hurry:
+<Tabs items={['Formatting', 'Linting', 'Godot errors & warnings', 'Code health', 'Tests']}>
+
+<Tab value="Formatting">
+
+`pickups/chest.gd`, written in a hurry: spaces, blank lines and indentation
+are laid out, and what the code does stays the same.
 
 <BeforeAfter>
 
 ```gdscript
-extends Node
-
-const MAX_HEALTH=100
-var health:int=MAX_HEALTH
-
-func take_damage(amount:int)->void:
-    health=max(health-amount,0)
-    if health==0 :
-        died.emit()
+@export var coins:=5
+@export var coin_scene : PackedScene
+var is_open=false
+func _on_body_entered(body:Node2D)->void:
+	if is_open or not body is Player : return
+	is_open=true
+	for i in range(coins) :
+		var coin:Coin=coin_scene.instantiate()
+		coin.position=Vector2(randf_range(-24,24),-16)
+		add_child(coin)
+	$Sprite.play( "open" )
 ```
 
 ```gdscript
-extends Node
+@export var coins := 5
+@export var coin_scene: PackedScene
+var is_open = false
 
-const MAX_HEALTH = 100
-var health: int = MAX_HEALTH
 
-
-func take_damage(amount: int) -> void:
-	health = max(health - amount, 0)
-	if health == 0:
-		died.emit()
+func _on_body_entered(body: Node2D) -> void:
+	if is_open or not body is Player: return
+	is_open = true
+	for i in range(coins):
+		var coin: Coin = coin_scene.instantiate()
+		coin.position = Vector2(randf_range(-24, 24), -16)
+		add_child(coin)
+	$Sprite.play("open")
 ```
 
 </BeforeAfter>
 
-And here is what a check finds in a small project:
+<PlaygroundLink source={"extends Area2D\n\n@export var coins:=5\nvar is_open=false\nfunc _on_body_entered(body:Node2D)->void:\n\tif is_open : return\n\tis_open=true\n\tfor i in range(coins) :\n\t\tprint( i )\n"} />
+
+</Tab>
+
+<Tab value="Linting">
+
+`levels/level.gd` works, but the `else` after a `return` is one level of
+indentation for nothing. `gdsuite check --fix` removes it, like the other
+fixes that never change what the code does.
 
 ```text
-player/player.gd:11:1: warning[class-definitions-order]: Definition out of order in global scope: `signals` must come before `others`
-hud.gd:10: error[missing-resource]: "res://levels/level_2.tscn" does not exist
+levels/level.gd:21:2: warning[no-else-return]: Unnecessary "else" after "return"
 ```
 
-The second line is a scene that was renamed or deleted: the game would only
-fail when the player reaches the exit.
+<BeforeAfter after="After the fix">
 
-## Who is it for?
+```gdscript
+func coins_text(count: int) -> String:
+	if count == 1:
+		return "1 coin"
+	else:
+		return "%d coins" % count
+```
 
-Anyone who writes GDScript, from a first game to a team's. GDSuite doesn't
-write code for you, and it doesn't replace learning GDScript: it helps with
-the code you write.
+```gdscript
+func coins_text(count: int) -> String:
+	if count == 1:
+		return "1 coin"
+	return "%d coins" % count
+```
 
-- **You don't need a terminal.** Install GDSuite from the Godot Asset Store,
-  and the editor does everything a first project needs: check, fix, run tests.
-- **Formatting and the safe fixes need nothing from you.** One click lays out
-  every script and fixes what can be fixed without changing what the code
-  does.
-- **The other problems ask you to read some code.** A message such as "this
-  variable is never used" or "this file does not exist" points at the line;
-  each one comes with what it means, but fixing it is up to you.
-- **Tests are GDScript too.** A test is a short script you write. If you can
-  write a function that changes a player's health, you can write one that
-  checks it.
-- **Some of it is for later.** Running GDSuite on every change in CI, or
-  tuning its settings, takes a terminal or a text file. You can leave those
-  out until you need them.
+</BeforeAfter>
+
+<PlaygroundLink source={"extends Node\n\n\nfunc coins_text(count: int) -> String:\n\tif count == 1:\n\t\treturn \"1 coin\"\n\telse:\n\t\treturn \"%d coins\" % count\n"} />
+
+</Tab>
+
+<Tab value="Godot errors & warnings">
+
+`pickups/coin.gd` calls `add_coin()`, but `GameState` has `add_coins()`.
+The game runs until the player picks up a coin, then stops. The check finds
+it without running the game, along with the warnings Godot would show:
+
+```gdscript
+func _on_body_entered(body: Node2D) -> void:
+	if body is Player:
+		GameState.add_coin(body, value)
+		queue_free()
+```
+
+```text
+pickups/coin.gd:10: error[gdscript-error]: Static function "add_coin()" not found in base "GameState".
+enemies/slime.gd:13: warning[unused-variable]: The local variable "start" is declared but never used in the block.
+levels/level.gd:34: warning[unused-parameter]: The parameter "slime" is never used in the function "_on_slime_defeated()".
+```
+
+</Tab>
+
+<Tab value="Code health">
+
+`game_state.gd` updates the HUD, and the HUD reads the score from
+`game_state.gd`: neither can change, or be tested, without the other. Code
+health finds such loops, and the scripts and functions that are getting too
+big, in a report you can open in a browser.
+
+```text
+- [info] cycle_detected: dependency cycle: game_state.gd, ui/hud.gd use each other, by type or call only
+```
+
+```text
+top files:
+- levels/level.gd (hotspot: 45, lines: 36, funcs: 5, incoming: 0, outgoing: 3, cycles: 0)
+- player/player.gd (hotspot: 40, lines: 38, funcs: 3, incoming: 6, outgoing: 0, cycles: 0)
+```
+
+</Tab>
+
+<Tab value="Tests">
+
+The example has five tests. One fails: healing should stop at 100 health,
+and it doesn't.
+
+```gdscript
+func test_heal_stops_at_max_health() -> void:
+	var player := Player.new()
+	player.take_damage(10)
+	player.heal(50)
+	assert_eq(player.health, 100)
+	player.free()
+```
+
+```text
+✓ res://test/test_player.gd :: test_damage_lowers_health
+✗ res://test/test_player.gd :: test_heal_stops_at_max_health
+    → expected: 100
+           got: 140
+      at res://test/test_player.gd:22
+
+5 tests  4 passed 1 failed
+```
+
+</Tab>
+
+</Tabs>
+
+## Where it runs
+
+The same checks and the same settings (`gdsuite.toml`) everywhere:
+
+<Cards>
+  <Card title="The Godot editor" href="/editor">
+    The addon: Check and Tests buttons, a Problems dock and a Tests dock. No
+    terminal needed.
+  </Card>
+  <Card title="A terminal and CI" href="/ci">
+    `gdsuite check` and `gdsuite test`, on your computer, before each commit
+    and on every pull request.
+  </Card>
+  <Card title="A code editor" href="/editor/vscode">
+    Errors, warnings and formatting in VS Code, Zed, Neovim, Helix and others.
+  </Card>
+  <Card title="Your browser" href="/playground">
+    The Playground checks a script as you type, without installing anything.
+  </Card>
+</Cards>
 
 ## Start here
 
 <Cards>
   <Card title="New to Godot, or to tools like this" href="/first-steps">
-    Try GDSuite on an example game, in the Godot editor, in about 10 minutes.
+    Try GDSuite on an example game, in the Godot editor. Formatting and the
+    safe fixes take one click; the rest points at the line and says what it
+    means.
   </Card>
   <Card title="Solo, in the editor or a terminal" href="/install">
     Add GDSuite to your game and run a first check, then find the button or
@@ -125,6 +234,4 @@ the code you write.
   </Card>
 </Cards>
 
-Rather not install anything yet? Paste a script in the
-[Playground](/playground). The [reference](/reference/commands) lists every
-command, option and setting.
+The [reference](/reference/commands) lists every command, option and setting.
