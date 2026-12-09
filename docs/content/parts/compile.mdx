@@ -1,0 +1,15 @@
+`gdsuite compile` [compiles](/check/compiling) the project's scripts, shaders
+and scenes with Godot, through gdcompile, and writes nothing. Its options and
+gdcompile's work together: `gdsuite compile --strict`. What it reports is in
+[Compile findings](/reference/compile-findings) and [Godot's
+warnings](/reference/warnings).
+
+## Options of gdsuite compile
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--report text\|json` | `text` | Print the result as text or JSON |
+| `--project-root <DIR>` | `.` | The Godot project |
+| `--godot-exe <PATH>` | Remembered by `init`, then `GODOT_EXE`, then found automatically | The Godot 4 program |
+
+Any other option goes to the tool, below: put gdsuite's own first. See [Passing options to a tool](/reference/commands#passing-options-to-a-tool).

@@ -24,6 +24,7 @@ if (!sync()) process.exit(1);
 
 const watched = [
   path.join(docsRoot, 'content', 'docs'),
+  path.join(docsRoot, 'content', 'parts'),
   ...tools.map((tool) => path.join(workspace, tool, 'docs')),
 ].filter((dir) => fs.existsSync(dir));
 

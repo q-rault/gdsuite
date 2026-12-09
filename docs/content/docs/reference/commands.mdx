@@ -77,14 +77,16 @@ gdsuite health --compare main    # mark what is new since main
   of its subcommands: `gdsuite health graph`.
 - `--` before the tool's options still works, as in GDSuite 0.14 and earlier.
 
-The options of each tool, as you pass them through `gdsuite`:
+Each action has a page with its options, gdsuite's and the tool's, and its
+settings:
 
-- [Format options](/reference/format-options)
-- [Lint options](/reference/lint-options)
-- [Compile options](/reference/compile-options)
-- [Test options](/reference/test-options), and [Filters, tags and
-  coverage](/testing/running) for how to use them
-- [Health options](/reference/health-options)
+<Cards>
+  <Card title="Formatting" href="/reference/fmt">`gdsuite fmt`, gdtidy, `[fmt]`</Card>
+  <Card title="Linting" href="/reference/lint">`gdsuite lint`, gdtidy, `[lint]`</Card>
+  <Card title="Godot errors & warnings" href="/reference/compile">`gdsuite compile`, gdcompile, `[compile]`</Card>
+  <Card title="Tests" href="/reference/test">`gdsuite test`, gdtest, `[test]`</Card>
+  <Card title="Code health" href="/reference/health">`gdsuite health`, gdhealth, `[health]`</Card>
+</Cards>
 
 ## Exit codes
 

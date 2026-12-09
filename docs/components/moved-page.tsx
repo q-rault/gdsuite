@@ -10,7 +10,9 @@ import { useEffect } from 'react';
 export function MovedPage({ to }: { to: string }) {
   const href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/${to}`;
   useEffect(() => {
-    window.location.replace(href + window.location.hash);
+    // An anchor of the old page wins over where the page now starts.
+    const hash = window.location.hash;
+    window.location.replace(hash ? href.split('#')[0] + hash : href);
   }, [href]);
   return (
     <main className="mx-auto max-w-xl p-8">

@@ -19,7 +19,7 @@ changes one key without opening the file, keeping its comments.
 | Turn a lint rule off for the project | `gdsuite config add lint.disable rule-name` |
 | Turn on a rule that is off by default | `gdsuite config add lint.enable max-function-lines` ([Lint rules](/reference/lint-rules#all-rules)) |
 | Change a rule's limit | `[lint.rules.max-line-length]` then `max = 130` ([Lint rules](/reference/lint-rules)) |
-| Leave a folder out of formatting | `[fmt]` then `exclude = ["generated"]` ([settings](/reference/format-settings)) |
+| Leave a folder out of formatting | `[fmt]` then `exclude = ["generated"]` ([settings](/reference/fmt#settings)) |
 | Get lint problems as JSON or SARIF | `gdsuite lint --report json`, `gdsuite lint --format sarif` |
 
 ## Compile
@@ -41,9 +41,9 @@ changes one key without opening the file, keeping its comments.
 | Run only the tests my changes can affect | `gdsuite test --changed-only` ([Filters, tags and coverage](/testing/running)) |
 | Run tests again on every save | `gdsuite test --watch`, or **Tests → On save** in the [editor](/editor/tests) |
 | Replay a failed property test | `gdsuite test --seed <seed>` (the failure prints the seed) |
-| Write JUnit XML for CI | `gdsuite test --reporter junit` ([options](/reference/test-options)) |
+| Write JUnit XML for CI | `gdsuite test --reporter junit` ([options](/reference/test#options-of-gdtest)) |
 | Use other settings in CI | `[test.profile.ci]`, then `gdsuite test --profile ci` ([Configure](/configure#settings-that-differ-between-your-computer-and-ci)) |
-| Leave helper scripts out | `[test]` then `exclude = ["test/helpers/**"]` ([Test settings](/reference/test-settings)) |
+| Leave helper scripts out | `[test]` then `exclude = ["test/helpers/**"]` ([Tests: options & settings](/reference/test#settings)) |
 | Run the tests in `gdsuite check` | `gdsuite config add check.steps test` ([the check](/check#the-steps)) |
 
 ## Code health
@@ -52,7 +52,7 @@ changes one key without opening the file, keeping its comments.
 | --- | --- |
 | See the full report | `gdsuite health`, then open `reports/code-health/browser/emerge.html` |
 | Fail CI on new code health problems only | `[check]` then `health_fail_on = "critical"`; check out with `fetch-depth: 0` ([CI](/ci#make-code-health-a-gate)) |
-| Raise a limit | `[health.thresholds]` then `function_lines_warn = 60` ([Health settings](/reference/health-settings)) |
+| Raise a limit | `[health.thresholds]` then `function_lines_warn = 60` ([Code health: options & settings](/reference/health#settings)) |
 | Leave a folder out | `[health.discovery]` then `exclude = ["addons/**"]` |
 | Allow a dependency loop on purpose | `[health.policy]` then `allow_cycles = ["ui/**"]` ([Health metrics](/reference/health-metrics#rule-ids)) |
 

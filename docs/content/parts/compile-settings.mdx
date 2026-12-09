@@ -1,0 +1,23 @@
+## Settings
+
+### `[compile]`
+
+In `gdsuite.toml`, for the command line, the check and the editor alike:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `warnings_as_errors` | `false` | Godot's warnings fail the compile step, as errors do |
+| `strict` | `false` | Also report methods and properties that don't exist on your own classes (`unsafe-access`) |
+
+```toml
+[compile]
+warnings_as_errors = true
+strict = true
+```
+
+### Godot's own settings
+
+Which warnings Godot reports, and at what level, are the project's settings,
+in `project.godot`, as in the editor: see [Change what's
+reported](/check/compiling#change-whats-reported), with the folders whose
+warnings are left out (Directory Rules).

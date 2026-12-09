@@ -102,7 +102,7 @@ remove `health` from [`[check] steps`](/check#the-steps).
 You can also group scripts (`[health.groups]`, such as `gameplay` and `ui`)
 and forbid some groups from using others, so a rule like "UI scripts never
 touch the network code" is checked for you. See [Health
-settings](/reference/health-settings).
+settings](/reference/health#settings).
 
 ## In a check
 
@@ -142,5 +142,11 @@ you can leave it out of the check in the dock's **⚙** menu.
 
 ## Go further
 
-[Health metrics](/reference/health-metrics) explains every number in the
-report.
+<Cards>
+  <Card title="Options & settings" href="/reference/health">
+    Every option of `gdsuite health` and gdhealth, and the `[health]` sections.
+  </Card>
+  <Card title="Health metrics" href="/reference/health-metrics">
+    What each number and finding in the report means.
+  </Card>
+</Cards>

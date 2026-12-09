@@ -36,6 +36,25 @@ export type ImportSpec = {
   sections?: string[];
   /** With `sections`: keep the text before the first section too. */
   intro?: boolean;
+  /**
+   * A part of a page assembled from several (see `combinedPages`): the `## `
+   * heading it goes under, its own headings one level down.
+   */
+  heading?: string;
+  /** With `heading`: drop the part's first heading, which `heading` replaces. */
+  unwrap?: boolean;
+};
+
+/**
+ * A page made of several parts, in this order: `before` (a file in
+ * content/parts, written here), the import specs whose `to` is this page,
+ * then `after`.
+ */
+export type CombinedPage = {
+  title: string;
+  description: string;
+  before?: string;
+  after?: string;
 };
 
 export type ImportedDocPage = {
@@ -103,19 +122,49 @@ export const importSpecs: ImportSpec[] = [
 
   // Reference, by feature: what each reports, then its settings and options.
   { product: 'gdtidy', page: 'formatting', to: 'reference/formatting-style', title: 'Formatting style', description: 'Every change formatting makes, and how to keep a part of a script as written.' },
-  { product: 'gdtidy', page: 'configuration', to: 'reference/format-settings', title: 'Format settings', description: 'The [fmt] section of gdsuite.toml.', sections: ['fmt', 'exclude'] },
-  { product: 'gdtidy', page: 'cli-reference', to: 'reference/format-options', title: 'Format options', description: 'Every option of gdsuite fmt.', sections: ['`gdtidy fmt`'] },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/fmt', heading: 'Options of gdtidy fmt', unwrap: true, sections: ['`gdtidy fmt`'] },
+  { product: 'gdtidy', page: 'configuration', to: 'reference/fmt', heading: 'Settings', sections: ['fmt', 'exclude'] },
   { product: 'gdtidy', page: 'rules', to: 'reference/lint-rules', title: 'Lint rules', description: 'Every lint rule, its default and options, and how to turn it on or off.' },
-  { product: 'gdtidy', page: 'configuration', to: 'reference/lint-settings', title: 'Lint settings', description: 'The [lint] section of gdsuite.toml.', sections: ['lint', 'exclude'] },
-  { product: 'gdtidy', page: 'cli-reference', to: 'reference/lint-options', title: 'Lint options', description: 'Every option of gdsuite lint.', sections: ['`gdtidy lint`'] },
+  { product: 'gdtidy', page: 'cli-reference', to: 'reference/lint', heading: 'Options of gdtidy lint', unwrap: true, sections: ['`gdtidy lint`'] },
+  { product: 'gdtidy', page: 'configuration', to: 'reference/lint', heading: 'Settings', sections: ['lint', 'exclude'] },
   { product: 'gdcompile', page: 'what-it-reports', to: 'reference/compile-findings', title: 'Compile findings', description: 'What the compile check reports, how to change it, and what it can\'t see.' },
-  { product: 'gdcompile', page: 'cli-reference', to: 'reference/compile-options', title: 'Compile options', description: 'Every option of gdsuite compile.' },
-  { product: 'gdtest', page: 'configuration', to: 'reference/test-settings', title: 'Test settings', description: 'The [test] section of gdsuite.toml, and its profiles.' },
-  { product: 'gdtest', page: 'cli-reference', to: 'reference/test-options', title: 'Test options', description: 'Every option of gdsuite test.' },
+  { product: 'gdcompile', page: 'cli-reference', to: 'reference/compile', heading: 'Options of gdcompile' },
+  { product: 'gdtest', page: 'cli-reference', to: 'reference/test', heading: 'Options of gdtest' },
+  { product: 'gdtest', page: 'configuration', to: 'reference/test', heading: 'Settings' },
   { product: 'gdtest', page: 'assertions', to: 'reference/assertions', title: 'Assertions' },
   { product: 'gdtest', page: 'ref-mock-api', to: 'reference/mock-api', title: 'Mock API' },
   { product: 'gdtest', page: 'ref-scene-runner-api', to: 'reference/scene-runner-api', title: 'Scene runner API' },
   { product: 'gdhealth', page: 'interpreting-reports', to: 'reference/health-metrics', title: 'Health metrics', description: 'What each number and finding means, and the setting that changes it.' },
-  { product: 'gdhealth', page: 'configuration', to: 'reference/health-settings', title: 'Health settings', description: 'The [health] sections of gdsuite.toml.' },
-  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health-options', title: 'Health options', description: 'The options of gdsuite health.' },
+  { product: 'gdhealth', page: 'cli-reference', to: 'reference/health', heading: 'Options of gdhealth' },
+  { product: 'gdhealth', page: 'configuration', to: 'reference/health', heading: 'Settings' },
 ];
+
+/** The reference page of each action: its options, then its settings. */
+export const combinedPages: Record<string, CombinedPage> = {
+  'reference/fmt': {
+    title: 'Formatting: options & settings',
+    description: 'Every option of gdsuite fmt, and the [fmt] section of gdsuite.toml.',
+    before: 'fmt.mdx',
+  },
+  'reference/lint': {
+    title: 'Linting: options & settings',
+    description: 'Every option of gdsuite lint, and the [lint] section of gdsuite.toml.',
+    before: 'lint.mdx',
+  },
+  'reference/compile': {
+    title: 'Godot errors & warnings: options & settings',
+    description: 'Every option of gdsuite compile, and the settings that change what it reports.',
+    before: 'compile.mdx',
+    after: 'compile-settings.mdx',
+  },
+  'reference/test': {
+    title: 'Tests: options & settings',
+    description: 'Every option of gdsuite test, and the [test] section of gdsuite.toml with its profiles.',
+    before: 'test.mdx',
+  },
+  'reference/health': {
+    title: 'Code health: options & settings',
+    description: 'Every option of gdsuite health, and the [health] sections of gdsuite.toml.',
+    before: 'health.mdx',
+  },
+};
