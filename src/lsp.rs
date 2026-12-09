@@ -308,7 +308,14 @@ impl Server<'_> {
         let Some(project) = document.root.as_ref().and_then(|r| self.projects.get(r)) else {
             return diagnostics;
         };
-        let (script, parsed) = project.analyze_source(&document.text, &document.res);
+        let (mut script, parsed) = project.analyze_source(&document.text, &document.res);
+        // Godot reports no warning for a script that doesn't parse; with the
+        // project's settings, some are errors and some are ignored.
+        if parsed {
+            script.apply_warning_settings(project.warning_settings());
+        } else {
+            script.warnings.clear();
+        }
         // As Godot's loader: the first syntax error only, or every error of
         // the analysis.
         let errors = if parsed {
@@ -330,6 +337,23 @@ impl Server<'_> {
                 severity: Some(DiagnosticSeverity::ERROR),
                 source: Some("gdscript".to_string()),
                 message: error.message.clone(),
+                ..Default::default()
+            });
+        }
+        // As gdcompile, the first warning of a line without an error.
+        for warning in &script.warnings {
+            if !seen.insert(warning.start_line) {
+                continue;
+            }
+            let line = (warning.start_line.max(1) - 1) as u32;
+            diagnostics.push(Diagnostic {
+                range: word_range(&lines, line, warning.start_column),
+                severity: Some(DiagnosticSeverity::WARNING),
+                code: Some(NumberOrString::String(
+                    warning.code.to_ascii_lowercase().replace('_', "-"),
+                )),
+                source: Some("gdscript".to_string()),
+                message: gdanalyzer::warning::message(warning.code, &warning.symbols),
                 ..Default::default()
             });
         }
@@ -759,6 +783,51 @@ mod tests {
         // Past the end: the line's code.
         let range = word_range(&lines, 0, 99);
         assert_eq!((range.start.character, range.end.character), (1, 24));
+    }
+
+    #[test]
+    fn warnings_follow_the_project_settings() {
+        let dir = std::env::temp_dir().join(format!("gdsuite-lsp-warnings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("project.godot"),
+            "[debug]\ngdscript/warnings/unused_variable=2\n",
+        )
+        .unwrap();
+        let (connection, _client) = Connection::memory();
+        let mut server = Server {
+            connection: &connection,
+            tools: Tools {
+                gdtidy: Box::new(|_| anyhow::bail!("no gdtidy")),
+                run_tests: Box::new(|_, _| Ok((true, String::new()))),
+            },
+            documents: HashMap::new(),
+            projects: HashMap::new(),
+        };
+        server.projects.insert(dir.clone(), Project::open(&dir));
+        let uri = Url::parse("file:///w.gd").unwrap();
+        server.documents.insert(
+            uri.clone(),
+            Document {
+                text: "extends Node\n\n\nfunc f(amount: int) -> void:\n\tvar unused := 1\n".into(),
+                root: Some(dir.clone()),
+                res: "res://w.gd".into(),
+                lint: Vec::new(),
+            },
+        );
+        let found: Vec<(u32, Option<DiagnosticSeverity>)> = server
+            .diagnostics(&uri)
+            .iter()
+            .map(|d| (d.range.start.line, d.severity))
+            .collect();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            found,
+            [
+                (4, Some(DiagnosticSeverity::ERROR)),
+                (3, Some(DiagnosticSeverity::WARNING))
+            ]
+        );
     }
 
     #[test]
