@@ -2,7 +2,7 @@
 //! output, for any editor that speaks the Language Server Protocol.
 //!
 //! - Errors as you type: gdanalyzer's, the errors Godot reports (as
-//!   `gdsuite compile -- --fast`), never one Godot would not report.
+//!   `gdsuite compile --fast`), never one Godot would not report.
 //! - Lint problems from gdtidy, when a file is opened or saved.
 //! - Formatting with gdtidy, with the project's settings.
 //! - The type gdanalyzer infers for a declaration written without one, on

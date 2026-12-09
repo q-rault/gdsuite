@@ -82,8 +82,8 @@ jobs:
       # Compile-checking needs Godot, so it runs locally (see editor/).
       - name: Format and lint the editor addon
         run: |
-          cargo run --locked --quiet -- --project-root editor fmt -- --check addons/gdsuite
-          cargo run --locked --quiet -- --project-root editor lint -- addons/gdsuite
+          cargo run --locked --quiet -- --project-root editor fmt --check addons/gdsuite
+          cargo run --locked --quiet -- --project-root editor lint addons/gdsuite
       # What Publish release does with the real archives, on empty ones.
       - name: Build the editor addon zip
         run: |

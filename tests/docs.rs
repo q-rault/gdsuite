@@ -297,7 +297,7 @@ fn the_documented_comments_work() {
         "extends Node\n\n# fmt: off\nconst T = [\n\t[1,   0],\n]\n# fmt: on\nvar x = 1\n\n\nfunc f() -> void:\n\tx = x  # lint: ignore=self-assignment\n",
     )
     .unwrap();
-    for args in [["lint"].as_slice(), &["fmt", "--", "--check"]] {
+    for args in [["lint"].as_slice(), &["fmt", "--check"]] {
         let output = Command::cargo_bin("gdsuite")
             .unwrap()
             .args(["--project-root", dir.path().to_str().unwrap()])

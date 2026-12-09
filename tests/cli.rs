@@ -100,7 +100,7 @@ fn lint_forwards_args_to_gdtidy() {
 
     fixture
         .cmd()
-        .args(["lint", "--", "--fix", "src"])
+        .args(["lint", "--fix", "src"])
         .assert()
         .success();
 
@@ -234,7 +234,7 @@ fn lint_with_its_own_format_passes_gdtidy_output_through() {
 
     fixture
         .cmd()
-        .args(["lint", "--", "--format", "sarif", "player/"])
+        .args(["lint", "--format", "sarif", "player/"])
         .assert()
         .success();
 
@@ -1385,7 +1385,7 @@ fn commands_run_in_a_project_that_was_never_set_up() {
 
     fixture
         .cmd()
-        .args(["fmt", "--", "--check"])
+        .args(["fmt", "--check"])
         .assert()
         .success();
     fixture.cmd().arg("lint").assert().success();
