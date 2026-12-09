@@ -1383,11 +1383,7 @@ fn commands_run_in_a_project_that_was_never_set_up() {
     )
     .unwrap();
 
-    fixture
-        .cmd()
-        .args(["fmt", "--check"])
-        .assert()
-        .success();
+    fixture.cmd().args(["fmt", "--check"]).assert().success();
     fixture.cmd().arg("lint").assert().success();
     fixture
         .cmd()
