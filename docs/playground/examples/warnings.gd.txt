@@ -1,0 +1,346 @@
+# One example per Godot warning, for the docs' warnings reference.
+# Each `## CODE` section is a script that gives that warning when every
+# warning is on; the reference generator fails when one doesn't.
+
+## UNASSIGNED_VARIABLE
+extends Node
+
+
+func _ready() -> void:
+	var speed
+	print(speed)
+
+## UNASSIGNED_VARIABLE_OP_ASSIGN
+extends Node
+
+
+func _ready() -> void:
+	var total
+	total += 1
+	print(total)
+
+## UNUSED_VARIABLE
+extends Node
+
+
+func _ready() -> void:
+	var speed := 4.0
+
+## UNUSED_LOCAL_CONSTANT
+extends Node
+
+
+func _ready() -> void:
+	const SPEED = 4.0
+
+## UNUSED_PRIVATE_CLASS_VARIABLE
+extends Node
+
+var _speed := 4.0
+
+## UNUSED_PARAMETER
+extends Node
+
+
+func hit(damage: int) -> void:
+	pass
+
+## UNUSED_SIGNAL
+extends Node
+
+signal died
+
+## SHADOWED_VARIABLE
+extends Node
+
+var speed := 4.0
+
+
+func _ready() -> void:
+	var speed := 2.0
+	print(speed)
+
+## SHADOWED_VARIABLE_BASE_CLASS
+extends Node
+
+
+func _ready() -> void:
+	var name := "player"
+	print(name)
+
+## SHADOWED_GLOBAL_IDENTIFIER
+extends Node
+
+
+func _ready() -> void:
+	var print := 1
+	var _x := print
+
+## UNREACHABLE_CODE
+extends Node
+
+
+func speed() -> float:
+	return 4.0
+	print("never")
+
+## UNREACHABLE_PATTERN
+extends Node
+
+
+func describe(value: int) -> void:
+	match value:
+		_:
+			print("any")
+		1:
+			print("one")
+
+## STANDALONE_EXPRESSION
+extends Node
+
+
+func _ready() -> void:
+	1 + 2
+
+## STANDALONE_TERNARY
+extends Node
+
+
+func _ready() -> void:
+	print("a") if randf() > 0.5 else print("b")
+
+## INCOMPATIBLE_TERNARY
+extends Node
+
+
+func _ready() -> void:
+	var value = 1 if randf() > 0.5 else "one"
+	print(value)
+
+## UNTYPED_DECLARATION
+extends Node
+
+var speed = 4.0
+
+## INFERRED_DECLARATION
+extends Node
+
+var speed := 4.0
+
+## UNSAFE_PROPERTY_ACCESS
+extends Node
+
+
+func _ready() -> void:
+	var node: Node = get_parent()
+	print(node.velocity)
+
+## UNSAFE_METHOD_ACCESS
+extends Node
+
+
+func _ready() -> void:
+	var node: Node = get_parent()
+	node.jump()
+
+## UNSAFE_CAST
+extends Node
+
+
+func _ready() -> void:
+	var value: Variant = get_meta("target")
+	var target := value as Node
+	print(target)
+
+## UNSAFE_CALL_ARGUMENT
+extends Node
+
+
+func _ready() -> void:
+	var node: Node = get_parent()
+	follow(node)
+
+
+func follow(target: Node2D) -> void:
+	print(target)
+
+## UNSAFE_VOID_RETURN
+extends Node
+
+
+func _ready() -> void:
+	return reset()
+
+
+func reset():
+	print("reset")
+
+## RETURN_VALUE_DISCARDED
+extends Node
+
+
+func _ready() -> void:
+	speed()
+
+
+func speed() -> float:
+	return 4.0
+
+## STATIC_CALLED_ON_INSTANCE
+extends Node
+
+
+func _ready() -> void:
+	var color := Color.RED
+	print(color.html("ff0000"))
+
+## REDUNDANT_AWAIT
+extends Node
+
+
+func _ready() -> void:
+	await print("now")
+
+## MISSING_AWAIT
+extends Node
+
+
+func _ready() -> void:
+	wait()
+
+
+func wait() -> void:
+	await get_tree().process_frame
+
+## ASSERT_ALWAYS_TRUE
+extends Node
+
+
+func _ready() -> void:
+	assert(true)
+
+## ASSERT_ALWAYS_FALSE
+extends Node
+
+
+func _ready() -> void:
+	assert(0)
+
+## INTEGER_DIVISION
+extends Node
+
+
+func _ready() -> void:
+	print(5 / 2)
+
+## NARROWING_CONVERSION
+extends Node
+
+
+func _ready() -> void:
+	var lives: int = 2.5
+	print(lives)
+
+## INT_AS_ENUM_WITHOUT_CAST
+extends Node
+
+enum State { IDLE, RUN }
+
+
+func _ready() -> void:
+	var one := 1
+	var state: State = one
+	print(state)
+
+## INT_AS_ENUM_WITHOUT_MATCH
+extends Node
+
+enum State { IDLE, RUN }
+
+
+func _ready() -> void:
+	var state: State = 5 as State
+	print(state)
+
+## ENUM_VARIABLE_WITHOUT_DEFAULT
+extends Node
+
+enum State { RUN = 1, JUMP = 2 }
+var state: State
+
+## EMPTY_FILE
+
+
+## CONFUSABLE_IDENTIFIER
+extends Node
+
+
+func _ready() -> void:
+	var spееd := 1
+	print(spееd)
+
+## CONFUSABLE_LOCAL_DECLARATION
+extends Node
+
+
+func _ready() -> void:
+	if randf() > 0.5:
+		var speed := 1
+		print(speed)
+	var speed := 2
+	print(speed)
+
+## CONFUSABLE_LOCAL_USAGE
+extends Node
+
+var speed := 2
+
+
+func _ready() -> void:
+	print(speed)
+	var speed := 1
+	print(speed)
+
+## CONFUSABLE_CAPTURE_REASSIGNMENT
+extends Node
+
+
+func _ready() -> void:
+	var count := 0
+	var add := func() -> void: count += 1
+	add.call()
+	print(count)
+
+## CONFUSABLE_TEMPORARY_MODIFICATION
+extends Node
+
+
+func _ready() -> void:
+	var line := Line2D.new()
+	line.points[0] = Vector2.ZERO
+	add_child(line)
+
+## INFERENCE_ON_VARIANT
+extends Node
+
+
+func _ready() -> void:
+	var value := get_meta("speed")
+	print(value)
+
+## NATIVE_METHOD_OVERRIDE
+extends Node
+
+
+func get_name() -> StringName:
+	return &"player"
+
+## GET_NODE_DEFAULT_WITHOUT_ONREADY
+extends Node
+
+var sprite: Node = $Sprite
+
+## ONREADY_WITH_EXPORT
+extends Node
+
+@export @onready var sprite: Node = $Sprite

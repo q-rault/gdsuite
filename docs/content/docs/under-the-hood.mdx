@@ -1,9 +1,9 @@
 ---
 title: Under the hood
-description: The four tools GDSuite runs for you. You don't need to install them separately.
+description: The tools GDSuite runs for you, and how they read GDScript as Godot does. You don't need to install them separately.
 ---
 
-GDSuite is one program you install and one command you learn. Behind it, four
+GDSuite is one program you install and one command you learn. Behind it,
 specialized tools do the work. **They are built into the `gdsuite` program,
 at versions tested together: you never need to install them yourself.**
 
@@ -13,11 +13,29 @@ at versions tested together: you never need to install them yourself.**
 | [Compiling](/compiling) | gdcompile | [github.com/q-rault/gdcompile](https://github.com/q-rault/gdcompile) |
 | [Testing](/testing) | gdtest | [github.com/q-rault/gdtest](https://github.com/q-rault/gdtest) |
 | [Code health](/code-health) | gdhealth | [github.com/q-rault/gdhealth](https://github.com/q-rault/gdhealth) |
+| [Errors and warnings as you type](/compiling#as-you-type), [your editor](/editor/other-editors), the [Playground](/playground) | gdanalyzer | [github.com/q-rault/gdanalyzer](https://github.com/q-rault/gdanalyzer) |
 
-gdtidy, gdtest and gdhealth read GDScript with
-[gdsyntax](https://crates.io/crates/gdsyntax), a port of Godot's own parser,
-so they understand your code the way Godot does. gdcompile and gdtest run
-Godot itself, without a window.
+## How they read GDScript
+
+```text
+gdsyntax      Godot's GDScript parser, ported: the code as Godot reads it
+   │
+gdanalyzer    Godot's GDScript analyzer, ported: types, errors and warnings,
+   │          with each Godot version's engine API
+   │
+gdtidy, gdtest, gdhealth, gdcompile --fast, gdsuite lsp, the Playground
+```
+
+[gdsyntax](https://crates.io/crates/gdsyntax) reads a script the way Godot's
+parser does, so the tools understand your code the way Godot does.
+[gdanalyzer](https://crates.io/crates/gdanalyzer) works out its types and
+gives Godot's errors and warnings, with Godot's messages, without starting
+Godot. gdcompile and gdtest also run Godot itself, without a window: the
+compile check has the last word.
+
+gdanalyzer is checked against Godot on real projects and on Godot's own
+tests: on its benchmark, it finds 5,198 of the 5,207 warnings Godot reports,
+and never an error Godot doesn't.
 
 ## Why separate tools?
 

@@ -83,7 +83,8 @@ for (const file of htmlFiles(outDir)) {
       }
       const page = localPage(sitePath);
       if (!page) broken.push([from, href, 'no such page']);
-      else if (hash && !idsOf(page).has(decodeURIComponent(hash)))
+      // The Playground's fragment is a script and its settings, not a heading.
+      else if (hash && sitePath !== '/playground' && !idsOf(page).has(decodeURIComponent(hash)))
         broken.push([from, href, 'no such heading']);
       continue;
     }

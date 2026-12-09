@@ -1,0 +1,18 @@
+---
+title: Zed
+description: "The gdsuite extension for Zed: errors, Godot's warnings, lint, formatting and inferred types as you type."
+---
+
+The gdsuite extension for Zed adds `gdsuite lsp` to the GDScript language of
+the **GDScript** extension, which it needs. Until it is in Zed's extension
+list, install it from a copy of gdsuite's repository: in Zed, run
+**zed: install dev extension** and pick its `editors/zed` folder.
+
+It finds `gdsuite` on the `PATH`, or where Zed's settings say:
+
+```json
+{ "lsp": { "gdsuite": { "binary": { "path": "/path/to/gdsuite" } } } }
+```
+
+Everything in [`gdsuite lsp`'s table](/editor/other-editors) then shows in
+Zed.

@@ -1,0 +1,18 @@
+---
+title: VS Code
+description: "The gdsuite extension for VS Code: errors, Godot's warnings, lint, formatting and inferred types as you type."
+---
+
+The extension starts [`gdsuite lsp`](/editor/other-editors) for `.gd` files:
+everything in [its table](/editor/other-editors) shows in VS Code's Problems
+panel, on hover and as inlay hints.
+
+Each [GitHub release](https://github.com/q-rault/gdsuite/releases/latest)
+has the gdsuite extension, `gdsuite-vX.Y.Z.vsix`. In VS Code, open the
+Extensions view, then **⋯ › Install from VSIX...** and pick it. It starts
+`gdsuite lsp` for `.gd` files; set `gdsuite.path` if `gdsuite` is not on the
+`PATH`. **gdsuite: Restart the language server** restarts it, after an
+update for example.
+
+It works with the godot-tools extension: see
+[With Godot's language server](/editor/other-editors#with-godots-language-server).

@@ -1,0 +1,34 @@
+---
+title: Godot versions
+description: Which Godot versions GDSuite supports, and what changes when your project is made with Godot 4.6 rather than 4.7.
+---
+
+GDSuite supports **Godot 4.6 and 4.7**. Godot 4.5 still works, with a
+warning that it is deprecated: support for it will be removed.
+
+## Which version a project gets
+
+GDSuite reads the version a project is made with from its `project.godot`
+(`config/features`, which the Godot editor writes), and checks the project
+against that version's engine API:
+
+- a class, method or argument that only exists in 4.7 is an error in a 4.6
+  project, as Godot 4.6 reports it;
+- warnings that 4.7 added are not reported in a 4.6 project.
+
+The [compile check](/compiling) also runs your Godot: it reports what that
+Godot reports, whichever version it is. The [Playground](/playground) lets
+you choose.
+
+| Tool | 4.5 | 4.6 | 4.7 |
+| --- | --- | --- | --- |
+| Formatting, linting, code health | ✓ | ✓ | ✓ |
+| Errors and warnings as you type (gdanalyzer) | as 4.6 | ✓ | ✓ |
+| Compile check, tests (run Godot) | deprecated | ✓ | ✓ |
+
+## What the engine API changes
+
+Generated from the engine API data gdanalyzer builds in, extracted from each
+Godot release's `extension_api.json`:
+
+<GodotApiChanges />

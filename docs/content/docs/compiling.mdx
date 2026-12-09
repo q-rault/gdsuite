@@ -1,6 +1,6 @@
 ---
-title: Compiling
-description: Find the errors Godot would show you, in every script, shader and scene, without opening them.
+title: Errors & warnings
+description: Find the errors and warnings Godot would show you, in every script, shader and scene, without opening them.
 ---
 
 **The compile check asks Godot itself to compile every script and shader of
@@ -34,6 +34,31 @@ Without it, you would find this when a player reaches the exit.
 Errors fail the check. Warnings are listed by `gdsuite compile` and the
 editor, but don't fail the check, unless you ask them to.
 
+<TryIt source={"extends Node\n\n\nfunc _ready() -> void:\n\tvar unused := 1\n\tvar label: int = \"moving\"\n\tprint(label)\n"} />
+
+## Two ways to check
+
+| | As you type | The compile check |
+| --- | --- | --- |
+| **Runs** | gdanalyzer, a port of Godot's GDScript analyzer | Godot itself, without a window |
+| **Where** | [Your editor](/editor/other-editors), the [Playground](/playground), `gdsuite compile -- --fast` | `gdsuite compile`, [`gdsuite check`](/check), the [Problems dock](/editor/problems) |
+| **Takes** | milliseconds | a few seconds |
+| **Checks** | scripts | scripts, shaders, scenes and resources |
+
+### As you type
+
+gdanalyzer gives Godot's own messages, for the same mistakes: it never
+reports an error that Godot wouldn't. When it can't be sure, as on a value
+whose type nothing says, it stays silent, so it can miss some of what Godot
+reports, never the other way round. The compile check, which runs Godot,
+has the last word.
+
+### The Godot version
+
+Errors depend on the engine API: a class that 4.7 added is an error in a
+project made with 4.6. GDSuite reads the version from `project.godot`: see
+[Godot versions](/godot-versions).
+
 ## Change what's reported
 
 Errors can't be turned off: the game doesn't run with them. Warnings are
@@ -44,6 +69,9 @@ Godot's own, so you change them as in Godot:
   *Error*. The name in brackets in the output is the setting's:
   `unused-variable` is **Unused Variable**.
 - **On one line or function**: `@warning_ignore("unused_variable")` above it.
+
+[Godot's warnings](/reference/warnings) lists each of them, with its default
+level and an example you can edit.
 
 What GDSuite adds is in the `[compile]` section of `gdsuite.toml`, for the
 command line, the check and the editor alike:
@@ -111,5 +139,5 @@ gdsuite typing --min 80    # fails under 80%: in CI, raise it as you go
 ```
 
 It also counts the untyped declarations whose type gdanalyzer can work out:
-in an editor with [`gdsuite lsp`](/other-editors), **Add the type** writes
+in an editor with [`gdsuite lsp`](/editor/other-editors), **Add the type** writes
 them one at a time.
