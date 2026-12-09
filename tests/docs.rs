@@ -70,7 +70,13 @@ fn every_command_and_option_is_in_the_commands_page() {
             missing.push(format!("gdsuite {command}"));
         }
         let command_help = help(&[&command]);
-        for option in long_options(&command_help) {
+        // The options of the tool behind the command, which `--help` lists
+        // after gdsuite's own, are on the tool's options page.
+        let own_help = command_help
+            .split("Options of `")
+            .next()
+            .unwrap_or(&command_help);
+        for option in long_options(own_help) {
             if !docs.contains(&option) {
                 missing.push(format!("gdsuite {command} {option}"));
             }

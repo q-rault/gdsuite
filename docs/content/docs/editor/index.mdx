@@ -87,14 +87,14 @@ is green in the editor is green in the terminal and in CI:
 | --- | --- |
 | Open the project: a check that changes nothing | `gdsuite check` |
 | **Check** in the top bar, with Autofix | `gdsuite check --fix` |
-| **Format script** (Shift+Alt+F) | `gdsuite fmt -- path/to/script.gd` |
+| **Format script** (Shift+Alt+F) | `gdsuite fmt path/to/script.gd` |
 | **Fix** on a lint problem | `gdsuite check --fix` fixes them all |
 | **Ignore on this line** | `# lint: ignore=rule-name` at the end of the line |
 | **Turn off** a rule | `gdsuite config add lint.disable rule-name` |
 | **Open the full health report** | `gdsuite health` |
 | **Test all** in the Tests dock, or the flask | `gdsuite test` |
-| **▶** on a test script | `gdsuite test -- test/test_player.gd` |
-| **Tests → On save** | `gdsuite test -- --watch` |
+| **▶** on a test script | `gdsuite test test/test_player.gd` |
+| **Tests → On save** | `gdsuite test --watch` |
 
 You can use both on the same project: GDSuite in the editor sees what a
 terminal changed once Godot notices the files changed. To get `gdsuite` in a

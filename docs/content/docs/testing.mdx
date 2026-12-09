@@ -66,20 +66,21 @@ section goes on with scenes, replacing dependencies, and snapshots.
 
 ```bash
 gdsuite test                                  # every test in test/
-gdsuite test -- test/test_player.gd           # one file
-gdsuite test -- --filter inventory            # tests whose name matches
-gdsuite test -- --changed-only                # only tests your changes can affect
-gdsuite test -- --watch                       # run again on every save
+gdsuite test test/test_player.gd           # one file
+gdsuite test --filter inventory            # tests whose name matches
+gdsuite test --changed-only                # only tests your changes can affect
+gdsuite test --watch                       # run again on every save
 ```
 
-Everything after `--` goes to the test runner as is: [Filters, tags and
-coverage](/writing-tests/running) lists all the options.
+Options `gdsuite` doesn't know go to the test runner as is: [Filters, tags
+and coverage](/writing-tests/running) lists them all. Name test targets first
+to run them instead of `test/`: `gdsuite test test/combat/ --filter slash`.
 
 Before starting Godot, `gdsuite test` checks the test scripts for GDScript
-errors, the way [`gdsuite compile -- --fast`](/compiling) does: a test script
+errors, the way [`gdsuite compile --fast`](/compiling) does: a test script
 that would not compile stops the run at once, with its line and message,
 instead of after Godot has started. It only reports errors Godot reports
-too. With arguments after `--`, the tests run without this check.
+too. When you name test targets, the tests run without this check.
 
 Each test file runs in its own Godot process, without a window, several at
 once: a crash in one test file doesn't stop the others.

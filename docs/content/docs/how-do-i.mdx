@@ -11,7 +11,7 @@ changes one key without opening the file, keeping its comments.
 | I want to… | Do this |
 | --- | --- |
 | Format every script | `gdsuite fmt` ([Formatting](/formatting)) |
-| See what formatting would change, without changing it | `gdsuite fmt -- --check`, or `--diff` |
+| See what formatting would change, without changing it | `gdsuite fmt --check`, or `--diff` |
 | Fix everything that can be fixed safely, then check | `gdsuite check --fix` ([what can be fixed](/linting#what-can-be-fixed)) |
 | Check each commit, whatever editor the scripts were written in | `gdsuite hook install` ([Check before each commit](/pre-commit)) |
 | Keep a block exactly as I wrote it | `# fmt: off` before it, `# fmt: on` after ([Formatting](/formatting#settings)) |
@@ -20,7 +20,7 @@ changes one key without opening the file, keeping its comments.
 | Turn on a rule that is off by default | `gdsuite config add lint.enable max-function-lines` ([Lint rules](/reference/lint-rules#all-rules)) |
 | Change a rule's limit | `[lint.rules.max-line-length]` then `max = 130` ([Lint rules](/reference/lint-rules)) |
 | Leave a folder out of formatting | `[fmt]` then `exclude = ["generated"]` ([settings](/reference/format-settings)) |
-| Get lint problems as JSON or SARIF | `gdsuite lint --report json`, `gdsuite lint -- --format sarif` |
+| Get lint problems as JSON or SARIF | `gdsuite lint --report json`, `gdsuite lint --format sarif` |
 
 ## Compile
 
@@ -29,20 +29,20 @@ changes one key without opening the file, keeping its comments.
 | Find errors in every script, shader and scene | `gdsuite compile` ([Compiling](/compiling)) |
 | Silence a Godot warning | **Project Settings → Debug → GDScript**, or `@warning_ignore("name")` on the line ([Compiling](/compiling#change-whats-reported)) |
 | Fail the check on Godot's warnings | `[compile]` then `warnings_as_errors = true` |
-| Also check calls on my own classes | `[compile]` then `strict = true`, or `gdsuite compile -- --strict` once |
-| Only errors, faster | `gdsuite compile -- --no-warnings` |
+| Also check calls on my own classes | `[compile]` then `strict = true`, or `gdsuite compile --strict` once |
+| Only errors, faster | `gdsuite compile --no-warnings` |
 
 ## Test
 
 | I want to… | Do this |
 | --- | --- |
-| Run one test file | `gdsuite test -- test/test_player.gd` |
-| Run the tests whose name matches | `gdsuite test -- test/ --filter inventory` |
-| Run only the tests my changes can affect | `gdsuite test -- test/ --changed-only` ([Filters, tags and coverage](/writing-tests/running)) |
-| Run tests again on every save | `gdsuite test -- --watch`, or **Tests → On save** in the [editor](/editor/tests) |
-| Replay a failed property test | `gdsuite test -- test/ --seed <seed>` (the failure prints the seed) |
-| Write JUnit XML for CI | `gdsuite test -- test/ --reporter junit` ([options](/reference/test-options)) |
-| Use other settings in CI | `[test.profile.ci]`, then `gdsuite test -- --profile ci` ([Configure](/configure#settings-that-differ-between-your-computer-and-ci)) |
+| Run one test file | `gdsuite test test/test_player.gd` |
+| Run the tests whose name matches | `gdsuite test --filter inventory` |
+| Run only the tests my changes can affect | `gdsuite test --changed-only` ([Filters, tags and coverage](/writing-tests/running)) |
+| Run tests again on every save | `gdsuite test --watch`, or **Tests → On save** in the [editor](/editor/tests) |
+| Replay a failed property test | `gdsuite test --seed <seed>` (the failure prints the seed) |
+| Write JUnit XML for CI | `gdsuite test --reporter junit` ([options](/reference/test-options)) |
+| Use other settings in CI | `[test.profile.ci]`, then `gdsuite test --profile ci` ([Configure](/configure#settings-that-differ-between-your-computer-and-ci)) |
 | Leave helper scripts out | `[test]` then `exclude = ["test/helpers/**"]` ([Test settings](/reference/test-settings)) |
 | Run the tests in `gdsuite check` | `gdsuite config add check.steps test` ([the check](/check#the-steps)) |
 

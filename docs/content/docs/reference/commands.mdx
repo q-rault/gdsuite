@@ -57,18 +57,25 @@ The editor addon uses these; other editors can too.
 ## Passing options to a tool
 
 Each feature is run by a tool built into GDSuite (see [Under the
-hood](/under-the-hood)). Everything after `--` goes to that tool unchanged:
+hood](/under-the-hood)). The options `gdsuite` doesn't know, and paths, go to
+that tool unchanged:
 
 ```bash
-gdsuite fmt -- --check                    # change nothing, list what would change
-gdsuite lint -- --fix player/             # fix what can be fixed, in player/
-gdsuite compile -- --strict               # also check calls on your own classes
-gdsuite test -- --filter combat           # only tests whose name matches
-gdsuite health -- health --compare main   # mark what is new since main
+gdsuite fmt --check              # change nothing, list what would change
+gdsuite lint --fix player/       # fix what can be fixed, in player/
+gdsuite compile --strict         # also check calls on your own classes
+gdsuite test --filter combat     # only tests whose name matches
+gdsuite health --compare main    # mark what is new since main
 ```
 
-For `gdsuite health`, what follows `--` replaces the default `health`
-subcommand, so start with it.
+- `gdsuite <command> --help` lists the tool's options after gdsuite's own.
+- Put gdsuite's own options (`--report`, `--input`) first: after the first
+  option gdsuite doesn't know, everything goes to the tool.
+- `gdsuite test` keeps the default target (`test/`) unless you name one
+  first: `gdsuite test test/combat/ --filter slash`.
+- `gdsuite health` runs gdhealth's `health` unless you start with another
+  of its subcommands: `gdsuite health graph`.
+- `--` before the tool's options still works, as in GDSuite 0.14 and earlier.
 
 The options of each tool, as you pass them through `gdsuite`:
 

@@ -7,14 +7,13 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use clap::Parser;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     cli::{
-        CheckArgs, Cli, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs,
-        HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputArgs,
-        OutputModeArg, ReportArgs, SetupArgs, TypingArgs, UnusedArgs,
+        CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, HealthArgs,
+        HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputArgs, OutputModeArg,
+        ReportArgs, SetupArgs, TypingArgs, UnusedArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -43,7 +42,7 @@ const EDITOR_ADDON_INSTALLED: &str = "installed the GDSuite editor addon in addo
 static CLI_GODOT: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn run() -> Result<()> {
-    let cli = Cli::parse();
+    let cli = crate::cli::parse();
     if let Some(godot) = &cli.godot_exe {
         let _ = CLI_GODOT.set(godot.clone());
     }
@@ -913,7 +912,7 @@ fn lint(context: &ProjectContext, args: LintArgs) -> Result<()> {
     let toolchain = load_toolchain_or_error(context)?;
     let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
     warn_unconverted_configs(context);
-    // `-- --format sarif` (or text, json): gdtidy's own output, as is.
+    // `--format sarif` (or text, json): gdtidy's own output, as is.
     let own_format = args
         .args
         .iter()
@@ -981,9 +980,9 @@ fn test(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
 
     let toolchain = load_toolchain_or_error(context)?;
     install_test_addons_if_needed(context, &config, &toolchain)?;
-    let user_args = !strip_passthrough_marker(args.args.clone()).is_empty();
+    let user_target = starts_with_target(&strip_passthrough_marker(args.args.clone()));
     let args = default_test_args(&config, args.args);
-    if !user_args {
+    if !user_target {
         precheck_tests(context, &toolchain, &config.commands.default_test_target)?;
     }
     process::run_checked_streaming(&toolchain.gdtest, &args, &context.root)
@@ -1487,8 +1486,9 @@ fn resolve_report_mode(config: &GdsuiteConfig, cli_report: Option<&str>) -> Resu
     }
 }
 
-/// `gdtidy lint` with its JSON report, which gdsuite renders itself. Arguments
-/// after `--` (paths, `--fix`) are passed on; without paths gdtidy lints `.`.
+/// `gdtidy lint` with its JSON report, which gdsuite renders itself. The
+/// arguments gdsuite passes on (paths, `--fix`) follow; without paths gdtidy
+/// lints `.`.
 fn lint_args(args: Vec<String>) -> Vec<String> {
     let mut cmd_args = vec![
         "lint".to_string(),
@@ -1527,18 +1527,27 @@ fn default_or_dot_or_append_target_for_flags(args: Vec<String>) -> Vec<String> {
     args
 }
 
+/// Whether the forwarded arguments start with a target or subcommand of
+/// their own: `test/combat/ --filter slash`, `graph`. Options alone
+/// (`--filter slash`) keep the default one in front of them.
+fn starts_with_target(args: &[String]) -> bool {
+    // `-` is standard input, a target, not an option.
+    args.first()
+        .is_some_and(|first| !first.starts_with('-') || first == "-")
+}
+
 fn default_test_args(config: &GdsuiteConfig, args: Vec<String>) -> Vec<String> {
     let mut args = strip_passthrough_marker(args);
-    if args.is_empty() {
-        args.push(config.commands.default_test_target.clone());
+    if !starts_with_target(&args) {
+        args.insert(0, config.commands.default_test_target.clone());
     }
     args
 }
 
 fn default_health_args(config: &GdsuiteConfig, args: Vec<String>) -> Vec<String> {
     let mut args = strip_passthrough_marker(args);
-    if args.is_empty() {
-        args.push(config.commands.default_health_subcommand.clone());
+    if !starts_with_target(&args) {
+        args.insert(0, config.commands.default_health_subcommand.clone());
     }
     args
 }
