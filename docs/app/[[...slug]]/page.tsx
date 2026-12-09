@@ -5,6 +5,7 @@ import { source } from '@/lib/source';
 import { VersionNotice } from '@/components/version-switcher';
 import { MovedPage } from '@/components/moved-page';
 import { movedPages } from '@/lib/docs/moved-pages';
+import editSources from '@/.generated/edit-sources.json';
 
 export default async function Page(props: {
   params: Promise<{ slug?: string[] }>;
@@ -18,9 +19,17 @@ export default async function Page(props: {
   }
 
   const MDX = page.data.body;
+  // An imported page is edited in its tool's repository, the others here.
+  const route = params.slug?.join('/') ?? '';
+  const imported = (editSources as Record<string, { repo: string; path: string }>)[route];
+  const edit = imported ?? { repo: 'gdsuite', path: `docs/content/docs/${page.path}` };
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      editOnGithub={{ owner: 'q-rault', repo: edit.repo, sha: 'main', path: edit.path }}
+    >
       <VersionNotice />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
