@@ -6,7 +6,7 @@ import { playgroundUrl, type GodotVersion } from '@/components/playground';
 /** A link that opens the Playground on `source`. */
 export function PlaygroundLink({
   source,
-  godot = '4.7',
+  godot = '4.8',
   children = 'Edit it live in the Playground',
 }: {
   source: string;

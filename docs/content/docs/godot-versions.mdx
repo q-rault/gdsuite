@@ -1,9 +1,9 @@
 ---
 title: Godot versions
-description: Which Godot versions GDSuite supports, and what changes when your project is made with Godot 4.6 rather than 4.7.
+description: Which Godot versions GDSuite supports, and what changes when your project is made with an older Godot.
 ---
 
-GDSuite supports **Godot 4.6 and 4.7**. Godot 4.5 still works, with a
+GDSuite supports **Godot 4.6, 4.7 and 4.8**. Godot 4.5 still works, with a
 warning that it is deprecated: support for it will be removed.
 
 ## Which version a project gets
@@ -12,19 +12,23 @@ GDSuite reads the version a project is made with from its `project.godot`
 (`config/features`, which the Godot editor writes), and checks the project
 against that version's engine API:
 
-- a class, method or argument that only exists in 4.7 is an error in a 4.6
-  project, as Godot 4.6 reports it;
-- warnings that 4.7 added are not reported in a 4.6 project.
+- a class, method or argument that only exists in a later version is an
+  error, as the project's Godot reports it;
+- warnings a later version added are not reported (4.7's
+  `CONFUSABLE_TEMPORARY_MODIFICATION`, 4.8's `ONREADY_WITH_CAST`);
+- what 4.8 changed in the analyzer (errors for `self.free()` or an invalid
+  constant color code, unused-variable warnings that `obj.name` no longer
+  hides, and some messages) applies to 4.8 projects only.
 
 The [compile check](/check/compiling) also runs your Godot: it reports what that
 Godot reports, whichever version it is. The [Playground](/playground) lets
 you choose.
 
-| Tool | 4.5 | 4.6 | 4.7 |
-| --- | --- | --- | --- |
-| Formatting, linting, code health | ✓ | ✓ | ✓ |
-| Errors and warnings as you type (gdanalyzer) | as 4.6 | ✓ | ✓ |
-| Compile check, tests (run Godot) | deprecated | ✓ | ✓ |
+| Tool | 4.5 | 4.6 | 4.7 | 4.8 |
+| --- | --- | --- | --- | --- |
+| Formatting, linting, code health | ✓ | ✓ | ✓ | ✓ |
+| Errors and warnings as you type (gdanalyzer) | as 4.6 | ✓ | ✓ | ✓ |
+| Compile check, tests (run Godot) | deprecated | ✓ | ✓ | ✓ |
 
 ## What the engine API changes
 

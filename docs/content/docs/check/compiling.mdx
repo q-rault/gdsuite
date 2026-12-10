@@ -53,6 +53,15 @@ whose type nothing says, it stays silent, so it can miss some of what Godot
 reports, never the other way round. The compile check, which runs Godot,
 has the last word.
 
+### Both: `--hybrid`
+
+`gdsuite compile --hybrid` (gdcompile 0.7) keeps gdanalyzer's results for
+the scripts it types completely and runs Godot only on the others and on
+shaders: when everything is typed, Godot doesn't start. On gdanalyzer's
+corpus it skipped Godot on 308 of 782 projects and took 184 s instead of
+258 s, but it kept an error only Godot found in 5 of them: keep the full
+check in CI.
+
 ### The Godot version
 
 Errors depend on the engine API: a class that 4.7 added is an error in a

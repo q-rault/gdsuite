@@ -6,7 +6,7 @@ import { Playground, playgroundUrl, type GodotVersion, type Levels } from '@/com
 /** An example's code with a "Try it" that opens a small playground on it. */
 export function TryIt({
   source,
-  godot = '4.7',
+  godot = '4.8',
   levels = {},
 }: {
   source: string;

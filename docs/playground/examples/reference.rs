@@ -15,7 +15,11 @@ use std::collections::BTreeSet;
 
 /// Warnings Godot only has since a version (`analyzer.rs` skips them before).
 fn since(code: &str) -> Option<&'static str> {
-    (code == "CONFUSABLE_TEMPORARY_MODIFICATION").then_some("4.7")
+    match code {
+        "CONFUSABLE_TEMPORARY_MODIFICATION" => Some("4.7"),
+        "ONREADY_WITH_CAST" => Some("4.8"),
+        _ => None,
+    }
 }
 
 fn examples() -> Vec<(String, String)> {
@@ -120,9 +124,16 @@ fn main() {
         std::process::exit(1);
     }
     let reference = json!({
-        "godot": [GodotVersion::V4_6.as_str(), GodotVersion::V4_7.as_str()],
+        "godot": [
+            GodotVersion::V4_6.as_str(),
+            GodotVersion::V4_7.as_str(),
+            GodotVersion::V4_8.as_str(),
+        ],
         "warnings": warnings,
-        "api": [api_diff(GodotVersion::V4_6, GodotVersion::V4_7)],
+        "api": [
+            api_diff(GodotVersion::V4_7, GodotVersion::V4_8),
+            api_diff(GodotVersion::V4_6, GodotVersion::V4_7),
+        ],
     });
     if let Some(dir) = std::path::Path::new(&out).parent() {
         std::fs::create_dir_all(dir).unwrap();
