@@ -101,15 +101,33 @@ footer, or the Godot Contributors Chat), something like:
 
 **License**: MIT. The addon ships `addons/gdsuite/LICENSE` (MIT, with the
 year and holder), and the repository is MIT or Apache-2.0 at your choice
-(`LICENSE-MIT`), so MIT matches it.
+(`LICENSE-MIT`), so MIT matches it. The two Lucide icons come with their own
+license, `addons/gdsuite/LICENSE-lucide` (ISC).
 
 **Link to source code**: https://github.com/q-rault/gdsuite
 
 **AI usage disclosure** (mandatory when AI helped build the asset), for
 example:
 
-> Much of the code, documentation and these screenshots' layout were
-> written with the help of Claude (Anthropic), and reviewed by the author.
+> GDSuite was developed with the help of Claude (Anthropic), an AI coding
+> assistant, under the author's direction and review.
+>
+> - Code: much of the code was written with Claude: the editor addon
+>   (GDScript), the `gdsuite` command-line program and the tools built into
+>   it (Rust), and their tests. The author chose the design and features,
+>   reviewed the changes, and tested them in the Godot editor and in CI on
+>   Windows, macOS and Linux.
+> - Documentation: the docs site, READMEs and this description were drafted
+>   with Claude and edited by the author.
+> - Images: no image, icon or sound was generated or drawn by AI. The icons
+>   are Godot's own editor icons and two Lucide icons (file-check and
+>   flask-conical, ISC license, https://lucide.dev). The screenshots are real
+>   captures of the Godot editor running the addon on the example project;
+>   Claude wrote the scripts that take them and add their captions.
+> - At runtime: the addon uses no AI. It sends nothing to an AI service, and
+>   checks, formats and tests your project on your computer.
+
+Adjust "much of the code" to what is true.
 
 ## Media tab
 
@@ -118,8 +136,9 @@ captures of the editor on the example project, `examples/starter`
 (`docs/scripts/editor-screenshots.sh`, then `store/compose.py`). Run the
 workflow again after a change to the docks.
 
-- **Thumbnail**: `thumbnail.png` (1920×1080, 16:9): the mark, the name and
-  one line, over the editor as it shows a check. The store rejects
+- **Thumbnail**: `thumbnail.png` (1920×1080, 16:9): the addon's Check icon
+  (Lucide's file-check) on a blue tile, the name and one line, over the
+  editor as it shows a check. The store rejects
   thumbnails "dominated by text", hence the editor.
 - **Screenshots**, in this order (1920×1080, a caption above the part of the
   editor that shows it):

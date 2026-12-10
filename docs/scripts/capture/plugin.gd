@@ -18,6 +18,11 @@ func _enter_tree() -> void:
 
 
 func _run() -> void:
+	# The addon's Check icon, large, for the Asset Store's thumbnail.
+	var icon := Image.new()
+	icon.load_svg_from_string(load("res://addons/gdsuite/ui.gd").CHECK_ICON, 32.0)
+	icon.save_png(_out.path_join("icon.png"))
+
 	var suite := _gdsuite()
 	if suite == null:
 		push_error("capture: GDSuite plugin not found")
