@@ -1,7 +1,7 @@
 """Makes the Asset Store media from the editor screenshots that
 docs/scripts/editor-screenshots.sh takes: each screenshot is 1920x1080, a
-caption at the top and the part of the editor that shows it below; and the
-16:9 thumbnail.
+caption at the top and the part of the editor that shows it below; the 16:9
+thumbnail; and the featured image of the home page carousel.
 
     python3 store/compose.py RAW_DIR OUT_DIR
 
@@ -233,12 +233,37 @@ def thumbnail(raw: Path) -> Image.Image:
     draw.text((MARGIN + 250, 128), "GDSuite", font=font("Bold", 120), fill=TEXT, anchor="ls")
     draw.text(
         (MARGIN + 254, 212),
-        "Check & test your Godot game, in the editor or in CI",
+        "Check code & test your Godot game, in the editor or in CI",
         font=font("Medium", 44),
         fill=FAINT,
         anchor="ls",
     )
     paste(image, raw_image(raw, "welcome"), (MARGIN, 280, W - MARGIN, H + 300), most=1.25)
+    return image
+
+
+def featured(raw: Path) -> Image.Image:
+    """The home page carousel's banner: the editor's middle column large, as
+    it shows a check, and the mark and name beside it. Little text, and none
+    near the edges, which carousels crop or cover."""
+    image = Image.new("RGB", (W, H), BACKGROUND)
+    glow = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(glow).ellipse((-W * 0.25, -H * 0.3, W * 0.55, H * 1.2), 100)
+    glow = glow.filter(ImageFilter.GaussianBlur(240))
+    image.paste(GODOT_BLUE, (0, 0), glow)
+    # The code with its error and the Problems dock under it.
+    problems = json.loads((raw / "welcome.json").read_text())["marks"]["problems"]
+    left, right = problems["x"], problems["x"] + problems["w"]
+    # Without the dock's empty bottom.
+    bottom = int(problems["y"] + problems["h"] - 70)
+    shot = raw_image(raw, "welcome").crop((int(left), 40, int(right), bottom))
+    paste(image, shot, (800, 110, W - 130, H - 110))
+    mark = logo(raw, 200)
+    image.paste(mark, (170, 300), mark)
+    draw = ImageDraw.Draw(image)
+    draw.text((166, 640), "GDSuite", font=font("Bold", 124), fill=TEXT, anchor="ls")
+    for row, line in enumerate(["Check code & test", "your Godot game"]):
+        draw.text((170, 724 + row * 60), line, font=font("Medium", 50), fill=FAINT, anchor="ls")
     return image
 
 
@@ -260,6 +285,7 @@ def main() -> None:
             paste(image, editor_shot(raw, kind, "dock" if kind == "graph" else None), AREA)
         image.save(out / f"screenshot-{file_name}.png", optimize=True)
     thumbnail(raw).save(out / "thumbnail.png", optimize=True)
+    featured(raw).save(out / "featured.png", optimize=True)
     print(f"saved the Asset Store media in {out}")
 
 

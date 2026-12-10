@@ -140,6 +140,10 @@ workflow again after a change to the docks.
   (Lucide's file-check) on a blue tile, the name and one line, over the
   editor as it shows a check. The store rejects
   thumbnails "dominated by text", hence the editor.
+- **Featured Image**: `featured.png` (1920×1080), for the home page
+  carousel: the code with its error and the Problems dock large, with the
+  icon, the name and "Check code & test your Godot game" beside them. Text and
+  icon stay away from the edges, which the carousel may crop or cover.
 - **Screenshots**, in this order (1920×1080, a caption above the part of the
   editor that shows it):
   1. `screenshot-1-check.png`: the editor after a check, every kind of
