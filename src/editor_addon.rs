@@ -53,6 +53,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("tests_gutter.gd.uid"),
     addon_file!("tests_menu.gd"),
     addon_file!("tests_menu.gd.uid"),
+    addon_file!("types_menu.gd"),
+    addon_file!("types_menu.gd.uid"),
     addon_file!("tests_empty.gd"),
     addon_file!("tests_empty.gd.uid"),
     addon_file!("tests_row_menu.gd"),
