@@ -3,7 +3,7 @@ description: >-
   The Godot versions GDSuite supports (godot-versions.json at the root of
   q-rault/gdsuite), as a job matrix: every GD* repository's CI tests them all.
   Use: q-rault/gdsuite/.github/actions/godot-versions@main, then
-  `matrix: ${{ fromJSON(needs.<job>.outputs.matrix) }}`.
+  "matrix: fromJSON(needs.JOB.outputs.matrix)".
 inputs:
   every-version-on:
     description: JSON array of the runners that test every supported version.
