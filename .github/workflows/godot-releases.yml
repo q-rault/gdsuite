@@ -1,0 +1,68 @@
+# Keeps godot-versions.json on the newest stable patch of each Godot series
+# GDSuite supports: when Godot releases one (4.6.4), it opens a PR, and once
+# merged every GD* repository's CI tests it (they read the file through
+# .github/actions/godot-versions). A new series (4.9) is not added by itself:
+# it opens an issue, since gdanalyzer needs its engine API first.
+#
+# Needs the PIN_TOOLS_TOKEN secret, as pin-tools.yml: a PR pushed with the
+# default token would not run CI.
+name: godot-releases
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: godot-releases
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Look for newer Godot releases
+        id: releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/godot_releases.py --github-output "$GITHUB_OUTPUT"
+
+      - name: Open or update the PR
+        if: steps.releases.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.PIN_TOOLS_TOKEN }}
+          branch: auto/godot-releases
+          base: main
+          title: ${{ steps.releases.outputs.title }}
+          body: ${{ steps.releases.outputs.body }}
+          commit-message: ${{ steps.releases.outputs.title }}
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          add-paths: godot-versions.json
+          delete-branch: true
+
+      - name: Open an issue for a new Godot series
+        if: steps.releases.outputs.new_series != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.releases.outputs.new_series }}
+        run: |
+          for release in $NEW; do
+            title="Godot $release is out: support it"
+            if gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[0].number' | grep -q .; then
+              continue
+            fi
+            gh issue create --title "$title" --body "Godot $release is a new stable series. To support it:
+
+          - gdsyntax: vendor its test scripts (\`scripts/godot_sync.py\`), port parser changes;
+          - gdanalyzer: its engine API (\`engine-data\` workflow), its analyzer changes, conformance;
+          - add it to \`godot-versions.json\`: every GD* repository's CI then tests it;
+          - the docs' Godot versions page, the Playground's version picker."
+          done
