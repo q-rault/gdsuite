@@ -4,7 +4,9 @@ name: Publish release
 on:
   push:
     tags:
-      - 'v[0-9]*'
+      # A version tag only (v1.2.3, v1.2.3-rc.1), not the major tag (v0) the
+      # release moves.
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
   # Cut release (cut-release.yml) starts it this way, on the tag it pushed: a
   # tag pushed with the default token does not trigger `push`.
   workflow_dispatch:
