@@ -16,8 +16,9 @@ inputs:
     default: .
   godot-version:
     description: >-
-      The Godot to install, such as 4.6 (its newest stable patch), 4.6.2 or
-      4.7-rc1. Empty: the version in project.godot. Godot 4.6 or newer.
+      The Godot to install, such as 4.8 (its newest stable patch) or 4.7.2.
+      Empty: the version in project.godot. GDSuite supports Godot 4.6, 4.7
+      and 4.8.
       none installs no Godot, for checks without it ([check] steps =
       ["fmt", "lint"] and test: false).
     default: ''
