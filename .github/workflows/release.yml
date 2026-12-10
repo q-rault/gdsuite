@@ -263,4 +263,8 @@ jobs:
         run: npx --yes @vscode/vsce publish --packagePath gdsuite-*.vsix
       - name: Open VSX
         if: env.OVSX_PAT != ''
-        run: npx --yes ovsx publish gdsuite-*.vsix
+        run: |
+          # The first publish needs the publisher's namespace: create it if it
+          # does not exist yet.
+          npx --yes ovsx create-namespace q-rault || true
+          npx --yes ovsx publish gdsuite-*.vsix
