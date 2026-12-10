@@ -119,11 +119,13 @@ example:
 >   Windows, macOS and Linux.
 > - Documentation: the docs site, READMEs and this description were drafted
 >   with Claude and edited by the author.
-> - Images: no image, icon or sound was generated or drawn by AI. The icons
->   are Godot's own editor icons and two Lucide icons (file-check and
->   flask-conical, ISC license, https://lucide.dev). The screenshots are real
->   captures of the Godot editor running the addon on the example project;
->   Claude wrote the scripts that take them and add their captions.
+> - Media: the screenshots are real captures of the Godot editor running the
+>   addon on the example project. Claude wrote the scripts that take them and
+>   add the captions. The icons are drawn by people, not by AI: Godot's own
+>   editor icons, and two icons from Lucide (file-check and flask-conical,
+>   ISC license, https://lucide.dev) for Check and Tests, which the thumbnail
+>   also shows. No image, icon, sound or other asset was generated or drawn
+>   by AI.
 > - At runtime: the addon uses no AI. It sends nothing to an AI service, and
 >   checks, formats and tests your project on your computer.
 
