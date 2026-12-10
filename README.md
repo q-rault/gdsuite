@@ -72,7 +72,7 @@ Every input is optional:
 | Input | Default | Description |
 | --- | --- | --- |
 | `project-root` | `.` | The folder with `project.godot`, from the repository's root |
-| `godot-version` | The one in `project.godot`, at its newest patch | `4.6`, `4.6.2`, `4.7-rc1`, or `none` for checks that don't need Godot |
+| `godot-version` | The one in `project.godot`, at its newest patch | GDSuite supports Godot 4.6, 4.7 and 4.8: `4.8`, `4.7.2`, `4.6.3`, or `none` for checks that don't need Godot |
 | `gdsuite-version` | The project's editor addon version, else the latest | A GDSuite version, such as `0.15.0`, or `latest` |
 | `check` | `true` | Run `gdsuite check` |
 | `test` | `auto` | Run `gdsuite test`: `true`, `false`, or `auto` (when there is a `test/` folder) |

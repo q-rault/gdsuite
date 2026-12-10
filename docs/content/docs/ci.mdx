@@ -37,7 +37,7 @@ jobs:
 The GDSuite action:
 
 1. installs the Godot your project is for: the version in `project.godot`,
-   at its newest patch (Godot 4.6 or newer),
+   at its newest patch (Godot 4.6, 4.7 or 4.8),
 2. installs the GDSuite your project uses: the version of its editor addon
    (`addons/gdsuite/plugin.cfg`), or the latest release when the project has
    no addon,
@@ -57,7 +57,7 @@ Give settings under `with:`. All are optional:
       - uses: q-rault/gdsuite@v0
         with:
           project-root: game     # the folder with project.godot, if not the root
-          godot-version: '4.6'   # instead of project.godot's: 4.6, 4.6.2, 4.7-rc1, or none
+          godot-version: '4.8'   # instead of project.godot's: 4.8, 4.7.2, 4.6.3, or none
           gdsuite-version: 0.15.0 # GDSuite, instead of the addon's (or latest)
           check: true            # run gdsuite check
           test: auto             # run gdsuite test: true, false, or auto (a test/ folder)

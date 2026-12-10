@@ -93,12 +93,12 @@ resolve_godot() {
     find_godot_project
     file="$GODOT_PROJECT/project.godot"
     wanted=$(project_godot_minor "$file")
-    [ -n "$wanted" ] || die "$file does not say which Godot it is for (no version in config/features). Set the action's 'godot-version' input, such as godot-version: '4.6'."
+    [ -n "$wanted" ] || die "$file does not say which Godot it is for (no version in config/features). Set the action's 'godot-version' input, such as godot-version: '4.8'."
     source="$file"
   fi
   case "$wanted" in
     [0-9]*.[0-9]*) ;;
-    *) die "'$wanted' from $source is not a Godot version, such as 4.6, 4.6.2 or 4.7-rc1." ;;
+    *) die "'$wanted' from $source is not a Godot version, such as 4.8 or 4.7.2." ;;
   esac
   major="${wanted%%.*}"
   rest="${wanted#*.}"
@@ -107,9 +107,9 @@ resolve_godot() {
     die "GDSuite needs Godot ${MIN_GODOT_MAJOR}.${MIN_GODOT_MINOR} or newer, and $source asks for Godot ${wanted}."
   fi
   case "$wanted" in
-    *-*) GODOT_RELEASE="$wanted" ;;                 # 4.7-rc1, 4.6.2-stable
-    *.*.*) GODOT_RELEASE="${wanted}-stable" ;;      # 4.6.2
-    *) latest_godot_patch "${major}.${minor}" ;;     # 4.6
+    *-*) GODOT_RELEASE="$wanted" ;;                 # 4.8-rc1, 4.7.2-stable
+    *.*.*) GODOT_RELEASE="${wanted}-stable" ;;      # 4.7.2
+    *) latest_godot_patch "${major}.${minor}" ;;     # 4.8
   esac
 }
 

@@ -5,7 +5,7 @@ description: >-
   repository's CI: q-rault/gdsuite/.github/actions/setup-godot@main.
 inputs:
   version:
-    description: Godot version, as in the release name (4.7, 4.6.2).
+    description: Godot version, as in the release name (4.8, 4.7.2, 4.6.3).
     required: true
 outputs:
   godot-exe:
