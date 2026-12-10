@@ -13,7 +13,7 @@ use crate::{
     cli::{
         CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, GodotArgs,
         HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputModeArg,
-        ReportArgs, SetupArgs, TypingArgs, UnusedArgs, UpdateArgs,
+        ReportArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs, UpdateArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -73,6 +73,7 @@ pub fn run() -> Result<()> {
         Commands::Unused(args) => unused(&context, args),
         Commands::Signals(args) => signals(&context, args),
         Commands::Typing(args) => typing(&context, args),
+        Commands::Types(args) => types(&context, args),
     }
 }
 
@@ -787,6 +788,88 @@ fn typing(context: &ProjectContext, args: TypingArgs) -> Result<()> {
         return Err(command_error(
             EXIT_VALIDATION_ERROR,
             format!("{}% typed, under the {min}% asked for", typing.percent),
+        ));
+    }
+    Ok(())
+}
+
+/// `gdsuite types`: the inferred types of a script's untyped declarations,
+/// and writing them.
+fn types(context: &ProjectContext, args: TypesArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let res = crate::typing::res_path(&context.root, &args.script).ok_or_else(|| {
+        command_error(
+            EXIT_VALIDATION_ERROR,
+            format!("{} is not a script of the project", args.script),
+        )
+    })?;
+    let source = match &args.source {
+        Some(file) => Some(
+            std::fs::read_to_string(file)
+                .with_context(|| format!("failed to read {}", file.display()))?,
+        ),
+        None => None,
+    };
+    let json = report_mode == "json";
+    if args.add.is_none() && !args.all {
+        let found = crate::typing::script_types(&context.root, &res, source.as_deref())
+            .ok_or_else(|| command_error(EXIT_VALIDATION_ERROR, format!("can't read {res}")))?;
+        if json {
+            let out = serde_json::json!({"file": res, "declarations": found});
+            println!("{}", ascii_json(serde_json::to_string_pretty(&out)?));
+        } else {
+            for d in &found {
+                let ty = d.r#type.as_deref().unwrap_or("(can't be written)");
+                println!("{}:{}: {} {}: {ty}", res, d.line, d.kind, d.name);
+            }
+        }
+        return Ok(());
+    }
+    let to = match args.add {
+        Some(line) => crate::typing::Target::Line(line, args.name.clone()),
+        None => crate::typing::Target::All,
+    };
+    let result = crate::typing::add_types(&context.root, &res, source.as_deref(), &to)
+        .ok_or_else(|| command_error(EXIT_VALIDATION_ERROR, format!("can't read {res}")))?;
+    if args.source.is_none() && !result.added.is_empty() {
+        let file = context.root.join(res.trim_start_matches("res://"));
+        std::fs::write(&file, &result.source)
+            .with_context(|| format!("failed to write {}", file.display()))?;
+    }
+    if json {
+        let mut out = serde_json::json!({
+            "file": res, "added": result.added, "skipped": result.skipped,
+        });
+        if args.source.is_some() {
+            out["source"] = serde_json::Value::String(result.source.clone());
+        }
+        println!("{}", ascii_json(serde_json::to_string(&out)?));
+    } else if args.source.is_some() {
+        print!("{}", result.source);
+    } else {
+        for added in &result.added {
+            println!(
+                "{res}:{}: added the type: {}",
+                added.line, added.declaration
+            );
+        }
+        for skipped in &result.skipped {
+            println!(
+                "{res}:{}: {}: {}",
+                skipped.line, skipped.name, skipped.reason
+            );
+        }
+    }
+    if result.added.is_empty() && args.add.is_some() {
+        let reason = result
+            .skipped
+            .first()
+            .map(|s| s.reason.clone())
+            .unwrap_or_default();
+        return Err(command_error(
+            EXIT_VALIDATION_ERROR,
+            format!("no type written: {reason}"),
         ));
     }
     Ok(())
