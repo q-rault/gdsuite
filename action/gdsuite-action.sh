@@ -299,13 +299,11 @@ step_sarif() {
   prefix=$(sarif_prefix "$dir")
   for tool in lint compile; do
     # Problems make these exit with an error: the check step reports them.
-    # `--` stays: `gdsuite-version` may install GDSuite 0.14 or earlier,
-    # which passes options to the tool only after it.
     if [ "$tool" = compile ] && [ -z "${GODOT_EXE:-}" ]; then
       # Without Godot: the checks gdcompile makes on its own.
-      (cd "$dir" && gdsuite compile -- --fast --format sarif) > "$out/$tool.raw.sarif" || true
+      (cd "$dir" && gdsuite compile --fast --format sarif) > "$out/$tool.raw.sarif" || true
     else
-      (cd "$dir" && gdsuite "$tool" -- --format sarif) > "$out/$tool.raw.sarif" || true
+      (cd "$dir" && gdsuite "$tool" --format sarif) > "$out/$tool.raw.sarif" || true
     fi
     if [ ! -s "$out/$tool.raw.sarif" ]; then
       warn "gdsuite $tool wrote no SARIF: its problems will not show on the pull request"
