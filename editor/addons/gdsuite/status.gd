@@ -27,11 +27,8 @@ const STALE_ALPHA := 0.45
 ## How faded the result a run will replace is: less than a stale one, so
 ## that the icon still reads behind the spinner.
 const RUNNING_ALPHA := 0.75
+## Godot's Progress1 to Progress8 icons, one per frame.
 const SPINNER_DOTS := 8
-## How bright the spinner's turning dot and the two behind it are.
-const SPINNER_TRAIL := [1.0, 0.75, 0.55]
-## How bright its other dots are.
-const SPINNER_DIM := 0.3
 ## The badge's size, as a share of the icon's.
 const BADGE_SHARE := 0.62
 ## The editor icon of each result's badge.
@@ -113,30 +110,27 @@ static func badge_image(result: String, freshness: String, frame: int, size: int
 	return badge
 
 
-## A spinner of 8 dots, `side` pixels wide, in the colour of the editor's
-## text, with dot `frame` bright and a short trail behind it. Godot's own
-## Progress icons are dark grey, which doesn't read over the dark top bar.
+## Godot's own Progress icon of `frame`, `side` pixels wide, in the colour of
+## the editor's text: the icons are dark grey, which doesn't read over the
+## dark top bar. Their shades of grey become shades of that colour.
 static func _spinner(frame: int, side: int) -> Image:
 	var text := EditorInterface.get_editor_theme().get_color("font_color", "Editor")
-	var image := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
-	var center := Vector2(side, side) / 2.0
-	var dot := side * 0.13
-	var around := side / 2.0 - dot - 0.5
-	for index in SPINNER_DOTS:
-		var behind := posmod(frame - index, SPINNER_DOTS)
-		var bright := SPINNER_DIM
-		if behind < SPINNER_TRAIL.size():
-			bright = SPINNER_TRAIL[behind]
-		var angle := TAU * index / SPINNER_DOTS - PI / 2.0
-		var at := center + Vector2.from_angle(angle) * around
-		for y in side:
-			for x in side:
-				# Edges smoothed over a pixel.
-				var off := Vector2(x + 0.5, y + 0.5).distance_to(at)
-				var cover := clampf(dot + 0.5 - off, 0.0, 1.0)
-				if cover > 0.0:
-					var alpha := maxf(image.get_pixel(x, y).a, cover * bright)
-					image.set_pixel(x, y, Color(text, alpha))
+	var image := _copy(Ui.icon("Progress%d" % (posmod(frame, SPINNER_DOTS) + 1)))
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(side, side, Image.INTERPOLATE_LANCZOS)
+	var brightest := 0.0
+	for y in side:
+		for x in side:
+			var pixel := image.get_pixel(x, y)
+			if pixel.a > 0.0:
+				brightest = maxf(brightest, pixel.v)
+	for y in side:
+		for x in side:
+			var pixel := image.get_pixel(x, y)
+			var shade := pixel.v / brightest if brightest > 0.0 else 1.0
+			image.set_pixel(x, y, Color(text, pixel.a * shade))
 	return image
 
 

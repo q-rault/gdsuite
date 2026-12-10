@@ -206,26 +206,16 @@ def setup_shot(raw: Path, image: Image.Image) -> None:
     paste(image, raw_image(raw, "setup", "dialog"), AREA, most=1.4)
 
 
-def logo(size: int) -> Image.Image:
-    """The Check icon of the addon, on a Godot blue tile."""
-    scale = size / 16
+def logo(raw: Path, size: int) -> Image.Image:
+    """The addon's Check icon (Lucide's file-check, which the capture plugin
+    draws large with Godot as icon.png), on a Godot blue tile."""
     tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(tile)
-    draw.rounded_rectangle((0, 0, size - 1, size - 1), size * 0.22, GODOT_BLUE)
-    inner = 0.62
-    offset = size * (1 - inner) / 2
-
-    def point(x: float, y: float) -> tuple[float, float]:
-        return (offset + x * scale * inner, offset + y * scale * inner)
-
-    width = round(1.5 * scale * inner)
-    page = [point(7.5, 14.5), point(3, 14.5), point(3, 1.5), point(9.5, 1.5), point(13, 5), point(13, 8)]
-    draw.line(page, fill="white", width=width, joint="curve")
-    for x, y in page[1:-1]:
-        cx, cy = point(x, y)
-        draw.ellipse((cx - width / 2, cy - width / 2, cx + width / 2, cy + width / 2), "white")
-    check = [point(8.5, 11.5), point(10.7, 13.7), point(14.7, 9.3)]
-    draw.line(check, fill="white", width=round(1.8 * scale * inner), joint="curve")
+    ImageDraw.Draw(tile).rounded_rectangle((0, 0, size - 1, size - 1), size * 0.22, GODOT_BLUE)
+    icon = Image.open(raw / "icon.png").convert("RGBA")
+    inner = round(size * 0.62)
+    icon = icon.resize((inner, inner), Image.LANCZOS)
+    at = (size - inner) // 2
+    tile.alpha_composite(icon, (at, at))
     return tile
 
 
@@ -237,7 +227,7 @@ def thumbnail(raw: Path) -> Image.Image:
     ImageDraw.Draw(glow).ellipse((-W * 0.2, -H * 0.6, W * 0.7, H * 0.5), 90)
     glow = glow.filter(ImageFilter.GaussianBlur(220))
     image.paste(GODOT_BLUE, (0, 0), glow)
-    mark = logo(190)
+    mark = logo(raw, 190)
     image.paste(mark, (MARGIN + 20, 50), mark)
     draw = ImageDraw.Draw(image)
     draw.text((MARGIN + 250, 128), "GDSuite", font=font("Bold", 120), fill=TEXT, anchor="ls")

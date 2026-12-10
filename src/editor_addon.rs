@@ -23,6 +23,7 @@ macro_rules! addon_file {
 /// `(path in the project, contents)` of every file of the addon.
 const FILES: &[(&str, &str)] = &[
     addon_file!("LICENSE"),
+    addon_file!("LICENSE-lucide"),
     addon_file!("plugin.cfg"),
     addon_file!("plugin.gd"),
     addon_file!("plugin.gd.uid"),

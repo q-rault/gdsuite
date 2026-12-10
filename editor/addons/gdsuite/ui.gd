@@ -3,18 +3,21 @@
 ## counts on them, and how their lists are drawn.
 
 ## The icons of Check and of Tests, the same in the editor's top bar and in
-## the docks. Drawn white: the top bar colours them by state.
+## the docks: Lucide's file-check and flask-conical (https://lucide.dev,
+## 1.89.0, ISC license: LICENSE-lucide), at the editor's 16 pixels. White:
+## the top bar colours them by state.
 const CHECK_ICON := (
-	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">'
-	+ '<path d="M7.5 14.5H3v-13h6.5L13 5v3" fill="none" stroke="#fff" stroke-width="1.5" '
-	+ 'stroke-linejoin="round"/><path d="M8.5 11.5l2.2 2.2 4-4.4" fill="none" stroke="#fff" '
-	+ 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" '
+	+ 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+	+ '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588'
+	+ 'A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/>'
+	+ '<path d="m9 15 2 2 4-4"/></svg>'
 )
 const TESTS_ICON := (
-	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">'
-	+ '<path d="M5.5 1.5h5M6.5 1.5V6l-4 7.2a.9.9 0 0 0 .8 1.3h9.4a.9.9 0 0 0 .8-1.3L9.5 6V1.5" '
-	+ 'fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" '
-	+ 'stroke-linejoin="round"/><path d="M4.4 10h7.2l1.5 3H2.9z" fill="#fff"/></svg>'
+	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" '
+	+ 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+	+ '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96'
+	+ 'l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg>'
 )
 
 ## The lists' text, a little smaller than the editor's, for compact rows.
