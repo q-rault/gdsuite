@@ -1,6 +1,6 @@
 {
   "name": "gdsuite",
-  "displayName": "gdsuite",
+  "displayName": "GDSuite",
   "description": "GDScript errors and warnings as you type, without Godot: Godot's messages, gdtidy's lint and formatting, inferred types and tests, through gdsuite lsp.",
   "version": "0.0.0",
   "publisher": "q-rault",
@@ -74,5 +74,10 @@
   "devDependencies": {
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^3.0.0"
+  },
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#478cbf",
+    "theme": "dark"
   }
 }

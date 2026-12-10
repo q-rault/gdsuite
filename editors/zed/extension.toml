@@ -1,5 +1,5 @@
 id = "gdsuite"
-name = "gdsuite"
+name = "GDSuite"
 description = "GDScript errors and warnings as you type, without Godot: Godot's messages, gdtidy's lint and formatting, inferred types and tests, through gdsuite lsp."
 version = "0.1.0"
 schema_version = 1
@@ -8,5 +8,5 @@ repository = "https://github.com/q-rault/gdsuite"
 
 # For the GDScript language of the "GDScript" extension (id: gdscript).
 [language_servers.gdsuite]
-name = "gdsuite"
+name = "GDSuite"
 languages = ["GDScript"]
