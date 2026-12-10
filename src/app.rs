@@ -13,7 +13,8 @@ use crate::{
     cli::{
         CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, GodotArgs,
         GodotUpgradeArgs, HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs,
-        OutputModeArg, ReportArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs, UpdateArgs,
+        OutputModeArg, RenameArgs, ReportArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs,
+        UpdateArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -56,6 +57,7 @@ pub fn run() -> Result<()> {
     match cli.command {
         Commands::Init(args) => init(&context, cli_godot, args),
         Commands::Migrate(args) => migrate(&context, args),
+        Commands::Rename(args) => rename(&context, args),
         Commands::Setup(args) => setup(&context, cli_godot, args),
         Commands::Update(args) => update_tools(&context, cli_godot, args),
         Commands::Doctor(args) => doctor(&context, cli_godot, args),
@@ -845,6 +847,86 @@ fn godot_upgrade(context: &ProjectContext, args: GodotUpgradeArgs) -> Result<()>
 
 /// `gdsuite types`: the inferred types of a script's untyped declarations,
 /// and writing them.
+/// `gdsuite rename`: a symbol, wherever it is used.
+fn rename(context: &ProjectContext, args: RenameArgs) -> Result<()> {
+    use crate::renaming;
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let res = crate::typing::res_path(&context.root, &args.script).ok_or_else(|| {
+        command_error(
+            EXIT_VALIDATION_ERROR,
+            format!("{} is not a script of the project", args.script),
+        )
+    })?;
+    let at = args
+        .at
+        .split_once(':')
+        .and_then(|(l, c)| Some((l.parse::<usize>().ok()?, c.parse::<usize>().ok()?)))
+        .filter(|&(l, c)| l >= 1 && c >= 1)
+        .ok_or_else(|| {
+            command_error(
+                EXIT_VALIDATION_ERROR,
+                format!("{} is not LINE:COLUMN (from 1)", args.at),
+            )
+        })?;
+    let project = gdanalyzer::project::Project::open(&context.root);
+    let source = project
+        .source(&res)
+        .ok_or_else(|| command_error(EXIT_VALIDATION_ERROR, format!("can't read {res}")))?;
+    let offset = renaming::offset_at(&source, at.0 - 1, at.1 - 1, renaming::characters)
+        .ok_or_else(|| {
+            command_error(EXIT_VALIDATION_ERROR, format!("{res} has no line {}", at.0))
+        })?;
+    let renamed = renaming::rename_at(&project, &res, offset, &args.new_name)
+        .map_err(|error| command_error(EXIT_VALIDATION_ERROR, renaming::explain(&error)))?;
+    let written = if args.dry_run {
+        Vec::new()
+    } else {
+        renaming::write(&context.root, &project, &renamed, &args.new_name)?
+    };
+    if report_mode == "json" {
+        let edits: Vec<_> = renamed
+            .edits
+            .iter()
+            .map(|e| {
+                let text = project.source(&e.path).unwrap_or_default();
+                let (line, column) = renaming::position_of(&text, e.start, renaming::characters);
+                serde_json::json!({"file": e.path.trim_start_matches("res://"), "line": line + 1, "column": column + 1})
+            })
+            .collect();
+        let out = serde_json::json!({
+            "old_name": renamed.old_name,
+            "new_name": args.new_name,
+            "edits": edits,
+            "written": !args.dry_run,
+        });
+        println!("{}", ascii_json(serde_json::to_string_pretty(&out)?));
+    } else {
+        for e in &renamed.edits {
+            println!("{}:{}", e.path.trim_start_matches("res://"), e.line);
+        }
+        let mut scripts: Vec<&str> = renamed.edits.iter().map(|e| e.path.as_str()).collect();
+        scripts.dedup();
+        let verb = if args.dry_run {
+            "Would rename"
+        } else {
+            "Renamed"
+        };
+        println!(
+            "{verb} {} to {}: {} place(s) in {} script(s)",
+            renamed.old_name,
+            args.new_name,
+            renamed.edits.len(),
+            if args.dry_run {
+                scripts.len()
+            } else {
+                written.len()
+            }
+        );
+    }
+    Ok(())
+}
+
 fn types(context: &ProjectContext, args: TypesArgs) -> Result<()> {
     let config = load_runtime_config(context)?;
     let report_mode = resolve_report_mode(&config, args.report.as_deref())?;

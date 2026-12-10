@@ -49,6 +49,13 @@ pub enum Commands {
         long_about = "Convert GUT or gdUnit4 tests to gdtest.\n\nThe converted copies go to .gdtest_rewrite/<framework> (or --out), with a report of what could not be converted. The originals are left untouched: `gdsuite migrate gut test/`."
     )]
     Migrate(MigrateArgs),
+    #[command(
+        about = "Rename a variable, constant, function or signal everywhere it is used",
+        long_about = "Rename a variable, constant, function or signal everywhere it is used.
+
+A local is renamed in its function; a member of a script class in every script that uses it, at the uses gdanalyzer resolved to it. When the name could still mean it somewhere the analysis can't tell (a value of unknown type, the name in a string or a scene, a script with errors), nothing is written and those places are listed. `gdsuite rename player.gd 12:9 health`."
+    )]
+    Rename(RenameArgs),
     #[command(about = "Install or repair what the project needs, such as after cloning it")]
     Setup(SetupArgs),
     #[command(
@@ -203,6 +210,21 @@ pub struct TypesArgs {
     /// instead of writing the script
     #[arg(long, value_name = "FILE")]
     pub source: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct RenameArgs {
+    /// The script: a path, or a res:// path
+    pub script: String,
+    /// Where the name is: LINE:COLUMN, from 1, as editors show them
+    pub at: String,
+    /// The new name
+    pub new_name: String,
+    /// List the places without writing them
+    #[arg(long)]
+    pub dry_run: bool,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
 }
 
 #[derive(Debug, Args)]

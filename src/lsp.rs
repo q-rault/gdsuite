@@ -30,10 +30,11 @@ use lsp_types::{
     DidOpenTextDocumentParams, DidSaveTextDocumentParams, DocumentFormattingParams,
     ExecuteCommandOptions, ExecuteCommandParams, Hover, HoverContents, HoverParams,
     HoverProviderCapability, InlayHint, InlayHintKind, InlayHintLabel, InlayHintParams,
-    MarkupContent, MarkupKind, MessageType, NumberOrString, OneOf, Position,
-    PublishDiagnosticsParams, Range, SaveOptions, ServerCapabilities, ServerInfo,
-    ShowMessageParams, TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions,
-    TextDocumentSyncSaveOptions, TextEdit, Url, WorkspaceEdit,
+    MarkupContent, MarkupKind, MessageType, NumberOrString, OneOf, Position, PrepareRenameResponse,
+    PublishDiagnosticsParams, Range, RenameOptions, RenameParams, SaveOptions, ServerCapabilities,
+    ServerInfo, ShowMessageParams, TextDocumentPositionParams, TextDocumentSyncCapability,
+    TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncSaveOptions, TextEdit, Url,
+    WorkspaceEdit,
     notification::{self, Notification as _},
     request::{self, Request as _},
 };
@@ -74,6 +75,10 @@ pub fn serve(tools: Tools) -> Result<()> {
         document_formatting_provider: Some(OneOf::Left(true)),
         code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
         inlay_hint_provider: Some(OneOf::Left(true)),
+        rename_provider: Some(OneOf::Right(RenameOptions {
+            prepare_provider: Some(true),
+            work_done_progress_options: Default::default(),
+        })),
         code_lens_provider: Some(CodeLensOptions {
             resolve_provider: Some(false),
         }),
@@ -170,6 +175,14 @@ impl Server<'_> {
             request::CodeLensRequest::METHOD => {
                 let params: CodeLensParams = serde_json::from_value(params)?;
                 serde_json::to_value(self.code_lenses(&params.text_document.uri))?
+            }
+            request::PrepareRenameRequest::METHOD => {
+                let params: TextDocumentPositionParams = serde_json::from_value(params)?;
+                serde_json::to_value(self.prepare_rename(&params))?
+            }
+            request::Rename::METHOD => {
+                let params: RenameParams = serde_json::from_value(params)?;
+                serde_json::to_value(self.rename(&params)?)?
             }
             request::ExecuteCommand::METHOD => {
                 let params: ExecuteCommandParams = serde_json::from_value(params)?;
@@ -468,6 +481,88 @@ impl Server<'_> {
             }),
             range,
         })
+    }
+
+    /// The name under the cursor, when there is one to rename.
+    fn prepare_rename(&self, params: &TextDocumentPositionParams) -> Option<PrepareRenameResponse> {
+        let document = self.documents.get(&params.text_document.uri)?;
+        document.root.as_ref()?;
+        let lines: Vec<&str> = document.text.split('\n').collect();
+        let position = params.position;
+        let line = lines.get(position.line as usize)?.trim_end_matches('\r');
+        let offset = crate::renaming::offset_at(
+            line,
+            0,
+            position.character as usize,
+            crate::renaming::utf16,
+        )?;
+        let is_word = |c: char| c.is_alphanumeric() || c == '_';
+        let start = line[..offset]
+            .char_indices()
+            .rev()
+            .take_while(|&(_, c)| is_word(c))
+            .last()
+            .map_or(offset, |(i, _)| i);
+        let end = offset
+            + line[offset..]
+                .find(|c: char| !is_word(c))
+                .unwrap_or(line.len() - offset);
+        if start == end || line[start..].starts_with(|c: char| c.is_ascii_digit()) {
+            return None;
+        }
+        let column =
+            |byte: usize| crate::renaming::position_of(line, byte, crate::renaming::utf16).1 as u32;
+        Some(PrepareRenameResponse::Range(Range::new(
+            Position::new(position.line, column(start)),
+            Position::new(position.line, column(end)),
+        )))
+    }
+
+    /// Every place to rename, with the open scripts' text, or why it can't
+    /// be done safely.
+    fn rename(&self, params: &RenameParams) -> Result<Option<WorkspaceEdit>> {
+        let position = &params.text_document_position;
+        let Some(document) = self.documents.get(&position.text_document.uri) else {
+            return Ok(None);
+        };
+        let Some(root) = document.root.as_ref() else {
+            anyhow::bail!("the script is not in a Godot project");
+        };
+        let Some(project) = self.projects.get(root) else {
+            return Ok(None);
+        };
+        let offset = crate::renaming::offset_at(
+            &document.text,
+            position.position.line as usize,
+            position.position.character as usize,
+            crate::renaming::utf16,
+        )
+        .context("no such position")?;
+        let renamed = crate::renaming::rename_at(project, &document.res, offset, &params.new_name)
+            .map_err(|error| anyhow::anyhow!(crate::renaming::explain(&error)))?;
+        let mut changes: HashMap<Url, Vec<TextEdit>> = HashMap::new();
+        for edit in &renamed.edits {
+            let Some(text) = project.source(&edit.path) else {
+                continue;
+            };
+            let file = root.join(edit.path.trim_start_matches("res://"));
+            let Ok(uri) = Url::from_file_path(&file) else {
+                continue;
+            };
+            let at = |byte: usize| {
+                let (line, column) =
+                    crate::renaming::position_of(&text, byte, crate::renaming::utf16);
+                Position::new(line as u32, column as u32)
+            };
+            changes.entry(uri).or_default().push(TextEdit {
+                range: Range::new(at(edit.start), at(edit.end)),
+                new_text: params.new_name.clone(),
+            });
+        }
+        Ok(Some(WorkspaceEdit {
+            changes: Some(changes),
+            ..Default::default()
+        }))
     }
 
     fn inlay_hints(&self, params: &InlayHintParams) -> Vec<InlayHint> {
