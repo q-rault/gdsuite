@@ -149,6 +149,19 @@ Turn Autofix off, or leave a tool out of the check, in the Problems dock's
 GDSuite**, or from the command palette (**Ctrl+Shift+P**, "Format Script").
 A script with a syntax error is left as it is.
 
+## Add the types
+
+Right-click a line that declares a variable or a parameter without a type
+(`var speed = 2.5`): the script editor's menu shows the type gdanalyzer
+infers, and **Add the Type: speed: float** writes it. **Add Every Type in This
+Script** writes all those it can. A type is only written when the script
+stays free of errors with it, and **Ctrl+Z** undoes it. On a `:=` line,
+**Write the Type** turns `var speed := 2.5` into `var speed: float = 2.5`.
+
+Godot's own tooltip shows a declaration's type when you hover it; the addon
+writes it. [`gdsuite typing`](/explore#how-much-is-typed) measures how much
+of the project is typed.
+
 ## When you save
 
 By default, saving a script checks it again (and fixes it first, with

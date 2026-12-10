@@ -14,6 +14,7 @@ const Ui = preload("ui.gd")
 const TestsDock = preload("tests_dock.gd")
 const TestsGutter = preload("tests_gutter.gd")
 const TestsMenu = preload("tests_menu.gd")
+const TypesMenu = preload("types_menu.gd")
 const Checker = preload("checker.gd")
 const ScriptEdits = preload("script_edits.gd")
 const Status = preload("status.gd")
@@ -77,6 +78,7 @@ var _tests_docked := true
 var _dots := {}
 var _tests_gutter := TestsGutter.new()
 var _tests_menu: TestsMenu
+var _types_menu: TypesMenu
 ## Waits for the file system to settle before finding the tests again.
 var _discover_timer: Timer
 var _check_button: Button
@@ -138,6 +140,9 @@ func _enter_tree() -> void:
 	_tests_menu = TestsMenu.new()
 	_tests_menu.run_paths = _run_tests_and_show
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, _tests_menu)
+	_types_menu = TypesMenu.new()
+	_types_menu.run_now = _runner.run_now
+	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _types_menu)
 
 	_check_icon = Ui.svg_icon(Ui.CHECK_ICON)
 	_tests_icon = Ui.svg_icon(Ui.TESTS_ICON)
@@ -259,6 +264,7 @@ func _exit_tree() -> void:
 		palette.remove_command(command)
 	remove_tool_menu_item("GDSuite")
 	remove_context_menu_plugin(_tests_menu)
+	remove_context_menu_plugin(_types_menu)
 	remove_control_from_container(CONTAINER_TOOLBAR, _check_button)
 	remove_control_from_container(CONTAINER_TOOLBAR, _tests_button)
 	_check_button.queue_free()

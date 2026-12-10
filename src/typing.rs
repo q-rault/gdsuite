@@ -201,9 +201,234 @@ pub fn project_typing(root: &Path) -> Typing {
     }
 }
 
+/// The `res://` path of a script given as a path (from the current folder)
+/// or as a `res://` path. `None` when it is outside the project.
+pub fn res_path(root: &Path, script: &str) -> Option<String> {
+    if script.starts_with("res://") {
+        return Some(script.to_string());
+    }
+    let path = std::path::absolute(script).ok()?;
+    let root = std::path::absolute(root).ok()?;
+    let path = path.canonicalize().unwrap_or(path);
+    let root = root.canonicalize().unwrap_or(root);
+    let relative = path.strip_prefix(&root).ok()?;
+    Some(format!(
+        "res://{}",
+        relative.to_string_lossy().replace('\\', "/")
+    ))
+}
+
+/// An untyped declaration and the type gdanalyzer infers for it.
+#[derive(Debug, Serialize)]
+pub struct DeclarationType {
+    pub line: i32,
+    pub column: i32,
+    pub name: String,
+    /// `var`, `const`, `parameter` or `for`.
+    pub kind: &'static str,
+    /// The inferred type, as GDScript writes it: `None` when it can't be
+    /// written (unknown, or a type GDScript has no name for).
+    pub r#type: Option<String>,
+    /// Written with `:=`: the type is already static, only not written.
+    pub colon_equal: bool,
+}
+
+/// The project, with `source` as the text of `res` when given.
+fn project_with(root: &Path, res: &str, source: Option<&str>) -> Project {
+    let mut project = Project::open(root);
+    if let Some(source) = source {
+        project.add_script(res, source);
+    }
+    project
+}
+
+/// The untyped declarations of a script, with their inferred types.
+pub fn script_types(root: &Path, res: &str, source: Option<&str>) -> Option<Vec<DeclarationType>> {
+    let project = project_with(root, res, source);
+    let found = inferred::project_declarations(&project, res)?;
+    Some(
+        found
+            .into_iter()
+            .map(|d| DeclarationType {
+                line: d.line,
+                column: d.column,
+                name: d.name,
+                kind: d.kind.keyword(),
+                r#type: d.annotation,
+                colon_equal: d.colon_equal,
+            })
+            .collect(),
+    )
+}
+
+/// Which types [`add_types`] writes.
+pub enum Target {
+    /// The declaration on a line, with its name when the line has several.
+    Line(i32, Option<String>),
+    /// Every variable and parameter written without a type.
+    All,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Added {
+    pub line: i32,
+    /// `speed: float`.
+    pub declaration: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Skipped {
+    pub line: i32,
+    pub name: String,
+    pub reason: String,
+}
+
+pub struct AddedTypes {
+    /// The script's text, with the types written.
+    pub source: String,
+    pub added: Vec<Added>,
+    pub skipped: Vec<Skipped>,
+}
+
+/// Writes inferred types into a script, each only when the script stays
+/// free of errors with it. `None` when the script can't be read.
+pub fn add_types(
+    root: &Path,
+    res: &str,
+    source: Option<&str>,
+    target: &Target,
+) -> Option<AddedTypes> {
+    let mut project = project_with(root, res, source);
+    let mut text = project.source(res)?;
+    let declarations = inferred::project_declarations(&project, res)?;
+    let wanted: Vec<(i32, Option<String>, String)> = match target {
+        Target::Line(line, name) => {
+            let on_line: Vec<_> = declarations
+                .iter()
+                .filter(|d| d.line == *line && name.as_ref().is_none_or(|n| &d.name == n))
+                .collect();
+            match on_line.as_slice() {
+                [] => vec![(*line, name.clone(), name.clone().unwrap_or_default())],
+                // Several: add_type says which.
+                [_, _, ..] => vec![(*line, None, String::new())],
+                [d] => vec![(d.line, Some(d.name.clone()), d.name.clone())],
+            }
+        }
+        Target::All => declarations
+            .iter()
+            .filter(|d| {
+                !d.colon_equal
+                    && matches!(
+                        d.kind,
+                        inferred::DeclarationKind::Variable | inferred::DeclarationKind::Parameter
+                    )
+            })
+            .map(|d| (d.line, Some(d.name.clone()), d.name.clone()))
+            .collect(),
+    };
+    let (mut added, mut skipped) = (Vec::new(), Vec::new());
+    for (line, name, shown) in wanted {
+        match inferred::add_type(&project, res, line, name.as_deref()) {
+            Ok(typed) => {
+                // The declaration's type, as it was listed.
+                let annotation = declarations
+                    .iter()
+                    .find(|d| d.line == line && d.name == shown)
+                    .and_then(|d| d.annotation.clone())
+                    .unwrap_or_default();
+                added.push(Added {
+                    line,
+                    declaration: format!("{shown}: {annotation}"),
+                });
+                project.add_script(res, &typed);
+                text = typed;
+            }
+            Err(e) => skipped.push(Skipped {
+                line,
+                name: shown,
+                reason: e.to_string(),
+            }),
+        }
+    }
+    Some(AddedTypes {
+        source: text,
+        added,
+        skipped,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_project(files: &[(&str, &str)]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "gdsuite-types-{}-{}",
+            std::process::id(),
+            files[0].1.len()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("project.godot"), "config_version=5\n").unwrap();
+        for (name, text) in files {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn lists_and_writes_inferred_types() {
+        let source = "extends Node\n\nvar speed = 2.5\nvar name_ := \"x\"\n\n\nfunc f(n = 3) -> void:\n\tvar total = n + 1\n\tprint(total)\n";
+        let root = temp_project(&[("a.gd", source)]);
+        let found = script_types(&root, "res://a.gd", None).unwrap();
+        let shown: Vec<_> = found
+            .iter()
+            .map(|d| format!("{} {} {:?} {}", d.line, d.name, d.r#type, d.colon_equal))
+            .collect();
+        assert!(
+            shown.contains(&"3 speed Some(\"float\") false".to_string()),
+            "{shown:?}"
+        );
+        assert!(
+            shown.contains(&"4 name_ Some(\"String\") true".to_string()),
+            "{shown:?}"
+        );
+        let one = add_types(&root, "res://a.gd", None, &Target::Line(3, None)).unwrap();
+        assert!(
+            one.source.contains("var speed: float = 2.5"),
+            "{}",
+            one.source
+        );
+        assert_eq!(one.added[0].declaration, "speed: float");
+        // The editor's unsaved text, not the file's.
+        let edited = source.replace("2.5", "7");
+        let all = add_types(&root, "res://a.gd", Some(&edited), &Target::All).unwrap();
+        assert!(all.source.contains("var speed: int = 7"), "{}", all.source);
+        assert!(all.source.contains("func f(n: int = 3)"), "{}", all.source);
+        assert!(
+            all.source.contains("\tvar total: int = n + 1"),
+            "{}",
+            all.source
+        );
+        // `:=` is left as it is by --all.
+        assert!(all.source.contains("var name_ := \"x\""), "{}", all.source);
+        let none = add_types(&root, "res://a.gd", None, &Target::Line(1, None)).unwrap();
+        assert!(none.added.is_empty() && !none.skipped.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn script_paths_become_res_paths() {
+        let root = temp_project(&[("b.gd", "extends Node\n")]);
+        assert_eq!(res_path(&root, "res://b.gd").as_deref(), Some("res://b.gd"));
+        let file = root.join("b.gd");
+        assert_eq!(
+            res_path(&root, file.to_str().unwrap()).as_deref(),
+            Some("res://b.gd")
+        );
+        assert_eq!(res_path(&root, "/elsewhere/c.gd"), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn counts_variables_parameters_and_returns() {

@@ -69,8 +69,24 @@ Typed: 98.5% (66 of 67 variables, parameters and returns); 1 more has a type gda
 ```
 
 The last line counts the untyped declarations whose type gdanalyzer can work
-out: in an editor with [`gdsuite lsp`](/editor/other-editors), **Add the
-type** writes them one at a time.
+out. To write them:
+
+- **In the Godot editor**, right-click a declaration's line in a script:
+  **Add the Type: speed: float** writes it, and **Add Every Type in This
+  Script** writes all those of the script. Both are undone with Ctrl+Z.
+- **In an editor with [`gdsuite lsp`](/editor/other-editors)**, **Add the
+  type** is a code action on the line.
+- **In a terminal**, `gdsuite types` lists them:
+
+```bash
+gdsuite types player.gd           # each untyped declaration and its inferred type
+gdsuite types player.gd --add 12  # writes the type of the declaration on line 12
+gdsuite types player.gd --all     # writes every type it can
+```
+
+A type is written only when the script stays free of errors with it. Other
+scripts are not checked again: a member's type can make another script's use
+of it an error, which the next check shows.
 
 ## Which script uses which
 

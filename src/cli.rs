@@ -125,6 +125,15 @@ Errors as you type (gdanalyzer, as `gdsuite compile --fast`), gdtidy's lint prob
     )]
     Typing(TypingArgs),
     #[command(
+        about = "Show the types gdanalyzer infers for a script's untyped declarations, and write them",
+        long_about = "Show the types gdanalyzer infers for a script's untyped declarations, and write them.
+
+`gdsuite types player.gd` lists each declaration written without a type (or with `:=`) and the type inferred for it. `--add 12` writes the type of the declaration on line 12 (`--name` picks one when the line has several), `--all` every type it can write. A type is written only when the script stays free of errors with it; other scripts are not checked again.
+
+`--source FILE` reads the script's text from FILE, such as an editor's unsaved text, and prints the result instead of writing the script."
+    )]
+    Types(TypesArgs),
+    #[command(
         about = "List functions, signals and constants nothing in the project names",
         long_about = "List functions, signals and constants nothing in the project names.
 
@@ -156,6 +165,27 @@ pub struct TypingArgs {
     /// List every untyped declaration
     #[arg(long)]
     pub list: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct TypesArgs {
+    /// The script: a path, or a res:// path
+    pub script: String,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+    /// Write the type of the declaration on this line
+    #[arg(long, value_name = "LINE", conflicts_with = "all")]
+    pub add: Option<i32>,
+    /// With --add, the declaration's name, when the line has several
+    #[arg(long, requires = "add")]
+    pub name: Option<String>,
+    /// Write every variable's and parameter's type that can be written
+    #[arg(long)]
+    pub all: bool,
+    /// Read the script's text from this file, and print the result
+    /// instead of writing the script
+    #[arg(long, value_name = "FILE")]
+    pub source: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]
