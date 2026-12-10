@@ -1470,7 +1470,7 @@ fn old_editor_addon_note(context: &ProjectContext) -> Result<Option<(String, boo
 fn load_runtime_config(context: &ProjectContext) -> Result<GdsuiteConfig> {
     if context.config_path.exists() {
         tooling::load_config(context)
-            .map_err(|error| command_error(EXIT_USAGE_ERROR, error.to_string()))
+            .map_err(|error| command_error(EXIT_USAGE_ERROR, format!("{error:#}")))
     } else {
         Ok(GdsuiteConfig::default())
     }
