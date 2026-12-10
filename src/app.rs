@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     cli::{
         CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, GodotArgs,
-        HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs, OutputModeArg,
-        ReportArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs, UpdateArgs,
+        GodotUpgradeArgs, HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs,
+        OutputModeArg, ReportArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs, UpdateArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -74,6 +74,7 @@ pub fn run() -> Result<()> {
         Commands::Signals(args) => signals(&context, args),
         Commands::Typing(args) => typing(&context, args),
         Commands::Types(args) => types(&context, args),
+        Commands::GodotUpgrade(args) => godot_upgrade(&context, args),
     }
 }
 
@@ -788,6 +789,55 @@ fn typing(context: &ProjectContext, args: TypingArgs) -> Result<()> {
         return Err(command_error(
             EXIT_VALIDATION_ERROR,
             format!("{}% typed, under the {min}% asked for", typing.percent),
+        ));
+    }
+    Ok(())
+}
+
+/// `gdsuite godot-upgrade`: what moving to a later Godot version breaks.
+fn godot_upgrade(context: &ProjectContext, args: GodotUpgradeArgs) -> Result<()> {
+    use gdanalyzer::engine::GodotVersion;
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let to = match args.to.as_deref() {
+        None => GodotVersion::LATEST,
+        Some(series) => GodotVersion::of_series(series).ok_or_else(|| {
+            command_error(
+                EXIT_VALIDATION_ERROR,
+                format!("gdsuite knows Godot 4.6, 4.7 and 4.8, not {series}"),
+            )
+        })?,
+    };
+    let migration = crate::godot_upgrade::migrate(&context.root, to);
+    if report_mode == "json" {
+        println!("{}", ascii_json(serde_json::to_string_pretty(&migration)?));
+    } else {
+        for f in &migration.findings {
+            println!(
+                "{}:{}: {}[{}]: {}",
+                f.file, f.line, f.severity, f.code, f.message
+            );
+        }
+        if migration.from == migration.to {
+            println!("The project is made with Godot {} already.", migration.to);
+        } else {
+            println!(
+                "Moving from Godot {} to {}: {} new error(s), {} new warning(s) ({} scripts)",
+                migration.from,
+                migration.to,
+                migration.errors,
+                migration.warnings,
+                migration.scripts
+            );
+        }
+    }
+    if migration.errors > 0 {
+        return Err(command_error(
+            EXIT_VALIDATION_ERROR,
+            format!(
+                "moving to Godot {} adds {} error(s)",
+                migration.to, migration.errors
+            ),
         ));
     }
     Ok(())
