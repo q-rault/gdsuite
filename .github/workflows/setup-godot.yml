@@ -17,7 +17,7 @@ jobs:
       matrix:
         # macOS runners are scarce: pull requests don't wait for one.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
-        godot: ['4.7', '4.6.2']
+        godot: ['4.8', '4.7.2', '4.6.2']
     steps:
       - uses: actions/checkout@v5
       - id: godot

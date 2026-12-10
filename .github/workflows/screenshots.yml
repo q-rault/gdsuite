@@ -29,7 +29,7 @@ jobs:
       - uses: ./.github/actions/setup-godot
         id: godot
         with:
-          version: '4.7'
+          version: '4.8'
       # A display for the editor, and software OpenGL to draw it with.
       - name: Install a virtual display
         run: |

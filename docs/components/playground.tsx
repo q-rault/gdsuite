@@ -70,7 +70,7 @@ function call<T>(exports: Exports, request: unknown): T {
   return JSON.parse(new TextDecoder().decode(bytes)) as T;
 }
 
-export type GodotVersion = '4.6' | '4.7';
+export type GodotVersion = '4.6' | '4.7' | '4.8';
 /** Warning levels the page sets: 0 ignore, 1 warn, 2 error. */
 export type Levels = Record<string, number>;
 /** What a playground starts with, and what a share link holds. */
@@ -96,7 +96,7 @@ export function decodeState(hash: string): PlaygroundState | null {
     if (typeof data.s !== 'string') return null;
     return {
       source: data.s,
-      godot: data.g === '4.6' ? '4.6' : '4.7',
+      godot: data.g === '4.6' || data.g === '4.7' ? data.g : '4.8',
       levels: typeof data.l === 'object' && data.l ? data.l : {},
     };
   } catch {
@@ -134,7 +134,7 @@ export function Playground({
   compact?: boolean;
 }) {
   const [source, setSource] = useState(initial?.source ?? SAMPLE);
-  const [godot, setGodot] = useState<GodotVersion>(initial?.godot ?? '4.7');
+  const [godot, setGodot] = useState<GodotVersion>(initial?.godot ?? '4.8');
   const [levels, setLevels] = useState<Levels>(initial?.levels ?? {});
   const [defaults, setDefaults] = useState<{ code: string; level: number }[]>([]);
   const [result, setResult] = useState<Result | null>(null);
@@ -441,6 +441,7 @@ export function Playground({
             onChange={(e) => setGodot(e.target.value as GodotVersion)}
             className="rounded border bg-fd-card px-1"
           >
+            <option value="4.8">4.8</option>
             <option value="4.7">4.7</option>
             <option value="4.6">4.6</option>
           </select>

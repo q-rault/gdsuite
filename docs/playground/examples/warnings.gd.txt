@@ -340,6 +340,11 @@ extends Node
 
 var sprite: Node = $Sprite
 
+## ONREADY_WITH_CAST
+extends Node
+
+@onready var sprite = $Sprite as Sprite2D
+
 ## ONREADY_WITH_EXPORT
 extends Node
 

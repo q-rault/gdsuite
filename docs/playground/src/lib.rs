@@ -133,7 +133,8 @@ pub fn handle(request: &str) -> Value {
     let source = request["source"].as_str().unwrap_or("");
     let version = match request["godot"].as_str() {
         Some("4.6") => GodotVersion::V4_6,
-        _ => GodotVersion::V4_7,
+        Some("4.7") => GodotVersion::V4_7,
+        _ => GodotVersion::V4_8,
     };
     let levels = request["levels"].as_object().cloned().unwrap_or_default();
     let settings = warning::Settings::parse(&project_godot(&levels));
