@@ -22,7 +22,7 @@ gdtest = "=0.3.1"
 gdtidy = "=0.5.0"
 gdcompile = "=0.6.2"
 # Which file of a project uses which: `gdsuite dependents`.
-gdsyntax = "0.2"
+gdsyntax = "0.3"
 anstream = "1.0"
 anstyle = "1.0"
 anyhow = "1.0"
@@ -37,7 +37,7 @@ which = "8.0"
 # `gdsuite lsp`: the protocol, and gdanalyzer for errors and inferred types.
 lsp-server = "0.7"
 lsp-types = "0.95"
-gdanalyzer = "0.8.2"
+gdanalyzer = "0.9.0"
 
 [dev-dependencies]
 assert_cmd = "2.0"
