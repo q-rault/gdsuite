@@ -10,6 +10,7 @@ mod hook;
 mod lsp;
 mod output;
 mod process;
+mod renaming;
 mod signals;
 mod tooling;
 mod typing;

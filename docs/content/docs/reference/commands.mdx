@@ -12,6 +12,7 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite update` | Bring a project set up by GDSuite 0.4 or earlier up to date: removes old tool versions from `[tools]` and the downloaded tools from `.gdsuite/` |
 | `gdsuite migrate gut\|gdunit4 [paths]` | Convert GUT or gdUnit4 tests to gdtest, in copies (`.gdtest_rewrite/<framework>`, or `--out`), leaving the originals ([Coming from GUT](/existing-project/from-gut)) |
 | `gdsuite godot-upgrade [--to 4.8]` | List what moving the project to a later Godot version breaks, without that Godot: new errors and warnings, with Godot's messages ([Godot versions](/godot-versions#before-moving-to-a-later-godot)) |
+| `gdsuite rename SCRIPT LINE:COLUMN NEW_NAME [--dry-run]` | Rename a variable, constant, parameter, function or signal everywhere it is used, and nothing else: when the name could still mean it where the analysis can't tell, nothing is written and those places are listed ([In an editor](/editor/other-editors)) |
 | `gdsuite doctor` | Show where Godot and each tool are, their versions, and what is missing |
 | `gdsuite fmt` | [Format](/check/formatting) the project's scripts |
 | `gdsuite lint` | [Lint](/check/linting) the project's scripts |

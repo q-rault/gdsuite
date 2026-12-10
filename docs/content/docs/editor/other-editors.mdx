@@ -14,6 +14,7 @@ works next to Godot's own language server, or without Godot running at all.
 | Format document | [gdtidy fmt](/check/formatting), with the project's settings |
 | The type of an untyped declaration, on hover and as an inlay hint | gdanalyzer's inferred type: `var speed = 4.0` shows `: float` |
 | **Add the type**, a code action on that line | Writes `var speed: float = 4.0`, only when the type can be written and breaks nothing. Types are only ever added when you ask |
+| **Rename symbol** (F2 in VS Code) on a variable, constant, parameter, function or signal | [`gdsuite rename`](/reference/commands): every use gdanalyzer resolved to it, in every script. When the name could still mean it where the analysis can't tell (a value of unknown type, the name in a string or a scene, a script with errors), nothing is renamed and the editor shows those places |
 | **▶ Run tests**, a code lens on test scripts (`test_*.gd`, `*_test.gd`) | `gdsuite test` on that file |
 
 Each script uses the project of the closest folder above it with a
