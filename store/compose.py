@@ -233,7 +233,7 @@ def thumbnail(raw: Path) -> Image.Image:
     draw.text((MARGIN + 250, 128), "GDSuite", font=font("Bold", 120), fill=TEXT, anchor="ls")
     draw.text(
         (MARGIN + 254, 212),
-        "Check & test your Godot game, in the editor or in CI",
+        "Check code & test your Godot game, in the editor or in CI",
         font=font("Medium", 44),
         fill=FAINT,
         anchor="ls",
@@ -262,7 +262,7 @@ def featured(raw: Path) -> Image.Image:
     image.paste(mark, (170, 300), mark)
     draw = ImageDraw.Draw(image)
     draw.text((166, 640), "GDSuite", font=font("Bold", 124), fill=TEXT, anchor="ls")
-    for row, line in enumerate(["Check & test", "your Godot game"]):
+    for row, line in enumerate(["Check code & test", "your Godot game"]):
         draw.text((170, 724 + row * 60), line, font=font("Medium", 50), fill=FAINT, anchor="ls")
     return image
 

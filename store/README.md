@@ -142,7 +142,7 @@ workflow again after a change to the docks.
   thumbnails "dominated by text", hence the editor.
 - **Featured Image**: `featured.png` (1920×1080), for the home page
   carousel: the code with its error and the Problems dock large, with the
-  icon, the name and "Check & test your Godot game" beside them. Text and
+  icon, the name and "Check code & test your Godot game" beside them. Text and
   icon stay away from the edges, which the carousel may crop or cover.
 - **Screenshots**, in this order (1920×1080, a caption above the part of the
   editor that shows it):
