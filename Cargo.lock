@@ -350,25 +350,25 @@ dependencies = [
 
 [[package]]
 name = "gdanalyzer"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34497b21a34affb10506a992ca62bde69c1749fd9db573b87925a013b1b21850"
+checksum = "444f9b93e25080542c191f843aff5cfd92ef511b32b0021cef85a9e3157c8e19"
 dependencies = [
- "gdsyntax 0.3.0",
+ "gdsyntax",
  "serde_json",
  "unicode-security",
 ]
 
 [[package]]
 name = "gdcompile"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c6127cd9d4f633a0b75eb1b13f2ab7cddecb9a1a15ff9f45d3ffd6206c740e2"
+checksum = "d6da6b418af8f58aff6b8e0c1bae33c91c1fa99e860079aa96f36f14234a49a7"
 dependencies = [
  "anyhow",
  "clap",
  "gdanalyzer",
- "gdsyntax 0.3.0",
+ "gdsyntax",
  "regex",
  "serde",
  "serde_json",
@@ -378,13 +378,13 @@ dependencies = [
 
 [[package]]
 name = "gdhealth"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a67dac3ef33d6f501178cf721d7d4e4824da3dbd41b01db33d89b903b8293eac"
+checksum = "c794a58e274a2984ea4e51b7848d71288e39d00f4191cb136b0fa5cc1c037175"
 dependencies = [
  "clap",
  "gdanalyzer",
- "gdsyntax 0.2.0",
+ "gdsyntax",
  "globset",
  "regex",
  "serde",
@@ -406,7 +406,7 @@ dependencies = [
  "gdanalyzer",
  "gdcompile",
  "gdhealth",
- "gdsyntax 0.3.0",
+ "gdsyntax",
  "gdtest",
  "gdtidy",
  "lsp-server",
@@ -420,15 +420,6 @@ dependencies = [
  "toml",
  "toml_edit",
  "which",
-]
-
-[[package]]
-name = "gdsyntax"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa02b68444234902ca9ecf7c73bfac74ff8b08ba8664460f4fdd99c2cb159b6c"
-dependencies = [
- "rowan",
 ]
 
 [[package]]
@@ -468,7 +459,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d529219ed18e0c12cd5dbd919e7b5c1c705347034ef588cfcdc985b9f822c8f5"
 dependencies = [
  "anyhow",
- "gdsyntax 0.3.0",
+ "gdsyntax",
  "regex",
  "serde",
  "serde_json",
@@ -483,7 +474,7 @@ checksum = "3a85fc0eb58e17566826b146a53197d7c218b0d4c9504485d866e4f80ba22c4f"
 dependencies = [
  "anyhow",
  "clap",
- "gdsyntax 0.3.0",
+ "gdsyntax",
  "rayon",
  "regex",
  "serde",

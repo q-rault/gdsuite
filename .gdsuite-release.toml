@@ -9,11 +9,11 @@ tested = "==0.4.0"
 
 [tools.gdhealth]
 acquire = { kind = "bundled" }
-tested = "==0.4.3"
+tested = "==0.4.4"
 
 [tools.gdcompile]
 acquire = { kind = "bundled" }
-tested = "==0.7.0"
+tested = "==0.7.1"
 
 [tools.gdtidy]
 acquire = { kind = "bundled" }
