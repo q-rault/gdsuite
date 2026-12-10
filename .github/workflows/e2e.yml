@@ -12,13 +12,25 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+      # Every supported Godot on Linux, the latest on Windows and macOS.
+      - id: versions
+        uses: ./.github/actions/godot-versions
+        with:
+          latest-on: '["windows-latest", "macos-latest"]'
+
   e2e:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }}, Godot ${{ matrix.godot }}
+    needs: versions
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       # The runner's own Rust, like ci.yml's test jobs, whose cache this
@@ -31,16 +43,20 @@ jobs:
       - run: cargo build --locked
       - uses: ./.github/actions/setup-godot
         with:
-          version: '4.8'
+          version: ${{ matrix.godot }}
       - name: Run the documented workflow in a new project
         shell: bash
+        env:
+          GODOT: ${{ matrix.godot }}
         run: |
           gdsuite="$PWD/target/debug/gdsuite"
           project="$RUNNER_TEMP/project"
           mkdir -p "$project/test"
           cd "$project"
           git init -q .
-          printf 'config_version=5\n\n[application]\nconfig/name="e2e"\n' > project.godot
+          # The project is made with the Godot it runs on.
+          series=$(echo "$GODOT" | cut -d. -f1-2)
+          printf 'config_version=5\n\n[application]\nconfig/name="e2e"\nconfig/features=PackedStringArray("%s")\n' "$series" > project.godot
           printf 'class_name Player\nextends RefCounted\n\nvar health := 10\n\n\nfunc hit(amount: int) -> void:\n\thealth -= amount\n' > player.gd
           printf 'extends GdTest\n\n\nfunc test_hit() -> void:\n\tvar p := Player.new()\n\tp.hit(3)\n\tassert_eq(p.health, 7)\n' > test/test_player.gd
           # Godot is not on the PATH here, and only init is told where it is: every

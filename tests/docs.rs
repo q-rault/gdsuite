@@ -313,3 +313,29 @@ fn the_documented_comments_work() {
         );
     }
 }
+
+/// The Godot versions page says which series GDSuite supports: the ones in
+/// godot-versions.json, which every repository's CI tests.
+#[test]
+fn the_godot_versions_page_follows_godot_versions_json() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("godot-versions.json");
+    let versions: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+    let mut series: Vec<String> = versions["supported"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    series.sort_by_key(|s| {
+        s.split('.')
+            .map(|p| p.parse::<u32>().unwrap())
+            .collect::<Vec<_>>()
+    });
+    let (last, rest) = series.split_last().unwrap();
+    let sentence = format!("GDSuite supports **Godot {} and {last}**", rest.join(", "));
+    assert!(
+        page("godot-versions.mdx").contains(&sentence),
+        "godot-versions.mdx should say: {sentence}"
+    );
+}

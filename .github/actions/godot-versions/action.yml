@@ -1,0 +1,37 @@
+name: Godot versions
+description: >-
+  The Godot versions GDSuite supports (godot-versions.json at the root of
+  q-rault/gdsuite), as a job matrix: every GD* repository's CI tests them all.
+  Use: q-rault/gdsuite/.github/actions/godot-versions@main, then
+  `matrix: ${{ fromJSON(needs.<job>.outputs.matrix) }}`.
+inputs:
+  every-version-on:
+    description: JSON array of the runners that test every supported version.
+    default: '["ubuntu-latest"]'
+  latest-on:
+    description: JSON array of the runners that test the latest version only.
+    default: '["windows-latest"]'
+  deprecated:
+    description: Also test the deprecated versions, on the first every-version-on runner.
+    default: 'false'
+outputs:
+  matrix:
+    description: 'The job matrix: {"include": [{"os": ..., "godot": ...}, ...]}.'
+    value: ${{ steps.versions.outputs.matrix }}
+  supported:
+    description: JSON array of the supported releases, latest first, such as ["4.8", "4.7.2", "4.6.3"].
+    value: ${{ steps.versions.outputs.supported }}
+  latest:
+    description: The latest supported release, such as 4.8.
+    value: ${{ steps.versions.outputs.latest }}
+runs:
+  using: composite
+  steps:
+    - id: versions
+      shell: bash
+      env:
+        VERSIONS: ${{ github.action_path }}/../../../godot-versions.json
+        EVERY: ${{ inputs.every-version-on }}
+        LATEST_ON: ${{ inputs.latest-on }}
+        DEPRECATED: ${{ inputs.deprecated }}
+      run: python3 "$GITHUB_ACTION_PATH/versions.py" >> "$GITHUB_OUTPUT"

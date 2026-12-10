@@ -3,21 +3,32 @@ name: setup-godot
 # Tests .github/actions/setup-godot, which every GD* repository's CI uses.
 on:
   pull_request:
-    paths: ['.github/actions/setup-godot/**', '.github/workflows/setup-godot.yml']
+    paths: ['.github/actions/setup-godot/**', '.github/actions/godot-versions/**', 'godot-versions.json', '.github/workflows/setup-godot.yml']
   push:
     branches: [main]
-    paths: ['.github/actions/setup-godot/**', '.github/workflows/setup-godot.yml']
+    paths: ['.github/actions/setup-godot/**', '.github/actions/godot-versions/**', 'godot-versions.json', '.github/workflows/setup-godot.yml']
   workflow_dispatch:
 
 jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: versions
+        uses: ./.github/actions/godot-versions
+        with:
+          # macOS runners are scarce: pull requests don't wait for one.
+          every-version-on: ${{ github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]' }}
+          latest-on: '[]'
+
   setup:
+    needs: versions
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        # macOS runners are scarce: pull requests don't wait for one.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
-        godot: ['4.8', '4.7.2', '4.6.2']
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       - id: godot
