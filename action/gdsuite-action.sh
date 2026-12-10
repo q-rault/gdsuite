@@ -173,6 +173,31 @@ native_path() {
   fi
 }
 
+# Extracts a zip archive into DIR, every file or only MEMBER: with unzip, or
+# PowerShell's Expand-Archive where there is no unzip (Windows runners).
+unzip_to() {
+  local archive="$1" dir="$2" member="${3:-}"
+  mkdir -p "$dir"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -qo "$archive" ${member:+"$member"} -d "$dir"
+  elif command -v powershell >/dev/null 2>&1; then
+    local unpacked="$dir/.unzip"
+    rm -rf "$unpacked"
+    powershell -NoProfile -NonInteractive -Command \
+      "Expand-Archive -Force -LiteralPath '$(native_path "$archive")' -DestinationPath '$(native_path "$unpacked")'" \
+      || die "Could not extract $archive."
+    if [ -n "$member" ]; then
+      mv -f "$unpacked/$member" "$dir/"
+    else
+      cp -R "$unpacked/." "$dir/"
+    fi
+    rm -rf "$unpacked"
+  else
+    die "Neither unzip nor PowerShell is installed: one is needed to extract $archive."
+  fi
+}
+
+
 platform() {
   printf '%s:%s\n' "${RUNNER_OS:-$(uname -s)}" "${RUNNER_ARCH:-$(uname -m)}"
 }
@@ -194,7 +219,7 @@ step_install_godot() {
     curl -fsSL --retry 3 -o "$dir/godot.zip" \
       "https://github.com/${GODOT_REPO}/releases/download/${version}/${zip}" \
       || die "Could not download Godot ${version} (${zip}). Check the 'godot-version' input, or project.godot."
-    unzip -q "$dir/godot.zip" -d "$dir"
+    unzip_to "$dir/godot.zip" "$dir"
     rm "$dir/godot.zip"
   fi
   chmod +x "$exe" 2>/dev/null || true
@@ -258,7 +283,7 @@ step_install_gdsuite() {
     [ "$actual" = "$expected" ] || die "The GDSuite archive's SHA-256 is ${actual}, not ${expected} as the release says."
   fi
   case "$file" in
-    *.zip) unzip -qo "$archive" gdsuite.exe -d "$dir/bin" ;;
+    *.zip) unzip_to "$archive" "$dir/bin" gdsuite.exe ;;
     *) tar -xzf "$archive" -C "$dir/bin" gdsuite ;;
   esac
   rm "$archive"
