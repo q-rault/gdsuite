@@ -350,17 +350,6 @@ dependencies = [
 
 [[package]]
 name = "gdanalyzer"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d741ade63df653f36223b675c0e855704e847bf8c7fe3ca56af473bc9e2ed0a"
-dependencies = [
- "gdsyntax 0.2.0",
- "serde_json",
- "unicode-security",
-]
-
-[[package]]
-name = "gdanalyzer"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34497b21a34affb10506a992ca62bde69c1749fd9db573b87925a013b1b21850"
@@ -372,14 +361,14 @@ dependencies = [
 
 [[package]]
 name = "gdcompile"
-version = "0.6.2"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f2adb5c2acb91a08017937371dd8b6c335bb953993a11f28befa6b6d270b3af"
+checksum = "3c6127cd9d4f633a0b75eb1b13f2ab7cddecb9a1a15ff9f45d3ffd6206c740e2"
 dependencies = [
  "anyhow",
  "clap",
- "gdanalyzer 0.8.2",
- "gdsyntax 0.2.0",
+ "gdanalyzer",
+ "gdsyntax 0.3.0",
  "regex",
  "serde",
  "serde_json",
@@ -389,12 +378,12 @@ dependencies = [
 
 [[package]]
 name = "gdhealth"
-version = "0.4.2"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3dfd24c47b6c5c354fd14414c949b9c1aec9b286115badc8679a6d52cb9c530e"
+checksum = "a67dac3ef33d6f501178cf721d7d4e4824da3dbd41b01db33d89b903b8293eac"
 dependencies = [
  "clap",
- "gdanalyzer 0.8.2",
+ "gdanalyzer",
  "gdsyntax 0.2.0",
  "globset",
  "regex",
@@ -414,7 +403,7 @@ dependencies = [
  "anyhow",
  "assert_cmd",
  "clap",
- "gdanalyzer 0.9.0",
+ "gdanalyzer",
  "gdcompile",
  "gdhealth",
  "gdsyntax 0.3.0",
@@ -453,9 +442,9 @@ dependencies = [
 
 [[package]]
 name = "gdtest"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "26a5996ea2f09f782b2504b2f134369bbd082e96fddce69f164a1bf7e6ce74a5"
+checksum = "9a89060df493a03d8e07239ded481a61875d20b8ee790f97dd2546f7e69567b6"
 dependencies = [
  "anyhow",
  "clap",
@@ -474,12 +463,12 @@ dependencies = [
 
 [[package]]
 name = "gdtest-analysis"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c71ed0a86f02d6a099afe495639a1e7b6e2ad1fc7507304a33e2c20208318d15"
+checksum = "d529219ed18e0c12cd5dbd919e7b5c1c705347034ef588cfcdc985b9f822c8f5"
 dependencies = [
  "anyhow",
- "gdsyntax 0.2.0",
+ "gdsyntax 0.3.0",
  "regex",
  "serde",
  "serde_json",
@@ -488,13 +477,13 @@ dependencies = [
 
 [[package]]
 name = "gdtidy"
-version = "0.5.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ced09a114643155a3fa1beb77fa35628a844df9a1e9e4a207df2ca3d92781d4"
+checksum = "3a85fc0eb58e17566826b146a53197d7c218b0d4c9504485d866e4f80ba22c4f"
 dependencies = [
  "anyhow",
  "clap",
- "gdsyntax 0.2.0",
+ "gdsyntax 0.3.0",
  "rayon",
  "regex",
  "serde",
