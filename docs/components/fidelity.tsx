@@ -20,6 +20,13 @@ type Fidelity = {
     same_message: number;
     false: number;
   };
+  /** What gdanalyzer types: where it doesn't, it checks nothing. Since 0.10. */
+  types?: {
+    expressions: number;
+    expressions_typed: number;
+    scripts: number;
+    scripts_fully_typed: number;
+  };
 };
 
 function readFidelity(): Fidelity | null {
@@ -101,6 +108,19 @@ export function Fidelity() {
           </tr>
         </tbody>
       </table>
+      {f.types && (
+        <>
+          <h3>What it types</h3>
+          <p>
+            Where gdanalyzer doesn&apos;t know an expression&apos;s type, it checks nothing that involves it, rather than
+            guess. It types {percent(f.types.expressions_typed, f.types.expressions)} of the corpus&apos;s{' '}
+            {n(f.types.expressions)} expressions, and every expression of{' '}
+            {n(f.types.scripts_fully_typed)} of its {n(f.types.scripts)} scripts (
+            {percent(f.types.scripts_fully_typed, f.types.scripts)}): those, <code>gdcompile --hybrid</code> checks
+            without Godot.
+          </p>
+        </>
+      )}
       <h3>By kind of mistake</h3>
       <table>
         <thead>
