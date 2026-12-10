@@ -23,7 +23,7 @@ inputs:
     default: ''
   gdsuite-version:
     description: >-
-      The GDSuite to install, such as 0.9.1 or v0.9.1, or latest. Empty: the version of
+      The GDSuite to install, such as 0.15.0 or v0.15.0, or latest. Empty: the version of
       the project's addon (addons/gdsuite/plugin.cfg), else the latest.
     default: ''
   check:
@@ -51,7 +51,7 @@ outputs:
     description: The path of the Godot program, also in GODOT_EXE.
     value: ${{ steps.godot.outputs.godot-exe }}
   gdsuite-version:
-    description: The GDSuite version installed, such as 0.9.1.
+    description: The GDSuite version installed, such as 0.15.0.
     value: ${{ steps.resolve.outputs.gdsuite-version }}
   sarif-dir:
     description: The folder with lint.sarif and compile.sarif, when they were written.
