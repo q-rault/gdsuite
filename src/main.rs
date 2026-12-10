@@ -4,6 +4,7 @@ mod cli;
 mod config;
 mod config_command;
 mod editor_addon;
+mod godot_upgrade;
 mod health;
 mod hook;
 mod lsp;

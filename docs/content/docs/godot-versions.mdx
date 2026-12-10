@@ -30,6 +30,28 @@ you choose.
 | Errors and warnings as you type (gdanalyzer) | as 4.6 | ✓ | ✓ | ✓ |
 | Compile check, tests (run Godot) | deprecated | ✓ | ✓ | ✓ |
 
+## Before moving to a later Godot
+
+`gdsuite godot-upgrade` lists what moving the project to a later Godot
+version breaks, before you install it. Each script is checked twice by
+gdanalyzer, as the version in `project.godot` (`config/features`) and as
+`--to` (4.8 by default), and what only `--to` reports is listed with Godot's
+messages: a class, method or argument the engine removed or changed, the
+analyzer's new errors and new warnings.
+
+```bash
+gdsuite godot-upgrade --to 4.8
+```
+
+```text
+game.gd:5: warning[onready-with-cast]: "as" will silently return "null" if the type of "$InterfaceLayer/PauseMenu" is wrong. Prefer assigning the node directly to an explicitly typed variable to get an error in such cases.
+Moving from Godot 4.7.2 to 4.8: 0 new error(s), 19 new warning(s) (10 scripts)
+```
+
+It fails when moving adds an error, and `--report json` gives the list to
+scripts. Deprecated API that still works is not reported: the engine API
+data has no deprecation flags. Scenes and resources are not checked.
+
 ## What the engine API changes
 
 Generated from the engine API data gdanalyzer builds in, extracted from each

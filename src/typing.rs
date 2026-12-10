@@ -132,7 +132,7 @@ pub fn file_typing(source: &str, file: &str) -> FileTyping {
 
 /// The scripts of the project, without `addons/`, hidden folders, folders
 /// with a `.gdignore` and nested projects.
-fn scripts(root: &Path) -> Vec<PathBuf> {
+pub(crate) fn scripts(root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {

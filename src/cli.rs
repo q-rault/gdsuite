@@ -134,6 +134,13 @@ Errors as you type (gdanalyzer, as `gdsuite compile --fast`), gdtidy's lint prob
     )]
     Types(TypesArgs),
     #[command(
+        about = "List what moving the project to a later Godot version breaks",
+        long_about = "List what moving the project to a later Godot version breaks, without that Godot.
+
+Each script is checked twice by gdanalyzer: as the Godot version the project is made with (`config/features` in project.godot), and as `--to` (the latest gdanalyzer follows by default). What only `--to` reports is listed, with Godot's messages: classes, methods and arguments removed or changed in the engine API, new errors and new warnings. Deprecated API that still works is not reported. Fails when moving adds an error."
+    )]
+    GodotUpgrade(GodotUpgradeArgs),
+    #[command(
         about = "List functions, signals and constants nothing in the project names",
         long_about = "List functions, signals and constants nothing in the project names.
 
@@ -165,6 +172,16 @@ pub struct TypingArgs {
     /// List every untyped declaration
     #[arg(long)]
     pub list: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct GodotUpgradeArgs {
+    /// The Godot version to move to, such as 4.8. Defaults to the latest
+    /// gdanalyzer follows
+    #[arg(long, value_name = "VERSION")]
+    pub to: Option<String>,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
 }
 
 #[derive(Debug, Args)]
