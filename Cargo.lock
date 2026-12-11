@@ -378,9 +378,9 @@ dependencies = [
 
 [[package]]
 name = "gdhealth"
-version = "0.4.4"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c794a58e274a2984ea4e51b7848d71288e39d00f4191cb136b0fa5cc1c037175"
+checksum = "e998641a795e8c2807131cc0282844652876b03a7828dea67a1d6b3b4c39316d"
 dependencies = [
  "clap",
  "gdanalyzer",
