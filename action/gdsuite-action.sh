@@ -202,13 +202,29 @@ platform() {
   printf '%s:%s\n' "${RUNNER_OS:-$(uname -s)}" "${RUNNER_ARCH:-$(uname -m)}"
 }
 
+# Godot 4.8 has no universal macOS build: one per architecture. `version` is a
+# release name, such as 4.7.2-stable or 4.8-stable.
+macos_zip() {
+  local number="${1%%-*}" major minor
+  major="${number%%.*}"
+  minor="$(printf '%s' "$number" | cut -d. -f2)"
+  if [ "$major" -gt 4 ] || [ "$minor" -ge 8 ]; then
+    case "$(platform)" in
+      *:ARM64 | *:arm64 | *:aarch64) echo "macos.arm64.zip" ;;
+      *) echo "macos.x86_64.zip" ;;
+    esac
+  else
+    echo "macos.universal.zip"
+  fi
+}
+
 step_install_godot() {
   local version="$INPUT_GODOT_RELEASE" dir="$INPUT_GODOT_DIR" zip exe
   case "$(platform)" in
     Linux:X64 | Linux:x86_64) zip="linux.x86_64.zip" exe="Godot_v${version}_linux.x86_64" ;;
     Linux:ARM64 | Linux:aarch64) zip="linux.arm64.zip" exe="Godot_v${version}_linux.arm64" ;;
     Windows:*) zip="win64.exe.zip" exe="Godot_v${version}_win64_console.exe" ;;
-    macOS:* | Darwin:*) zip="macos.universal.zip" exe="Godot.app/Contents/MacOS/Godot" ;;
+    macOS:* | Darwin:*) zip="$(macos_zip "$version")" exe="Godot.app/Contents/MacOS/Godot" ;;
     *) die "No Godot build for $(platform)." ;;
   esac
   zip="Godot_v${version}_${zip}"
