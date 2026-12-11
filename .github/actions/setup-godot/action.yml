@@ -32,7 +32,15 @@ runs:
         case "$RUNNER_OS" in
           Linux)   file="${name}_linux.x86_64.zip";       exe="$dir/${name}_linux.x86_64" ;;
           Windows) file="${name}_win64.exe.zip";          exe="$dir/${name}_win64_console.exe" ;;
-          macOS)   file="${name}_macos.universal.zip";    exe="$dir/Godot.app/Contents/MacOS/Godot" ;;
+          macOS)
+            # Godot 4.8 has no universal build: one per architecture.
+            minor=$(echo "$VERSION" | cut -d. -f2)
+            if [ "${VERSION%%.*}" -gt 4 ] || [ "$minor" -ge 8 ]; then
+              case "$RUNNER_ARCH" in ARM64) arch=arm64 ;; *) arch=x86_64 ;; esac
+            else
+              arch=universal
+            fi
+            file="${name}_macos.${arch}.zip"; exe="$dir/Godot.app/Contents/MacOS/Godot" ;;
           *) echo "::error::No Godot build for $RUNNER_OS"; exit 1 ;;
         esac
         if [ "$CACHED" != "true" ] || [ ! -e "$exe" ]; then
