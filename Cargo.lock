@@ -361,9 +361,9 @@ dependencies = [
 
 [[package]]
 name = "gdcompile"
-version = "0.7.2"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "014c337e02cfa9092e96c909d351b4a3360183ac582eaedd2621cd4dc75d9fa0"
+checksum = "cfb771196b26da0474c911466aca55b5d1311662fa4c572c36de7db86a06d9a6"
 dependencies = [
  "anyhow",
  "clap",

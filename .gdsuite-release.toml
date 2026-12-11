@@ -13,7 +13,7 @@ tested = "==0.4.4"
 
 [tools.gdcompile]
 acquire = { kind = "bundled" }
-tested = "==0.7.2"
+tested = "==0.7.3"
 
 [tools.gdtidy]
 acquire = { kind = "bundled" }
