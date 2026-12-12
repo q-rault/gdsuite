@@ -29,12 +29,12 @@ use lsp_types::{
     DiagnosticSeverity, DidChangeTextDocumentParams, DidCloseTextDocumentParams,
     DidOpenTextDocumentParams, DidSaveTextDocumentParams, DocumentFormattingParams,
     ExecuteCommandOptions, ExecuteCommandParams, Hover, HoverContents, HoverParams,
-    HoverProviderCapability, InlayHint, InlayHintKind, InlayHintLabel, InlayHintParams,
+    HoverProviderCapability, InlayHint, InlayHintKind, InlayHintLabel, InlayHintParams, Location,
     MarkupContent, MarkupKind, MessageType, NumberOrString, OneOf, Position, PrepareRenameResponse,
-    PublishDiagnosticsParams, Range, RenameOptions, RenameParams, SaveOptions, ServerCapabilities,
-    ServerInfo, ShowMessageParams, TextDocumentPositionParams, TextDocumentSyncCapability,
-    TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncSaveOptions, TextEdit, Url,
-    WorkspaceEdit,
+    PublishDiagnosticsParams, Range, ReferenceParams, RenameOptions, RenameParams, SaveOptions,
+    ServerCapabilities, ServerInfo, ShowMessageParams, TextDocumentPositionParams,
+    TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions,
+    TextDocumentSyncSaveOptions, TextEdit, Url, WorkspaceEdit,
     notification::{self, Notification as _},
     request::{self, Request as _},
 };
@@ -75,6 +75,7 @@ pub fn serve(tools: Tools) -> Result<()> {
         document_formatting_provider: Some(OneOf::Left(true)),
         code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
         inlay_hint_provider: Some(OneOf::Left(true)),
+        references_provider: Some(OneOf::Left(true)),
         rename_provider: Some(OneOf::Right(RenameOptions {
             prepare_provider: Some(true),
             work_done_progress_options: Default::default(),
@@ -179,6 +180,10 @@ impl Server<'_> {
             request::PrepareRenameRequest::METHOD => {
                 let params: TextDocumentPositionParams = serde_json::from_value(params)?;
                 serde_json::to_value(self.prepare_rename(&params))?
+            }
+            request::References::METHOD => {
+                let params: ReferenceParams = serde_json::from_value(params)?;
+                serde_json::to_value(self.references(&params)?)?
             }
             request::Rename::METHOD => {
                 let params: RenameParams = serde_json::from_value(params)?;
@@ -520,6 +525,55 @@ impl Server<'_> {
 
     /// Every place to rename, with the open scripts' text, or why it can't
     /// be done safely.
+    /// The declaration and the uses the analysis resolved: those a rename
+    /// changes. Places it can't tell about are left out.
+    fn references(&self, params: &ReferenceParams) -> Result<Option<Vec<Location>>> {
+        let position = &params.text_document_position;
+        let Some(document) = self.documents.get(&position.text_document.uri) else {
+            return Ok(None);
+        };
+        let (Some(root), Some(project)) = (
+            document.root.as_ref(),
+            document
+                .root
+                .as_ref()
+                .and_then(|root| self.projects.get(root)),
+        ) else {
+            return Ok(None);
+        };
+        let Some(offset) = crate::renaming::offset_at(
+            &document.text,
+            position.position.line as usize,
+            position.position.character as usize,
+            crate::renaming::utf16,
+        ) else {
+            return Ok(None);
+        };
+        let Ok(found) = gdanalyzer::rename::references(project, &document.res, offset) else {
+            return Ok(None);
+        };
+        let mut locations = Vec::new();
+        for place in &found.places {
+            let Some(text) = project.source(&place.path) else {
+                continue;
+            };
+            let file = root.join(place.path.trim_start_matches("res://"));
+            let Ok(uri) = Url::from_file_path(&file) else {
+                continue;
+            };
+            let at = |byte: usize| {
+                let (line, column) =
+                    crate::renaming::position_of(&text, byte, crate::renaming::utf16);
+                Position::new(line as u32, column as u32)
+            };
+            locations.push(Location::new(
+                uri,
+                Range::new(at(place.start), at(place.end)),
+            ));
+        }
+        Ok(Some(locations))
+    }
+
     fn rename(&self, params: &RenameParams) -> Result<Option<WorkspaceEdit>> {
         let position = &params.text_document_position;
         let Some(document) = self.documents.get(&position.text_document.uri) else {

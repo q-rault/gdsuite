@@ -13,8 +13,8 @@ use crate::{
     cli::{
         CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, GodotArgs,
         GodotUpgradeArgs, HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs,
-        OutputModeArg, RenameArgs, ReportArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs,
-        UpdateArgs,
+        OutputModeArg, ReferencesArgs, RenameArgs, ReportArgs, SetupArgs, TypesArgs, TypingArgs,
+        UnusedArgs, UpdateArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -58,6 +58,7 @@ pub fn run() -> Result<()> {
         Commands::Init(args) => init(&context, cli_godot, args),
         Commands::Migrate(args) => migrate(&context, args),
         Commands::Rename(args) => rename(&context, args),
+        Commands::References(args) => references(&context, args),
         Commands::Setup(args) => setup(&context, cli_godot, args),
         Commands::Update(args) => update_tools(&context, cli_godot, args),
         Commands::Doctor(args) => doctor(&context, cli_godot, args),
@@ -848,6 +849,116 @@ fn godot_upgrade(context: &ProjectContext, args: GodotUpgradeArgs) -> Result<()>
 /// `gdsuite types`: the inferred types of a script's untyped declarations,
 /// and writing them.
 /// `gdsuite rename`: a symbol, wherever it is used.
+/// The res:// path of `script` and the 0-based line and column of `at`
+/// (`LINE:COLUMN`, from 1).
+fn script_position(
+    context: &ProjectContext,
+    script: &str,
+    at: &str,
+) -> Result<(String, usize, usize)> {
+    let res = crate::typing::res_path(&context.root, script).ok_or_else(|| {
+        command_error(
+            EXIT_VALIDATION_ERROR,
+            format!("{script} is not a script of the project"),
+        )
+    })?;
+    let (line, column) = at
+        .split_once(':')
+        .and_then(|(l, c)| Some((l.parse::<usize>().ok()?, c.parse::<usize>().ok()?)))
+        .filter(|&(l, c)| l >= 1 && c >= 1)
+        .ok_or_else(|| {
+            command_error(
+                EXIT_VALIDATION_ERROR,
+                format!("{at} is not LINE:COLUMN (from 1)"),
+            )
+        })?;
+    Ok((res, line - 1, column - 1))
+}
+
+fn references(context: &ProjectContext, args: ReferencesArgs) -> Result<()> {
+    use crate::renaming;
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let (res, line, column) = script_position(context, &args.script, &args.at)?;
+    let mut project = gdanalyzer::project::Project::open(&context.root);
+    if let Some(source) = &args.source {
+        let text = fs::read_to_string(source).map_err(|e| {
+            command_error(EXIT_VALIDATION_ERROR, format!("can't read {source}: {e}"))
+        })?;
+        project.add_script(&res, &text);
+    }
+    let source = project
+        .source(&res)
+        .ok_or_else(|| command_error(EXIT_VALIDATION_ERROR, format!("can't read {res}")))?;
+    let offset =
+        renaming::offset_at(&source, line, column, renaming::characters).ok_or_else(|| {
+            command_error(
+                EXIT_VALIDATION_ERROR,
+                format!("{res} has no line {}", line + 1),
+            )
+        })?;
+    let found = gdanalyzer::rename::references(&project, &res, offset)
+        .map_err(|error| command_error(EXIT_VALIDATION_ERROR, renaming::explain(&error)))?;
+    let places: Vec<_> = found
+        .places
+        .iter()
+        .map(|e| {
+            let text = project.source(&e.path).unwrap_or_default();
+            let (line, column) = renaming::position_of(&text, e.start, renaming::characters);
+            let code = text
+                .lines()
+                .nth(line)
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            (
+                e.path.trim_start_matches("res://").to_string(),
+                line + 1,
+                column + 1,
+                code,
+            )
+        })
+        .collect();
+    if report_mode == "json" {
+        let out = serde_json::json!({
+            "name": found.name,
+            "places": places.iter().map(|(file, line, column, code)| serde_json::json!({
+                "file": file, "line": line, "column": column, "code": code,
+            })).collect::<Vec<_>>(),
+            "maybe": found.maybe.iter().map(|d| serde_json::json!({
+                "file": d.path.trim_start_matches("res://"), "line": d.line, "reason": d.reason,
+            })).collect::<Vec<_>>(),
+        });
+        println!("{}", ascii_json(serde_json::to_string_pretty(&out)?));
+    } else {
+        for (file, line, column, code) in &places {
+            println!("{file}:{line}:{column}: {code}");
+        }
+        for d in &found.maybe {
+            println!(
+                "{}:{}: maybe: {}",
+                d.path.trim_start_matches("res://"),
+                d.line,
+                d.reason
+            );
+        }
+        let mut scripts: Vec<&str> = places.iter().map(|p| p.0.as_str()).collect();
+        scripts.dedup();
+        println!(
+            "{}: {} place(s) in {} script(s){}",
+            found.name,
+            places.len(),
+            scripts.len(),
+            if found.maybe.is_empty() {
+                String::new()
+            } else {
+                format!(", {} the analysis can't tell about", found.maybe.len())
+            }
+        );
+    }
+    Ok(())
+}
+
 fn rename(context: &ProjectContext, args: RenameArgs) -> Result<()> {
     use crate::renaming;
     let config = load_runtime_config(context)?;

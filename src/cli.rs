@@ -56,6 +56,13 @@ pub enum Commands {
 A local is renamed in its function; a member of a script class in every script that uses it, at the uses gdanalyzer resolved to it. When the name could still mean it somewhere the analysis can't tell (a value of unknown type, the name in a string or a scene, a script with errors), nothing is written and those places are listed. `gdsuite rename player.gd 12:9 health`."
     )]
     Rename(RenameArgs),
+    #[command(
+        about = "List where a variable, constant, function or signal is declared and used",
+        long_about = "List where a variable, constant, function or signal is declared and used.
+
+The places are the ones `gdsuite rename` would change: the uses gdanalyzer resolved to the symbol. Places that may use it, where the analysis can't tell (a value of unknown type, the name in a string or a scene), are listed apart. `gdsuite references player.gd 12:9`."
+    )]
+    References(ReferencesArgs),
     #[command(about = "Install or repair what the project needs, such as after cloning it")]
     Setup(SetupArgs),
     #[command(
@@ -223,6 +230,20 @@ pub struct RenameArgs {
     /// List the places without writing them
     #[arg(long)]
     pub dry_run: bool,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ReferencesArgs {
+    /// The script: a path, or a res:// path
+    pub script: String,
+    /// Where the name is: LINE:COLUMN, from 1, as editors show them
+    pub at: String,
+    /// Read the script's text from this file instead, such as an editor's
+    /// unsaved text
+    #[arg(long)]
+    pub source: Option<String>,
     #[arg(long, value_parser = ["json", "text"])]
     pub report: Option<String>,
 }

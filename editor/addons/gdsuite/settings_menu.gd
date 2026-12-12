@@ -10,12 +10,16 @@ signal open_config_requested
 
 const Settings = preload("settings.gd")
 const Ui = preload("ui.gd")
+const GodotWarnings = preload("godot_warnings.gd")
 
 const ID_CONFIG := 1000
 const ID_REPORT := 1001
+const ID_GODOT_WARNINGS := 1002
 ## A new issue on the Problem form, with the versions already filled in.
 const NEW_ISSUE := "https://github.com/q-rault/gdsuite/issues/new?template=bug.yml"
 
+## Whether the menu has "Godot's warnings in the code", after the settings.
+var godot_warnings_item := false
 ## [[title, [setting, ...]], ...]
 var _sections: Array
 ## Adds the dock's own items to the menu, after its settings.
@@ -51,6 +55,15 @@ func _fill() -> void:
 			popup.set_item_checked(index, bool(Settings.value(key)))
 			popup.set_item_disabled(index, by_project)
 			popup.set_item_tooltip(index, Settings.TOOLTIPS[key])
+	if godot_warnings_item:
+		popup.add_check_item("Godot's warnings in the code", ID_GODOT_WARNINGS)
+		var index := popup.get_item_index(ID_GODOT_WARNINGS)
+		popup.set_item_checked(index, GodotWarnings.shown())
+		popup.set_item_tooltip(index, (
+			"Godot's own tint and underline of its warnings in the code, for you (Editor"
+			+ ' Settings). Godot still lists them under the code. Off, turn on "Compile problems'
+			+ " in the code\" to see GDSuite's instead."
+		))
 	if _extra.is_valid():
 		popup.add_separator()
 		_extra.call(popup)
@@ -68,6 +81,8 @@ func _on_pressed(id: int) -> void:
 		open_config_requested.emit()
 	elif id == ID_REPORT:
 		OS.shell_open(report_url())
+	elif id == ID_GODOT_WARNINGS:
+		GodotWarnings.set_shown(not GodotWarnings.shown())
 	elif id < _keys.size():
 		var key: String = _keys[id]
 		Settings.set_personal(key, not bool(Settings.value(key)))

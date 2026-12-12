@@ -79,6 +79,20 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("installer.gd.uid"),
     addon_file!("program_setup.gd"),
     addon_file!("program_setup.gd.uid"),
+    addon_file!("code_info.gd"),
+    addon_file!("code_info.gd.uid"),
+    addon_file!("code_menu.gd"),
+    addon_file!("code_menu.gd.uid"),
+    addon_file!("godot_warnings.gd"),
+    addon_file!("godot_warnings.gd.uid"),
+    addon_file!("hover.gd"),
+    addon_file!("hover.gd.uid"),
+    addon_file!("places_dialog.gd"),
+    addon_file!("places_dialog.gd.uid"),
+    addon_file!("refactor.gd"),
+    addon_file!("refactor.gd.uid"),
+    addon_file!("underlines.gd"),
+    addon_file!("underlines.gd.uid"),
 ];
 
 const DIR: &str = "addons/gdsuite/";

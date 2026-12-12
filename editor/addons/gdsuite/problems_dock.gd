@@ -81,14 +81,7 @@ const MENU_REPORT := 100
 const MENU_RESET_WIDTHS := 200
 
 ## The ⚙ menu: titles and settings.
-const SETTINGS := [
-	["Check", [Settings.AUTOFIX, Settings.CHECK_ON_SAVE, Settings.LINT_AS_YOU_TYPE]],
-	["A check covers", [
-		Settings.CHECK_FORMAT, Settings.CHECK_LINT, Settings.CHECK_COMPILE, Settings.CHECK_HEALTH,
-	]],
-	["Show", [Settings.SHOW_IN_GUTTER, Settings.TOP_BAR_CHECK]],
-	["gdsuite program", [Settings.DOWNLOAD]],
-]
+const SETTINGS := Settings.PROBLEMS_MENU
 
 ## The problems, which the list and the graph show.
 var store := ProblemStore.new()
@@ -193,6 +186,7 @@ func _ready() -> void:
 	_check_button.icon = Ui.svg_icon(Ui.CHECK_ICON)
 
 	var settings := SettingsMenu.new(SETTINGS, _add_to_settings)
+	settings.godot_warnings_item = true
 	settings.setting_toggled.connect(func(key: String) -> void: setting_toggled.emit(key))
 	settings.open_config_requested.connect(func() -> void: open_config_requested.emit())
 	settings.get_popup().id_pressed.connect(_on_settings_menu)

@@ -13,6 +13,7 @@ extends Node
 
 const Runner = preload("runner.gd")
 const Result = preload("test_result.gd")
+const ScriptEdits = preload("script_edits.gd")
 
 ## Seconds without a save before it asks gdtest what the saves affect.
 const SAVE_DELAY := 0.4
@@ -27,6 +28,9 @@ var enabled := false
 ## for "clean".
 var compile_state: Callable
 
+## The next answer of gdtest runs the tests even with `enabled` off: asked
+## for from the FileSystem dock.
+var _run_anyway := false
 ## The Tests dock.
 var _dock: Node
 ## The files saved or changed in the last moments, with whether their tests
@@ -67,6 +71,18 @@ func file_saved(path: String) -> void:
 ## marks the tests it affects out of date.
 func file_changed_outside(path: String) -> void:
 	_file_changed(path, false)
+
+
+## Runs the tests the files at `paths` can affect, now, as a save does with
+## On save on.
+func run_affected(paths: PackedStringArray) -> void:
+	if Runner.gdtest_program() == "":
+		return
+	for path in paths:
+		_saves[path] = true
+	_run_anyway = true
+	_debounce.stop()
+	_on_saves_settled()
 
 
 func _file_changed(path: String, may_run: bool) -> void:
@@ -193,13 +209,20 @@ func _on_affected(code: int, saved: Dictionary, found: Dictionary) -> void:
 				found[file] = tests[file]
 	if found.is_empty():
 		# No test to run again: the tests are up to date, as before the save.
+		if _run_anyway:
+			_run_anyway = false
+			ScriptEdits.toast("No test depends on " + ", ".join(saved.keys().map(
+				func(path: String) -> String: return path.get_file()
+			)))
 		_dock.results_changed.emit()
 		return
 	var stale: Array = _dock.mark_stale(found)
 	for path: String in saved:
 		_stale_by[path] = stale
 	var to_run := saved.keys().filter(func(path: String) -> bool: return saved[path])
-	if not enabled or to_run.is_empty():
+	var run_anyway := _run_anyway
+	_run_anyway = false
+	if not (enabled or run_anyway) or to_run.is_empty():
 		_dock.results_changed.emit()
 		return
 	for path: String in to_run:

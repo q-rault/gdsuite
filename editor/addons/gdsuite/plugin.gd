@@ -20,6 +20,12 @@ const ScriptEdits = preload("script_edits.gd")
 const Status = preload("status.gd")
 const DiskChanges = preload("disk_changes.gd")
 const ProgramSetup = preload("program_setup.gd")
+const CodeMenu = preload("code_menu.gd")
+const Refactor = preload("refactor.gd")
+const Hover = preload("hover.gd")
+const Underlines = preload("underlines.gd")
+const CodeInfo = preload("code_info.gd")
+const PlacesDialog = preload("places_dialog.gd")
 
 const TESTS_OFF := "Tests are turned off for this project: [editor] tests = false in gdsuite.toml"
 const NOT_FOUND := "gdsuite not found: install it, or set its path in Editor Settings > GDSuite"
@@ -41,6 +47,11 @@ const COMMAND_NEXT_PROBLEM := "gdsuite/next_problem"
 const COMMAND_PREVIOUS_PROBLEM := "gdsuite/previous_problem"
 const SHORTCUT_NEXT_PROBLEM := "gdsuite/next_problem"
 const SHORTCUT_PREVIOUS_PROBLEM := "gdsuite/previous_problem"
+const COMMAND_RENAME := "gdsuite/rename_symbol"
+const COMMAND_USAGES := "gdsuite/find_usages"
+const COMMAND_UPGRADE := "gdsuite/godot_upgrade"
+const SHORTCUT_RENAME := "gdsuite/rename_symbol"
+const SHORTCUT_USAGES := "gdsuite/find_usages"
 const COMMANDS := [
 	COMMAND_FORMAT,
 	COMMAND_CHECK,
@@ -52,6 +63,9 @@ const COMMANDS := [
 	COMMAND_SHOW_TESTS,
 	COMMAND_NEXT_PROBLEM,
 	COMMAND_PREVIOUS_PROBLEM,
+	COMMAND_RENAME,
+	COMMAND_USAGES,
+	COMMAND_UPGRADE,
 ]
 
 const MENU_FORMAT := 0
@@ -62,6 +76,7 @@ const MENU_CONFIG := 4
 const MENU_RUN_TESTS := 5
 const MENU_TESTS := 6
 const MENU_SETUP := 7
+const MENU_UPGRADE := 8
 
 var _runner := Runner.new()
 var _checker := Checker.new()
@@ -98,6 +113,16 @@ var _next_shortcut: Shortcut
 var _previous_shortcut: Shortcut
 var _connected_code_edits := {}
 var _setup: ProgramSetup
+var _code_menu: CodeMenu
+var _refactor: Refactor
+var _hover: Hover
+var _underlines := Underlines.new()
+var _code_info: CodeInfo
+var _places: PlacesDialog
+var _rename_shortcut: Shortcut
+var _usages_shortcut: Shortcut
+## CodeEdit instance id -> the problems the script editor shows in it.
+var _code_problems := {}
 
 
 func _get_plugin_name() -> String:
@@ -139,10 +164,36 @@ func _enter_tree() -> void:
 	_tests_host = _add_dock(_tests, "Tests", "gdsuite_tests")
 	_tests_menu = TestsMenu.new()
 	_tests_menu.run_paths = _run_tests_and_show
+	_tests_menu.run_affected = _run_affected_tests
+	_tests_menu.check_paths = _checker.check_paths
+	_tests_menu.show_dependents = _show_dependents
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, _tests_menu)
 	_types_menu = TypesMenu.new()
 	_types_menu.run_now = _runner.run_now
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _types_menu)
+
+	_refactor = Refactor.new()
+	_refactor.run_now = _runner.run_now
+	_refactor.written = _on_renamed
+	add_child(_refactor)
+	_code_menu = CodeMenu.new()
+	_code_menu.problems_for = _dock.store.problems_for
+	_code_menu.rename_requested.connect(_refactor.rename)
+	_code_menu.usages_requested.connect(_refactor.find_usages)
+	_code_menu.problem_action.connect(_on_problem_action)
+	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _code_menu)
+	_hover = Hover.new()
+	_hover.problems_of = func(code_edit: CodeEdit) -> Array:
+		return _code_problems.get(code_edit.get_instance_id(), [])
+	add_child(_hover)
+	_code_info = CodeInfo.new()
+	_code_info.runner = _runner
+	_code_info.add_all_types = func(code_edit: CodeEdit) -> void:
+		_types_menu._on_add_all(code_edit, ScriptEdits.current_path())
+	_code_info.changed.connect(_show_markers)
+	add_child(_code_info)
+	_places = PlacesDialog.new()
+	EditorInterface.get_base_control().add_child(_places)
 
 	_check_icon = Ui.svg_icon(Ui.CHECK_ICON)
 	_tests_icon = Ui.svg_icon(Ui.TESTS_ICON)
@@ -170,6 +221,8 @@ func _enter_tree() -> void:
 	_menu.add_item("Test all", MENU_RUN_TESTS)
 	_menu.add_item("Show tests", MENU_TESTS)
 	_menu.add_separator()
+	_menu.add_item("What Breaks in a Later Godot…", MENU_UPGRADE)
+	_menu.add_separator()
 	_menu.add_item("Open gdsuite.toml", MENU_CONFIG)
 	_menu.add_item("Choose the gdsuite program…", MENU_SETUP)
 	_menu.id_pressed.connect(_on_menu)
@@ -179,6 +232,9 @@ func _enter_tree() -> void:
 	# Not F8, as in VS Code: Godot stops the running project with it.
 	_next_shortcut = Ui.register_shortcut(SHORTCUT_NEXT_PROBLEM, KEY_F8, false)
 	_previous_shortcut = Ui.register_shortcut(SHORTCUT_PREVIOUS_PROBLEM, KEY_F8, true)
+	# Alt+F2: F2 is Godot's own Rename Symbol from 4.8.
+	_rename_shortcut = Ui.register_shortcut(SHORTCUT_RENAME, KEY_F2, false)
+	_usages_shortcut = Ui.register_shortcut(SHORTCUT_USAGES, KEY_F12, true)
 	var palette := EditorInterface.get_command_palette()
 	var format_keys := _format_shortcut.get_as_text()
 	var format := _checker.format_current_script
@@ -196,6 +252,14 @@ func _enter_tree() -> void:
 	palette.add_command("Next Problem", COMMAND_NEXT_PROBLEM, next, _next_shortcut.get_as_text())
 	var previous_keys := _previous_shortcut.get_as_text()
 	palette.add_command("Previous Problem", COMMAND_PREVIOUS_PROBLEM, previous, previous_keys)
+	var rename := func() -> void: _on_code_command(_refactor.rename)
+	var usages := func() -> void: _on_code_command(_refactor.find_usages)
+	palette.add_command(
+		CodeMenu.rename_label().trim_suffix("…"), COMMAND_RENAME, rename,
+		_rename_shortcut.get_as_text()
+	)
+	palette.add_command("Find Usages", COMMAND_USAGES, usages, _usages_shortcut.get_as_text())
+	palette.add_command("What Breaks in a Later Godot", COMMAND_UPGRADE, _show_upgrade)
 
 	_discover_timer = Timer.new()
 	_discover_timer.one_shot = true
@@ -237,6 +301,7 @@ func _start() -> void:
 		_disk.scan()
 	# Opening the project only looks: Check is what fixes.
 	_checker.check(false)
+	_code_info.refresh()
 
 
 func _exit_tree() -> void:
@@ -265,6 +330,9 @@ func _exit_tree() -> void:
 	remove_tool_menu_item("GDSuite")
 	remove_context_menu_plugin(_tests_menu)
 	remove_context_menu_plugin(_types_menu)
+	remove_context_menu_plugin(_code_menu)
+	_underlines.release()
+	_places.queue_free()
 	remove_control_from_container(CONTAINER_TOOLBAR, _check_button)
 	remove_control_from_container(CONTAINER_TOOLBAR, _tests_button)
 	_check_button.queue_free()
@@ -289,6 +357,15 @@ func _shortcut_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _previous_shortcut.matches_event(event):
 		_step_problem(-1)
+		get_viewport().set_input_as_handled()
+	elif in_scripts and _rename_shortcut.matches_event(event) and Settings.value(Settings.RENAME):
+		_on_code_command(_refactor.rename)
+		get_viewport().set_input_as_handled()
+	elif (
+		in_scripts and _usages_shortcut.matches_event(event)
+		and Settings.value(Settings.FIND_USAGES)
+	):
+		_on_code_command(_refactor.find_usages)
 		get_viewport().set_input_as_handled()
 
 
@@ -530,14 +607,24 @@ func _show_markers() -> void:
 	var code_edit := ScriptEdits.current_code_edit()
 	if code_edit == null:
 		return
+	_hover.enabled = Settings.value(Settings.HOVER)
+	var problems := _problems_in_code(path)
+	_code_problems[code_edit.get_instance_id()] = problems
 	if not Settings.value(Settings.SHOW_IN_GUTTER):
 		_markers.clear(code_edit)
 	else:
-		# A script that is not formatted has no line to mark.
-		var problems := _dock.store.problems_for(path).filter(
-			func(p: Dictionary) -> bool: return p.source != Problem.SOURCE_FORMAT
-		)
-		_markers.show(code_edit, problems)
+		_markers.show(code_edit, problems, not Settings.value(Settings.UNDERLINE))
+	if Settings.value(Settings.UNDERLINE):
+		# Code health is about a whole function: its mark in the gutter says it.
+		_underlines.show(code_edit, problems.filter(
+			func(p: Dictionary) -> bool: return p.source != Problem.SOURCE_HEALTH
+		))
+	else:
+		_underlines.clear(code_edit)
+
+
+func _problems_in_code(path: String) -> Array:
+	return _code_info.problems_in_code(_dock.store, path)
 
 
 func _on_script_changed(_script: Script) -> void:
@@ -551,8 +638,11 @@ func _on_script_changed(_script: Script) -> void:
 		var on_edit := _on_text_changed.bind(code_edit, ScriptEdits.current_path())
 		code_edit.text_changed.connect(on_edit)
 		_connected_code_edits[code_edit.get_instance_id()] = [on_click, on_edit]
+	if code_edit != null:
+		_hover.watch(code_edit)
 	_show_markers()
 	_show_test_marks()
+	_code_info.script_changed()
 
 
 func _on_text_changed(code_edit: CodeEdit, path: String) -> void:
@@ -666,6 +756,7 @@ func _on_resource_saved(resource: Resource) -> void:
 	else:
 		_checker.resource_saved(path)
 	_tests.watch.file_saved(path)
+	_code_info.saved()
 
 
 func _on_scene_saved(path: String) -> void:
@@ -750,6 +841,8 @@ func _on_first_test_created(path: String) -> void:
 
 func _on_setting_toggled(key: String) -> void:
 	_show_settings()
+	if key in [Settings.UNUSED, Settings.TYPING_STATUS]:
+		_code_info.refresh()
 	# What was turned on has nothing to show yet.
 	var source: Variant = Problem.SETTINGS.find_key(key)
 	if source != null and Problem.is_checked(source):
@@ -786,6 +879,59 @@ func _open_config() -> void:
 	OS.shell_open(path)
 
 
+# --- Script editor ------------------------------------------------------------
+
+
+## Runs `action` (Rename, Find Usages) on the name at the caret of the
+## script being edited.
+func _on_code_command(action: Callable) -> void:
+	var code_edit := ScriptEdits.current_code_edit()
+	if code_edit == null or not ScriptEdits.current_path().ends_with(".gd"):
+		ScriptEdits.toast("Put the caret on a name in a script first")
+		return
+	if code_edit.get_word_under_caret() == "":
+		ScriptEdits.toast("Put the caret on a name first")
+		return
+	action.call(code_edit)
+
+
+## A rename wrote `paths`: checked as saved.
+func _on_renamed(paths: PackedStringArray) -> void:
+	_on_files_written(paths)
+	for path in paths:
+		_dock.changed_on_disk(path)
+		var script := load(path) as GDScript
+		if script != null:
+			_checker.script_saved(script)
+		_tests.watch.file_saved(path)
+	_code_info.saved()
+
+
+## Runs the tests the files at `paths` can affect: from the FileSystem dock.
+func _run_affected_tests(paths: PackedStringArray) -> void:
+	if not _tests_docked:
+		ScriptEdits.toast(TESTS_OFF)
+		return
+	_tests.watch.run_affected(paths)
+	_show_tests()
+
+
+func _show_dependents(path: String) -> void:
+	_places.show_dependents(_runner, path)
+
+
+func _show_upgrade() -> void:
+	_places.show_upgrade(_runner)
+
+
+## Before the project runs (F5 and the like): see CodeInfo.may_run.
+func _build() -> bool:
+	if _code_info.may_run(_dock.store):
+		return true
+	_show_dock()
+	return false
+
+
 # --- Helpers ----------------------------------------------------------------
 
 
@@ -807,6 +953,8 @@ func _on_menu(id: int) -> void:
 			_show_tests()
 		MENU_SETUP:
 			_setup.choose_program()
+		MENU_UPGRADE:
+			_show_upgrade()
 
 
 func _show_dock() -> void:

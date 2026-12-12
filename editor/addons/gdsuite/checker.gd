@@ -269,6 +269,15 @@ func _end_check() -> void:
 		checking_changed.emit()
 
 
+## Checks the files and folders at `paths` ("res://" paths), with the
+## tools a check covers: from the FileSystem dock.
+func check_paths(paths: PackedStringArray) -> void:
+	_check_files(paths)
+	if Problem.is_checked(Problem.SOURCE_TYPES) and runner.program != "" and not _compile_running:
+		_begin_compile()
+		_run_compile(paths)
+
+
 func _check_files(paths: PackedStringArray) -> void:
 	if Problem.is_checked(Problem.SOURCE_FORMAT):
 		format_check(paths)

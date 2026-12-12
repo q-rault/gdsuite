@@ -207,7 +207,14 @@ pub fn res_path(root: &Path, script: &str) -> Option<String> {
     if script.starts_with("res://") {
         return Some(script.to_string());
     }
-    let path = std::path::absolute(script).ok()?;
+    // Relative to the current folder, or else to the project.
+    let path = Path::new(script);
+    let path = if path.is_relative() && !path.exists() && root.join(path).exists() {
+        root.join(path)
+    } else {
+        path.to_path_buf()
+    };
+    let path = std::path::absolute(path).ok()?;
     let root = std::path::absolute(root).ok()?;
     let path = path.canonicalize().unwrap_or(path);
     let root = root.canonicalize().unwrap_or(root);

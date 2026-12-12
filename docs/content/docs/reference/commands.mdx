@@ -13,6 +13,7 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite migrate gut\|gdunit4 [paths]` | Convert GUT or gdUnit4 tests to gdtest, in copies (`.gdtest_rewrite/<framework>`, or `--out`), leaving the originals ([Coming from GUT](/existing-project/from-gut)) |
 | `gdsuite godot-upgrade [--to 4.8]` | List what moving the project to a later Godot version breaks, without that Godot: new errors and warnings, with Godot's messages ([Godot versions](/godot-versions#before-moving-to-a-later-godot)) |
 | `gdsuite rename SCRIPT LINE:COLUMN NEW_NAME [--dry-run]` | Rename a variable, constant, parameter, function or signal everywhere it is used, and nothing else: when the name could still mean it where the analysis can't tell, nothing is written and those places are listed ([In an editor](/editor/other-editors)) |
+| `gdsuite references SCRIPT LINE:COLUMN` | Every place that uses the variable, constant, parameter, function or signal at that position, and the places that may use it where the analysis can't tell (a name in a string, an untyped receiver). `--report json`; `--source <FILE>` reads the script's text from that file, for unsaved changes |
 | `gdsuite doctor` | Show where Godot and each tool are, their versions, and what is missing |
 | `gdsuite fmt` | [Format](/check/formatting) the project's scripts |
 | `gdsuite lint` | [Lint](/check/linting) the project's scripts |

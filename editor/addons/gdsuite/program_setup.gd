@@ -219,6 +219,17 @@ func _set_up(program: String) -> void:
 				ScriptEdits.toast("gdsuite setup failed: " + why, true)
 			else:
 				ScriptEdits.toast("GDSuite uses gdsuite %s" % runner.version)
-			EditorInterface.get_resource_filesystem().scan()
-			started.emit()
+			_scan_then_start()
 	)
+
+
+## Lets the editor find the files setup wrote, the test addon's classes
+## included, before anything is checked: a check during the scan would find
+## scripts whose base class isn't known yet.
+func _scan_then_start() -> void:
+	var filesystem := EditorInterface.get_resource_filesystem()
+	filesystem.scan()
+	while filesystem.is_scanning():
+		await get_tree().process_frame
+	await get_tree().process_frame
+	started.emit()

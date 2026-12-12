@@ -24,6 +24,18 @@ const PROGRAM := "gdsuite/program"
 ## Whether the addon downloads the gdsuite version a project uses without
 ## asking. Off: the Problems dock offers to download it.
 const DOWNLOAD := "gdsuite/always_download_project_version"
+## In the script editor.
+const RENAME := "gdsuite/code/rename"
+const FIND_USAGES := "gdsuite/code/find_usages"
+const QUICK_FIXES := "gdsuite/code/quick_fixes"
+const HOVER := "gdsuite/code/hover"
+const UNDERLINE := "gdsuite/code/underline"
+const COMPILE_IN_CODE := "gdsuite/code/compile_problems"
+const UNUSED := "gdsuite/code/unused"
+const TYPING_STATUS := "gdsuite/code/typing_in_status_bar"
+## Before the project runs (F5).
+const WARN_BEFORE_PLAY := "gdsuite/run/warn_on_errors"
+const BLOCK_PLAY := "gdsuite/run/stop_on_errors"
 
 const DEFAULTS := {
 	AUTOFIX: true,
@@ -39,6 +51,16 @@ const DEFAULTS := {
 	TOP_BAR_TESTS: true,
 	PROGRAM: "",
 	DOWNLOAD: false,
+	RENAME: true,
+	FIND_USAGES: true,
+	QUICK_FIXES: true,
+	HOVER: true,
+	UNDERLINE: true,
+	COMPILE_IN_CODE: false,
+	UNUSED: true,
+	TYPING_STATUS: true,
+	WARN_BEFORE_PLAY: false,
+	BLOCK_PLAY: false,
 }
 
 ## Editor setting -> key of gdsuite.toml's [editor] section.
@@ -50,6 +72,16 @@ const PROJECT_KEYS := {
 	CHECK_HEALTH: "check_health",
 	CHECK_ON_SAVE: "check_on_save",
 	TEST_ON_SAVE: "test_on_save",
+	RENAME: "rename",
+	FIND_USAGES: "find_usages",
+	QUICK_FIXES: "quick_fixes",
+	HOVER: "hover",
+	UNDERLINE: "underline",
+	COMPILE_IN_CODE: "compile_in_code",
+	UNUSED: "unused",
+	TYPING_STATUS: "typing_in_status_bar",
+	WARN_BEFORE_PLAY: "warn_before_play",
+	BLOCK_PLAY: "stop_play_on_errors",
 }
 
 const LABELS := {
@@ -65,6 +97,16 @@ const LABELS := {
 	TOP_BAR_CHECK: "Check in the top bar",
 	TOP_BAR_TESTS: "Test all in the top bar",
 	DOWNLOAD: "Always download the project's version",
+	RENAME: "Rename Symbol",
+	FIND_USAGES: "Find Usages",
+	QUICK_FIXES: "Fixes in the right-click menu",
+	HOVER: "Problems when hovering",
+	UNDERLINE: "Underline problems",
+	COMPILE_IN_CODE: "Compile problems in the code",
+	UNUSED: "Mark what nothing uses",
+	TYPING_STATUS: "Typing in the status bar",
+	WARN_BEFORE_PLAY: "Warn on errors before running",
+	BLOCK_PLAY: "Don't run with errors",
 }
 
 const TOOLTIPS := {
@@ -89,6 +131,22 @@ const TOOLTIPS := {
 		"When the project uses another version of gdsuite than this computer has, download it"
 		+ " without asking"
 	),
+	RENAME: (
+		"Rename Symbol in the script editor's right-click menu: renames a variable, constant,"
+		+ " function or signal everywhere it is used, or nothing when the analysis has a doubt"
+	),
+	FIND_USAGES: "Find Usages in the script editor's right-click menu",
+	QUICK_FIXES: "Fix, Ignore and Turn off for the problems of the line, in the right-click menu",
+	HOVER: "Hovering a problem shows it, in Godot's tooltip when there is one",
+	UNDERLINE: "Underlines what a problem is about. Off: the line is tinted instead",
+	COMPILE_IN_CODE: (
+		"Also marks Godot's compile warnings in the code. Godot marks them already: turn this on"
+		+ " when Godot's own warnings in the code are off (Problems dock's ⚙ menu)"
+	),
+	UNUSED: "Marks the functions, signals and constants nothing in the project names",
+	TYPING_STATUS: "How much of the script is typed, in the script editor's status bar",
+	WARN_BEFORE_PLAY: "Running the project (F5) with errors in the Problems dock says so",
+	BLOCK_PLAY: "Running the project (F5) with errors in the Problems dock doesn't start it",
 }
 
 ## What these settings were before gdsuite 0.8: setting -> its old settings,
@@ -113,6 +171,21 @@ const CHECK_STEPS := {
 	CHECK_COMPILE: ["compile"],
 	CHECK_HEALTH: ["health"],
 }
+
+## The Problems dock's ⚙ menu: titles and settings.
+const PROBLEMS_MENU := [
+	["Check", [AUTOFIX, CHECK_ON_SAVE, LINT_AS_YOU_TYPE]],
+	["A check covers", [
+		CHECK_FORMAT, CHECK_LINT, CHECK_COMPILE, CHECK_HEALTH,
+	]],
+	["Show", [SHOW_IN_GUTTER, TOP_BAR_CHECK]],
+	["In the script editor", [
+		UNDERLINE, HOVER, COMPILE_IN_CODE, UNUSED,
+		TYPING_STATUS, QUICK_FIXES, RENAME, FIND_USAGES,
+	]],
+	["Running the project", [WARN_BEFORE_PLAY, BLOCK_PLAY]],
+	["gdsuite program", [DOWNLOAD]],
+]
 
 ## The project's [editor] section, read from gdsuite.toml by the plugin.
 static var project_values := {}

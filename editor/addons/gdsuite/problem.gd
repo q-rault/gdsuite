@@ -15,6 +15,9 @@ const SOURCE_LINT := "lint"
 const SOURCE_TYPES := "types"
 const SOURCE_FORMAT := "format"
 const SOURCE_HEALTH := "health"
+## A function, signal or constant nothing names (gdsuite unused): shown in
+## the script editor only, never in the dock.
+const SOURCE_UNUSED := "unused"
 const SOURCES := [SOURCE_FORMAT, SOURCE_LINT, SOURCE_TYPES, SOURCE_HEALTH]
 ## Source -> the setting that makes a check cover it.
 const SETTINGS := {
@@ -44,12 +47,14 @@ const TOOL_NAMES := {
 	SOURCE_LINT: "lint",
 	SOURCE_TYPES: "compile",
 	SOURCE_HEALTH: "health",
+	SOURCE_UNUSED: "unused",
 }
 const TOOL_DESCRIPTIONS := {
 	SOURCE_FORMAT: "Found by the formatter (gdsuite fmt)",
 	SOURCE_LINT: "Found by the linter (gdsuite lint)",
 	SOURCE_TYPES: "Found by Godot's compiler (gdsuite compile)",
 	SOURCE_HEALTH: "Found by the code health check (gdsuite health)",
+	SOURCE_UNUSED: "Found by gdsuite unused",
 }
 ## What each code health finding means, in the words of the health report.
 const HEALTH_MEANINGS := {
@@ -185,6 +190,11 @@ static func code_meaning(problem: Dictionary) -> String:
 		return "Formatting would change this script."
 	if problem.source == SOURCE_HEALTH:
 		return HEALTH_MEANINGS.get(problem.rule, "A code health measure.") + HEALTH_LIMITS
+	if problem.source == SOURCE_UNUSED:
+		return (
+			"Nothing in the project's scripts, scenes or resources names it. Code that builds the"
+			+ " name at run time can still use it."
+		)
 	if problem.source != SOURCE_TYPES:
 		return ""
 	var meanings := {
@@ -200,6 +210,29 @@ static func code_meaning(problem: Dictionary) -> String:
 		problem.rule,
 		"Godot's warning %s: set its level in Project Settings → Debug → GDScript." % setting
 	)
+
+
+## A problem in a few lines of BBCode, for a tooltip in the script editor:
+## its mark, message and code, and how to act on it.
+static func hover_text(problem: Dictionary) -> String:
+	var dim := Ui.faded(Ui.text_color()).to_html()
+	var color := severity_color(problem.severity).to_html()
+	var text := "[color=#%s]%s[/color] %s  [color=#%s]%s[/color]" % [
+		color, mark(problem.severity), escape(problem.message), dim,
+		escape(source_text(problem)),
+	]
+	var hint := ""
+	if problem.source == SOURCE_LINT:
+		hint = "Right-click: Ignore on this line, Turn off"
+		if problem.get("fixable", false):
+			hint = "Right-click: Fix, Ignore on this line, Turn off"
+	elif problem.source == SOURCE_HEALTH:
+		hint = "Problems dock: what to do about it"
+	elif problem.source == SOURCE_UNUSED:
+		hint = "Nothing in the project names it"
+	if hint != "":
+		text += "\n[color=#%s]%s[/color]" % [dim, hint]
+	return text
 
 
 ## `path:line:col`, as compilers print it.

@@ -68,13 +68,15 @@ static func project_link() -> String:
 ## Runs gdsuite with `args` and waits: for quick commands, such as formatting
 ## one script. Returns {code, output, json}; `json` is null when the output
 ## isn't JSON.
-func run_now(args: PackedStringArray) -> Dictionary:
+## With `with_errors`, the output holds what gdsuite printed on stderr too,
+## such as why it refused.
+func run_now(args: PackedStringArray, with_errors := false) -> Dictionary:
 	if program == "":
 		return { "code": -1, "output": "gdsuite not found", "json": null }
 	var full := PackedStringArray(["--project-root", project_root()])
 	full.append_array(args)
 	var output := []
-	var code := OS.execute(program, full, output)
+	var code := OS.execute(program, full, output, with_errors)
 	var text := "" if output.is_empty() else str(output[0])
 	var json: Variant = JSON.parse_string(text) if text.strip_edges().begins_with("{") else null
 	return { "code": code, "output": text, "json": json }

@@ -11,8 +11,9 @@ const GUTTER_NAME := "gdsuite_problems"
 var _tinted := {}
 
 
-## Shows `problems` (of the script `code_edit` holds) in `code_edit`.
-func show(code_edit: CodeEdit, problems: Array) -> void:
+## Shows `problems` (of the script `code_edit` holds) in `code_edit`; `tint`
+## also tints their lines.
+func show(code_edit: CodeEdit, problems: Array, tint := true) -> void:
 	var gutter := _gutter(code_edit)
 	var error_color := Problem.severity_color("error")
 	var warning_color := Problem.severity_color("warning")
@@ -40,8 +41,10 @@ func show(code_edit: CodeEdit, problems: Array) -> void:
 		code_edit.set_line_gutter_clickable(line, gutter, true)
 		code_edit.set_line_gutter_metadata(line, gutter, on_line)
 		# Code health is about a function, or a script: its first line is no
-		# more wrong than the others.
-		if on_line.all(func(p: Dictionary) -> bool: return p.source == Problem.SOURCE_HEALTH):
+		# more wrong than the others. What nothing uses is no problem yet.
+		if not tint or on_line.all(func(p: Dictionary) -> bool:
+			return p.source in [Problem.SOURCE_HEALTH, Problem.SOURCE_UNUSED]
+		):
 			continue
 		color.a = Problem.TINT_ALPHA
 		code_edit.set_line_background_color(line, color)
