@@ -21,7 +21,11 @@ export type Note = {
   mark: string | string[];
   /** What is there, a few words. */
   label: string;
-  /** Where the number goes: on the mark's left edge, its middle, or under it. */
+  /**
+   * Where the number goes, always outside the mark so it hides nothing of
+   * it: on its left, above it (`center`) or under it. `left` falls back to
+   * above when the mark touches the screenshot's left edge.
+   */
   at?: 'left' | 'center' | 'below';
 };
 
@@ -39,8 +43,16 @@ export function AnnotatedShot({ name, alt, notes }: { name: string; alt: string;
         {notes.map((note, index) => {
           const rect = union(shot, note.mark);
           if (!rect) return null;
-          const x = note.at === 'left' ? rect.x : rect.x + rect.w / 2;
-          const y = note.at === 'below' ? rect.y + rect.h + 22 : rect.y + rect.h / 2;
+          const side = note.at === 'left' && rect.x < shot.width * 0.03 ? 'center' : (note.at ?? 'center');
+          const x = side === 'left' ? rect.x : rect.x + rect.w / 2;
+          const y = side === 'left' ? rect.y + rect.h / 2 : side === 'below' ? rect.y + rect.h : rect.y;
+          // The badge's near edge 4px off the mark's ring.
+          const transform =
+            side === 'left'
+              ? 'translate(calc(-100% - 6px), -50%)'
+              : side === 'below'
+                ? 'translate(-50%, 6px)'
+                : 'translate(-50%, calc(-100% - 6px))';
           return (
             <span key={String(note.mark)}>
               <span
@@ -55,8 +67,8 @@ export function AnnotatedShot({ name, alt, notes }: { name: string; alt: string;
               />
               <span
                 aria-hidden
-                className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-black shadow"
-                style={{ left: `${(x / shot.width) * 100}%`, top: `${(y / shot.height) * 100}%` }}
+                className="pointer-events-none absolute flex size-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-black shadow ring-1 ring-black/40"
+                style={{ left: `${(x / shot.width) * 100}%`, top: `${(y / shot.height) * 100}%`, transform }}
               >
                 {index + 1}
               </span>
