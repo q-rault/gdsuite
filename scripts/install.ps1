@@ -17,7 +17,10 @@ $target = 'x86_64-pc-windows-msvc'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("gdsuite-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Force $tmp | Out-Null
 try {
-    $cfg = (Invoke-WebRequest -UseBasicParsing "$base/download.cfg").Content
+    # Served as a binary file: read from disk, not from .Content (bytes).
+    $cfgPath = Join-Path $tmp 'download.cfg'
+    Invoke-WebRequest -UseBasicParsing "$base/download.cfg" -OutFile $cfgPath
+    $cfg = (Get-Content -Raw $cfgPath) -replace "`r", ''
     # The [target] section's file= and sha256=.
     $section = [regex]::Match($cfg, '(?ms)^\[' + $target + '\][^\n]*\n(.*?)(?=^\[|\z)').Groups[1].Value
     $file = [regex]::Match($section, '(?m)^file="(.*)"').Groups[1].Value
