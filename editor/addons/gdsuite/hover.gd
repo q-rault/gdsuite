@@ -26,6 +26,8 @@ var _at := Vector2i(-1, -1)
 var _timer: Timer
 var _own: PanelContainer
 var _label: RichTextLabel
+## Where the mouse was, in the editor's global coordinates, when it stopped.
+var _mouse := Vector2.ZERO
 ## The last tooltip Godot opened.
 var _godot_tooltip: WeakRef
 ## CodeEdit instance id -> [gui_input Callable, mouse_exited Callable].
@@ -87,6 +89,7 @@ func _on_input(event: InputEvent, code_edit: CodeEdit) -> void:
 		if at != _at or code_edit != _code_edit:
 			_code_edit = code_edit
 			_at = at
+			_mouse = code_edit.get_global_transform() * (event as InputEventMouseMotion).position
 			_hide()
 			if enabled and at.x >= 0:
 				_timer.start()
@@ -165,7 +168,7 @@ func _show_own() -> void:
 	_label.text = _text(problems)
 	_own.reset_size()
 	var base := EditorInterface.get_base_control()
-	var mouse := base.get_local_mouse_position()
+	var mouse := base.get_global_transform().affine_inverse() * _mouse
 	var place := mouse + Vector2(0, 20 * EditorInterface.get_editor_scale())
 	var room := base.size - _own.size
 	var x := clampf(place.x, 0, maxf(room.x, 0))

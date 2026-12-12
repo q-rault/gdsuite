@@ -1,12 +1,12 @@
 ---
 title: Using the addon
-description: Check the project, see its problems on the right lines, format scripts, and run tests without leaving Godot.
+description: Check the project, see its problems in the code, rename safely, format scripts, and run tests without leaving Godot.
 ---
 
-GDSuite comes with an addon for the Godot editor. Its Problems dock runs the
-same checks as `gdsuite check`, and its Tests dock runs `gdsuite test`, with
-the same `gdsuite.toml`, so what is green in the editor is green in the
-terminal and in CI.
+The addon runs the same checks as `gdsuite check` and the same tests as
+`gdsuite test`, with the same `gdsuite.toml`: what is green in the editor is
+green in the terminal and in CI. It adds to Godot's own features and
+replaces none. [Install](/install) shows how to get it.
 
 <AnnotatedShot
   name="overview"
@@ -32,151 +32,82 @@ terminal and in CI.
   </Card>
 </Cards>
 
-## Turn it on
+## In the script editor
 
-It needs Godot 4.6 or newer, and works best with Godot 4.7 and newer.
+<AnnotatedShot
+  name="code"
+  alt="level.gd in Godot's script editor: the else of line 21 underlined with a yellow wavy line, and a tooltip under it saying Unnecessary else after return, no-else-return, lint, with Right-click: Fix, Ignore on this line, Turn off. The function name coins_text on line 18 has a dotted underline. The status bar shows 100 % typed."
+  notes={[
+    { mark: 'underline', label: 'A problem, underlined where it is', at: 'left' },
+    { mark: 'tooltip', label: 'Hover it: what it is, and what you can do', at: 'left' },
+    { mark: 'unused', label: 'Dotted: nothing in the project uses it', at: 'left' },
+    { mark: 'typed', label: 'How much of the script is typed; click to add the types', at: 'center' },
+  ]}
+/>
 
-<Tabs groupId="install-source" persist items={['Godot Asset Store', 'GitHub release', 'cargo']}>
+- **Problems in the code.** A mark in the margin, a wavy line under the
+  code, and the problem when you hover either. When Godot opens its own
+  tooltip there (its docs, or its warnings in Godot 4.8), GDSuite's problems
+  go at its top instead of a second tooltip.
+- **Right-click** a line with a lint problem: **Fix**, **Ignore on This
+  Line**, or **Turn Off** the rule for the project.
+- **Rename Symbol…** (Alt+F2) renames a variable, function, signal or class
+  everywhere it is used, with a preview of each place. When a use is unsure
+  (a value of unknown type, the name in a string), it renames nothing and
+  shows those places. Godot 4.8's own **Rename Symbol** (F2) stays as it is.
+- **Find Usages** (Shift+Alt+F12) lists every place that uses the name, the
+  unsure ones greyed. Double-click one to open it.
+- **Add the types.** Right-click a declaration written without a type: **Add
+  the Type: speed: float**, or **Add Every Type in This Script**. A type is
+  only written when the script stays free of errors with it.
+- **Format script** (Shift+Alt+F) formats the script you're editing, even
+  unsaved. A script with a syntax error is left as it is.
 
-<Tab value="Godot Asset Store">
+**Ctrl+Z** undoes each of them. Godot already shows its compile errors in the
+code, so GDSuite doesn't repeat them; its compile warnings can be added, and
+Godot's own warning colour hidden, in the Problems dock's ⚙ menu.
 
-Install GDSuite from the Asset Store and turn it on in **Project → Project
-Settings → Plugins**. The **Set up GDSuite** window then downloads the
-`gdsuite` program and sets the project up. [Install](/install) has the
-details.
+## Elsewhere in the editor
 
-</Tab>
+- **The top bar**: **Check** (a page with a tick) counts the problems and
+  checks the project; the flask runs every test, and stops them. A faded
+  icon is out of date: you changed files since. Hover it for the details.
+- **The FileSystem dock**: right-click scripts or folders to **Run Tests**,
+  **Run Affected Tests**, **Check** them, or see **Who Uses This?**
+- **Project → Tools → GDSuite**: **What Breaks in a Later Godot…** lists
+  the errors and warnings a newer Godot would give, without installing it.
+- **Running the project** with errors can show a warning first, or not
+  start: both are off by default.
+- **The command palette** (Ctrl+Shift+P) has each command, under "GDSuite".
 
-<Tab value="GitHub release">
-
-Once the project is set up (`gdsuite init`, or your first `gdsuite test`),
-the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
-**GDSuite** in **Project → Project Settings → Plugins**.
-
-</Tab>
-
-<Tab value="cargo">
-
-Once the project is set up (`gdsuite init`, or your first `gdsuite test`),
-the addon is in `addons/gdsuite/`. Open the project in Godot and turn on
-**GDSuite** in **Project → Project Settings → Plugins**.
-
-</Tab>
-
-</Tabs>
-
-Commit `addons/gdsuite/` with the rest of the project, so your teammates get
-it too.
-
-The addon runs the version of `gdsuite` it was made for, which is the
-version your project uses. When this computer doesn't have it, the **Set up
-GDSuite** window offers to download it, checked against its SHA-256, or to
-choose a `gdsuite` you installed ([Install](/install) has both).
-
-When you update the addon, or a pull brings another version, a bar at the
-top of the Problems dock says "This project uses GDSuite 0.9.1; this
-computer has 0.9.0." with a **Download** button. Until you click it, the
-version you have keeps running. A version already on this computer, such as
-after switching back to an older branch, is used without asking. Tick
-**Always download the project's version** before clicking **Download** (or
-turn it on in the Problems dock's ⚙ menu) to get the next versions without
-the button.
-
-A program you choose, in **Project → Tools → GDSuite → Choose the gdsuite
-program…** or in **Editor Settings → GDSuite → Program**, is never replaced:
-the Problems dock says when its version is not the project's.
+**Check** first fixes what can be fixed safely (Autofix: formatting and the
+[lint fixes](/check/linting#what-can-be-fixed) that can't change what the
+code does), then checks what is left. Saving a script checks it again in
+the background, and the one you're editing is linted as you type.
 
 ## Editor and terminal
-
-Each button runs a `gdsuite` command, with the same `gdsuite.toml`, so what
-is green in the editor is green in the terminal and in CI:
 
 | In the editor | In a terminal |
 | --- | --- |
 | Open the project: a check that changes nothing | `gdsuite check` |
 | **Check** in the top bar, with Autofix | `gdsuite check --fix` |
-| **Format script** (Shift+Alt+F) | `gdsuite fmt path/to/script.gd` |
-| **Fix** on a lint problem | `gdsuite check --fix` fixes them all |
+| **Format script** | `gdsuite fmt path/to/script.gd` |
+| **Rename Symbol…** | `gdsuite rename SCRIPT LINE:COLUMN NEW_NAME` |
+| **Find Usages** | `gdsuite references SCRIPT LINE:COLUMN` |
 | **Ignore on this line** | `# lint: ignore=rule-name` at the end of the line |
 | **Turn off** a rule | `gdsuite config add lint.disable rule-name` |
-| **Open the full health report** | `gdsuite health` |
-| **Test all** in the Tests dock, or the flask | `gdsuite test` |
-| **▶** on a test script | `gdsuite test test/test_player.gd` |
+| **Test all**, or the flask | `gdsuite test` |
 | **Tests → On save** | `gdsuite test --watch` |
 
-You can use both on the same project: GDSuite in the editor sees what a
-terminal changed once Godot notices the files changed. To get `gdsuite` in a
-terminal after installing from the Asset Store, see [Install](/install#editor-and-terminal).
+## Which gdsuite it runs
 
-## The top bar
+The addon runs the version of `gdsuite` your project uses. When this
+computer doesn't have it, it offers to download it, checked against its
+SHA-256. When a pull brings another version, a bar in the Problems dock
+offers **Download**; until then the version you have keeps running. A
+program you choose (**Project → Tools → GDSuite → Choose the gdsuite
+program…**) is never replaced.
 
-Two icons in the editor's top bar show where the project stands:
-
-- **Check** (a page with a tick) counts what the [Problems
-  dock](/editor/problems) lists. Click it to check the project.
-- **Tests** (a flask) shows how the last test run went. Click it to run all
-  tests, or to stop them while they run.
-
-| The icon | Means |
-| --- | --- |
-| Grey, no badge | Nothing known yet: not checked, or no test ran |
-| In colour, with a badge: ✓ green, ! yellow, × red | What the last check or run found, and it is up to date |
-| The same, faded | What it found before your last changes: check, or run the tests, to bring it up to date |
-| A spinner over it | A check or a run is going. While tests run, the flask becomes **Stop** |
-
-The badge's shape says the same as its colour, for those who don't tell red,
-yellow and green apart. Hover an icon for it in words: "2 errors, 1 warning ·
-Out of date: 3 files changed since". The icons before the docks' names show
-the same.
-
-### What Check does
-
-1. With **Autofix** on (the default), it fixes what can be fixed safely: it
-   formats the scripts, and applies the lint fixes that can't change what the
-   code does (see [what can be fixed](/check/linting#what-can-be-fixed)). Scripts
-   with unsaved changes are left as they are.
-2. It checks what is left, with the tools a check covers: **Format**,
-   **Lint**, **Compile** and **Health**, all on by default.
-
-Turn Autofix off, or leave a tool out of the check, in the Problems dock's
-**⚙** menu.
-
-## Format a script
-
-**Format script** formats the script you're editing, with the project's
-[formatting settings](/reference/formatting-style), even before you save it.
-**Ctrl+Z** undoes it. Run it with **Shift+Alt+F**, from **Project → Tools →
-GDSuite**, or from the command palette (**Ctrl+Shift+P**, "Format Script").
-A script with a syntax error is left as it is.
-
-## Add the types
-
-Right-click a line that declares a variable or a parameter without a type
-(`var speed = 2.5`): the script editor's menu shows the type gdanalyzer
-infers, and **Add the Type: speed: float** writes it. **Add Every Type in This
-Script** writes all those it can. A type is only written when the script
-stays free of errors with it, and **Ctrl+Z** undoes it. On a `:=` line,
-**Write the Type** turns `var speed := 2.5` into `var speed: float = 2.5`.
-
-Godot's own tooltip shows a declaration's type when you hover it; the addon
-writes it. [`gdsuite typing`](/explore#how-much-is-typed) measures how much
-of the project is typed.
-
-## When you save
-
-By default, saving a script checks it again (and fixes it first, with
-Autofix on), then compiles what it affects and measures the project's health
-in the background. The script you're editing is also linted as you type.
-Tests can run again on save too; that one is off by default. See [Editor
-settings](/editor/settings).
-
-## Your changes to the addon
-
-`gdsuite` updates `addons/gdsuite/` when you update gdsuite. A file of the
-addon you changed is kept as it is: delete it to get the new version. A kept
-file may not work with the new version of the others, so `gdsuite setup` and
-`gdsuite doctor` name it.
-
-`addons/gdsuite/files.sha256` records each file as `gdsuite` wrote it, which
-tells your changes apart. Commit it with the addon, so that a fresh clone or a
-CI job can update the addon too.
+`gdsuite setup` updates `addons/gdsuite/` and keeps any file of it you
+changed: delete a file to get the new version. `addons/gdsuite/files.sha256`
+tells your changes apart; commit it with the addon.

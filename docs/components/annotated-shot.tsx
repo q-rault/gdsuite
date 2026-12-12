@@ -1,3 +1,4 @@
+import code from '@/public/screenshots/editor-code.json';
 import overview from '@/public/screenshots/editor-overview.json';
 import welcome from '@/public/screenshots/editor-welcome.json';
 
@@ -12,6 +13,7 @@ type Shot = { width: number; height: number; marks: Record<string, Rect> };
 const shots: Record<string, { image: string; shot: Shot }> = {
   welcome: { image: '/screenshots/editor-welcome.png', shot: welcome },
   overview: { image: '/screenshots/editor-overview.png', shot: overview },
+  code: { image: '/screenshots/editor-code.png', shot: code },
 };
 
 export type Note = {

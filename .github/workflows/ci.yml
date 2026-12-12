@@ -117,3 +117,27 @@ jobs:
           shared-key: test
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --locked
+
+  # scripts/install.sh and install.ps1, as the docs give them, against the
+  # latest release: the archive's SHA-256 checked, gdsuite runs.
+  install-scripts:
+    name: install script (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          GDSUITE_INSTALL_DIR="$RUNNER_TEMP/bin" sh scripts/install.sh
+          "$RUNNER_TEMP/bin/gdsuite" --version
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:GDSUITE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
+          ./scripts/install.ps1
+          & (Join-Path $env:GDSUITE_INSTALL_DIR 'gdsuite.exe') --version

@@ -200,11 +200,18 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - uses: actions/checkout@v5
+
       - name: Download artifacts
         uses: actions/download-artifact@v7
         with:
           path: artifacts
           merge-multiple: true
+
+      # releases/latest/download/install.sh and install.ps1, which the docs
+      # give: they read the release's download.cfg.
+      - name: Add the install scripts
+        run: cp scripts/install.sh scripts/install.ps1 artifacts/
 
       - name: Create release
         uses: softprops/action-gh-release@v2

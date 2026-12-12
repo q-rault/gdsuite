@@ -69,6 +69,37 @@ func _run() -> void:
 		"tests_dock": _in_image(suite.get("_tests_host")),
 	})
 
+	# The script editor: a lint problem underlined and hovered, what nothing
+	# uses dotted, and how much is typed in the status bar.
+	var bottom_docks: Control = suite.get("_dock_host").get_parent()
+	bottom_docks.hide()
+	EditorInterface.edit_script(load("res://levels/level.gd"), 18)
+	await _wait(12.0)
+	var code := _code_edit()
+	var hover: Node = suite.get("_hover")
+	var lint_line := 20
+	var word := code.get_line(lint_line).find("else")
+	var at := code.get_rect_at_line_column(lint_line, word + 1)
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(at.position) + Vector2(2, at.size.y / 2.0)
+	code.gui_input.emit(motion)
+	await _wait(2.0)
+	var name_line := 17
+	var name_at := code.get_line(name_line).find("coins" + "_text")
+	var typed: Control = null
+	for button: Control in suite.get("_code_info").get("_buttons").values():
+		if is_instance_valid(button) and button.is_visible_in_tree():
+			typed = button
+	await _shot("code.png")
+	_save_marks("code.json", {
+		"underline": _code_span(code, lint_line, word, word + 4),
+		"tooltip": _in_image(hover.get("_own")) if is_instance_valid(hover.get("_own")) else Rect2(),
+		"unused": _code_span(code, name_line, name_at, name_at + 10),
+		"typed": _in_image(typed) if typed != null else Rect2(),
+	})
+	hover.call("_hide")
+	bottom_docks.show()
+
 	# For the Asset Store. Formatting: chest.gd, written in a hurry, then
 	# formatted, without the bottom docks.
 	var bottom: Control = suite.get("_dock_host").get_parent()
@@ -163,6 +194,14 @@ func _text_rect(code: CodeEdit) -> Rect2:
 		bottom = maxf(bottom, end.end.y)
 	var pad := 24 * EditorInterface.get_editor_scale()
 	var area := Rect2(Vector2.ZERO, Vector2(right + pad * 2, bottom + pad))
+	return code.get_global_transform_with_canvas() * area
+
+
+## Where columns [from, to) of `line` (0-based) are in the screenshot.
+func _code_span(code: CodeEdit, line: int, from: int, to: int) -> Rect2:
+	var start := code.get_rect_at_line_column(line, from + 1)
+	var end := code.get_rect_at_line_column(line, to)
+	var area := Rect2(start.position, Vector2(end.end.x - start.position.x, start.size.y))
 	return code.get_global_transform_with_canvas() * area
 
 
