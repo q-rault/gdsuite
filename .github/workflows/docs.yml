@@ -13,7 +13,10 @@ name: docs
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    # Release and prerelease tags, not the major tag (v0) each release moves
+    # for the action: Pages only accepts it from main (environment rule),
+    # so its runs could only fail, and the release redeploys from main.
+    tags: ['v*.*.*']
     paths:
       # Until a release ships the static docs, the stable docs are built from
       # main, so docs changes on main redeploy. After that, only
