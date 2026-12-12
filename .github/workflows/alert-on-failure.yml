@@ -2,15 +2,20 @@
 # shows it: on main (after a merge, a release, a scheduled run) or on an
 # automatic PR (auto/*, which merges itself when green and otherwise stays
 # open unseen). The issue (label ci-failure) gets a comment on each new
-# failure, and is closed when the same workflow passes again there.
+# failure, and is closed when the same workflow passes again there. The
+# issue is named after the workflow, not the run: a run name such as
+# "pin-tools after gdhealth v0.4.4" changes with each release.
+#
+# A run whose only failures are jobs no runner picked up (GitHub's
+# capacity, often macOS) is rerun, up to its third attempt, instead.
 #
 # Each GD* repository calls it from alert.yml, which lists its workflows:
 #
 #   on:
 #     workflow_run: { workflows: [ci, Cut release, Publish release], types: [completed] }
-#   permissions: { issues: write, actions: read }
+#   permissions: { issues: write, actions: write }
 #   concurrency:
-#     group: alert-${{ github.event.workflow_run.name }}-${{ github.event.workflow_run.head_branch }}
+#     group: alert-${{ github.event.workflow.name }}-${{ github.event.workflow_run.head_branch }}
 #   jobs:
 #     alert:
 #       uses: q-rault/gdsuite/.github/workflows/alert-on-failure.yml@main
@@ -31,11 +36,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          WORKFLOW: ${{ github.event.workflow_run.name }}
+          WORKFLOW: ${{ github.event.workflow.name || github.event.workflow_run.name }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           URL: ${{ github.event.workflow_run.html_url }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           title="CI failing: ${WORKFLOW} on ${BRANCH}"
@@ -50,6 +56,14 @@ jobs:
               jobs=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" --jq '
                 .jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
                 | "- \(.name): \(.conclusion)\(if .conclusion == "cancelled" and (.steps | length) == 0 then " (no runner picked it up: rerun it)" else "" end)"')
+              # Only jobs no runner picked up: rerun them (needs actions:
+              # write in the caller), up to the third attempt.
+              if [ -n "$jobs" ] && ! printf '%s\n' "$jobs" | grep -vq 'no runner' \
+                && [ "${ATTEMPT:-1}" -lt 3 ] \
+                && gh run rerun "$RUN_ID" -R "$REPO" --failed; then
+                echo "Rerun: no runner picked up $(printf '%s\n' "$jobs" | wc -l) job(s)"
+                exit 0
+              fi
               # A run cancelled on purpose (a newer push, by hand) is no alert.
               if [ "$CONCLUSION" = cancelled ] && ! printf '%s' "$jobs" | grep -q 'no runner'; then
                 exit 0
