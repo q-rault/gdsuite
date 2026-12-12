@@ -16,7 +16,6 @@ const CHECK_ON_SAVE := "gdsuite/on_save/check"
 ## Whether the script being edited is linted as it is typed, before a save.
 const LINT_AS_YOU_TYPE := "gdsuite/check/lint_as_you_type"
 const TEST_ON_SAVE := "gdsuite/on_save/test"
-const SHOW_IN_GUTTER := "gdsuite/problems/show_in_gutter"
 ## The quick buttons of the editor's top bar.
 const TOP_BAR_CHECK := "gdsuite/top_bar/check"
 const TOP_BAR_TESTS := "gdsuite/top_bar/tests"
@@ -46,7 +45,6 @@ const DEFAULTS := {
 	CHECK_ON_SAVE: true,
 	LINT_AS_YOU_TYPE: true,
 	TEST_ON_SAVE: false,
-	SHOW_IN_GUTTER: true,
 	TOP_BAR_CHECK: true,
 	TOP_BAR_TESTS: true,
 	PROGRAM: "",
@@ -93,7 +91,6 @@ const LABELS := {
 	CHECK_ON_SAVE: "On save",
 	LINT_AS_YOU_TYPE: "Lint as you type",
 	TEST_ON_SAVE: "On save",
-	SHOW_IN_GUTTER: "Problems in the script editor",
 	TOP_BAR_CHECK: "Check in the top bar",
 	TOP_BAR_TESTS: "Test all in the top bar",
 	DOWNLOAD: "Always download the project's version",
@@ -101,7 +98,7 @@ const LABELS := {
 	FIND_USAGES: "Find Usages",
 	QUICK_FIXES: "Fixes in the right-click menu",
 	HOVER: "Problems when hovering",
-	UNDERLINE: "Underline problems",
+	UNDERLINE: "Problems in the code",
 	COMPILE_IN_CODE: "Compile problems in the code",
 	UNUSED: "Mark what nothing uses",
 	TYPING_STATUS: "Typing in the status bar",
@@ -124,7 +121,6 @@ const TOOLTIPS := {
 	),
 	LINT_AS_YOU_TYPE: "The script being edited is linted as you type, before it is saved",
 	TEST_ON_SAVE: "Saving a script, a scene or a resource runs the tests it can affect",
-	SHOW_IN_GUTTER: "Marks the lines with a problem in the script editor",
 	TOP_BAR_CHECK: "The Check icon in the editor's top bar, which shows where the project stands",
 	TOP_BAR_TESTS: "The flask in the editor's top bar, which shows where the tests stand",
 	DOWNLOAD: (
@@ -138,7 +134,7 @@ const TOOLTIPS := {
 	FIND_USAGES: "Find Usages in the script editor's right-click menu",
 	QUICK_FIXES: "Fix, Ignore and Turn off for the problems of the line, in the right-click menu",
 	HOVER: "Hovering a problem shows it, in Godot's tooltip when there is one",
-	UNDERLINE: "Underlines what a problem is about. Off: the line is tinted instead",
+	UNDERLINE: "Underlines what each problem is about in the script editor; hover it to read it",
 	COMPILE_IN_CODE: (
 		"Also marks Godot's compile warnings in the code. Godot marks them already: turn this on"
 		+ " when Godot's own warnings in the code are off (Problems dock's ⚙ menu)"
@@ -152,6 +148,8 @@ const TOOLTIPS := {
 ## What these settings were before gdsuite 0.8: setting -> its old settings,
 ## and its old keys of [editor]. On when one of the old ones is.
 const OLD_SETTINGS := {
+	# The margin marks of GDSuite 0.18 and earlier.
+	UNDERLINE: ["gdsuite/problems/show_in_gutter"],
 	CHECK_ON_SAVE: ["gdsuite/on_save/lint"],
 	TEST_ON_SAVE: ["gdsuite/on_save/run_tests"],
 }
@@ -178,7 +176,7 @@ const PROBLEMS_MENU := [
 	["A check covers", [
 		CHECK_FORMAT, CHECK_LINT, CHECK_COMPILE, CHECK_HEALTH,
 	]],
-	["Show", [SHOW_IN_GUTTER, TOP_BAR_CHECK]],
+	["Show", [TOP_BAR_CHECK]],
 	["In the script editor", [
 		UNDERLINE, HOVER, COMPILE_IN_CODE, UNUSED,
 		TYPING_STATUS, QUICK_FIXES, RENAME, FIND_USAGES,

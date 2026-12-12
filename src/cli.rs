@@ -66,8 +66,8 @@ The places are the ones `gdsuite rename` would change: the uses gdanalyzer resol
     #[command(about = "Install or repair what the project needs, such as after cloning it")]
     Setup(SetupArgs),
     #[command(
-        about = "Bring a project set up by gdsuite 0.4 or earlier up to date",
-        long_about = "Bring a project set up by gdsuite 0.4 or earlier up to date: use the tools built into this gdsuite.\n\nRelease pins of gdsuite's tools are removed from [tools] in gdsuite.toml, and the tools older versions downloaded are removed from .gdsuite/. crates.io sources move to the built-in version. Other sources (a folder, a Git repository, another release) are kept."
+        about = "Update gdsuite to its latest release, then the project's addons",
+        long_about = "Update gdsuite to its latest release, then the project's addons.\n\nDownloads the latest release from GitHub with curl, checks it against the SHA-256 the release lists, and replaces this gdsuite (the gdsuite the Godot editor downloaded gets a folder of its own version, next to this one). Then, in a project, runs `gdsuite setup` with the new gdsuite, which updates addons/gdsuite and addons/gdtest. A gdsuite installed with cargo is updated with `cargo install gdsuite`.\n\ngdsuite never looks for updates on its own: only this command does.\n\n  gdsuite update --check   say whether a newer release is out, and change nothing"
     )]
     Update(UpdateArgs),
     #[command(about = "Show where Godot and each tool are, their versions, and what is missing")]
@@ -392,6 +392,12 @@ pub struct DoctorArgs {
 
 #[derive(Debug, Clone, Args)]
 pub struct UpdateArgs {
+    /// Say whether a newer release is out, and change nothing.
+    #[arg(long)]
+    pub check: bool,
+    /// Don't run `gdsuite setup` in the project afterwards.
+    #[arg(long)]
+    pub no_setup: bool,
     #[command(flatten)]
     pub output: OutputArgs,
     #[command(flatten)]

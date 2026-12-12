@@ -45,8 +45,8 @@ replaces none. [Install](/install) shows how to get it.
   ]}
 />
 
-- **Problems in the code.** A mark in the margin, a wavy line under the
-  code, and the problem when you hover either. When Godot opens its own
+- **Problems in the code.** A wavy line under the code, and the problem when
+  you hover it. Nothing goes in the margin: it keeps its room for the code. When Godot opens its own
   tooltip there (its docs, or its warnings in Godot 4.8), GDSuite's problems
   go at its top instead of a second tooltip.
 - **Right-click** a line with a lint problem: **Fix**, **Ignore on This
@@ -107,6 +107,12 @@ SHA-256. When a pull brings another version, a bar in the Problems dock
 offers **Download**; until then the version you have keeps running. A
 program you choose (**Project → Tools → GDSuite → Choose the gdsuite
 program…**) is never replaced.
+
+**⚙ → Check for Updates…**, in the Problems or Tests dock, asks GitHub for
+the latest release; GDSuite never checks on its own. When a newer one is out,
+a bar at the top of both docks offers **Update**: GDSuite downloads it, sets
+the project up with it, which updates `addons/gdsuite/` and `addons/gdtest/`,
+and reloads the addon. Commit `addons/` so your team gets it too.
 
 `gdsuite setup` updates `addons/gdsuite/` and keeps any file of it you
 changed: delete a file to get the new version. `addons/gdsuite/files.sha256`

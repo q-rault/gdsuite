@@ -163,12 +163,17 @@ command. `gdsuite doctor` lists what GDSuite found and what is missing; see
 
 The tools are built into `gdsuite`, so updating it updates everything:
 
-- **From the editor**: install the new addon from the Asset Store. On the
-  next start it downloads the program that goes with it. Commit the addon.
-- **From the command line**: run the install command again (or
-  `cargo install gdsuite`), then `gdsuite setup` in each project, and commit
-  the addons it updated.
+- **From the editor**: **⚙ → Check for Updates…** in the Problems or Tests
+  dock. When a newer release is out, click **Update** in the bar that
+  appears: GDSuite downloads it, updates the project's addons and reloads.
+- **From the command line**: run `gdsuite update` in the project. It
+  replaces `gdsuite` with the latest release, checked against its SHA-256,
+  then runs `gdsuite setup` with it, which updates the addons.
+  `gdsuite update --check` only says whether one is out. A `gdsuite`
+  installed with cargo is updated with `cargo install gdsuite`.
+
+Then commit `addons/`, so your team gets the same version. GDSuite never looks
+for updates on its own: only these two do, when you ask.
 
 An older `gdsuite` never replaces a newer addon: it says to update `gdsuite`
-instead. A project first set up by GDSuite 0.4 or earlier needs
-`gdsuite update` once.
+instead.

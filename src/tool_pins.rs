@@ -1,5 +1,5 @@
-//! `gdsuite update`: bring the `[tools]` section of a project set up by
-//! gdsuite 0.4 or earlier up to date, so it uses the tools built into gdsuite.
+//! `gdsuite setup`, on a project set up by gdsuite 0.4 or earlier: brings its
+//! `[tools]` section up to date, so it uses the tools built into gdsuite.
 //!
 //! A release pin (`github:q-rault/gdtest@v0.2.1`) or crates.io source
 //! (`crate:gdtest@0.2.1`) of one of gdsuite's own tools is removed: both were

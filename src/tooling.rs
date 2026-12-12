@@ -693,7 +693,7 @@ fn install_tool(
 /// earlier got the tools it now has built in.
 fn unsupported_source(name: &str, source: &ToolAcquireSpec) -> anyhow::Error {
     anyhow!(
-        "{name}: `{}` is no longer supported: the tools are built into gdsuite. Remove {name}_source from [tools] in gdsuite.toml (`gdsuite update` does it for gdsuite's own tools), or build {name} from a folder (path:) or a Git repository (git:)",
+        "{name}: `{}` is no longer supported: the tools are built into gdsuite. Remove {name}_source from [tools] in gdsuite.toml (`gdsuite setup` does it for gdsuite's own tools), or build {name} from a folder (path:) or a Git repository (git:)",
         source.render_requested()
     )
 }
@@ -1716,12 +1716,8 @@ pub struct ToolDrift {
 
 impl ToolDrift {
     pub fn message(&self) -> String {
-        // Release and crates.io sources are gone: update removes them.
-        let fix = if self.wanted.starts_with("github:") || self.wanted.starts_with("crate:") {
-            "gdsuite update"
-        } else {
-            "gdsuite setup"
-        };
+        // Release and crates.io sources are gone: setup removes them.
+        let fix = "gdsuite setup";
         format!(
             "{}: {} is installed, but this project now uses {}; run `{fix}`",
             self.tool, self.installed, self.wanted
@@ -1980,7 +1976,7 @@ mod tests {
             let message =
                 unsupported_source("gdtest", &parse_tool_source_spec(source, "gdtest")).to_string();
             assert!(
-                message.contains(source) && message.contains("gdsuite update"),
+                message.contains(source) && message.contains("gdsuite setup"),
                 "{message}"
             );
         }

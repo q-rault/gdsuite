@@ -599,7 +599,7 @@ fn pin_old_gdtest(fixture: &Fixture) {
 }
 
 #[test]
-fn update_removes_old_release_pins_and_installs_the_tested_tools() {
+fn setup_removes_old_release_pins_and_installs_the_tested_tools() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_tool_sources();
@@ -609,13 +609,13 @@ fn update_removes_old_release_pins_and_installs_the_tested_tools() {
 
     fixture
         .cmd()
-        .arg("update")
+        .arg("setup")
         .assert()
         .success()
         .stdout(predicate::str::contains(
             "gdtest: removed github:q-rault/gdtest@v0.1.1; it now runs the gdtest built into gdsuite",
         ))
-        .stdout(predicate::str::contains("update complete"));
+        .stdout(predicate::str::contains("setup complete"));
 
     let config = fs::read_to_string(fixture.root.join("gdsuite.toml")).unwrap();
     assert!(!config.contains("gdtest_source"), "{config}");
@@ -640,7 +640,7 @@ fn doctor_reports_tools_that_lag_behind_and_old_pins() {
         .arg("doctor")
         .assert()
         .stdout(predicate::str::contains(
-            "this project now uses github:q-rault/gdtest@v0.1.1; run `gdsuite update`",
+            "this project now uses github:q-rault/gdtest@v0.1.1; run `gdsuite setup`",
         ))
         .stdout(predicate::str::contains(
             "gdtest is pinned to v0.1.1 in gdsuite.toml",

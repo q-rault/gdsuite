@@ -7,7 +7,6 @@ extends EditorPlugin
 
 const Runner = preload("runner.gd")
 const Settings = preload("settings.gd")
-const Markers = preload("markers.gd")
 const ProblemsDock = preload("problems_dock.gd")
 const Problem = preload("problem.gd")
 const Ui = preload("ui.gd")
@@ -20,6 +19,8 @@ const ScriptEdits = preload("script_edits.gd")
 const Status = preload("status.gd")
 const DiskChanges = preload("disk_changes.gd")
 const ProgramSetup = preload("program_setup.gd")
+const SettingsMenu = preload("settings_menu.gd")
+const Updates = preload("updates.gd")
 const CodeMenu = preload("code_menu.gd")
 const Refactor = preload("refactor.gd")
 const Hover = preload("hover.gd")
@@ -80,7 +81,6 @@ const MENU_UPGRADE := 8
 
 var _runner := Runner.new()
 var _checker := Checker.new()
-var _markers := Markers.new()
 var _disk := DiskChanges.new()
 var _dock: ProblemsDock
 ## The EditorDock holding `_dock`.
@@ -113,6 +113,7 @@ var _next_shortcut: Shortcut
 var _previous_shortcut: Shortcut
 var _connected_code_edits := {}
 var _setup: ProgramSetup
+var _updates: Updates
 var _code_menu: CodeMenu
 var _refactor: Refactor
 var _hover: Hover
@@ -280,6 +281,13 @@ func _enter_tree() -> void:
 	_setup.dock = _dock
 	_setup.started.connect(_start)
 	add_child(_setup)
+	_updates = Updates.new()
+	_updates.program_setup = _setup
+	add_child(_updates)
+	for dock: Control in [_dock, _tests]:
+		if dock != null:
+			_updates.add_bar(dock)
+	SettingsMenu.check_for_updates = _updates.check
 	if not _setup.begin():
 		_dock.set_status(NOT_FOUND)
 		var install := "gdsuite not found. Install GDSuite: " + Problem.INSTALL_DOCS
@@ -318,7 +326,6 @@ func _exit_tree() -> void:
 	for id: int in _connected_code_edits:
 		var code_edit := instance_from_id(id) as CodeEdit
 		if is_instance_valid(code_edit):
-			_markers.clear(code_edit)
 			_tests_gutter.clear(code_edit)
 			code_edit.gutter_clicked.disconnect(_connected_code_edits[id][0])
 			code_edit.text_changed.disconnect(_connected_code_edits[id][1])
@@ -328,6 +335,7 @@ func _exit_tree() -> void:
 	for command: String in COMMANDS:
 		palette.remove_command(command)
 	remove_tool_menu_item("GDSuite")
+	SettingsMenu.check_for_updates = Callable()
 	remove_context_menu_plugin(_tests_menu)
 	remove_context_menu_plugin(_types_menu)
 	remove_context_menu_plugin(_code_menu)
@@ -610,15 +618,9 @@ func _show_markers() -> void:
 	_hover.enabled = Settings.value(Settings.HOVER)
 	var problems := _problems_in_code(path)
 	_code_problems[code_edit.get_instance_id()] = problems
-	if not Settings.value(Settings.SHOW_IN_GUTTER):
-		_markers.clear(code_edit)
-	else:
-		_markers.show(code_edit, problems, not Settings.value(Settings.UNDERLINE))
+	# Underlined, nothing in the margin: it keeps its room for the code.
 	if Settings.value(Settings.UNDERLINE):
-		# Code health is about a whole function: its mark in the gutter says it.
-		_underlines.show(code_edit, problems.filter(
-			func(p: Dictionary) -> bool: return p.source != Problem.SOURCE_HEALTH
-		))
+		_underlines.show(code_edit, problems)
 	else:
 		_underlines.clear(code_edit)
 
@@ -656,14 +658,6 @@ func _on_gutter_clicked(line: int, gutter: int, code_edit: CodeEdit) -> void:
 	if test_name != "":
 		_run_tests_and_show(PackedStringArray(["%s::%s" % [ScriptEdits.current_path(), test_name]]))
 		return
-	var problems := _markers.problems_at(code_edit, line, gutter)
-	if problems.is_empty():
-		return
-	var messages := PackedStringArray()
-	for problem: Dictionary in problems:
-		messages.append("%s (%s)" % [problem.message, problem.rule])
-	var has_error := problems.any(func(p: Dictionary) -> bool: return p.severity == "error")
-	ScriptEdits.toast("\n".join(messages), has_error)
 
 
 # --- Tests ------------------------------------------------------------------

@@ -35,8 +35,6 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("column_resizer.gd.uid"),
     addon_file!("folding.gd"),
     addon_file!("folding.gd.uid"),
-    addon_file!("markers.gd"),
-    addon_file!("markers.gd.uid"),
     addon_file!("problems_dock.gd"),
     addon_file!("problems_dock.gd.uid"),
     addon_file!("runner.gd"),
@@ -93,6 +91,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("refactor.gd.uid"),
     addon_file!("underlines.gd"),
     addon_file!("underlines.gd.uid"),
+    addon_file!("updates.gd"),
+    addon_file!("updates.gd.uid"),
 ];
 
 const DIR: &str = "addons/gdsuite/";
@@ -123,6 +123,9 @@ pub struct Installed {
     pub written: usize,
     /// Files someone changed, kept as they are.
     pub kept: Vec<Kept>,
+    /// Files of an older addon this one no longer has, removed as nobody
+    /// changed them.
+    pub removed: usize,
     /// The version of the project's addon when it is newer than this
     /// gdsuite: then nothing was written, as an older gdsuite would take the
     /// project back to its own addon.
@@ -197,11 +200,48 @@ pub fn install(project_root: &Path) -> Result<Installed> {
         }
         record.insert(name(relative).to_string(), hash(contents));
     }
+    installed.removed = remove_dropped(project_root, &mut record)?;
     if record != recorded {
         write_record(project_root, &record)?;
     }
     remove_stale_download(project_root)?;
     Ok(installed)
+}
+
+/// Removes the files an older gdsuite wrote that this addon no longer has,
+/// unless someone changed them, and drops them from `record`. Returns how
+/// many it removed.
+fn remove_dropped(project_root: &Path, record: &mut BTreeMap<String, String>) -> Result<usize> {
+    let current: std::collections::HashSet<&str> =
+        FILES.iter().map(|(relative, _)| name(relative)).collect();
+    let mut known: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (name, hash) in record.iter() {
+        known.entry(name.clone()).or_default().push(hash.clone());
+    }
+    for (hash, name) in record_lines(RELEASED) {
+        known
+            .entry(name.to_string())
+            .or_default()
+            .push(hash.to_string());
+    }
+    let mut removed = 0;
+    for (name, hashes) in known {
+        if current.contains(name.as_str()) || name == "files.sha256" || name == "download.cfg" {
+            continue;
+        }
+        let path = project_root.join(DIR).join(&name);
+        let Ok(text) = fs::read(&path) else {
+            record.remove(&name);
+            continue;
+        };
+        if hashes.contains(&hash(&String::from_utf8_lossy(&text))) {
+            fs::remove_file(&path)
+                .with_context(|| format!("failed to remove {}", path.display()))?;
+            record.remove(&name);
+            removed += 1;
+        }
+    }
+    Ok(removed)
 }
 
 /// The version of the project's addon, when it is newer than this gdsuite.
@@ -220,7 +260,7 @@ fn project_version(project_root: &Path) -> Option<String> {
 /// Whether version `a` comes after `b`: major.minor.patch, then a release
 /// after its prereleases (0.9.0-rc.2 < 0.9.0). Unreadable versions are never
 /// newer.
-fn is_newer(a: &str, b: &str) -> bool {
+pub fn is_newer(a: &str, b: &str) -> bool {
     fn parse(version: &str) -> Option<([u64; 3], Option<Vec<String>>)> {
         let (core, pre) = match version.split_once('-') {
             Some((core, pre)) => (core, Some(pre.split('.').map(String::from).collect())),
@@ -394,6 +434,24 @@ mod tests {
         assert_eq!(install(dir.path()).unwrap().written, FILES.len());
         assert_eq!(install(dir.path()).unwrap(), Installed::default());
         assert!(is_installed(dir.path()));
+    }
+
+    #[test]
+    fn removes_a_file_the_addon_dropped_unless_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        install(dir.path()).unwrap();
+        let mut record = read_record(dir.path());
+        for (name, text) in [("gone.gd", "old\n"), ("mine.gd", "old\n")] {
+            fs::write(dir.path().join(DIR).join(name), text).unwrap();
+            record.insert(name.to_string(), hash(text));
+        }
+        write_record(dir.path(), &record).unwrap();
+        fs::write(dir.path().join(DIR).join("mine.gd"), "changed\n").unwrap();
+        let installed = install(dir.path()).unwrap();
+        assert_eq!(installed.removed, 1);
+        assert!(!dir.path().join(DIR).join("gone.gd").exists());
+        assert!(dir.path().join(DIR).join("mine.gd").exists());
+        assert!(!read_record(dir.path()).contains_key("gone.gd"));
     }
 
     #[test]

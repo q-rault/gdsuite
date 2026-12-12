@@ -19,9 +19,9 @@ use crate::{
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
     output::{CommandScope, OutputContext, OutputMode},
-    process,
+    process, self_update,
+    tool_pins::{self, PinChange},
     tooling::{self, ProjectContext},
-    update::{self, PinChange},
 };
 
 pub const EXIT_USAGE_ERROR: u8 = 2;
@@ -60,7 +60,7 @@ pub fn run() -> Result<()> {
         Commands::Rename(args) => rename(&context, args),
         Commands::References(args) => references(&context, args),
         Commands::Setup(args) => setup(&context, cli_godot, args),
-        Commands::Update(args) => update_tools(&context, cli_godot, args),
+        Commands::Update(args) => update(&context, args),
         Commands::Doctor(args) => doctor(&context, cli_godot, args),
         Commands::Fmt(args) => fmt(&context, args),
         Commands::Lint(args) => lint(&context, args),
@@ -213,20 +213,92 @@ fn setup(context: &ProjectContext, cli_godot: Option<&Path>, args: SetupArgs) ->
     Ok(())
 }
 
-fn update_tools(
-    context: &ProjectContext,
-    cli_godot: Option<&Path>,
-    args: UpdateArgs,
-) -> Result<()> {
-    load_config_or_error(context)?;
+/// `gdsuite update`: the latest release in place of this gdsuite, then
+/// `gdsuite setup` with it in the project.
+fn update(context: &ProjectContext, args: UpdateArgs) -> Result<()> {
     let output = OutputContext::new(
         resolve_output_mode(args.output.output),
         CommandScope::Update,
     );
-    let text = fs::read_to_string(&context.config_path)
-        .with_context(|| format!("failed to read {}", context.config_path.display()))?;
+    let current = env!("CARGO_PKG_VERSION");
+    let fail = |error: anyhow::Error| command_error(EXIT_SETUP_ERROR, format!("{error:#}"));
+    let work = tempfile_dir().map_err(fail)?;
+    let release = self_update::latest(work.path()).map_err(fail)?;
+    if !editor_addon::is_newer(&release.version, current) {
+        output.info(format!("gdsuite {current} is the latest release"));
+        return Ok(());
+    }
+    if args.check {
+        output.info(format!(
+            "gdsuite {} is out (this is {current}): `gdsuite update` installs it",
+            release.version
+        ));
+        return Ok(());
+    }
+    let exe = std::env::current_exe()
+        .and_then(fs::canonicalize)
+        .context("can't tell where this gdsuite is")
+        .map_err(fail)?;
+    let to = self_update::destination(&exe, current, &release.version).map_err(fail)?;
+    output.step(format!("downloading gdsuite {}", release.version));
+    self_update::install(&release, work.path(), &to).map_err(fail)?;
+    output.step(format!(
+        "updated gdsuite {current} to {} in {}",
+        release.version,
+        to.display()
+    ));
+    if args.no_setup || !context.config_path.exists() {
+        return Ok(());
+    }
+    output.step("setting the project up with the new gdsuite");
+    let mut setup = std::process::Command::new(&to);
+    setup.arg("--project-root").arg(&context.root).arg("setup");
+    if let Some(godot) = args.godot.godot_exe.as_ref() {
+        setup.arg("--godot-exe").arg(godot);
+    }
+    let status = setup
+        .status()
+        .context("failed to run the new gdsuite")
+        .map_err(fail)?;
+    if !status.success() {
+        return Err(command_error(
+            EXIT_SETUP_ERROR,
+            "gdsuite setup failed with the new gdsuite".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// A folder of its own for a download, removed when dropped.
+struct WorkDir(PathBuf);
+
+impl WorkDir {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for WorkDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn tempfile_dir() -> Result<WorkDir> {
+    let path = std::env::temp_dir().join(format!("gdsuite-update-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&path);
+    fs::create_dir_all(&path).with_context(|| format!("failed to create {}", path.display()))?;
+    Ok(WorkDir(path))
+}
+
+/// Removes the pins of gdsuite's own tools that gdsuite 0.4 and earlier
+/// wrote in `[tools]`: the tools are built into gdsuite now.
+fn unpin_old_tools(context: &ProjectContext, output: &OutputContext) -> Result<()> {
+    let Ok(text) = fs::read_to_string(&context.config_path) else {
+        return Ok(());
+    };
     let release = tooling::release_manifest();
-    let (updated, changes) = update::refresh_tool_pins(&text, release);
+    let (updated, changes) = tool_pins::refresh_tool_pins(&text, release);
     for change in &changes {
         match change {
             PinChange::Unpinned { tool, from } => {
@@ -245,24 +317,10 @@ fn update_tools(
             }
         }
     }
-    if changes.is_empty() {
-        output.info("every tool follows gdsuite already");
-    }
     if updated != text {
         fs::write(&context.config_path, updated)
             .with_context(|| format!("failed to write {}", context.config_path.display()))?;
     }
-    setup_impl(
-        context,
-        cli_godot,
-        SetupArgs {
-            output: args.output.clone(),
-            godot: args.godot,
-            sync_product_configs: false,
-        },
-        &output,
-    )?;
-    finish_mutating_command(&output, "update complete");
     Ok(())
 }
 
@@ -273,6 +331,7 @@ fn setup_impl(
     output: &OutputContext,
 ) -> Result<()> {
     output.step("resolving project setup");
+    unpin_old_tools(context, output)?;
     context.ensure_dirs()?;
     output.step("resolving Godot executable");
     let existing = if context.config_path.exists() {
@@ -328,7 +387,7 @@ fn setup_impl(
         .map_err(|error| command_error(EXIT_SETUP_ERROR, error.to_string()))?;
     if !had_editor_addon {
         output.step(EDITOR_ADDON_INSTALLED);
-    } else if installed.written > 0 {
+    } else if installed.written > 0 || installed.removed > 0 {
         output.step("updated the GDSuite editor addon in addons/gdsuite");
     }
     for kept in &installed.kept {
@@ -607,7 +666,7 @@ fn doctor(context: &ProjectContext, cli_godot: Option<&Path>, args: DoctorArgs) 
     // A pin is the project's choice, so it is mentioned without changing the status.
     for (tool, pinned, tested) in tooling::outdated_pins(&config) {
         warnings.push(format!(
-            "{tool} is pinned to {pinned} in gdsuite.toml, and this gdsuite was tested with {tested}; run `gdsuite update` to follow gdsuite"
+            "{tool} is pinned to {pinned} in gdsuite.toml, and this gdsuite was tested with {tested}; run `gdsuite setup` to follow gdsuite"
         ));
     }
 
@@ -1719,21 +1778,6 @@ fn load_runtime_config(context: &ProjectContext) -> Result<GdsuiteConfig> {
     }
 }
 
-fn load_config_or_error(context: &ProjectContext) -> Result<GdsuiteConfig> {
-    if !context.config_path.exists() {
-        return Err(command_error(
-            EXIT_USAGE_ERROR,
-            format!(
-                "no {} here, so nothing to update: without one, gdsuite uses the tools built into it",
-                context.config_path.display()
-            ),
-        ));
-    }
-
-    tooling::load_config(context)
-        .map_err(|error| command_error(EXIT_USAGE_ERROR, error.to_string()))
-}
-
 fn load_toolchain_or_error(context: &ProjectContext) -> Result<tooling::Toolchain> {
     let config = load_runtime_config(context)?;
     let toolchain = if !context.manifest_path.exists() && tooling::all_bundled(&config) {
@@ -1758,7 +1802,7 @@ fn load_toolchain_or_error(context: &ProjectContext) -> Result<tooling::Toolchai
     {
         if let Some(message) = installed.newer_message() {
             eprintln!("warning: {message}");
-        } else if installed.written > 0 {
+        } else if installed.written > 0 || installed.removed > 0 {
             eprintln!("gdsuite: updated the GDSuite editor addon in addons/gdsuite");
             // Only when it was updated: setup and doctor say it every time.
             for kept in &installed.kept {

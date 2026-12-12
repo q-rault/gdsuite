@@ -34,6 +34,8 @@ var _release := {}
 var _archive := ""
 ## Whether the download under way is download.cfg, before the program.
 var _getting_manifest := false
+## The version being downloaded, when not the project's.
+var _version := ""
 
 
 ## The version of gdsuite the project's addon was made for, from its
@@ -45,11 +47,12 @@ func wanted_version() -> String:
 	return str(config.get_value("plugin", "version", ""))
 
 
-## The release of `wanted_version` for this computer: {version, url, file,
-## sha256, size}. Only {version} while its download.cfg is not on this
-## computer yet; {version, error} when it cannot be downloaded.
-func release() -> Dictionary:
-	var version := wanted_version()
+## The release of `version` (by default `wanted_version`) for this computer:
+## {version, url, file, sha256, size}. Only {version} while its download.cfg
+## is not on this computer yet; {version, error} when it cannot be downloaded.
+func release(version := "") -> Dictionary:
+	if version == "":
+		version = wanted_version()
 	var platform := "%s:%s" % [OS.get_name(), Engine.get_architecture_name()]
 	var target: String = TARGETS.get(platform, "")
 	if version == "" or target == "":
@@ -113,11 +116,13 @@ func is_downloading() -> bool:
 	return _http != null
 
 
-## Downloads the release, then reports with `finished`.
-func download() -> void:
+## Downloads the release of `version` (by default the project's), then
+## reports with `finished`.
+func download(version := "") -> void:
 	if is_downloading():
 		return
-	_release = release()
+	_version = version
+	_release = release(version)
 	if _release.has("error"):
 		finished.emit("", _release.error)
 		return
@@ -210,7 +215,7 @@ func _got_manifest() -> void:
 	if _timer != null:
 		_timer.queue_free()
 		_timer = null
-	_release = release()
+	_release = release(_version)
 	if not _release.has("sha256"):
 		DirAccess.remove_absolute(path)
 		var missing := "the release of gdsuite %s has no download.cfg" % _release.version

@@ -15,8 +15,12 @@ const GodotWarnings = preload("godot_warnings.gd")
 const ID_CONFIG := 1000
 const ID_REPORT := 1001
 const ID_GODOT_WARNINGS := 1002
+const ID_UPDATES := 1003
 ## A new issue on the Problem form, with the versions already filled in.
 const NEW_ISSUE := "https://github.com/q-rault/gdsuite/issues/new?template=bug.yml"
+
+## What "Check for Updates…" does, set by the plugin: the same in both docks.
+static var check_for_updates := Callable()
 
 ## Whether the menu has "Godot's warnings in the code", after the settings.
 var godot_warnings_item := false
@@ -69,6 +73,12 @@ func _fill() -> void:
 		_extra.call(popup)
 	popup.add_separator()
 	popup.add_item("Open gdsuite.toml", ID_CONFIG)
+	if check_for_updates.is_valid():
+		popup.add_item("Check for Updates…", ID_UPDATES)
+		popup.set_item_tooltip(
+			popup.get_item_index(ID_UPDATES),
+			"Asks GitHub for the latest release of GDSuite, now: GDSuite never checks on its own.",
+		)
 	popup.add_item("Report a Problem…", ID_REPORT)
 	popup.set_item_tooltip(
 		popup.get_item_index(ID_REPORT),
@@ -81,6 +91,8 @@ func _on_pressed(id: int) -> void:
 		open_config_requested.emit()
 	elif id == ID_REPORT:
 		OS.shell_open(report_url())
+	elif id == ID_UPDATES:
+		check_for_updates.call()
 	elif id == ID_GODOT_WARNINGS:
 		GodotWarnings.set_shown(not GodotWarnings.shown())
 	elif id < _keys.size():

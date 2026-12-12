@@ -39,8 +39,6 @@ const ERROR_MARK_SCALE := 1.45
 ## Warnings in yellow on a dark theme, as the Check icon of the top bar; a
 ## light theme keeps its own, darker, warning colour.
 const WARNING_YELLOW := Color(1.0, 0.8, 0.25)
-## How strongly the script editor tints a problem's line.
-const TINT_ALPHA := 0.12
 ## The tool each source is, as the dock names it.
 const TOOL_NAMES := {
 	SOURCE_FORMAT: "format",

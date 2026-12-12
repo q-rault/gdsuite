@@ -17,6 +17,8 @@ const Runner = preload("runner.gd")
 const Settings = preload("settings.gd")
 const ScriptEdits = preload("script_edits.gd")
 const Problem = preload("problem.gd")
+## The addon's folder: the plugin's name for EditorInterface.
+const PLUGIN := "gdsuite"
 
 var runner: Runner
 ## The Problems dock: its status line, and the bar this puts at its top.
@@ -32,6 +34,8 @@ var _update_button: Button
 var _always: CheckBox
 ## While `gdsuite setup` runs.
 var _setting_up := false
+## While updating to a newer gdsuite: once set up, the plugin reloads.
+var _updating := false
 
 
 func _ready() -> void:
@@ -193,8 +197,28 @@ func _on_program_chosen(path: String) -> void:
 	_set_up(path)
 
 
+## The version of gdsuite the project's addon was made for.
+func wanted_version() -> String:
+	return _installer.wanted_version()
+
+
+## Downloads gdsuite `version`, sets the project up with it, which brings its
+## addon, then reloads the plugin.
+func update_to(version: String) -> void:
+	if _installer.is_downloading() or _setting_up:
+		return
+	_updating = true
+	var program := Installer.program_path(version)
+	if FileAccess.file_exists(program):
+		_on_downloaded(program, "")
+		return
+	ScriptEdits.toast("Downloading gdsuite %s…" % version)
+	_installer.download(version)
+
+
 func _on_downloaded(program: String, error: String) -> void:
 	if program == "":
+		_updating = false
 		dock.set_status("Could not download gdsuite: %s." % error)
 		ScriptEdits.toast("Could not download gdsuite: " + error, true)
 		return
@@ -214,13 +238,31 @@ func _set_up(program: String) -> void:
 		PackedStringArray(["setup", "--godot-exe", godot]),
 		func(result: Dictionary) -> void:
 			_setting_up = false
+			var updated: bool = _updating and result.code == 0
+			_updating = false
 			if result.code != 0:
 				var why := str(result.output).strip_edges()
 				ScriptEdits.toast("gdsuite setup failed: " + why, true)
+			elif updated:
+				_reload_plugin()
+				return
 			else:
 				ScriptEdits.toast("GDSuite uses gdsuite %s" % runner.version)
 			_scan_then_start()
 	)
+
+
+## Loads the addon gdsuite setup just wrote: the editor reads its files
+## again, then the plugin is turned off and on, from the editor itself.
+func _reload_plugin() -> void:
+	ScriptEdits.toast("GDSuite is now %s: commit addons/ for your team" % runner.version)
+	var filesystem := EditorInterface.get_resource_filesystem()
+	filesystem.scan()
+	while filesystem.is_scanning():
+		await get_tree().process_frame
+	var tree := get_tree()
+	EditorInterface.set_plugin_enabled.call_deferred(PLUGIN, false)
+	tree.create_timer(0.5).timeout.connect(EditorInterface.set_plugin_enabled.bind(PLUGIN, true))
 
 
 ## Lets the editor find the files setup wrote, the test addon's classes

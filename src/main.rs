@@ -11,11 +11,12 @@ mod lsp;
 mod output;
 mod process;
 mod renaming;
+mod self_update;
 mod signals;
+mod tool_pins;
 mod tooling;
 mod typing;
 mod unused;
-mod update;
 
 use std::process::ExitCode;
 
