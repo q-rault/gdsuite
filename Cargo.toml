@@ -17,10 +17,10 @@ include = ["/src/**", "/editor/addons/**", "/.gdsuite-release.toml", "/Cargo.tom
 # The tools built into gdsuite, at exact versions: .gdsuite-release.toml
 # records the same versions. To try a tool's unreleased changes, add to
 # .cargo/config.toml: [patch.crates-io] gdtest = { path = "../gdtest/crates/gdtest" }
-gdhealth = "=0.4.5"
+gdhealth = "=0.4.6"
 gdtest = "=0.4.0"
 gdtidy = "=0.5.2"
-gdcompile = "=0.7.3"
+gdcompile = "=0.7.4"
 # Which file of a project uses which: `gdsuite dependents`.
 gdsyntax = "0.3"
 anstream = "1.0"
@@ -37,7 +37,7 @@ which = "8.0"
 # `gdsuite lsp`: the protocol, and gdanalyzer for errors and inferred types.
 lsp-server = "0.7"
 lsp-types = "0.95"
-gdanalyzer = "0.10.1"
+gdanalyzer = "0.11.0"
 
 [dev-dependencies]
 assert_cmd = "2.0"
