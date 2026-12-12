@@ -36,6 +36,10 @@ MANIFEST = ROOT / ".gdsuite-release.toml"
 CARGO_TOML = ROOT / "Cargo.toml"
 PLAYGROUND_TOML = ROOT / "docs" / "playground" / "Cargo.toml"
 PLAYGROUND_CRATES = ("gdanalyzer", "gdtidy")
+# Libraries gdsuite uses itself as well as through the tools: a tool that
+# moves to a new minor version of one (0.10 -> 0.11, not compatible) moves
+# gdsuite's own requirement with it, or Cargo.lock would hold both.
+SHARED_LIBRARIES = ("gdanalyzer",)
 TOOL = re.compile(
     r'^\[tools\.(?P<tool>[a-z0-9_-]+)\]\s*\n'
     r'acquire = \{ kind = "bundled" \}\s*\n'
@@ -50,6 +54,36 @@ def locked_version(crate: str) -> str:
     if len(versions) != 1:
         raise SystemExit(f"ERROR: {crate} is in Cargo.lock {len(versions)} times")
     return versions[0]
+
+
+def locked_versions(crate: str) -> list[str]:
+    lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
+    return re.findall(rf'^name = "{crate}"\nversion = "([^"]+)"', lock, flags=re.MULTILINE)
+
+
+def follow_shared_libraries() -> list[str]:
+    """For each shared library in Cargo.lock twice (the tools need a newer,
+    incompatible version than gdsuite asks for), moves gdsuite's own
+    requirement to the newest: `crate old -> new` for each one moved."""
+    moved = []
+    for crate in SHARED_LIBRARIES:
+        versions = locked_versions(crate)
+        if len(versions) < 2:
+            continue
+        newest = max(versions, key=version_tuple)
+        text = CARGO_TOML.read_text(encoding="utf-8")
+        text, count = re.subn(
+            rf'^{crate} = "[^"]+"', f'{crate} = "{newest}"', text, count=1, flags=re.MULTILINE
+        )
+        if count == 0:
+            raise SystemExit(f"ERROR: `{crate} = \"...\"` not found in {CARGO_TOML.name}")
+        CARGO_TOML.write_text(text, encoding="utf-8", newline="\n")
+        for old in versions:
+            if old != newest:
+                subprocess.run(["cargo", "update", "-p", f"{crate}@{old}"], cwd=ROOT, check=True)
+        moved.append(f"{crate}: {', '.join(v for v in versions if v != newest)} -> {newest} "
+                     "(gdsuite's own requirement, with the tools)")
+    return moved
 
 
 def sync_playground(write: bool) -> list[str]:
@@ -165,6 +199,7 @@ def main() -> int:
         )
         if count == 0:
             raise SystemExit(f"ERROR: `{tool} = ` not found in {CARGO_TOML.name}")
+    changes_note: list[str] = []
     MANIFEST.write_text(manifest, encoding="utf-8", newline="\n")
     CARGO_TOML.write_text(cargo_toml, encoding="utf-8", newline="\n")
     # Moves the tools, and what they need, in Cargo.lock; fails when the new
@@ -176,6 +211,9 @@ def main() -> int:
         else:
             # A crate new to Cargo.lock: resolve it, and only it.
             subprocess.run(["cargo", "update", "--workspace"], cwd=ROOT, check=True)
+    for line in follow_shared_libraries():
+        print(line)
+        changes_note.append(line)
     for line in sync_playground(write=True):
         print(f"playground: {line}")
 
@@ -192,6 +230,8 @@ def main() -> int:
             f"| {tool} | {old} | [{new}](https://crates.io/crates/{tool}/{new}) |"
             for tool, old, new in changes
         ]
+        if changes_note:
+            lines += [""] + [f"- {line}" for line in changes_note]
         lines += [
             "",
             "This PR is updated in place when another tool is released before it is merged.",
