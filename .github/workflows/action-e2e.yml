@@ -123,12 +123,16 @@ jobs:
       - uses: actions/checkout@v5
       - name: Write a project checked without Godot
         run: |
+          # Keep the monorepo's intentionally invalid GDScript fixtures outside the project.
+          mkdir lint-only
+          cd lint-only
           printf 'config_version=5\n\n[application]\nconfig/name="lint-only"\n' > project.godot
           printf '[check]\nsteps = ["fmt", "lint"]\n' > gdsuite.toml
           printf 'extends Node\n\n\nfunc ready() -> void:\n\tpass\n' > main.gd
       - uses: ./
         id: gdsuite
         with:
+          project-root: lint-only
           godot-version: none
           test: 'false'
           sarif: file
