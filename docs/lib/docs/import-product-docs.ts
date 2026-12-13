@@ -32,23 +32,13 @@ const RELATIVE_IMPORT_RE =
 function main() {
   prepareGeneratedTree();
 
-  const available = new Set<ProductId>();
-  for (const source of Object.values(productSources)) {
-    // A tool release from before its docs site has no pages to import.
-    if (!fs.existsSync(source.contentDir)) {
-      console.warn(`${source.id} has no docs at ${source.contentDir}; its pages are left out`);
-      continue;
-    }
-    available.add(source.id);
-  }
-
   const imported: ImportedDocPage[] = [];
   for (const spec of importSpecs) {
-    if (!available.has(spec.product) || spec.heading) continue;
+    if (spec.heading) continue;
     imported.push(importPage(spec));
   }
   for (const [to, page] of Object.entries(combinedPages)) {
-    const parts = importSpecs.filter((spec) => spec.to === to && available.has(spec.product));
+    const parts = importSpecs.filter((spec) => spec.to === to);
     imported.push(importCombined(to, page, parts));
   }
 
@@ -64,11 +54,11 @@ function main() {
  * the route without its slash, to the repository and the file in it.
  */
 function writeEditSources(imported: ImportedDocPage[]) {
+  const repoRoot = path.resolve(process.cwd(), '..');
   const sources: Record<string, { repo: string; path: string }> = {};
   for (const page of imported) {
-    const repoRoot = productSources[page.product].repoRoot;
     sources[page.route.slice(1)] = {
-      repo: page.product,
+      repo: 'gdsuite',
       path: path.relative(repoRoot, page.sourcePath).split(path.sep).join('/'),
     };
   }

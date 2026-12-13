@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: q-rault/gdsuite/.github/actions/setup-godot@main
+      - uses: ./.github/actions/setup-godot
         with:
           version: ${{ inputs.godot }}
       - name: Extract
@@ -24,8 +24,8 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           "$GODOT_EXE" --headless --dump-extension-api
-          python3 "$GITHUB_WORKSPACE/scripts/slim_api.py" extension_api.json "$GITHUB_WORKSPACE/data/engine-${GODOT}.json"
+          python3 "$GITHUB_WORKSPACE/crates/gdanalyzer/scripts/slim_api.py" extension_api.json "$GITHUB_WORKSPACE/crates/gdanalyzer/data/engine-${GODOT}.json"
       - uses: actions/upload-artifact@v6
         with:
           name: engine-${{ inputs.godot }}
-          path: data/engine-${{ inputs.godot }}.json
+          path: crates/gdanalyzer/data/engine-${{ inputs.godot }}.json

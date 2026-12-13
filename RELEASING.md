@@ -1,14 +1,13 @@
 # Releasing gdsuite
 
-A release is one run of **Cut release**, from the Actions tab, as in the tools.
-There is no local release command, and nothing releases on its own: merging to
-`main`, the pin PR included, releases nothing.
+A release is one run of **Cut release**, from the Actions tab.
+Merging to `main` releases nothing.
 
 Cut release commits the new version and pushes a `v<version>` tag, then starts
 **Publish release** (`.github/workflows/release.yml`) on it. Publish release
 checks that the tag matches the version in `Cargo.toml`, builds the four
-archives and the editor addon zip, publishes gdsuite to crates.io (trusted
-publishing, no token), then creates the GitHub release with the archives and
+archives and the editor addon zip, publishes missing workspace versions to crates.io
+using trusted publishing, then creates the GitHub release with the archives and
 the zip. Tags with a prerelease suffix
 (`v0.6.0-rc.1`) become GitHub prereleases, never marked "Latest".
 
@@ -97,91 +96,42 @@ Uploading it to the Godot Asset Store is a manual step: see
 - **crates.io already has the version**: it cannot be published again. Release
   the fix as the next patch.
 
-## Pinning the tools
+## Workspace crates
 
-The tools are built into gdsuite from crates.io, at exact versions:
-`gdtest = "=0.2.7"` in `Cargo.toml`, and the same version as `tested` in
-`.gdsuite-release.toml`, which `doctor` and the CLI tests read.
+Development uses local paths. Before cutting a stable release, bump each
+crate whose shipped code or dependencies changed, including consumers whose
+dependency requirements changed. Keep the matching version requirements in
+`[workspace.dependencies]` in the root `Cargo.toml` and the tool versions
+and harness contract in `.gdsuite-release.toml` in sync. Update the lockfile
+with `cargo update --workspace`. Cut release bumps only GDSuite itself.
 
-`pin-tools.yml` runs when a tool is released: the last job of each tool's
-`release.yml` starts it once the release is on crates.io and GitHub. It can
-also be run by hand from the Actions tab. It runs `scripts/pin_tools.py`,
-which:
+Cut release runs `python3 scripts/publish_workspace.py` after the bump,
+including on dry runs. It packages the workspace without uploading, then
+compares shipped sources, embedded data and dependency declarations against
+the existing versions on crates.io. A mismatch or yanked version stops
+the release before tagging. Changes to tests, README files and repository
+metadata alone do not require new versions.
 
-moves each tool to its latest crates.io release, in `Cargo.toml`,
-`Cargo.lock` (`cargo update --precise`, which fails when the new versions
-can't build together) and `.gdsuite-release.toml`, with gdtest's harness
-contract.
+Publish release repeats the check on the clean tag. Cargo publishes the
+missing versions together in dependency order. A retry skips matching
+versions already uploaded, including after a partial failure. For alpha,
+beta and RC releases with new internal versions, only the GitHub prerelease
+is distributed. When all dependencies are already published, GDSuite
+prereleases also go to crates.io as before.
 
-It opens a PR from the `auto/pin-tools` branch, or updates the one already
-open, so tools released one after another end up in the same PR. Once CI
-passes on its latest commit, `merge-auto-prs.yml` merges it (with
-`PIN_TOOLS_TOKEN`); when CI fails, it stays open for a fix pushed to its
-branch. Then run Cut release: the PR says which bump it suggests (minor when
-a tool's major or minor version changed, patch otherwise). Cut release runs
-`e2e.yml` first, gdsuite against a real Godot on every OS, and releases
-nothing when it fails.
+### One-time migration setup
 
-To pin by hand: `python scripts/pin_tools.py`, or `--dry-run` to see what it
-would change.
+- Configure a crates.io trusted publisher for **each** of gdsyntax,
+  gdanalyzer, gdcompile, gdhealth, gdtest-analysis, gdtest, gdtidy and
+  gdsuite. Use owner `q-rault`, repository `gdsuite`, workflow
+  `release.yml` and no environment. The job requests its own short-lived
+  token. Never store a crates.io API token in the repository.
+- Retire the old repositories' release and dependency-update workflows
+  before switching over. Remove their old publisher entries and cross-repo
+  trigger secrets once the new setup is verified.
+- Keep `PIN_TOOLS_TOKEN` for the screenshot, fidelity and Godot-release PRs. This
+  fine-grained token needs **Contents** and **Pull requests** read/write
+  on `q-rault/gdsuite` so those PRs trigger CI.
 
-gdanalyzer, which `gdsuite lsp` and the docs' playground build in directly,
-follows the same way: gdanalyzer's Publish release starts
-`update-gdanalyzer.yml`, which keeps a PR open on `auto/update-gdanalyzer`
-(the requirement in `Cargo.toml`, `Cargo.lock`, and the playground's), merged
-by `merge-auto-prs.yml` once CI passes.
-
-### The workflows the GD* repositories share
-
-`update-crate.yml` and `merge-auto-pr.yml` are reusable (`workflow_call`):
-each GD* repository keeps a caller of a few lines (`update-gdsyntax.yml`,
-`update-gdanalyzer.yml`, `merge-auto-prs.yml`) that names the crate, the
-token, and whether a merged update is released as a patch at once (gdcompile
-and gdhealth: the update then reaches gdsuite's pin PR without a click).
-
-## One-time setup: the `PIN_TOOLS_TOKEN` secret
-
-A PR pushed with a workflow's default token gets no CI, so pin-tools pushes
-the pin PR with a token of yours instead:
-
-1. On GitHub, open your **account** settings (not the repository's):
-   Settings → Developer settings → Personal access tokens →
-   **Fine-grained tokens** → Generate new token.
-2. Name it `gdsuite pin-tools`, owner `q-rault`, and an expiration (note the
-   date: pin-tools fails once it expires).
-3. Repository access: **Only select repositories** → `q-rault/gdsuite`.
-   The tools' releases are public, so no access to their repositories is
-   needed.
-4. Repository permissions: **Contents: Read and write**, **Pull requests:
-   Read and write** (Metadata: read-only is added automatically).
-5. Generate it and copy it.
-6. In the **gdsuite repository**: Settings → Secrets and variables → Actions
-   → New repository secret, named `PIN_TOOLS_TOKEN`, with the token as value.
-7. Check it: Actions → pin-tools → Run workflow. With every tool up to date,
-   the run ends with "every tool is pinned to its latest release".
-
-## One-time setup: the `GDSUITE_TRIGGER_TOKEN` secret
-
-The tool repositories (gdtest, gdtidy, gdhealth, gdcompile) start
-`pin-tools.yml` at the end of their release. That takes a second token, which
-can only start workflows in gdsuite and cannot push code:
-
-1. Account settings → Developer settings → Personal access tokens →
-   Fine-grained tokens → Generate new token.
-2. Name it `gdsuite trigger`, owner `q-rault`, with an expiration.
-3. Repository access: **Only select repositories** → `q-rault/gdsuite`.
-4. Repository permissions: **Actions: Read and write** (nothing else).
-5. Store it as the `GDSUITE_TRIGGER_TOKEN` secret in each tool repository:
-
-   ```sh
-   for repo in gdtest gdtidy gdhealth gdcompile; do
-     gh secret set GDSUITE_TRIGGER_TOKEN -R q-rault/$repo
-   done
-   ```
-
-   `gh secret set` asks for the value each time; paste the token.
-
-Without the secret, a tool release still succeeds and warns that gdsuite was
-not told; run pin-tools by hand then.
-
-The docs site is published from release and prerelease tags; see [docs/README.md](docs/README.md#published-versions).
+The docs site is published from release and prerelease tags. See
+[docs/README.md](docs/README.md#published-versions).

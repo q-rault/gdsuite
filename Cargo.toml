@@ -1,3 +1,48 @@
+[workspace]
+resolver = "3"
+members = [
+    ".",
+    "crates/gdsyntax",
+    "crates/gdanalyzer",
+    "crates/gdcompile",
+    "crates/gdhealth",
+    "crates/gdtest/crates/gdtest",
+    "crates/gdtest/crates/gdtest-analysis",
+    "crates/gdtidy/crates/gdtidy",
+]
+exclude = ["crates/gdtest/zed-gdtest", "editors/zed", "docs/playground"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/q-rault/gdsuite"
+homepage = "https://github.com/q-rault/gdsuite"
+authors = ["Quentin Rault"]
+
+[workspace.dependencies]
+gdsyntax = { path = "crates/gdsyntax", version = "0.3.0" }
+gdanalyzer = { path = "crates/gdanalyzer", version = "0.12.0" }
+gdhealth = { path = "crates/gdhealth", version = "=0.4.7" }
+gdcompile = { path = "crates/gdcompile", version = "=0.8.0" }
+gdtest = { path = "crates/gdtest/crates/gdtest", version = "=0.4.1" }
+gdtest-analysis = { path = "crates/gdtest/crates/gdtest-analysis", version = "=0.4.1" }
+gdtidy = { path = "crates/gdtidy/crates/gdtidy", version = "=0.5.2" }
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+dotenvy = "0.15"
+notify = "8"
+owo-colors = "4"
+rayon = "1.10"
+regex = "1.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+similar = "2.6"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "io-util", "sync", "time"] }
+toml = "0.8"
+walkdir = "2"
+yaml-rust2 = "0.10"
+
 [package]
 name = "gdsuite"
 version = "0.19.0"
@@ -14,15 +59,12 @@ categories = ["development-tools", "command-line-utilities"]
 include = ["/src/**", "/editor/addons/**", "/.gdsuite-release.toml", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/LICENSE.md"]
 
 [dependencies]
-# The tools built into gdsuite, at exact versions: .gdsuite-release.toml
-# records the same versions. To try a tool's unreleased changes, add to
-# .cargo/config.toml: [patch.crates-io] gdtest = { path = "../gdtest/crates/gdtest" }
-gdhealth = "=0.4.7"
-gdtest = "=0.4.1"
-gdtidy = "=0.5.2"
-gdcompile = "=0.8.0"
+gdhealth.workspace = true
+gdtest.workspace = true
+gdtidy.workspace = true
+gdcompile.workspace = true
 # Which file of a project uses which: `gdsuite dependents`.
-gdsyntax = "0.3"
+gdsyntax.workspace = true
 anstream = "1.0"
 anstyle = "1.0"
 anyhow = "1.0"
@@ -37,7 +79,7 @@ which = "8.0"
 # `gdsuite lsp`: the protocol, and gdanalyzer for errors and inferred types.
 lsp-server = "0.7"
 lsp-types = "0.95"
-gdanalyzer = "0.12.0"
+gdanalyzer.workspace = true
 
 [dev-dependencies]
 assert_cmd = "2.0"

@@ -351,8 +351,6 @@ dependencies = [
 [[package]]
 name = "gdanalyzer"
 version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecdf5c1e33843bf805d44315288279137a8f09b913027fe5be119b8314a00708"
 dependencies = [
  "gdsyntax",
  "serde_json",
@@ -362,8 +360,6 @@ dependencies = [
 [[package]]
 name = "gdcompile"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f3777d0a688f58dc23ad6ebd63ea6377ce2af16c5b36279a40752359bc72309"
 dependencies = [
  "anyhow",
  "clap",
@@ -372,6 +368,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "tempfile",
  "walkdir",
  "which",
 ]
@@ -379,8 +376,6 @@ dependencies = [
 [[package]]
 name = "gdhealth"
 version = "0.4.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cd04f0819821f26ccf0065cac4c16f9e320daa3a61a0c899a1fd08eb6a5fd86"
 dependencies = [
  "clap",
  "gdanalyzer",
@@ -425,8 +420,6 @@ dependencies = [
 [[package]]
 name = "gdsyntax"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b93504948178b4645b38afa0556f58d0ef3605d057e6514b31f86f5a4b24fd5"
 dependencies = [
  "rowan",
 ]
@@ -434,8 +427,6 @@ dependencies = [
 [[package]]
 name = "gdtest"
 version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c77c712ad79ca79ca29e29ee1509f90fe36111be78c9947f01d1ebc7b916000"
 dependencies = [
  "anyhow",
  "clap",
@@ -455,8 +446,6 @@ dependencies = [
 [[package]]
 name = "gdtest-analysis"
 version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "802689f0e85f7482e202d077dd700a4c80085595214ef1222ed7bdfbec0d64f8"
 dependencies = [
  "anyhow",
  "gdsyntax",
@@ -469,17 +458,18 @@ dependencies = [
 [[package]]
 name = "gdtidy"
 version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a85fc0eb58e17566826b146a53197d7c218b0d4c9504485d866e4f80ba22c4f"
 dependencies = [
  "anyhow",
+ "assert_cmd",
  "clap",
  "gdsyntax",
+ "predicates",
  "rayon",
  "regex",
  "serde",
  "serde_json",
  "similar",
+ "tempfile",
  "toml",
  "walkdir",
  "yaml-rust2",

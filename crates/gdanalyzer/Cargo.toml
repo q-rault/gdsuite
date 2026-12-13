@@ -1,11 +1,11 @@
 [package]
 name = "gdanalyzer"
 version = "0.12.0"
-edition = "2024"
-rust-version = "1.96"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/q-rault/gdanalyzer"
-authors = ["Quentin Rault"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "GDScript's type analyzer, translated from Godot's: types, constant values, errors and warnings, outside the engine"
 readme = "README.md"
 keywords = ["godot", "gdscript", "static-analysis", "type-checker"]
@@ -22,6 +22,6 @@ include = [
 ]
 
 [dependencies]
-gdsyntax = "0.3.0"
+gdsyntax.workspace = true
 serde_json = "1"
 unicode-security = "0.1.3"

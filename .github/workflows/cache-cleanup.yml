@@ -1,6 +1,6 @@
 name: Cache cleanup
 
-# Every Cargo.lock change (each pin PR) saves a new set of caches of up to
+# Every Cargo.lock change saves a new set of caches of up to
 # 270 MB each, and the repository's cache limit is 10 GB. GitHub drops caches
 # unused for 7 days; this drops them after 3, so that a fresh cache from main
 # is never the one evicted.

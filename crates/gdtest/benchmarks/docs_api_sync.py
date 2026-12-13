@@ -233,7 +233,7 @@ def main() -> None:
     ap.add_argument("--gut-src", type=Path)
     ap.add_argument("--gdunit4-src", type=Path)
     ap.add_argument("--cache", type=Path, default=Path(tempfile.gettempdir()) / "gdtest-upstream")
-    ap.add_argument("--gdtest-bin", default=os.environ.get("GDTEST_BIN", str(api_coverage.GDTEST_ROOT / "target" / "release" / "gdtest")))
+    ap.add_argument("--gdtest-bin", default=os.environ.get("GDTEST_BIN", str(api_coverage.GDTEST_ROOT.parents[1] / "target" / "release" / "gdtest")))
     ap.add_argument("--markdown", type=Path, help="also write the report here")
     args = ap.parse_args()
     if not shutil.which(args.gdtest_bin) and not Path(args.gdtest_bin).is_file():

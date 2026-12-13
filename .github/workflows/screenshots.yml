@@ -25,7 +25,7 @@ jobs:
         with:
           shared-key: test
           save-if: false
-      - run: cargo build --locked
+      - run: cargo build -p gdsuite --locked
       - uses: ./.github/actions/setup-godot
         id: godot
         with:

@@ -1,10 +1,10 @@
 # Keeps godot-versions.json on the newest stable patch of each Godot series
 # GDSuite supports: when Godot releases one (4.6.4), it opens a PR, and once
-# merged every GD* repository's CI tests it (they read the file through
-# .github/actions/godot-versions). A new series (4.9) is not added by itself:
+# merged the workspace CI tests it via .github/actions/godot-versions.
+# A new series (4.9) is not added by itself:
 # it opens an issue, since gdanalyzer needs its engine API first.
 #
-# Needs the PIN_TOOLS_TOKEN secret, as pin-tools.yml: a PR pushed with the
+# Needs the PIN_TOOLS_TOKEN secret: a PR pushed with the
 # default token would not run CI.
 name: godot-releases
 
@@ -61,8 +61,8 @@ jobs:
             fi
             gh issue create --title "$title" --body "Godot $release is a new stable series. To support it:
 
-          - gdsyntax: vendor its test scripts (\`scripts/godot_sync.py\`), port parser changes;
+          - gdsyntax: vendor its test scripts (\`crates/gdsyntax/scripts/godot_sync.py\`), port parser changes;
           - gdanalyzer: its engine API (\`engine-data\` workflow), its analyzer changes, conformance;
-          - add it to \`godot-versions.json\`: every GD* repository's CI then tests it;
+          - add it to \`godot-versions.json\`: the workspace CI then tests it;
           - the docs' Godot versions page, the Playground's version picker."
           done

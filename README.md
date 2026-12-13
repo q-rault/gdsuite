@@ -18,14 +18,14 @@ project.
 You only install gdsuite: these tools are built into it, at versions tested
 together. Each also works on its own:
 
-| Tool | Role | Repository |
+| Tool | Role | Source |
 | --- | --- | --- |
-| `gdtidy` | Format and lint | [github.com/q-rault/gdtidy](https://github.com/q-rault/gdtidy) |
-| `gdcompile` | GDScript and shader compile errors, broken references | [github.com/q-rault/gdcompile](https://github.com/q-rault/gdcompile) |
-| `gdtest` | Tests | [github.com/q-rault/gdtest](https://github.com/q-rault/gdtest) |
-| `gdhealth` | Code health and architecture | [github.com/q-rault/gdhealth](https://github.com/q-rault/gdhealth) |
+| `gdtidy` | Format and lint | [crates/gdtidy](https://github.com/q-rault/gdsuite/tree/main/crates/gdtidy) |
+| `gdcompile` | GDScript and shader compile errors, broken references | [crates/gdcompile](https://github.com/q-rault/gdsuite/tree/main/crates/gdcompile) |
+| `gdtest` | Tests | [crates/gdtest](https://github.com/q-rault/gdsuite/tree/main/crates/gdtest) |
+| `gdhealth` | Code health and architecture | [crates/gdhealth](https://github.com/q-rault/gdsuite/tree/main/crates/gdhealth) |
 
-gdtidy, gdtest and gdhealth parse GDScript with [gdsyntax](https://github.com/q-rault/gdsyntax). Every tool is a single binary, so setup needs no Python.
+gdtidy, gdtest and gdhealth parse GDScript with [gdsyntax](https://github.com/q-rault/gdsuite/tree/main/crates/gdsyntax). Every tool is a single binary, so setup needs no Python.
 
 ## Quick start
 
@@ -91,11 +91,22 @@ or from the editor with **⚙ → Report a Problem…**. Ideas are welcome too:
 
 ## Development
 
+The CLI and tools share a Cargo workspace. Clone this repository, install
+Rust 1.96 or later, and work from the root. Cargo uses the sources in
+`crates/` directly, so a change to a tool and its CLI integration can be
+tested and reviewed in one pull request.
+
 ```bash
-cargo fmt
-cargo clippy --all-targets
-cargo test
+cargo run --locked -p gdsuite -- --help
+cargo test --locked -p gdcompile -p gdsuite
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
+
+Use `cargo tree --workspace --invert gdsyntax` to see which packages depend
+on the parser. Run a tool directly with `cargo run -p gdtidy -- --help` or
+substitute another tool's package name.
 
 The docs site is in [`docs/`](docs/) (see its README); releases are described
 in [RELEASING.md](RELEASING.md).

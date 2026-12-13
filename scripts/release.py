@@ -8,10 +8,12 @@
 import pathlib
 import re
 import sys
+import tomllib
 
 
 SEMVER_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+PACKAGE_VERSION = r'^(\[package\]\s*\n(?:[^\[\n].*\n)*?version\s*=\s*)"([^"]+)"'
 PLUGIN_CFG = "editor/addons/gdsuite/plugin.cfg"
 
 
@@ -38,10 +40,10 @@ def check_release_version(version: str) -> None:
 
 
 def cargo_version() -> str:
-    match = re.search(r'^\s*version\s*=\s*"([^"]+)"', read("Cargo.toml"), re.MULTILINE)
+    match = re.search(PACKAGE_VERSION, read("Cargo.toml"), re.MULTILINE)
     if match is None:
         raise SystemExit("ERROR: failed to read version from Cargo.toml")
-    return match.group(1)
+    return match.group(2)
 
 
 def suite_version() -> str:
@@ -67,11 +69,22 @@ def check_version_sync() -> None:
             sys.stderr.write(f"ERROR: {name} version {version} does not match Cargo.toml {expected}\n")
             raise SystemExit(1)
 
+    release = tomllib.loads(read(".gdsuite-release.toml"))
+    dependencies = tomllib.loads(read("Cargo.toml"))["workspace"]["dependencies"]
+    for tool, spec in release["tools"].items():
+        dependency = dependencies[tool]
+        manifest = tomllib.loads(read(f"{dependency['path']}/Cargo.toml"))
+        version = manifest["package"]["version"]
+        if spec["tested"] != f"=={version}" or dependency["version"] != f"={version}":
+            raise SystemExit(f"ERROR: {tool} {version} does not match the workspace and release pins")
+    if release["contracts"]["gdtest"]["required_harness"] != release["tools"]["gdtest"]["tested"]:
+        raise SystemExit("ERROR: gdtest harness contract does not match the bundled gdtest")
+
 
 def bump(version: str) -> None:
     check_release_version(version)
     print(f"bumping to {version}")
-    replace("Cargo.toml", r'^(version\s*=\s*)"[^"]+"', f'\\g<1>"{version}"')
+    replace("Cargo.toml", PACKAGE_VERSION, f'\\g<1>"{version}"')
     replace(".gdsuite-release.toml", r'^(\[suite\]\s*\nversion\s*=\s*)"[^"]+"', f'\\g<1>"{version}"')
     replace(PLUGIN_CFG, r'^(version=)"[^"]+"', f'\\g<1>"{version}"')
 

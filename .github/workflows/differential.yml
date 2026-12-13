@@ -4,7 +4,7 @@
 # counts the errors of Godot gdanalyzer finds, to follow the gap. Then the
 # same projects with mistakes put in their scripts (scripts/mutate.py): the
 # errors real code rarely has. The totals go to docs/fidelity.json, in a
-# PR merged once CI passes (merge-update-gdsyntax.yml): the GDSuite docs'
+# PR for review: the GDSuite docs'
 # "How close to Godot" page is generated from it.
 #
 # Once per Godot version GDSuite supports (gdsuite's godot-versions.json):
@@ -29,8 +29,9 @@ jobs:
       matrix: ${{ steps.versions.outputs.matrix }}
       latest: ${{ steps.versions.outputs.latest }}
     steps:
+      - uses: actions/checkout@v5
       - id: versions
-        uses: q-rault/gdsuite/.github/actions/godot-versions@main
+        uses: ./.github/actions/godot-versions
         with:
           latest-on: '[]'
 
@@ -46,25 +47,18 @@ jobs:
       GODOT_VERSION: ${{ matrix.godot }}
       LATEST: ${{ matrix.godot == needs.versions.outputs.latest }}
       CORPUS_PATHS: |
-        gdanalyzer-corpus
-        !gdanalyzer-corpus/godot-results
-        !gdanalyzer-corpus/as-godot
-        !gdanalyzer-corpus/all-warnings
-        !gdanalyzer-corpus/mutants
+        crates/gdanalyzer-corpus
+        !crates/gdanalyzer-corpus/godot-results
+        !crates/gdanalyzer-corpus/as-godot
+        !crates/gdanalyzer-corpus/all-warnings
+        !crates/gdanalyzer-corpus/mutants
     steps:
       - uses: actions/checkout@v5
-        with:
-          path: gdanalyzer
-      # The script builds gdcompile from ../gdcompile against this checkout.
-      - uses: actions/checkout@v5
-        with:
-          repository: q-rault/gdcompile
-          path: gdcompile
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: gdcompile -> ../gdanalyzer/target/differential
-      - uses: q-rault/gdsuite/.github/actions/setup-godot@main
+          workspaces: . -> crates/gdanalyzer/target/differential
+      - uses: ./.github/actions/setup-godot
         with:
           version: ${{ env.GODOT_VERSION }}
       # Kept between runs: the corpus repositories, pinned, one cache for
@@ -78,29 +72,29 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CORPUS_PATHS }}
-          key: corpus-repos-${{ hashFiles('gdanalyzer/scripts/corpus.json') }}
+          key: corpus-repos-${{ hashFiles('crates/gdanalyzer/scripts/corpus.json') }}
       - name: Restore Godot's results
         uses: actions/cache/restore@v4
         with:
-          path: gdanalyzer-corpus/godot-results
+          path: crates/gdanalyzer-corpus/godot-results
           key: godot-results-${{ env.GODOT_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: godot-results-${{ env.GODOT_VERSION }}-
       - name: Compare with Godot
-        working-directory: gdanalyzer
+        working-directory: crates/gdanalyzer
         run: |
           set -o pipefail
           python3 scripts/differential.py --corpus --fetch --list-missed --json "$RUNNER_TEMP/errors.json" --coverage-json "$RUNNER_TEMP/coverage.json" \
             | tee "$RUNNER_TEMP/differential.txt"
       - name: Compare with Godot, every warning on
         if: always()
-        working-directory: gdanalyzer
+        working-directory: crates/gdanalyzer
         run: |
           set -o pipefail
           python3 scripts/differential.py --corpus --all-warnings --list-missed --json "$RUNNER_TEMP/warnings.json" \
             | tee "$RUNNER_TEMP/warnings.txt"
       - name: Compare with Godot on mutated scripts
         if: always()
-        working-directory: gdanalyzer
+        working-directory: crates/gdanalyzer
         run: |
           set -o pipefail
           python3 scripts/mutate.py --corpus --rounds 3 --list --json "$RUNNER_TEMP/mutations.json" \
@@ -118,7 +112,7 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: gdanalyzer-corpus/godot-results
+          path: crates/gdanalyzer-corpus/godot-results
           key: godot-results-${{ env.GODOT_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
       # What each Godot reported, file by file: a miss can be read without
       # that Godot installed.
@@ -127,7 +121,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: godot-results-${{ env.GODOT_VERSION }}
-          path: gdanalyzer-corpus/godot-results
+          path: crates/gdanalyzer-corpus/godot-results
           retention-days: 14
       # One job saves it: the others find the key taken.
       - name: Save the corpus
@@ -136,12 +130,12 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CORPUS_PATHS }}
-          key: corpus-repos-${{ hashFiles('gdanalyzer/scripts/corpus.json') }}
+          key: corpus-repos-${{ hashFiles('crates/gdanalyzer/scripts/corpus.json') }}
       # Only when every bench passed: no false error, no false warning. The
       # docs show the latest Godot's.
       - name: Write docs/fidelity.json
         if: env.LATEST == 'true'
-        working-directory: gdanalyzer
+        working-directory: crates/gdanalyzer
         run: |
           python3 scripts/fidelity.py --errors "$RUNNER_TEMP/errors.json" \
             --warnings "$RUNNER_TEMP/warnings.json" --mutations "$RUNNER_TEMP/mutations.json" \
@@ -150,8 +144,7 @@ jobs:
         if: env.LATEST == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
-          path: gdanalyzer
-          token: ${{ secrets.DEPENDENCY_PR_TOKEN || github.token }}
+          token: ${{ secrets.PIN_TOOLS_TOKEN }}
           branch: auto/fidelity
           base: main
           title: Update how close gdanalyzer is to Godot
@@ -159,5 +152,5 @@ jobs:
           commit-message: Update docs/fidelity.json
           author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
           committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
-          add-paths: docs/fidelity.json
+          add-paths: crates/gdanalyzer/docs/fidelity.json
           delete-branch: true

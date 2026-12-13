@@ -22,7 +22,7 @@ if [[ -f "$REPO_ROOT/.env" ]]; then
     source "$REPO_ROOT/.env"
 fi
 
-GDTEST="$REPO_ROOT/target/release/gdtest"
+GDTEST="${GDTEST_BIN:-$REPO_ROOT/../../target/release/gdtest}"
 [[ -x "$GDTEST" ]] || { echo "ERROR: $GDTEST not found - run: cargo build --release" >&2; exit 1; }
 REAL_GODOT_EXE="${GODOT_EXE:-}"
 

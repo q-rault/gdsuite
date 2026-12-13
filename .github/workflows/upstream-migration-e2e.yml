@@ -41,20 +41,20 @@ on:
   pull_request:
     paths:
       - .github/workflows/upstream-migration-e2e.yml
-      - benchmarks/migration_e2e.py
-      - benchmarks/eval_gut_game.sh
-      - benchmarks/eval_gdunit4_game.sh
-      - benchmarks/coverage/migration_e2e.json
-      - benchmarks/coverage/upstream/**
-      - benchmarks/migration_corpus.py
-      - benchmarks/migration_corpus/**
-      - crates/gdtest-analysis/src/gut_migrate.rs
-      - crates/gdtest-analysis/src/gdunit4_migrate.rs
-      - crates/gdtest-analysis/src/rewrite.rs
-      - crates/gdtest/src/migrate.rs
-      - crates/gdtest/src/pool.rs
-      - crates/gdtest/src/worker.rs
-      - addons/gdtest/**
+      - crates/gdtest/benchmarks/migration_e2e.py
+      - crates/gdtest/benchmarks/eval_gut_game.sh
+      - crates/gdtest/benchmarks/eval_gdunit4_game.sh
+      - crates/gdtest/benchmarks/coverage/migration_e2e.json
+      - crates/gdtest/benchmarks/coverage/upstream/**
+      - crates/gdtest/benchmarks/migration_corpus.py
+      - crates/gdtest/benchmarks/migration_corpus/**
+      - crates/gdtest/crates/gdtest-analysis/src/gut_migrate.rs
+      - crates/gdtest/crates/gdtest-analysis/src/gdunit4_migrate.rs
+      - crates/gdtest/crates/gdtest-analysis/src/rewrite.rs
+      - crates/gdtest/crates/gdtest/src/migrate.rs
+      - crates/gdtest/crates/gdtest/src/pool.rs
+      - crates/gdtest/crates/gdtest/src/worker.rs
+      - crates/gdtest/addons/gdtest/**
 
 permissions:
   contents: read
@@ -63,6 +63,10 @@ permissions:
 concurrency:
   group: migration-e2e-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: crates/gdtest
 
 jobs:
   e2e:
@@ -106,7 +110,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build gdtest
         run: cargo build --release --locked -p gdtest
-      - uses: q-rault/gdsuite/.github/actions/setup-godot@main
+      - uses: ./.github/actions/setup-godot
         with:
           version: ${{ env.GODOT_VERSION }}
       - name: Fetch the suite
@@ -185,7 +189,7 @@ jobs:
           fi
           python3 benchmarks/migration_e2e.py compare --framework "$FRAMEWORK" --name "$NAME" --version "$VERSION" \
             --project "$PROJECT" --results "$RUNNER_TEMP/results" \
-            --gdtest-bin target/release/gdtest --godot-exe "$GODOT_EXE" \
+            --gdtest-bin ../../target/release/gdtest --godot-exe "$GODOT_EXE" \
             --baseline benchmarks/coverage/migration_e2e.json $fail \
             --json "e2e/$NAME.json" --markdown "e2e/$NAME.md" || status=$?
           cat "e2e/$NAME.md" >> "$GITHUB_STEP_SUMMARY"
@@ -218,4 +222,4 @@ jobs:
         if: always()
         with:
           name: migration-e2e-${{ matrix.name }}
-          path: e2e/
+          path: crates/gdtest/e2e/

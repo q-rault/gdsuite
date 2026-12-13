@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           for target in ${{ matrix.targets }}; do
-            cargo build --release --target "$target" --locked
+            cargo build -p gdsuite --release --target "$target" --locked
           done
 
       - name: Package (Unix)
@@ -189,8 +189,8 @@ jobs:
         uses: rust-lang/crates-io-auth-action@v1
         id: auth
 
-      - name: Publish
-        run: cargo publish --locked
+      - name: Publish missing workspace versions in dependency order
+        run: python3 scripts/publish_workspace.py --publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 

@@ -1,8 +1,8 @@
 name: Set up Godot
 description: >-
   Downloads an official Godot build (cached), and sets GODOT_EXE to its
-  console executable. Linux, Windows and macOS runners. Used by every GD*
-  repository's CI: q-rault/gdsuite/.github/actions/setup-godot@main.
+  console executable. Linux, Windows and macOS runners. External use:
+  q-rault/gdsuite/.github/actions/setup-godot@main.
 inputs:
   version:
     description: Godot version, as in the release name (4.8, 4.7.2, 4.6.3).

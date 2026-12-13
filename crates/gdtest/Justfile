@@ -6,15 +6,15 @@ test: test-rust build test-gd test-cli test-docs
 
 # Rust unit tests (discovery, proto, etc.)
 test-rust:
-    cargo test --workspace --quiet
+    cargo test -p gdtest -p gdtest-analysis --quiet
 
 # Build release binary.
 build:
-    cargo build --release --quiet
+    cargo build -p gdtest --release --quiet
 
 # GDScript self-tests.
 test-gd: build
-    ./target/release/gdtest test/ --harness addons/gdtest/gdtest_worker.gd --reporter tap
+    ../../target/release/gdtest test/ --harness addons/gdtest/gdtest_worker.gd --reporter tap
 
 # Shell-level CLI integration tests.
 test-cli: build
@@ -22,7 +22,7 @@ test-cli: build
 
 # Docs examples - region-marked snippets in test/docs/ must pass.
 test-docs: build
-    ./target/release/gdtest test/docs/ --harness addons/gdtest/gdtest_worker.gd --reporter tap
+    ../../target/release/gdtest test/docs/ --harness addons/gdtest/gdtest_worker.gd --reporter tap
 
 # Full CI pipeline.
 ci: test
@@ -62,24 +62,24 @@ bench-project:
 #   just api-coverage                          # compare with benchmarks/coverage/baseline.json
 #   just api-coverage --usage-from ~/my-game   # weight by what your tests call
 api-coverage *ARGS:
-    cargo build --release -q
+    cargo build -p gdtest --release -q
     python3 benchmarks/api_coverage.py --fetch --baseline benchmarks/coverage/baseline.json {{ ARGS }}
 
 # Refresh the committed API-coverage baseline after reviewing the changes.
 api-coverage-baseline:
-    cargo build --release -q
+    cargo build -p gdtest --release -q
     python3 benchmarks/api_coverage.py --fetch --json benchmarks/coverage/baseline.json --markdown benchmarks/coverage/baseline.md
 
 # Are the API tables of docs/migrate-from-gut.mdx and migrate-from-gdunit4.mdx in
 # step with GUT, gdUnit4 and gdtest? (latest release tags; --gut-ref/--gdunit4-ref to pin)
 docs-api-sync *ARGS:
-    cargo build --release -q
+    cargo build -p gdtest --release -q
     python3 benchmarks/docs_api_sync.py --fetch {{ ARGS }}
 
 # Package the Godot runtime addon + editor plugin as a zip.
 package-editor:
     #!/usr/bin/env bash
-    version="$(cargo metadata --no-deps --format-version 1 | python -c "import sys, json; print(json.load(sys.stdin)['packages'][0]['version'])")"
+    version="$(cargo metadata --no-deps --format-version 1 | python -c "import sys, json; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='gdtest'))")"
     out="gdtest-editor-${version}.zip"
     if command -v zip &>/dev/null; then
         zip -r "$out" addons/gdtest/ addons/gdtest_editor/
@@ -101,4 +101,4 @@ package-all: package-editor package-vscode package-zed
 
 # Copy addons/ into the gdtest crate, which embeds them for `gdtest init`.
 sync-assets:
-    python scripts/release.py sync-assets
+    python scripts/sync_assets.py

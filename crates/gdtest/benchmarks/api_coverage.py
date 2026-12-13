@@ -482,7 +482,7 @@ def main() -> None:
     ap.add_argument("--framework", choices=["gut", "gdunit4", "all"], default="all")
     ap.add_argument("--cache", type=Path, default=Path(tempfile.gettempdir()) / "gdtest-upstream",
                     help="where --fetch keeps clones")
-    ap.add_argument("--gdtest-bin", default=os.environ.get("GDTEST_BIN", str(GDTEST_ROOT / "target" / "release" / "gdtest")))
+    ap.add_argument("--gdtest-bin", default=os.environ.get("GDTEST_BIN", str(GDTEST_ROOT.parents[1] / "target" / "release" / "gdtest")))
     ap.add_argument("--usage-from", type=Path, metavar="PROJECT",
                     help="also weight results by how often this project's GUT/gdUnit4 tests call each function")
     ap.add_argument("--json", type=Path, help="write the full result as JSON")
@@ -492,7 +492,7 @@ def main() -> None:
     args = ap.parse_args()
 
     if not shutil.which(args.gdtest_bin) and not Path(args.gdtest_bin).is_file():
-        sys.exit(f"api_coverage: gdtest binary not found at {args.gdtest_bin} (cargo build --release or set GDTEST_BIN)")
+        sys.exit(f"api_coverage: gdtest binary not found at {args.gdtest_bin} (cargo build -p gdtest --release or set GDTEST_BIN)")
 
     want = ["gut", "gdunit4"] if args.framework == "all" else [args.framework]
     roots: dict[str, Path] = {}

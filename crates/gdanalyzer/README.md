@@ -186,4 +186,4 @@ at your option. The analyzer is translated from Godot's, and the engine data
 is extracted from Godot; both are MIT-licensed
 ([Godot's license](data/LICENSE-GODOT.txt)).
 
-Releases: see [PUBLISHING.md](PUBLISHING.md).
+Releases: see [RELEASING.md](../../RELEASING.md).

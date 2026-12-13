@@ -166,7 +166,7 @@ def gdsyntax_errors(work, names):
         cwd=ROOT,
         check=True,
     )
-    binary = ROOT / "target" / "release" / "examples" / "shader_errors"
+    binary = ROOT.parents[1] / "target" / "release" / "examples" / "shader_errors"
     out = subprocess.run(
         [str(binary), *[str(work / name) for name in names]],
         capture_output=True,

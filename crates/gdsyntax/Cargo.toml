@@ -1,12 +1,12 @@
 [package]
 name = "gdsyntax"
 version = "0.3.0"
-edition = "2024"
-rust-version = "1.96"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/q-rault/gdsyntax"
-homepage = "https://github.com/q-rault/gdsyntax"
-authors = ["Quentin Rault"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
 description = "GDScript syntax trees and syntax errors, shared by the gdsuite tools"
 readme = "README.md"
 keywords = ["godot", "gdscript", "parser", "syntax-tree", "lossless"]

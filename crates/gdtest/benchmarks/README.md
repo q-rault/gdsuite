@@ -32,7 +32,7 @@ Measure your own project before you quote any of these numbers.
 Prerequisites:
 
 - `GODOT_EXE` set in `.env` at the repo root or in your environment
-- `cargo build --release`
+- `cargo build -p gdtest --release`
 - `GODOT_PROJECT_PATH` pointing to a Godot project with gdtest tests, and GUT and/or gdUnit4 installed under `addons/` if you want them compared. A missing addon is skipped.
 
 ```sh
@@ -193,7 +193,7 @@ python3 benchmarks/migration_e2e.py baseline /tmp/e2e/migration-e2e-*/*.json \
 To run it locally (about 5 minutes per framework):
 
 ```sh
-cargo build --release
+cargo build -p gdtest --release
 eval "$(python3 benchmarks/migration_e2e.py fetch --framework gut --cache /tmp/up)"   # sets dir, version
 GAME_DIR=$dir TEST_DIR=$dir/test GUT_ARGS=-gconfig=res://.gutconfig.json \
   MIGRATE=1 MIGRATE_INPUTS="$dir/test/unit $dir/test/integration" RESULTS_DIR=/tmp/e2e/gut \
@@ -213,7 +213,7 @@ GUT's and gdUnit4's own suites test the frameworks, not a game. `benchmarks/migr
 What does not work yet is listed, with the reason, in `migration_corpus/known_gaps.json`. The check fails on a test that misbehaves and is not listed, and on a listed test that now behaves as expected (remove it from the list). After fixing gaps, or to see the state from scratch, rewrite the list with `--write-known-gaps` and review its diff.
 
 ```sh
-cargo build --release
+cargo build -p gdtest --release
 python3 benchmarks/migration_corpus.py --godot-exe "$GODOT_EXE"                    # both frameworks, ~10 s
 python3 benchmarks/migration_corpus.py --framework gut --work /tmp/corpus           # keep the migrated files
 python3 benchmarks/migration_corpus.py --write-known-gaps                           # record the current state

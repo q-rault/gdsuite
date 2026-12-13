@@ -36,7 +36,7 @@ if [[ -f "$GDTEST_ROOT/.env" ]]; then source "$GDTEST_ROOT/.env"; fi
 # BENCH_PROJECT_PATH is accepted as a legacy alias.
 : "${GODOT_PROJECT_PATH:=${BENCH_PROJECT_PATH:-}}"
 : "${GODOT_PROJECT_PATH:?set GODOT_PROJECT_PATH=/path/to/benchmark-project}"
-: "${GDTEST_BIN:=$GDTEST_ROOT/target/release/gdtest}"
+: "${GDTEST_BIN:=$GDTEST_ROOT/../.../../target/release/gdtest}"
 : "${GODOT_EXE:?GODOT_EXE must be set in .env or environment}"
 : "${GDTEST_HARNESS:=addons/gdtest/gdtest_worker.gd}"
 : "${RUNS:=${BENCH_RUNS:-3}}"
@@ -45,7 +45,7 @@ if [[ -f "$GDTEST_ROOT/.env" ]]; then source "$GDTEST_ROOT/.env"; fi
 : "${TOOL_TIMEOUT:=600}"
 export PYTHONUTF8=1
 
-[[ -x "$GDTEST_BIN" ]] || { echo "missing $GDTEST_BIN — run: cargo build --release" >&2; exit 1; }
+[[ -x "$GDTEST_BIN" ]] || { echo "missing $GDTEST_BIN — run: cargo build -p gdtest --release" >&2; exit 1; }
 
 TRANSPILE="$SCRIPT_DIR/transpile.py"
 _BENCH_REL=".gdtest_bench"

@@ -5,9 +5,9 @@ name: vscode
 on:
   push:
     branches: [main]
-    paths: ['editors/vscode/**', 'src/lsp.rs', '.github/workflows/vscode.yml']
+    paths: ['editors/vscode/**', 'crates/gdtest/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
   pull_request:
-    paths: ['editors/vscode/**', 'src/lsp.rs', '.github/workflows/vscode.yml']
+    paths: ['editors/vscode/**', 'crates/gdtest/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
   workflow_dispatch:
 
 concurrency:
@@ -26,7 +26,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo build --locked
+      - run: cargo build -p gdsuite --locked
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -41,3 +41,9 @@ jobs:
       - name: Package
         working-directory: editors/vscode
         run: npx vsce package --out gdsuite.vsix
+
+      - name: Test the standalone gdtest extension
+        working-directory: crates/gdtest/vscode-gdtest
+        run: |
+          npm ci
+          npm test

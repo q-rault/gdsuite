@@ -19,7 +19,7 @@ export default async function Page(props: {
   }
 
   const MDX = page.data.body;
-  // An imported page is edited in its tool's repository, the others here.
+  // Link imported pages to their sources in crates/<tool>/docs.
   const route = params.slug?.join('/') ?? '';
   const imported = (editSources as Record<string, { repo: string; path: string }>)[route];
   const edit = imported ?? { repo: 'gdsuite', path: `docs/content/docs/${page.path}` };

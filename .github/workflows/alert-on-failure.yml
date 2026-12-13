@@ -1,10 +1,8 @@
 # Reusable: opens an issue when a workflow fails where no pull request
 # shows it: on main (after a merge, a release, a scheduled run) or on an
-# automatic PR (auto/*, which merges itself when green and otherwise stays
-# open unseen). The issue (label ci-failure) gets a comment on each new
+# automatic PR (auto/*). The issue (label ci-failure) gets a comment on each new
 # failure, and is closed when the same workflow passes again there. The
-# issue is named after the workflow, not the run: a run name such as
-# "pin-tools after gdhealth v0.4.4" changes with each release.
+# issue is named after the workflow so it stays the same across runs.
 #
 # A run whose only failures are jobs no runner picked up (GitHub's
 # capacity, often macOS) is rerun, up to its third attempt, instead.

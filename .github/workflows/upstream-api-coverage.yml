@@ -29,17 +29,21 @@ on:
         required: false
   pull_request:
     paths:
-      - crates/gdtest-analysis/src/gut_migrate.rs
-      - crates/gdtest-analysis/src/gdunit4_migrate.rs
-      - addons/gdtest/**
-      - benchmarks/api_coverage.py
-      - benchmarks/docs_api_sync.py
-      - benchmarks/coverage/**
-      - docs/migrate-from-gut.mdx
-      - docs/migrate-from-gdunit4.mdx
+      - crates/gdtest/crates/gdtest-analysis/src/gut_migrate.rs
+      - crates/gdtest/crates/gdtest-analysis/src/gdunit4_migrate.rs
+      - crates/gdtest/addons/gdtest/**
+      - crates/gdtest/benchmarks/api_coverage.py
+      - crates/gdtest/benchmarks/docs_api_sync.py
+      - crates/gdtest/benchmarks/coverage/**
+      - crates/gdtest/docs/migrate-from-gut.mdx
+      - crates/gdtest/docs/migrate-from-gdunit4.mdx
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: crates/gdtest
 
 jobs:
   coverage:
@@ -88,4 +92,4 @@ jobs:
         if: always()
         with:
           name: api-coverage
-          path: coverage/
+          path: crates/gdtest/coverage/

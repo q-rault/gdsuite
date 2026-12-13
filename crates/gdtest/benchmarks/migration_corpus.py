@@ -203,7 +203,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--framework", choices=list(FRAMEWORKS), action="append",
                     help="framework to check (repeatable; default: all)")
-    ap.add_argument("--gdtest-bin", type=Path, default=REPO / "target" / "release" / "gdtest")
+    ap.add_argument("--gdtest-bin", type=Path, default=REPO.parents[1] / "target" / "release" / "gdtest")
     ap.add_argument("--godot-exe", default=os.environ.get("GODOT_EXE", "godot4"))
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--original", action="append", default=[], metavar="FRAMEWORK=ADDON_DIR",
@@ -232,7 +232,7 @@ def main() -> None:
     frameworks = list(originals) or list(installed) or args.framework or list(FRAMEWORKS)
     known = json.loads((CORPUS / "known_gaps.json").read_text(encoding="utf-8"))
     if not originals and shutil.which(str(args.gdtest_bin)) is None and not args.gdtest_bin.is_file():
-        sys.exit(f"migration_corpus: missing {args.gdtest_bin}: run cargo build --release or pass --gdtest-bin")
+        sys.exit(f"migration_corpus: missing {args.gdtest_bin}: run cargo build -p gdtest --release or pass --gdtest-bin")
 
     root = args.work or Path(tempfile.mkdtemp(prefix="gdtest-corpus-"))
     report, status = [], 0

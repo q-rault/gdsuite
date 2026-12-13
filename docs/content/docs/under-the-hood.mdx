@@ -11,12 +11,12 @@ at versions tested together: you never need to install them yourself.**
 
 | Feature | Tool | Its code |
 | --- | --- | --- |
-| [Formatting](/check/formatting) and [linting](/check/linting) | gdtidy | [github.com/q-rault/gdtidy](https://github.com/q-rault/gdtidy) |
-| [Godot errors & warnings](/check/compiling) | gdcompile | [github.com/q-rault/gdcompile](https://github.com/q-rault/gdcompile) |
-| [Testing](/testing) | gdtest | [github.com/q-rault/gdtest](https://github.com/q-rault/gdtest) |
-| [Code health](/check/code-health) | gdhealth | [github.com/q-rault/gdhealth](https://github.com/q-rault/gdhealth) |
-| [Errors and warnings as you type](/check/compiling#as-you-type), [your editor](/editor/other-editors), the [Playground](/playground) | gdanalyzer | [github.com/q-rault/gdanalyzer](https://github.com/q-rault/gdanalyzer) |
-| Reading scripts, scenes, resources and shaders, for every tool above | gdsyntax | [github.com/q-rault/gdsyntax](https://github.com/q-rault/gdsyntax) |
+| [Formatting](/check/formatting) and [linting](/check/linting) | gdtidy | [crates/gdtidy](https://github.com/q-rault/gdsuite/tree/main/crates/gdtidy) |
+| [Godot errors & warnings](/check/compiling) | gdcompile | [crates/gdcompile](https://github.com/q-rault/gdsuite/tree/main/crates/gdcompile) |
+| [Testing](/testing) | gdtest | [crates/gdtest](https://github.com/q-rault/gdsuite/tree/main/crates/gdtest) |
+| [Code health](/check/code-health) | gdhealth | [crates/gdhealth](https://github.com/q-rault/gdsuite/tree/main/crates/gdhealth) |
+| [Errors and warnings as you type](/check/compiling#as-you-type), [your editor](/editor/other-editors), the [Playground](/playground) | gdanalyzer | [crates/gdanalyzer](https://github.com/q-rault/gdsuite/tree/main/crates/gdanalyzer) |
+| Reading scripts, scenes, resources and shaders, for every tool above | gdsyntax | [crates/gdsyntax](https://github.com/q-rault/gdsuite/tree/main/crates/gdsyntax) |
 
 ## How they read GDScript
 
@@ -34,8 +34,7 @@ the numbers.
 
 ## Why separate tools?
 
-Each tool can be used on its own, and released on its own, by people who only
-want one of them. GDSuite builds in a version of each that was tested with
+Each tool can be used on its own. GDSuite builds in a version of each that was tested with
 the others, and gives them one command, one settings file and one place to
 read about them: this site. Each GDSuite release says which tool versions it
 contains, and `gdsuite doctor` shows them.
@@ -43,7 +42,7 @@ contains, and `gdsuite doctor` shows them.
 ## Their docs
 
 Everything about the tools is on this site: the pages about rules, tests and
-code health are written in each tool's repository, next to its code, and
+code health live in each tool's `crates/<tool>/docs` directory and are
 brought in here. `gdsuite <command> --help` lists the options of the tool behind the
 command after GDSuite's own:
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks the search index of a built docs site: every page, the ones imported
-// from the tools' repos included, can be found, by its title and by the text
+// from the tools included, can be found, by its title and by the text
 // of its body.
 //
 //   node scripts/check-search.mjs [out]

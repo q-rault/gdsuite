@@ -15,7 +15,7 @@ fi
 : "${GAME_DIR:?GAME_DIR must point at the Godot project to evaluate}"
 
 GODOT_EXE="${GODOT_EXE:-godot4}"
-GDTEST_BIN="${GDTEST_BIN:-$GDTEST_ROOT/target/release/gdtest}"
+GDTEST_BIN="${GDTEST_BIN:-$GDTEST_ROOT/../.../../target/release/gdtest}"
 RESULTS_DIR="${RESULTS_DIR:-$SCRIPT_DIR/results/$(basename "$GAME_DIR")-gut-eval}"
 TEST_DIR="${TEST_DIR:-$GAME_DIR/test}"
 HARNESS_DEST="${HARNESS_DEST:-$GAME_DIR/addons/gdtest}"
@@ -32,7 +32,7 @@ MIGRATE_INPUTS="${MIGRATE_INPUTS:-$TEST_DIR}"
 MIGRATED_DIR="${MIGRATED_DIR:-$GAME_DIR/gdtest_migrated}"
 
 [[ -x "$GDTEST_BIN" ]] || {
-    echo "missing $GDTEST_BIN - run cargo build --release or set GDTEST_BIN" >&2
+    echo "missing $GDTEST_BIN - run cargo build -p gdtest --release or set GDTEST_BIN" >&2
     exit 1
 }
 [[ -d "$GAME_DIR" ]] || {

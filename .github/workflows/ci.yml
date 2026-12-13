@@ -53,6 +53,8 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
+      - run: python3 scripts/release.py check-version-sync
+      - run: python3 -B scripts/test_publish_workspace.py
       # Two versions of a GD* crate means a tool was built against an older
       # library: the binary would carry both (gdanalyzer's engine data is
       # 1.6 MB per Godot version) and they could disagree.
@@ -64,26 +66,24 @@ jobs:
             grep -A1 '^name = "gd' Cargo.lock
             exit 1
           fi
-      - name: The playground builds the same gdanalyzer and gdtidy
-        run: python3 scripts/pin_tools.py --check-playground
       - name: clippy (Linux)
-        run: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Windows)
-        run: cargo clippy --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: clippy (macOS)
-        run: cargo clippy --all-targets --locked --target aarch64-apple-darwin -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked --target aarch64-apple-darwin -- -D warnings
       # In its own folder: packaging points the build tracking in target/ at the
       # packaged sources, and the cache would then keep later builds stale.
       # The packaged contents do not depend on the OS. Before the addon step,
       # which writes the addon's files.sha256 record into editor/.
-      - name: Packaged crate builds
-        run: cargo package --locked --target-dir "${{ runner.temp }}/package"
+      - name: Packaged workspace crates build
+        run: cargo package --workspace --locked --target-dir "${{ runner.temp }}/package"
       # The editor addon is GDScript: gdsuite checks it like any project's.
       # Compile-checking needs Godot, so it runs locally (see editor/).
       - name: Format and lint the editor addon
         run: |
-          cargo run --locked --quiet -- --project-root editor fmt --check addons/gdsuite
-          cargo run --locked --quiet -- --project-root editor lint addons/gdsuite
+          cargo run -p gdsuite --locked --quiet -- --project-root editor fmt --check addons/gdsuite
+          cargo run -p gdsuite --locked --quiet -- --project-root editor lint addons/gdsuite
       # What Publish release does with the real archives, on empty ones.
       - name: Build the editor addon zip
         run: |
@@ -95,15 +95,27 @@ jobs:
           touch "${{ runner.temp }}/archives/gdsuite-v${version}-x86_64-pc-windows-msvc.zip"
           python3 scripts/addon_zip.py "v${version}" "${{ runner.temp }}/archives" "${{ runner.temp }}/dist"
 
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+      latest: ${{ steps.versions.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: versions
+        uses: ./.github/actions/godot-versions
+        with:
+          # Linux covers each series. Add macOS after merge.
+          latest-on: ${{ github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]' }}
+          deprecated: 'true'
+
   test:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} / Godot ${{ matrix.godot }}
+    needs: versions
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        # macOS runners are scarce: a pull request doesn't wait for one. macOS
-        # runs on main (push), right after the merge.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       # The runner's own Rust, not the latest stable: updating it costs 5-20s
@@ -115,8 +127,29 @@ jobs:
         with:
           # e2e.yml restores this cache too.
           shared-key: test
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --locked
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.godot == needs.versions.outputs.latest }}
+      # Run the engine-independent tests once per OS, before setting GODOT_EXE.
+      - if: matrix.godot == needs.versions.outputs.latest
+        run: cargo test --workspace --exclude gdcompile --locked
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ matrix.godot }}
+      # gdcompile also promises to work on deprecated Godot versions.
+      - run: cargo test -p gdcompile --locked
+      - if: ${{ !matrix.deprecated }}
+        run: cargo build -p gdtest --locked
+      - name: GDScript self-tests and migration corpus
+        if: ${{ !matrix.deprecated }}
+        working-directory: crates/gdtest
+        shell: bash
+        run: |
+          # Godot can crash on exit after import. The tests check the class cache.
+          "$GODOT_EXE" --headless --path . --import || true
+          gdtest="../../target/debug/gdtest"
+          if [[ "$RUNNER_OS" == Windows ]]; then gdtest+=".exe"; fi
+          "$gdtest" --reporter tap
+          py=$(command -v python3 || command -v python)
+          "$py" benchmarks/migration_corpus.py --gdtest-bin "$gdtest" --godot-exe "$GODOT_EXE"
 
   # scripts/install.sh and install.ps1, as the docs give them, against the
   # latest release: the archive's SHA-256 checked, gdsuite runs.
@@ -141,3 +174,14 @@ jobs:
           $env:GDSUITE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
           ./scripts/install.ps1
           & (Join-Path $env:GDSUITE_INSTALL_DIR 'gdsuite.exe') --version
+
+  # One status for branch protection, including failures in matrix generation.
+  check:
+    if: always()
+    needs: [versions, lint, test, install-scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"

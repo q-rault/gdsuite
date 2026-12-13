@@ -30,8 +30,7 @@ type Fidelity = {
 };
 
 function readFidelity(): Fidelity | null {
-  // The gdanalyzer checkout next to gdsuite's, at the version gdsuite builds in.
-  const file = path.join(process.cwd(), '..', '..', 'gdanalyzer', 'docs', 'fidelity.json');
+  const file = path.join(process.cwd(), '..', 'crates', 'gdanalyzer', 'docs', 'fidelity.json');
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Fidelity) : null;
 }
 

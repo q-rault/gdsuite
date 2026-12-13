@@ -8,18 +8,18 @@ on:
     - cron: '17 6 * * 1'
   pull_request:
     paths:
-      - godot.toml
-      - scripts/godot_sync.py
-      - src/lexer/unicode.rs
-      - tests/godot/**
+      - crates/gdsyntax/godot.toml
+      - crates/gdsyntax/scripts/godot_sync.py
+      - crates/gdsyntax/src/lexer/unicode.rs
+      - crates/gdsyntax/tests/godot/**
       - .github/workflows/godot-sync.yml
   push:
     branches: [main]
     paths:
-      - godot.toml
-      - scripts/godot_sync.py
-      - src/lexer/unicode.rs
-      - tests/godot/**
+      - crates/gdsyntax/godot.toml
+      - crates/gdsyntax/scripts/godot_sync.py
+      - crates/gdsyntax/src/lexer/unicode.rs
+      - crates/gdsyntax/tests/godot/**
       - .github/workflows/godot-sync.yml
   workflow_dispatch:
     inputs:
@@ -41,4 +41,5 @@ jobs:
       - name: Compare with Godot
         env:
           AGAINST: ${{ inputs.against }}
+        working-directory: crates/gdsyntax
         run: python scripts/godot_sync.py check ${AGAINST:+--against "$AGAINST"}

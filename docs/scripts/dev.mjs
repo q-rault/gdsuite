@@ -1,13 +1,11 @@
 // `npm run dev`: the docs server, and a new sync of the pages whenever one
-// changes, in content/docs or in a tool's docs/ next to this repository
-// (../gdtidy/docs, ...). Without it, the server only shows what the sync at
-// its start copied.
+// changes in content/docs or in ../crates/<tool>/docs.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const docsRoot = path.resolve(import.meta.dirname, '..');
-const workspace = path.resolve(docsRoot, '..', '..');
+const workspace = path.resolve(docsRoot, '..', 'crates');
 const tools = ['gdtidy', 'gdcompile', 'gdtest', 'gdhealth'];
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 

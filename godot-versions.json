@@ -1,5 +1,5 @@
 {
-  "_comment": "The Godot versions GDSuite supports: the newest stable patch of each series. Every GD* repository's CI tests them, through .github/actions/godot-versions. godot-releases.yml updates the patches; a new series is added by hand, once gdanalyzer has its engine API.",
+  "_comment": "The Godot versions GDSuite supports: the newest stable patch of each series. The workspace CI tests them through .github/actions/godot-versions. godot-releases.yml updates the patches; a new series is added by hand, once gdanalyzer has its engine API.",
   "supported": {
     "4.6": "4.6.3",
     "4.7": "4.7.2",

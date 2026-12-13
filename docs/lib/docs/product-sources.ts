@@ -5,7 +5,7 @@ export type ProductId = 'gdtest' | 'gdhealth' | 'gdtidy' | 'gdcompile';
 export type ProductDocsSource = {
   id: ProductId;
   repoRoot: string;
-  /** The tool's pages, in its repository's docs/. */
+  /** The tool's pages, in its docs/. */
   contentDir: string;
   /** How a command of this tool is written in a GDSuite project. */
   suiteCommand: { tool: string; suite: string }[];
@@ -68,7 +68,7 @@ export type ImportedDocPage = {
   description?: string;
 };
 
-const workspaceRoot = path.resolve(process.cwd(), '..', '..');
+const cratesRoot = path.resolve(process.cwd(), '..', 'crates');
 
 function source(
   id: ProductId,
@@ -77,8 +77,8 @@ function source(
 ): ProductDocsSource {
   return {
     id,
-    repoRoot: path.join(workspaceRoot, id),
-    contentDir: path.join(workspaceRoot, id, 'docs'),
+    repoRoot: path.join(cratesRoot, id),
+    contentDir: path.join(cratesRoot, id, 'docs'),
     suiteCommand,
     settingsSection,
   };

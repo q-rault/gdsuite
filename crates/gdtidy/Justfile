@@ -1,12 +1,12 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 test:
-    cargo test --quiet
+    cargo test -p gdtidy --quiet
 
 check:
     cargo fmt --all --check
-    cargo clippy --all-targets --locked -- -D warnings
-    cargo test --locked --quiet
+    cargo clippy -p gdtidy --all-targets --locked -- -D warnings
+    cargo test -p gdtidy --locked --quiet
 
 build:
-    cargo build --release --quiet
+    cargo build -p gdtidy --release --quiet
