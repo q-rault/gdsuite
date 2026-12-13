@@ -1,0 +1,76 @@
+---
+title: What It Reports
+description: The rules gdcompile reports, what it can't see, and what it does to your project.
+---
+
+## Rules
+
+| Rule | What it finds | When |
+| --- | --- | --- |
+| `gdscript` | Parse and type errors, wrong arguments, unknown names and types, missing `preload`s | Always |
+| `shader` | Compile errors in `.gdshader` files and the files they include | Always |
+| `missing-resource` | Scenes and resources that reference missing files, broken autoloads and main scene, `load("res://...")` and `change_scene_to_file("res://...")` of missing files, missing shader includes | Always |
+| `gdscript-warning` | The warnings your project settings set to "warn" | Unless `--no-warnings` |
+| `missing-method` | A scene's signal connected to a method the target node doesn't have (its script, the scripts it extends, or its Godot class). Nodes of an instanced or inherited scene are left out | Unless `--no-warnings` |
+| `unsafe-access` | Methods and properties that don't exist on one of your own classes | With `--strict` |
+
+Each finding also has a **code**, printed in the brackets and given as `code`
+in JSON: the name of the Godot warning, in kebab-case (`unused-variable` is
+`UNUSED_VARIABLE` in Project Settings → Debug → GDScript), or
+`gdscript-error` and `shader-error` for errors, which Godot doesn't name.
+`missing-resource`, `missing-method` and `unsafe-access` findings print their rule.
+
+## Changing what's reported
+
+Errors can't be turned off: the project doesn't run with them. Everything else
+can.
+
+- **Silence a Godot warning everywhere, or make it an error**: in Godot,
+  **Project Settings → Debug → GDScript** (turn on **Advanced Settings** to see
+  it), set the warning to *Ignore*, *Warn* or *Error*. The code in brackets
+  names the setting: `unused-variable` is **Unused Variable**.
+- **Silence a warning on one line or function**: `@warning_ignore("unused_variable")`
+  above it, as in the Godot editor. `@warning_ignore_start` and
+  `@warning_ignore_restore` cover a block.
+- **Fail the check on warnings, or report `unsafe-access`**: the `[compile]`
+  section of `gdsuite.toml`. It applies to `gdsuite compile`, `gdsuite check`
+  and the editor:
+
+  ```toml
+  [compile]
+  strict = true               # also report unsafe-access
+  warnings_as_errors = true   # warnings fail the check, as errors do
+  ```
+
+  Without `warnings_as_errors`, `gdsuite check` doesn't report warnings at all,
+  to save a second Godot run; `gdsuite compile` and the editor list them.
+
+## How it works, and what it can't see
+
+It loads your scripts and shaders in a headless Godot and collects what
+Godot's own compilers report, so the analysis is Godot's and matches the
+editor. That has limits:
+
+- **Only typed code is checked.** `var p = Player.new()` is unchecked; `var p := Player.new()` is. A typed project gets more out of this tool.
+- **`--strict` covers your classes only.** A method missing from `Node` or `Variant` is usually normal dynamic GDScript, so those aren't reported. A property that only a subclass declares is reported, even though it can work at runtime.
+- **One syntax error per script.** Outside the editor, Godot reports only the first syntax error of a script; the editor also lists the errors that follow from it. Type errors are all reported.
+- **Literal paths only.** A `load()` of a path built at runtime isn't checked.
+- **Node paths aren't checked.** `$Missing` and `get_node("Missing")` are not compared with your scenes.
+- **Standalone shader files only.** Shader code embedded in a scene, and visual shaders, aren't checked.
+- **It finds errors, not bugs.** Whether the code does the right thing is what tests are for.
+
+## What it checks
+
+```sh
+gdcompile                     # the whole project
+gdcompile player/ ui/hud.gd   # only these files and folders
+```
+
+Addons, hidden folders, folders with a `.gdignore`, and nested projects are
+skipped unless you name them as targets or your code depends on them.
+
+## Effects on your project
+
+- Your code doesn't run: the check ends before Godot creates autoloads or scenes. The exception is **static variable initializers**, which run when a script loads.
+- When the class cache in `.godot/` is missing or out of date, it runs `godot --import`, as the editor would. This can create `.uid` files for new scripts.
+- Reporting warnings takes a second Godot run. `--no-warnings` skips it, which is about twice as fast. Your project's settings are not changed: you can run the game, its tests or another check meanwhile.

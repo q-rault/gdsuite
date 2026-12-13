@@ -1,0 +1,166 @@
+---
+title: Configuration
+description: All gdhealth settings, in gdsuite.toml or gdhealth.toml — sections, fields, types, and defaults.
+---
+
+Code health settings go in the `[health]` section of `gdsuite.toml`. Each
+section below is a part of it: `[thresholds]` is `[health.thresholds]`,
+`[groups]` is `[health.groups]`, and so on. Without any, the defaults below
+apply.
+
+gdhealth alone, without GDSuite, reads the same sections from `gdhealth.toml`
+at the project root (or `--config <path>`), without the `health.` prefix. Keep
+them in one file: when `gdsuite.toml` has a `[health]` section, a
+`gdhealth.toml` next to it is ignored, with a warning, not merged.
+
+The most common changes:
+
+- **A limit is too strict for your team**: raise it in [`[health.thresholds]`](#thresholds).
+- **Generated or vendored scripts show up**: leave them out with [`[health.discovery] exclude`](#discovery).
+- **A dependency loop is on purpose**: list its scripts in [`allow_cycles`](#allow_cycles).
+
+## Full example
+
+```toml file="tests/docs/gdhealth.example.toml" region="full-config"
+```
+
+---
+
+## `[discovery]`
+
+Controls which files are discovered and analyzed.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `include` | string[] | `["**/*.gd"]` | Glob patterns for files to include |
+| `exclude` | string[] | `["addons/**", ".godot/**", "reports/**"]` | Glob patterns for files to exclude |
+
+Patterns prefixed with `!` inside an `include` list act as negations. Patterns are matched against project-relative paths.
+
+Whatever the patterns say, discovery never enters hidden folders (names starting with `.`, such as `.godot/`, `.git/` or the `.gdsuite/` folder that gdsuite installs), folders containing a `.gdignore` file, or nested Godot projects (folders with their own `project.godot`). This matches what Godot's editor, gdtidy and gdtest skip.
+
+---
+
+## `[groups]`
+
+Named groups assign files to logical layers. Each key is a group name; the value is a list of glob patterns.
+
+```toml
+[groups]
+gameplay = ["*.gd", "!server/**", "!net/**"]
+net      = ["net/**"]
+server   = ["server/**"]
+```
+
+Files not matched by any group are labelled **ungrouped** in reports. Groups are referenced by name in `[policy]` forbidden dependency rules.
+
+If no groups are defined, all files are ungrouped and no forbidden dependency rules can fire.
+
+---
+
+## `[thresholds]`
+
+Complexity thresholds that drive policy findings. Each metric has a `_warn` and `_critical` pair: a value up to `_warn` passes, a value above `_warn` is a `warning`, and a value above `_critical` is `critical`.
+
+The `warn` threshold must be ≤ the `critical` threshold or config validation fails.
+
+Each limit is the most allowed, as in gdtidy and most linters: with `function_lines_warn = 40`, a function of 40 lines passes and one of 41 is flagged. A function's length counts the lines of its body that hold code, leaving out blank and comment lines, as gdtidy's `max-function-lines` does.
+
+| Field | Type | Default |
+|---|---|---|
+| `file_lines_warn` | int | 500 |
+| `file_lines_critical` | int | 1000 |
+| `function_lines_warn` | int | 40 |
+| `function_lines_critical` | int | 80 |
+| `cyclomatic_warn` | int | 10 |
+| `cyclomatic_critical` | int | 15 |
+| `nesting_warn` | int | 3 |
+| `nesting_critical` | int | 4 |
+| `parameters_warn` | int | 5 |
+
+`parameters_warn` has no `_critical` counterpart — parameter count findings are always `warning`.
+
+GDSuite leaves out the findings of `file_lines_*` and `parameters_warn`: the
+length of a file and a function's parameters are lint's to report
+([`max-file-lines`](/reference/lint-rules#max-file-lines),
+[`function-arguments-number`](/reference/lint-rules#function-arguments-number)),
+so change those in `[lint]` instead.
+
+---
+
+## `[policy]`
+
+### `allow_cycles`
+
+Dependency cycles whose files all match at least one of these glob patterns are suppressed (not emitted as findings).
+
+```toml
+[policy]
+allow_cycles = ["test/**", "tools/**"]
+```
+
+Leave empty to report all cycles.
+
+### `[[policy.forbidden_dependencies]]`
+
+Each entry defines a forbidden dependency rule. If a file in group `from` depends on a file in group `to`, a finding with the given severity is emitted.
+
+```toml
+[[policy.forbidden_dependencies]]
+from     = "server"
+to       = "gameplay"
+severity = "critical"
+```
+
+| Field | Type | Values |
+|---|---|---|
+| `from` | string | Group name defined in `[groups]` |
+| `to` | string | Group name defined in `[groups]` |
+| `severity` | string | `info`, `warning`, `critical` |
+
+Multiple rules are allowed. Each is independent — all matching rules fire for a given edge.
+
+---
+
+## `[git]`
+
+Controls the git-derived signals (churn hotspots, ownership, co-change, change entropy,
+prior-defect history) computed by `gdhealth health`, `gdhealth risk`, and `gdhealth validate-defects`.
+Shells out to the system `git` binary — no `git2`/libgit2 dependency. Experimental.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | bool | `true` | Set `false` to skip git entirely (same effect as `--no-git`) |
+| `blame_max_file_lines` | int | 2000 | Skip `git blame` on files larger than this, to bound cost |
+| `hotspot_halflife_days` | float | 60 | Decay half-life for the temporal hotspot score |
+| `co_change_window_days` | float | 90 | Decay time constant for co-change weight and change entropy |
+| `co_change_max_files_per_commit` | int | 20 | Commits touching more files than this are excluded as mass-edit noise |
+| `prior_defect_window_days` | int | 180 | Trailing window for counting fix-shaped commits per file |
+
+If the project root isn't a git repository (or `git` isn't installed), gdhealth degrades gracefully —
+`git_available: false` in `health.json`, no other command fails.
+
+---
+
+## `[refactoring]`
+
+Bounds for the Break Cycle and Split File refactoring suggestions attached to policy findings.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `max_cycle_files` | int | 8 | Skip Break Cycle on cycles larger than this |
+| `max_cut_edges` | int | 2 | Try removing up to this many edges to break a cycle (capped at 2 regardless of a higher value) |
+| `split_file_min_symbols` | int | 4 | Minimum top-level symbols before Split File is attempted |
+| `split_file_modularity_gate` | float | 0.3 | Minimum modularity for a Split File suggestion to fire |
+
+---
+
+## `[duplication]`
+
+Token-kind clone detection (Rabin-Karp rolling hash). Identifiers collapse to a single token kind,
+so a copy-pasted block with renamed variables still matches.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | bool | `true` | Set `false` to skip duplication detection |
+| `min_token_window` | int | 150 | Minimum matching token window. Lower values catch smaller clones but produce more noise — 40 was tried and found too short in practice (idiomatic GDScript field/export boilerplate matched across unrelated files). |

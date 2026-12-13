@@ -1,0 +1,72 @@
+{
+  "name": "vscode-gdtest",
+  "displayName": "gdtest",
+  "description": "Run and view gdtest test results in VS Code",
+  "version": "0.4.1",
+  "publisher": "gdtest",
+  "repository": "https://github.com/q-rault/gdtest",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/test_*.gd",
+    "onCommand:gdtest.runAll",
+    "onCommand:gdtest.runFile"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gdtest.runAll",
+        "title": "gdtest: Run All Tests"
+      },
+      {
+        "command": "gdtest.runFile",
+        "title": "gdtest: Run Tests in Current File"
+      }
+    ],
+    "configuration": {
+      "title": "gdtest",
+      "properties": {
+        "gdtest.executablePath": {
+          "type": "string",
+          "default": "gdtest",
+          "description": "Path to the gdtest executable. Defaults to 'gdtest' (must be on PATH)."
+        },
+        "gdtest.godotExecutablePath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the Godot executable. Optional — defaults to 'godot' on PATH. Set this only if your Godot binary has a different name or is not on PATH."
+        },
+        "gdtest.testDirectory": {
+          "type": "string",
+          "default": "test/",
+          "description": "Relative path to the test directory."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "gdtest.runFile",
+        "key": "ctrl+shift+t",
+        "mac": "cmd+shift+t",
+        "when": "editorLangId == gdscript"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "tsc -p ./ && vsce package",
+    "test": "tsc -p ./ && node --test out/results.test.js"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.75.0",
+    "@types/node": "^18.0.0",
+    "typescript": "^5.0.0",
+    "@vscode/vsce": "^2.0.0"
+  }
+}

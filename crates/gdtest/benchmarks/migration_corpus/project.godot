@@ -1,0 +1,16 @@
+; Migration corpus: a small game whose tests are written the way GUT and gdUnit4
+; users write them. benchmarks/migration_corpus.py migrates them with
+; `gdtest migrate` and checks the migrated tests behave like the originals.
+; Godot skips this folder when it imports the repo-root project (a nested project).
+
+config_version=5
+
+[application]
+
+config/name="migration-corpus"
+config/features=PackedStringArray("4.6")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

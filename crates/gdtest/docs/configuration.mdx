@@ -1,0 +1,144 @@
+---
+title: Configuration
+description: The test settings and profiles, in gdsuite.toml or gdtest.toml.
+---
+
+Test settings go in the `[test]` section of `gdsuite.toml`, and profiles in
+`[test.profile.<name>]`. A flag on the command line wins over an environment
+variable, which wins over `gdsuite.toml`.
+
+gdtest alone, without GDSuite, reads the same keys at the top of
+`gdtest.toml` (profiles in `[profile.<name>]`), found in the current folder or
+a parent, up to the Godot project. Keep them in one file: when `gdsuite.toml`
+has a `[test]` section, a `gdtest.toml` next to it is ignored, with a warning,
+not merged.
+
+## Settings
+
+```toml
+# gdtest.toml — all fields are optional
+
+display_mode = "headless"           # "headless" | "windowed"
+jobs       = 4          # parallel workers (default: CPU count)
+reporter   = "pretty"   # "pretty" | "tap" | "json" | "junit"
+isolation  = "file"     # "file" | "test"
+timeout    = 5000       # per-test timeout in ms
+timeout_warn = 2000     # slow-test warning threshold in ms (no kill)
+fail_fast  = false      # stop after first failure
+retries    = 0          # re-run failing tests up to N extra times
+include_tags = ["fast"] # only run tests with one of these tags
+exclude_tags = ["slow"] # skip tests with any of these tags
+include    = ["test/**/*.gd", "**/*.test.gd"]  # discovery globs (these are the defaults)
+exclude    = ["test/manual/**"]  # discovery excludes for directory/default scans
+plugins    = ["res://test/support/slack_reporter.gd"]  # see below
+```
+
+GDSuite sets where Godot and the test harness are: `gdsuite init --godot-exe`
+records Godot's path for your machine (see [Configure](/configure)).
+A profile accepts the same keys except `godot_exe`, `include`, `plugins` and `groups`.
+
+`exclude` is for your own folders. Hidden folders (`.godot`, `.git`…),
+`addons`, folders with a `.gdignore`, and nested Godot projects are always
+skipped when walking, so they need no entry.
+
+## Profiles
+
+Profiles overlay the base config — useful for CI vs local settings:
+
+```toml
+# gdtest.toml
+[profile.ci]
+reporter  = "junit"
+fail_fast = true
+jobs      = 4
+timeout   = 10000
+```
+
+Activate with `--profile`:
+
+```sh
+gdtest test/ --profile ci
+```
+
+## Groups
+
+gdtest runs the tests of several files at the same time. Tests that share
+something outside Godot, such as a file they write under `res://` or
+`user://`, can then break each other at random. Put their files in a group:
+no two tests of a group run at the same time, while the other tests keep
+running beside them.
+
+The `groups` setting lists each group's files. In `gdsuite.toml`, it is `[test.groups]`:
+
+```toml
+# gdsuite.toml
+[test.groups]
+npc_data = ["test/unit/test_npc_*.gd"]   # globs, relative to the project
+saves    = ["test/test_save.gd", "test/test_slots.gd"]
+```
+
+In `gdtest.toml`, the same table is `[groups]`:
+
+```toml
+# gdtest.toml
+[groups]
+npc_data = ["test/unit/test_npc_*.gd"]
+```
+
+A file can also join a group itself, with a `## @group` line in its header,
+before its first function:
+
+```gdscript
+extends GdTest
+## Saves NPCs to Mods/Test/Npcs/Npcs.json.
+## @group npc_data
+```
+
+A file can be in several groups; its tests then wait until all of them are
+free. The tests of one file are in its groups too, so they no longer run
+beside each other either.
+
+## Environment variables
+
+These env vars stand in for a CLI flag:
+
+| Env var | CLI flag |
+|---|---|
+| `GODOT_EXE` | `--godot-exe` |
+| `GDTEST_HARNESS` | `--harness` |
+| `GDTEST_JOBS` | `-j` |
+| `GDTEST_REPORTER` | `--reporter` |
+| `GDTEST_ISOLATION` | `--isolation` |
+| `GDTEST_TIMEOUT` | `--timeout` |
+| `GDTEST_TIMEOUT_WARN` | `--timeout-warn` |
+| `GDTEST_FAIL_FAST` | `--fail-fast` |
+| `GDTEST_RETRIES` | `--retries` |
+| `GDTEST_DISPLAY_MODE` | `--display-mode` |
+| `GDTEST_INCLUDE_TAGS` | `--tag` |
+| `GDTEST_EXCLUDE_TAGS` | `--exclude-tag` |
+| `GDTEST_SEED` | `--seed` |
+| `GDTEST_COVERAGE_EXCLUDE` | `--coverage-exclude` |
+
+## Plugins
+
+`plugins` lists GDScript files the worker loads at startup. A plugin extends
+`Gdt.GdtReporter` to receive run events, or `Gdt.GdtFixture` to run code around
+every suite and test:
+
+```gdscript
+# res://test/support/slack_reporter.gd
+extends Gdt.GdtReporter
+
+func on_test_fail(file: String, name: String, us: int, failures: Array) -> void:
+	print("FAILED %s :: %s" % [file, name])
+
+func on_run_end(passed: int, failed: int, skipped: int) -> void:
+	print("%d passed, %d failed" % [passed, failed])
+```
+
+A reporter can also implement `on_run_start(total_tests)`,
+`on_test_start(file, name)`, `on_test_pass(file, name, us)`,
+`on_test_skip(file, name, message)` and `on_test_error(file, name, message)`.
+A fixture implements any of `before_suite()`, `after_suite()`, `before_each()`
+and `after_each()`.
+

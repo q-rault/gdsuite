@@ -1,0 +1,9 @@
+.vscode/**
+src/**
+node_modules/**
+tsconfig.json
+.eslintrc.json
+**/*.map
+**/*.ts
+out/*.test.js
+out/*.test.js.map

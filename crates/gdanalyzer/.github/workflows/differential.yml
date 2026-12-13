@@ -1,0 +1,163 @@
+# Every week, gdanalyzer against Godot on the projects of scripts/corpus.json
+# (scripts/differential.py --corpus): fails on any false error, an error
+# gdanalyzer reports on a line where Godot reports none. The summary also
+# counts the errors of Godot gdanalyzer finds, to follow the gap. Then the
+# same projects with mistakes put in their scripts (scripts/mutate.py): the
+# errors real code rarely has. The totals go to docs/fidelity.json, in a
+# PR merged once CI passes (merge-update-gdsyntax.yml): the GDSuite docs'
+# "How close to Godot" page is generated from it.
+#
+# Once per Godot version GDSuite supports (gdsuite's godot-versions.json):
+# each project is checked as made with that version, by it and by
+# gdanalyzer. Every version fails on a false error; docs/fidelity.json is
+# the latest version's.
+name: differential
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'  # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+      latest: ${{ steps.versions.outputs.latest }}
+    steps:
+      - id: versions
+        uses: q-rault/gdsuite/.github/actions/godot-versions@main
+        with:
+          latest-on: '[]'
+
+  differential:
+    name: Godot ${{ matrix.godot }}
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    env:
+      GODOT_VERSION: ${{ matrix.godot }}
+      LATEST: ${{ matrix.godot == needs.versions.outputs.latest }}
+      CORPUS_PATHS: |
+        gdanalyzer-corpus
+        !gdanalyzer-corpus/godot-results
+        !gdanalyzer-corpus/as-godot
+        !gdanalyzer-corpus/all-warnings
+        !gdanalyzer-corpus/mutants
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: gdanalyzer
+      # The script builds gdcompile from ../gdcompile against this checkout.
+      - uses: actions/checkout@v5
+        with:
+          repository: q-rault/gdcompile
+          path: gdcompile
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: gdcompile -> ../gdanalyzer/target/differential
+      - uses: q-rault/gdsuite/.github/actions/setup-godot@main
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      # Kept between runs: the corpus repositories, pinned, one cache for
+      # every version; and Godot's results (a few MB), which only change with
+      # the projects and with Godot, one cache per version. Not the copies
+      # the scripts make (as-godot, all-warnings, mutants: GBs), made anew
+      # each run: with them, each version's cache took most of the 10 GB
+      # GitHub keeps, and pushed the others out.
+      - name: Restore the corpus
+        id: corpus
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CORPUS_PATHS }}
+          key: corpus-repos-${{ hashFiles('gdanalyzer/scripts/corpus.json') }}
+      - name: Restore Godot's results
+        uses: actions/cache/restore@v4
+        with:
+          path: gdanalyzer-corpus/godot-results
+          key: godot-results-${{ env.GODOT_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: godot-results-${{ env.GODOT_VERSION }}-
+      - name: Compare with Godot
+        working-directory: gdanalyzer
+        run: |
+          set -o pipefail
+          python3 scripts/differential.py --corpus --fetch --list-missed --json "$RUNNER_TEMP/errors.json" --coverage-json "$RUNNER_TEMP/coverage.json" \
+            | tee "$RUNNER_TEMP/differential.txt"
+      - name: Compare with Godot, every warning on
+        if: always()
+        working-directory: gdanalyzer
+        run: |
+          set -o pipefail
+          python3 scripts/differential.py --corpus --all-warnings --list-missed --json "$RUNNER_TEMP/warnings.json" \
+            | tee "$RUNNER_TEMP/warnings.txt"
+      - name: Compare with Godot on mutated scripts
+        if: always()
+        working-directory: gdanalyzer
+        run: |
+          set -o pipefail
+          python3 scripts/mutate.py --corpus --rounds 3 --list --json "$RUNNER_TEMP/mutations.json" \
+            | tee "$RUNNER_TEMP/mutate.txt"
+      - name: Summary
+        if: always()
+        run: |
+          for f in differential warnings mutate; do
+            if [ -f "$RUNNER_TEMP/$f.txt" ]; then
+              { echo "### $f, Godot $GODOT_VERSION"; echo '```'; head -c 30000 "$RUNNER_TEMP/$f.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      # Even when a bench failed: what Godot found stays found.
+      - name: Save Godot's results
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: gdanalyzer-corpus/godot-results
+          key: godot-results-${{ env.GODOT_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # What each Godot reported, file by file: a miss can be read without
+      # that Godot installed.
+      - name: Upload Godot's results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-results-${{ env.GODOT_VERSION }}
+          path: gdanalyzer-corpus/godot-results
+          retention-days: 14
+      # One job saves it: the others find the key taken.
+      - name: Save the corpus
+        if: always() && steps.corpus.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CORPUS_PATHS }}
+          key: corpus-repos-${{ hashFiles('gdanalyzer/scripts/corpus.json') }}
+      # Only when every bench passed: no false error, no false warning. The
+      # docs show the latest Godot's.
+      - name: Write docs/fidelity.json
+        if: env.LATEST == 'true'
+        working-directory: gdanalyzer
+        run: |
+          python3 scripts/fidelity.py --errors "$RUNNER_TEMP/errors.json" \
+            --warnings "$RUNNER_TEMP/warnings.json" --mutations "$RUNNER_TEMP/mutations.json" \
+            --coverage "$RUNNER_TEMP/coverage.json"
+      - name: Open or update the PR
+        if: env.LATEST == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: gdanalyzer
+          token: ${{ secrets.DEPENDENCY_PR_TOKEN || github.token }}
+          branch: auto/fidelity
+          base: main
+          title: Update how close gdanalyzer is to Godot
+          body: The weekly benches' totals (differential.yml), for the GDSuite docs' "How close to Godot" page.
+          commit-message: Update docs/fidelity.json
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          add-paths: docs/fidelity.json
+          delete-branch: true

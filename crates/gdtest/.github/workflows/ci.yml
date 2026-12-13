@@ -1,0 +1,121 @@
+name: ci
+
+on:
+  push:
+    branches: [main, 'release-*']
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels the run of the previous one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Line numbers in panics without the rest of the debug info: faster builds,
+# smaller caches.
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  extensions:
+    name: Editor extensions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - name: VS Code extension
+        working-directory: vscode-gdtest
+        run: |
+          npm ci
+          npm test
+      - name: Zed extension
+        working-directory: zed-gdtest
+        run: cargo build --release --locked --target wasm32-wasip1
+
+  # fmt and clippy run once, here, for all three release OSes: clippy only
+  # type-checks, so it lints the Windows and macOS code (cfg(windows) and the
+  # like) from Linux without their linkers. The OS jobs below only test.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: x86_64-pc-windows-msvc, aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all --check
+      - name: clippy (Linux)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: clippy (Windows)
+        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: clippy (macOS)
+        run: cargo clippy --workspace --all-targets --locked --target aarch64-apple-darwin -- -D warnings
+
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      # The Godot versions GDSuite supports, from gdsuite's godot-versions.json:
+      # every one on Linux, the latest on Windows (and macOS on main: macOS
+      # runners are scarce, a pull request doesn't wait for one).
+      - id: versions
+        uses: q-rault/gdsuite/.github/actions/godot-versions@main
+        with:
+          latest-on: ${{ github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]' }}
+
+  test:
+    name: ${{ matrix.os }} / Godot ${{ matrix.godot }}
+    needs: versions
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      # The runner's own Rust, not the latest stable: updating it costs 5-20s
+      # (mostly on Windows), and the tests do not need clippy's newest lints,
+      # which the lint job checks.
+      # Restores the closest older cache when Cargo.lock changes, and saves a
+      # fresh one from main only (PR caches are not visible to other PRs).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --workspace --locked
+      - run: cargo build --locked
+      - uses: q-rault/gdsuite/.github/actions/setup-godot@main
+        with:
+          version: ${{ matrix.godot }}
+      - name: Hide build output from Godot
+        # target/package holds copies of the addons, whose class names would clash.
+        shell: bash
+        run: touch target/.gdignore
+      - name: Import project
+        shell: bash
+        run: |
+          # Godot can crash on exit after a successful import; the next step
+          # is what decides whether the class cache is usable.
+          "$GODOT_EXE" --headless --path . --import || true
+      - name: GDScript self-tests
+        shell: bash
+        run: ./target/debug/gdtest --reporter tap
+      # Game tests written for GUT and gdUnit4, migrated and run: every test
+      # behaves as expected or is listed in benchmarks/migration_corpus/known_gaps.json.
+      - name: Migration corpus
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" benchmarks/migration_corpus.py --gdtest-bin target/debug/gdtest --godot-exe "$GODOT_EXE"
+      # The packaged contents do not depend on the OS.
+      - name: Packaged crates build
+        if: runner.os == 'Linux'
+        shell: bash
+        run: cargo package --workspace --locked --target-dir "$RUNNER_TEMP/package"

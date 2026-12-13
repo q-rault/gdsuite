@@ -1,0 +1,102 @@
+{
+  "gdanalyzer": "0.10.1",
+  "godot": "4.8",
+  "date": "2026-12-12",
+  "corpus": {
+    "projects": 149,
+    "scripts": 483
+  },
+  "errors": {
+    "godot": 234,
+    "found": 234,
+    "false": 0,
+    "other_message": 0
+  },
+  "missed_errors": [],
+  "warnings": {
+    "godot": 2906,
+    "found": 2906,
+    "false": 0
+  },
+  "missed_warnings": [],
+  "mutations": {
+    "rounds": 3,
+    "by_mutation": {
+      "missing-method": {
+        "same message": 66,
+        "other message": 46,
+        "harmless": 94
+      },
+      "undeclared-local": {
+        "same message": 163,
+        "harmless": 5
+      },
+      "wrong-variable-type": {
+        "same message": 81,
+        "other message": 23
+      },
+      "wrong-return-type": {
+        "same message": 247,
+        "other message": 1
+      },
+      "argument-too-few": {
+        "same message": 81,
+        "harmless": 21
+      },
+      "argument-too-many": {
+        "same message": 114,
+        "harmless": 65
+      },
+      "wrong-argument-type": {
+        "same message": 74,
+        "harmless": 14
+      }
+    },
+    "godot_errors": 896,
+    "found": 896,
+    "same_message": 826,
+    "false": 0
+  },
+  "types": {
+    "expressions": 79167,
+    "expressions_typed": 78790,
+    "expressions_typed_percent": 99.5,
+    "scripts": 483,
+    "scripts_fully_typed": 393,
+    "scripts_fully_typed_percent": 81.3,
+    "unknown_by_kind": [
+      {
+        "count": 118,
+        "kind": "BinaryOp"
+      },
+      {
+        "count": 89,
+        "kind": "Subscript"
+      },
+      {
+        "count": 87,
+        "kind": "Identifier"
+      },
+      {
+        "count": 36,
+        "kind": "UnaryOp"
+      },
+      {
+        "count": 25,
+        "kind": "Assignment"
+      },
+      {
+        "count": 20,
+        "kind": "Call"
+      },
+      {
+        "count": 1,
+        "kind": "Preload"
+      },
+      {
+        "count": 1,
+        "kind": "TernaryOp"
+      }
+    ]
+  }
+}

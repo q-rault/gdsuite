@@ -1,0 +1,72 @@
+---
+title: CLI Reference
+description: Every gdtidy command and flag.
+---
+
+`PATHS` default to the current folder.
+
+## `gdtidy fmt`
+
+```sh
+gdtidy fmt [--check | --diff] [--format text|json] [PATHS]...
+```
+
+| Flag | Description |
+|---|---|
+| `--check` | Change nothing; list the files that would change |
+| `--diff` | Change nothing; print the changes as a unified diff |
+| `--format <FORMAT>` | `text` (default) or `json` |
+
+`-` as a path formats standard input to standard output. See
+[Formatting](/docs/formatting).
+
+## `gdtidy lint`
+
+```sh
+gdtidy lint [--fix] [--format text|json|sarif] [PATHS]...
+gdtidy lint [--format text|json|sarif] [--stdin-filename PATH] -
+```
+
+| Flag | Description |
+|---|---|
+| `--fix` | Repair the problems that can be repaired safely, then report the rest |
+| `--format <FORMAT>` | `text` (default), `json`, or `sarif` (SARIF 2.1.0, for GitHub code scanning) |
+| `--stdin-filename <PATH>` | With `-`: lint standard input as the file at PATH, with its settings, and report its problems under PATH |
+
+`-` as a path lints standard input. See [Linting](/linting).
+
+## `gdtidy rules`
+
+```sh
+gdtidy rules [--format text|json]
+```
+
+Lists every rule with whether it is on by default. `--format json` adds each
+rule's concern and options.
+
+## `gdtidy migrate`
+
+```sh
+gdtidy migrate [--stdout] [--force] [FILES]...
+```
+
+| Flag | Description |
+|---|---|
+| `--stdout` | Print the configuration instead of writing it |
+| `--force` | Replace an existing `gdtidy.toml`; without it, only the sections it does not have yet are added. In a `gdsuite.toml`, existing sections are never replaced |
+
+`FILES` default to `gdlintrc` and `gdformatrc` in the current folder, with or
+without a leading dot. See [Moving from gdtoolkit](/docs/migrate-from-gdtoolkit).
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No problems |
+| `1` | Problems found, or files that would change |
+| `2` | The check could not run, or some files could not be checked |
+
+A file with a syntax error is skipped, not reported as a problem: syntax
+errors are Godot's to report (in GDSuite, the compile step does). gdtidy still
+names the file and Godot's message on stderr (and under `skipped` in JSON),
+and exits with `2`, so a run that left files out never looks clean.

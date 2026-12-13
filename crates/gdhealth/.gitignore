@@ -1,0 +1,16 @@
+# Rust
+/target/
+
+# Reports (generated output, not source)
+/reports/
+
+
+# Local agent notes
+/.ai/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,20 @@
+[package]
+name = "gdtest-analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "GDScript test discovery, coverage instrumentation and assert rewriting for gdtest"
+readme = "README.md"
+keywords = ["godot", "gdscript", "testing", "parser"]
+categories = ["development-tools::testing", "parser-implementations"]
+
+[dependencies]
+walkdir.workspace = true
+anyhow.workspace = true
+gdsyntax.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true

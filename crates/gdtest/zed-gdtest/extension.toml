@@ -1,0 +1,11 @@
+id = "gdtest"
+name = "gdtest"
+version = "0.4.1"
+schema_version = 1
+authors = ["Quentin Rault"]
+description = "Run GDScript tests with gdtest from Zed — task provider for run all, run file, and run test at cursor"
+repository = "https://github.com/q-rault/gdtest"
+
+[grammars.gdscript]
+repository = "https://github.com/PrestonKnopp/tree-sitter-gdscript"
+commit = "0b9f60ebaa1c31f5153dd3a3b283ca0725734378"

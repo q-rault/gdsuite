@@ -1,0 +1,256 @@
+---
+title: Migrating from gdUnit4
+description: Move a gdUnit4 suite over, all at once or step by step with a compatibility base class.
+---
+
+There are two ways over, depending on how much of the gdUnit4 API your suites
+use:
+
+| Path | Base class | When to use |
+|---|---|---|
+| **Native** | `extends GdTest` | New suites, or suites that only use flat assertions |
+| **Compatibility shim** | `extends GdTestCompatGdUnit` | Suites that rely on fluent chains, lifecycle aliases, or typed asserters |
+
+## What GdTestCompatGdUnit does
+
+`GdTestCompatGdUnit` is an intermediary base class that lets you run your existing
+gdUnit4 suites in gdtest without a full rewrite. Like `GdUnitTestSuite`, it is a
+`Node`: tests can call `add_child()`, `get_children()` and `get_tree()`. It provides:
+
+- **Lifecycle aliases** — `before()` / `after()` (suite-level), `before_test()` / `after_test()` (per-test), matching gdUnit4's naming exactly.
+- **Typed fluent asserters** — `assert_that(v)`, `assert_bool(v)`, `assert_int(v)`, `assert_float(v)`, `assert_str(v)`, `assert_array(v)`, `assert_dict(v)`, `assert_object(v)`, `assert_vector(v)`, `assert_vector2(v)`, `assert_vector3(v)`, each accepting `null` like gdUnit4's and returning a fluent chain with the common gdUnit4 chain methods (`is_equal`, `is_greater`, `is_zero`, `contains_exactly`, etc.).
+- **Flat assertions** — `assert_eq`, `assert_true`, `assert_false`, `assert_null`, `assert_gt`, `assert_almost_eq`, and the rest, forwarded to `Gdt`.
+- **Utilities** — `auto_free`, `add_child_autofree`, `create_temp_dir`, `create_temp_file`, `scene_runner`, and all mock helpers.
+- **Argument matchers** — `any()`, `any_class(klass)` and every typed matcher gdUnit4 has, from `any_bool()` and `any_int()` to `any_vector2i()`, `any_basis()` and `any_packed_vector3_array()`. `str()` shows them as gdUnit4 does, such as `any_int()`.
+
+Think of `GdTestCompatGdUnit` as a migration step, not a long-term home. When you
+are ready to adopt native gdtest style, rewrite the fluent chains to flat assertions
+and switch to `extends GdTest`.
+
+## Convert the tests
+
+```sh
+gdtest migrate gdunit4 test/
+```
+
+This writes a converted copy of each test file to `.gdtest_rewrite/gdunit4/`
+(another folder with `--out`), and leaves your tests as they are. Next to the
+copies, `gdunit4_migration_report.md` lists, file by file, what was converted and
+what is left for you to change by hand. Review the copies, then move them over
+your tests.
+
+The report also lists what a file still takes from gdUnit4 and gdtest does not
+have, such as `GdObjects`, `GdUnitFileAccess`, `assert_result()`: such a file will not load until those
+uses are replaced. gdtest's classes do not clash with gdUnit4's, so you can keep
+gdUnit4 installed while you migrate.
+
+The conversion covers assertions, lifecycle hooks, signal watching, mocks,
+scenes, awaits and parameterised tests: a game's everyday tests run unchanged
+after it. Rarer patterns, such as multi-line method chains and engine error
+assertions, may need manual cleanup: see the API map below.
+
+## SceneRunner
+
+gdUnit4's `GdUnitSceneRunner` requires a display. gdtest's
+[SceneRunner](/docs/scene-runner) uses `Input.action_press` / `action_release`
+and works fully headless. No `--ignoreHeadlessMode` flag is needed.
+
+`scene_runner(...)` on `GdTestCompatGdUnit` takes a scene path or a
+`PackedScene` and returns a runner with gdUnit4's methods: `scene()`, `invoke()`,
+`get_property()`, `set_property()`, `await simulate_frames(n)`, `await_signal()`
+and the input simulation calls.
+
+```gdscript
+# gdUnit4 and gdtest
+var runner := scene_runner("res://ui/panel.tscn")
+runner.invoke("open")
+await runner.simulate_frames(2)
+```
+
+## Performance
+
+gdtest runs ~1.9× faster than gdUnit4 at `-j 4` (24.4 s → 13.0 s, 61 tests). See the
+[benchmark tooling](https://github.com/q-rault/gdtest/blob/main/benchmarks/README.md)
+to measure it on your own project.
+
+gdUnit4 runs test suites one after another; gdtest runs them in parallel.
+Suites that write the same file on disk can then fail at random: put them in a
+[group](/docs/configuration#groups) so that they never run at the same time.
+
+## Recommended migration path
+
+1. Start with `extends GdTestCompatGdUnit` (not `extends GdTest`) when the source
+   suite uses gdUnit4 fluent assertions or lifecycle names.
+2. Keep tests that only use the verified compat surface unchanged except for the
+   base class swap.
+3. Run `gdtest migrate gdunit4`: it rewrites the remaining partial APIs, such as
+   `func test_x(a, b, test_parameters := [...])` → `get_test_x_cases()` + `func test_x(a, b)`
+   and `simulate_*_release` → the `*_released` gdtest names.
+4. Split out the remaining gaps (see the tables below) into follow-up work
+   instead of forcing a one-shot migration.
+5. When suites are stable, optionally convert fluent chains to flat assertions and
+   switch to `extends GdTest` to drop the compat dependency entirely.
+
+## API comparison
+
+The table below shows, for each gdUnit4 call, what the compatibility shim preserves
+and what the equivalent native gdtest call looks like.
+
+### Entry point and lifecycle
+
+| gdUnit4 | GdTestCompatGdUnit | GdTest (native) |
+| --- | --- | --- |
+| `extends GdUnitTestSuite` | `extends GdTestCompatGdUnit` | `extends GdTest` |
+| `before()` | `before()` (aliased to suite-level hook) | `before_all()` |
+| `after()` | `after()` (aliased to suite-level hook) | `after_all()` |
+| `before_test()` | `before_test()` (aliased to per-test hook) | `before_each()` |
+| `after_test()` | `after_test()` (aliased to per-test hook) | `after_each()` |
+
+### Fluent and typed assertions
+
+`GdTestCompatGdUnit` preserves the gdUnit4 fluent chain API. Migrating to native
+`GdTest` means replacing chains with flat assertions on `Gdt`.
+
+| gdUnit4 | GdTestCompatGdUnit | GdTest (native) | Notes |
+| --- | --- | --- | --- |
+| `assert_that(v).is_equal(e)` | Same | `assert_eq(v, e)` | As in gdUnit4, two objects of the same class and script are equal when their properties are (and a node's children): `RefCounted.new()` equals `RefCounted.new()`. `assert_eq` compares objects by identity. |
+| `assert_that(v).is_not_equal(e)` | Same | `assert_ne(v, e)` |  |
+| `assert_that(v).is_greater(e)` | Same | `assert_gt(v, e)` |  |
+| `assert_that(v).is_greater_equal(e)` | Same | `assert_gte(v, e)` |  |
+| `assert_that(v).is_less(e)` | Same | `assert_lt(v, e)` |  |
+| `assert_that(v).is_less_equal(e)` | Same | `assert_lte(v, e)` |  |
+| `assert_that(v).is_null()` | Same | `assert_null(v)` |  |
+| `assert_that(v).is_not_null()` | Same | `assert_not_null(v)` |  |
+| `assert_that(v).is_zero()` | Same | `assert_eq(v, 0)` |  |
+| `assert_that(v).is_negative()` | Same | `assert_lt(v, 0)` |  |
+| `assert_that(v).is_in(arr)` | Same | `assert_has(arr, v)` |  |
+| `assert_int(v).is_between(lo, hi)` | Same | `assert_between(v, lo, hi)` |  |
+| `assert_float(v).is_equal_approx(e, tol)` | Same | `assert_almost_eq(v, e, tol)` |  |
+| `assert_bool(x).is_true()` | Same | `assert_true(x)` |  |
+| `assert_bool(x).is_false()` | Same | `assert_false(x)` |  |
+| `assert_str(v).contains(s)` | Same | `assert_string_contains(v, s)` |  |
+| `assert_str(v).has_length(n, Comparator.GREATER_EQUAL)` | Same | `assert_true(v.length() >= n)` | `Comparator` is declared by `GdTestCompatGdUnit`. |
+| `assert_str(v).starts_with(s)` | Same | `assert_string_starts_with(v, s)` |  |
+| `assert_str(v).ends_with(s)` | Same | `assert_string_ends_with(v, s)` |  |
+| `assert_str(v).is_equal_ignoring_case(e)` | Same | `Gdt.assert_str(v).is_equal_ignoring_case(e)` |  |
+| `assert_array(v).contains_exactly(arr)` | Same | `Gdt.assert_array(v).contains_exactly(arr)` |  |
+| `assert_array(v).contains_exactly(a, b, …)`, and the same for `contains_exactly_in_any_order`, `contains`, `not_contains`, `is_equal`, `is_not_equal`, `is_equal_ignoring_case` | Same | `Gdt.assert_array(v).contains_exactly([a, b, …])` | gdUnit4 6.x's separate arguments: one array argument is the expected array, as in gdUnit4. `Gdt` takes one array. |
+| `assert_array(v, type_check)` | Same | `Gdt.assert_array(v)` | `type_check` is accepted and ignored. |
+| `assert_array(v).contains_exactly_in_any_order(arr)` | Same | `Gdt.assert_array(v).contains_exactly_in_any_order(arr)` |  |
+| `assert_dict(v).contains_keys(keys)` | Same | `Gdt.assert_dict(v).contains_keys(keys)` |  |
+| `assert_dict(v).contains_keys(k1, k2, …)`, `not_contains_keys(k1, k2, …)` | Same | `Gdt.assert_dict(v).contains_keys([k1, k2, …])` | gdUnit4 6.x's separate arguments. `Gdt` takes one array. |
+| `assert_dict(v).contains_key_value(k, v)` | Same | `Gdt.assert_dict(v).contains_key_value(k, v)` |  |
+| `override_failure_message(msg)`, `append_failure_message(msg)` | none | none | Gap — no fluent failure-message override. |
+| `assert_array(v).contains_same(...)`, `contains_same_exactly(...)`, `contains_same_exactly_in_any_order(...)`, `not_contains_same(...)` | none | none | Gap — no reference-identity collection assertion. |
+| `assert_dict(v).contains_same_keys(...)`, `contains_same_key_value(...)`, `not_contains_same_keys(...)` | none | none | Gap — same as arrays. |
+| `assert_array(v).extract(...)`, `extractv(...)`, `extr(...)` | none | none | Gap — no extractor helper. |
+| `assert_object(v).is_inheriting(klass)`, `is_not_inheriting(klass)` | none | `assert_is(v, klass)` | Gap — the migrator leaves the call; use the native assertion. |
+| `assert_object(v).is_valid()` | Same | `assert_true(is_instance_valid(v))` |  |
+| `assert_vector(v).is_not_between(lo, hi)` | none | none | Gap — check each component. |
+| `assert_file(path).is_script()` | none | `assert_true(load(path) is Script)` | Gap. |
+
+### Utilities
+
+| gdUnit4 | GdTestCompatGdUnit / GdTest | Notes |
+| --- | --- | --- |
+| `assert_file(path)` | Same | File assertion chain. |
+| `auto_free(obj)` | Same | Aliased to `Gdt.autoref(obj)`. |
+| `add_child(node)` | Same | `GdTestCompatGdUnit` is a `Node`, like `GdUnitTestSuite`. |
+| `create_temp_dir(name)` | Same |  |
+| `clean_temp_dir()` | `delete_temp_dir(name)` | Partial — delete is supported, not the exact gdUnit4 shape. |
+| `resource_as_string(path)`, `resource_as_array(path)`, `resource_as_var(path)` | `FileAccess.get_file_as_string(path)` | Workaround — read the file in the test. |
+| `snapshot_project_settings()`, `save_project_settings()`, `restore_project_settings()` | none | Workaround — set and reset `ProjectSettings` values in the hooks. |
+| `assert_not_yet_implemented()` | `pending(msg)` | Workaround. |
+
+`GdTestCompatGdUnit` also has gdtest's flat assertions under their gdtest names
+(`assert_eq`, `assert_gt`, `assert_almost_eq`…), `add_child_autofree()` and
+`instantiate_scene()`, so migrated tests can move to them one at a time.
+
+### Signals
+
+| gdUnit4 | GdTestCompatGdUnit | GdTest (native) | Notes |
+| --- | --- | --- | --- |
+| `await assert_signal(node).is_emitted("sig")` | Same | `await assert_signal(node, "sig")` | Sees emissions since `monitor_signals(node)`, then waits up to `wait_until(ms)` (2 s by default). As in gdUnit4, a matched emission is consumed: a later assertion no longer sees it. |
+| `await assert_signal(node).is_not_emitted("sig")` | Same | `await assert_no_signal(node, "sig")` | |
+| `await assert_signal(node).is_emitted("sig", a, b)`, `is_emitted("sig", [a, b])`, `is_emitted(node.sig, …)` | Same | `await assert_signal_with_args(node, "sig", [a, b])` | Matchers such as `any_int()` work. The arguments may come one by one or as one array, and the signal by name or as a `Signal`, as in gdUnit4. |
+| `monitor_signals(obj)` | Same | `watch_signal(obj, sig)` | Records every signal of `obj`. |
+| `assert_signal(node).is_signal_exists("sig")` | Same | `assert_true(node.has_signal("sig"))` | |
+| `await await_signal_on(obj, "sig", args, ms)` | Same | `await assert_signal(obj, "sig", ms)` | |
+| `await await_millis(ms)`, `await await_idle_frame()` | Same | `await wait_physics_seconds(s)`, `await wait_process_frame()` | |
+
+### Mocking and doubles
+
+| gdUnit4 | GdTestCompatGdUnit / GdTest | Notes |
+| --- | --- | --- |
+| `mock(MyScript)` | Same | Direct. |
+| `spy(real)`, `spy(callable)` | Same | Direct. A spy on a Callable runs it and records `call()`, `bind()` and the other Callable methods for `verify()`; as in gdUnit4, `callv()` and `call_deferred()` are not recorded. |
+| `do_return(value).on(mock).method(args)` | Same | Direct; arguments may be matchers. |
+| `verify(mock, times).method(args)` | Same | Direct; arguments may be matchers. |
+| `verify_no_interactions(mock)` | Same | Direct. |
+| A matcher class of your own, `extends GdUnitArgumentMatcher` with `is_match(value)` | Same | The migrator rewrites the base to `RefCounted`: any object with `is_match()` is a matcher, in `is_equal()`, `contains()`, `verify()` and `do_return()`, at any depth of arrays and dictionaries. |
+| `mock(klass, RETURN_DEFAULTS)`, `mock(klass, RETURN_DEEP_STUB)` | Same | Direct. gdUnit4 6.2.3 declares `RETURN_DEEP_STUB` but does not implement it: its mocks return defaults (`null` for an object), and so do gdtest's. |
+| `mock(klass, CALL_REAL_FUNC)` | Same | Direct; a `partial_mock(klass)`: the methods that are not stubbed run for real. |
+| `reset(mock)` | recreate mock | Gap — no reset helper. |
+| `verify_no_more_interactions(mock)` | `get_call_log(mock)` and a size check | Gap — no dedicated helper. |
+| `any_aabb()`, `any_basis()`, `any_node_path()`, `any_packed_*()`, `any_plane()`, `any_quat()`, `any_rect2()`, `any_rid()`, `any_transform_*()`, `any_vector2i()`, `any_vector3i()`, `any_vector4()`, `any_vector4i()` | Same | Direct. |
+
+`GdTestCompatGdUnit` also has gdtest's own mocking API: `partial_mock()`,
+`stub()`, `stub_with_args()`, `assert_called()`, `assert_not_called()`,
+`assert_call_count()` and `assert_called_with()`.
+
+### SceneRunner and input simulation
+
+| gdUnit4 | GdTestCompatGdUnit / GdTest | Notes |
+| --- | --- | --- |
+| `scene_runner(scene_or_path)` | Same | Direct. |
+| `simulate_key_pressed(KEY_X)` | `simulate_key_pressed(KEY_X, modifiers)` | Partial — modifiers are a bitmask. |
+| `simulate_key_release(KEY_X)` | `simulate_key_released(KEY_X)` | Partial — renamed. |
+| `simulate_action_pressed(action)` | Same | Direct. |
+| `simulate_action_pressed(action, event_index)` | `simulate_action_pressed(action)` | Partial — no `event_index` argument. |
+| `simulate_action_release(action)` | `simulate_action_released(action)` | Partial — renamed. |
+| `simulate_mouse_button_pressed(btn)` | `simulate_mouse_button_pressed(btn, pos)` | Partial — adds optional position. |
+| `simulate_mouse_button_release(btn)` | `simulate_mouse_button_released(btn)` | Partial — renamed. |
+| `simulate_mouse_move(pos)` | Same | Direct. |
+| `simulate_frames(n)` | Same | Direct. |
+| `simulate_frames(n, delta_ms)` | `Gdt.set_physics_delta(dt)` then `simulate_frames(n)` | Partial — custom delta is configured separately. |
+| `await_input_processed()` | `await wait_process_frame()` | Partial — no dedicated SceneRunner helper. |
+| `scene()`, `invoke(name, args…)`, `get_property(name)`, `set_property(name, value)`, `find_child(name)` | Same | Direct. |
+| `await_signal(name, args, timeout)` | Same | Direct. |
+| `simulate_action_press(action)` | `simulate_action_pressed(action)` | Gap — 6.x's new name is not converted yet; use the `*_pressed` form. |
+| `simulate_mouse_button_press(btn)` | `simulate_mouse_button_pressed(btn, pos)` | Gap — same as `simulate_action_press`. |
+| `await simulate_mouse_move_relative(relative, time, trans_type)`, `await simulate_mouse_move_absolute(pos, time, trans_type)` | Same | Direct; one motion event per frame along a Tween, as in gdUnit4. |
+| `get_mouse_position()`, `get_global_mouse_position()`, `set_mouse_position(pos)` | Same | Direct. |
+| `simulate_until_signal(...)`, `simulate_until_object_signal(...)` | none | Gap — loop `simulate_frames(1)` until the signal is seen. |
+| `await_func(...)`, `await_func_on(...)` | `await wait_until(predicate, timeout_ms)` | Gap. |
+| `set_time_factor(f)` | `Engine.time_scale = f` | Gap. |
+| `move_window_to_background()`, `move_window_to_foreground()` | none | Gap — gdtest runs headless. |
+| `simulate_screen_touch_pressed(index, pos, double_tap)`, `simulate_screen_touch_press(...)`, `simulate_screen_touch_release(index)`, `simulate_screen_touch_drag(index, pos)` | Same | Direct; with `emulate_mouse_from_touch` (the default), a touch also moves the mouse and presses its left button. |
+| `await simulate_screen_touch_drag_relative(...)`, `await simulate_screen_touch_drag_absolute(...)`, `await simulate_screen_touch_drag_drop(...)` | Same | Direct; drag events along a Tween, then the release at the drop position. |
+| `get_screen_touch_drag_position(index)` | Same | Direct. |
+
+### Assertions on failures, functions, results and errors
+
+gdUnit4 can assert on another assertion's failure, on a function's value over
+time, on a `GdUnitResult`, and on engine errors. gdtest has only the checks on
+logged errors (`assert_error`); the migrator flags the others.
+
+| gdUnit4 | gdtest | Notes |
+| --- | --- | --- |
+| `assert_failure(fn)`, `assert_failure_await(fn)` and `is_failed()`, `is_success()`, `has_message()`, `starts_with_message()`, `contains_message()`, `has_line()` | Partial | Runs the assertions and takes their failures off the test. The messages are gdtest's, not gdUnit4's, so the migrator flags these lines: update the text `has_message()` and the other message checks expect. |
+| `has_stack_trace()` on `assert_failure(fn)` | none | Gap. |
+| `await assert_error(fn).is_push_error(msg)`, `is_push_warning(msg)`, `is_success()` | Same | Runs `fn` and checks what Godot logged; `msg` may be a matcher such as `any_string()`. |
+| `assert_error(fn).is_runtime_error(msg)` | none | Gap — gdtest fails a test on any runtime error, even an expected one. The migrator flags it. |
+| `assert_func(obj, name)` and its chain | `await wait_until(predicate, timeout_ms)` | Gap — rewrite as a predicate. |
+| `assert_result(r)` and `is_error()`, `is_value()`, `is_warning()` | none | Gap — `GdUnitResult` is gdUnit4's type. |
+| `error_as_string()`, `is_failure()`, `set_active_test_case()`, `discard_error_interupted_by_timeout()`, `collect_orphan_node_details()`, `ResourcePath()` | none | Internal to gdUnit4's runner; tests do not need them. |
+
+### Parameterized tests and annotations
+
+| gdUnit4 | gdtest | Notes |
+| --- | --- | --- |
+| `func test_x(a, b, test_parameters := [[...], ...])` | `get_test_x_cases()` + `func test_x(a, b)` | Direct; the migrator writes the cases function. |
+| `_test_parameters := ...`, and rows taken from a property or returned by a function of the suite | `get_test_x_cases()` returning the same expression | Direct; the migrator writes the cases function. |
+| `@GdUnitTestParameters(...)` | none | Gap — no annotation-driven parameterized tests. |
+| `GdUnitTuple` / `tuple(...)` | none | Gap — used by the `extract()` / `extractv()` assertions, which gdtest does not have either. |
+| `@GdUnitMock` | none | Gap — no annotation-driven mock injection. |
+| `@GdUnitFuzzer` | `Gdt.forall([...], fn, runs)` | Partial — property-based testing exists, not as a gdUnit4 annotation. |

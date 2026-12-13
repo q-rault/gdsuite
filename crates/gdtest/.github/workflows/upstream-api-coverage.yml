@@ -1,0 +1,91 @@
+name: upstream-api-coverage
+
+# Weekly check of how much of the latest GUT and gdUnit4 release APIs the
+# migration handles, compared with benchmarks/coverage/baseline.json.
+# The job fails when a function that used to migrate (or did not exist) is now a
+# silent gap, e.g. after an upstream release adds API or a migrator change regresses.
+# It needs no Godot: it parses upstream sources and runs `gdtest migrate` on probes.
+# After reviewing a change, refresh the baseline with `just api-coverage-baseline`.
+#
+# It also checks the API tables of docs/migrate-from-gut.mdx and
+# docs/migrate-from-gdunit4.mdx against the same measure
+# (benchmarks/docs_api_sync.py): a function that does not migrate unchanged and
+# has no row, a row for a function upstream removed, a row that says a call works
+# when the migrator flags it (or the reverse), a gdtest function that does not
+# exist. On PRs the tables are checked against the versions the coverage
+# baseline names, so an upstream release does not fail an unrelated PR; the
+# weekly run uses the latest releases, so a release that adds API shows up there.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      gut_ref:
+        description: GUT tag (default latest release)
+        required: false
+      gdunit4_ref:
+        description: gdUnit4 tag (default latest release)
+        required: false
+  pull_request:
+    paths:
+      - crates/gdtest-analysis/src/gut_migrate.rs
+      - crates/gdtest-analysis/src/gdunit4_migrate.rs
+      - addons/gdtest/**
+      - benchmarks/api_coverage.py
+      - benchmarks/docs_api_sync.py
+      - benchmarks/coverage/**
+      - docs/migrate-from-gut.mdx
+      - docs/migrate-from-gdunit4.mdx
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build gdtest
+        run: cargo build --release --locked -p gdtest
+      - name: Measure API coverage
+        env:
+          GUT_REF: ${{ inputs.gut_ref }}
+          GDUNIT4_REF: ${{ inputs.gdunit4_ref }}
+        run: |
+          refs=()
+          [[ -n "$GUT_REF" ]] && refs+=(--gut-ref "$GUT_REF")
+          [[ -n "$GDUNIT4_REF" ]] && refs+=(--gdunit4-ref "$GDUNIT4_REF")
+          status=0
+          python3 benchmarks/api_coverage.py --fetch "${refs[@]}" \
+            --baseline benchmarks/coverage/baseline.json --fail-on-new-gaps \
+            --json coverage/api-coverage.json --markdown coverage/api-coverage.md || status=$?
+          cat coverage/api-coverage.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: Migration guides' API tables
+        if: always()
+        env:
+          GUT_REF: ${{ inputs.gut_ref }}
+          GDUNIT4_REF: ${{ inputs.gdunit4_ref }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # The versions the coverage baseline was measured on.
+            read -r GUT_REF GDUNIT4_REF < <(python3 -c 'import json; v = json.load(open("benchmarks/coverage/baseline.json"))["versions"]; print(v["gut"], v["gdunit4"])')
+          fi
+          refs=()
+          [[ -n "$GUT_REF" ]] && refs+=(--gut-ref "$GUT_REF")
+          [[ -n "$GDUNIT4_REF" ]] && refs+=(--gdunit4-ref "$GDUNIT4_REF")
+          status=0
+          python3 benchmarks/docs_api_sync.py --fetch "${refs[@]}" --markdown coverage/docs-api-sync.md || status=$?
+          cat coverage/docs-api-sync.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ $status == 2 ]]; then
+            echo "::error::The migration guides' API tables are out of step: see the run summary"
+          fi
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: coverage/
