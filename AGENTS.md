@@ -6,6 +6,12 @@ Keep changes that depend on each other in one pull request.
 
 ## Find the code
 
+For history before the monorepo migration, look up commits, issues and
+releases at `https://github.com/q-rault/<tool>` for gdsyntax, gdanalyzer,
+gdcompile, gdhealth, gdtest and gdtidy. Both gdtest packages came from
+gdtest. See MONOREPO.md for the exact imported commits. Make all new
+changes in GDSuite.
+
 - `src/` and `tests/` contain the GDSuite CLI, LSP and integration tests.
 - `crates/gdsyntax` parses GDScript. `crates/gdanalyzer` provides types and
   diagnostics for GDSuite, gdcompile and gdhealth.
