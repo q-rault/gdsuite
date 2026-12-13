@@ -5,9 +5,9 @@ name: vscode
 on:
   push:
     branches: [main]
-    paths: ['editors/vscode/**', 'crates/gdtest/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
+    paths: ['editors/vscode/**', 'editors/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
   pull_request:
-    paths: ['editors/vscode/**', 'crates/gdtest/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
+    paths: ['editors/vscode/**', 'editors/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
   workflow_dispatch:
 
 concurrency:
@@ -43,7 +43,7 @@ jobs:
         run: npx vsce package --out gdsuite.vsix
 
       - name: Test the standalone gdtest extension
-        working-directory: crates/gdtest/vscode-gdtest
+        working-directory: editors/vscode-gdtest
         run: |
           npm ci
           npm test

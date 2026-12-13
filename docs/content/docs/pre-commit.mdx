@@ -29,7 +29,8 @@ folder inside the repository. `git commit --no-verify` skips the hook once.
 | Runs | [`gdsuite check --changed`](/check#only-what-changed-before-each-commit) | `gdsuite hook run` |
 | Checks | The changed scripts, staged or not | The text the commit records, and nothing else |
 | Formats and lints | Yes | Yes, and fixes what it can first |
-| Compiles, runs the affected tests | Yes, so Godot is needed | No: it takes a moment, without Godot |
+| Compiles | Yes by default, using Godot | No |
+| Runs affected tests | Only if [`check.steps`](/check#the-steps) includes `"test"` | No |
 
 Pick `--staged` for a quick hook that tidies each commit, and leave
 compiling and tests to [CI](/ci). Running `gdsuite hook install` again,

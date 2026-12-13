@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gdanalyzer = { path = "../../crates/gdanalyzer" }
-gdtidy = { path = "../../crates/gdtidy/crates/gdtidy" }
+gdtidy = { path = "../../crates/gdtidy" }
 serde_json = "1"
 
 [profile.release]

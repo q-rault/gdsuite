@@ -13,7 +13,7 @@ macro_rules! asset {
     ($path:literal) => {
         Asset {
             rel_path: $path,
-            contents: include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/", $path)),
+            contents: include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $path)),
         }
     };
 }
@@ -84,7 +84,7 @@ pub fn run(opts: InitOptions) -> Result<()> {
         eprintln!("gdtest init: skipped Godot editor plugin (--no-editor)");
     }
     eprintln!(
-        "gdtest init: IDE extensions are separate: see vscode-gdtest/ and zed-gdtest/ in the repository"
+        "gdtest init: IDE extensions are separate: see editors/vscode-gdtest/ and editors/zed-gdtest/ in the repository"
     );
     if wrote == 0 {
         eprintln!("gdtest init: nothing changed");
@@ -162,6 +162,25 @@ mod tests {
     }
 
     #[test]
+    fn init_embeds_every_addon_file() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let embedded: std::collections::BTreeSet<_> = super::addon_files()
+            .map(|(path, _)| PathBuf::from(path))
+            .collect();
+        for entry in walkdir::WalkDir::new(root.join("addons")) {
+            let entry = entry.unwrap();
+            if entry.file_type().is_file() {
+                let path = entry.path().strip_prefix(root).unwrap();
+                assert!(
+                    embedded.contains(path),
+                    "missing addon file: {}",
+                    path.display()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn installs_runtime_addon_and_editor_by_default() {
         let dir = temp_project("default");
         run(InitOptions {
@@ -192,26 +211,6 @@ mod tests {
         assert!(!dir.join("addons/gdtest_editor/plugin.gd").exists());
 
         fs::remove_dir_all(dir).unwrap();
-    }
-
-    /// `assets/addons` is what ships to crates.io; `addons/` is what the
-    /// self-tests exercise. Run `just sync-assets` when this fails.
-    #[test]
-    fn embedded_assets_match_the_repo_addons() {
-        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let addons = repo_root.join("addons");
-        if !addons.is_dir() {
-            return; // Built from the published crate, which has no repo root.
-        }
-        for asset in super::RUNTIME_ASSETS.iter().chain(super::EDITOR_ASSETS) {
-            let on_disk = fs::read_to_string(repo_root.join(asset.rel_path)).unwrap();
-            assert_eq!(
-                on_disk.replace("\r\n", "\n"),
-                asset.contents.replace("\r\n", "\n"),
-                "{} is out of date; run `just sync-assets`",
-                asset.rel_path
-            );
-        }
     }
 
     #[test]

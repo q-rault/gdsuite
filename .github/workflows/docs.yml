@@ -26,7 +26,7 @@ on:
     paths:
       - 'crates/gdsyntax/**'
       - 'crates/gdanalyzer/**'
-      - 'crates/gdtidy/crates/gdtidy/**'
+      - 'crates/gdtidy/**'
       - Cargo.toml
       - 'docs/**'
       - 'crates/*/docs/**'

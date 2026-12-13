@@ -48,12 +48,12 @@ on:
       - crates/gdtest/benchmarks/coverage/upstream/**
       - crates/gdtest/benchmarks/migration_corpus.py
       - crates/gdtest/benchmarks/migration_corpus/**
-      - crates/gdtest/crates/gdtest-analysis/src/gut_migrate.rs
-      - crates/gdtest/crates/gdtest-analysis/src/gdunit4_migrate.rs
-      - crates/gdtest/crates/gdtest-analysis/src/rewrite.rs
-      - crates/gdtest/crates/gdtest/src/migrate.rs
-      - crates/gdtest/crates/gdtest/src/pool.rs
-      - crates/gdtest/crates/gdtest/src/worker.rs
+      - crates/gdtest-analysis/src/gut_migrate.rs
+      - crates/gdtest-analysis/src/gdunit4_migrate.rs
+      - crates/gdtest-analysis/src/rewrite.rs
+      - crates/gdtest/src/migrate.rs
+      - crates/gdtest/src/pool.rs
+      - crates/gdtest/src/worker.rs
       - crates/gdtest/addons/gdtest/**
 
 permissions:

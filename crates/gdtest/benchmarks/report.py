@@ -74,7 +74,7 @@ def verdict(ref: dict, other: dict) -> tuple[str, float | None]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", action="store_true", help="write a JSON record to benchmarks/results/")
-    ap.add_argument("--gdtest-bin", default="../../target/release/gdtest")
+    ap.add_argument("--gdtest-bin", default=os.environ.get("GDTEST_BIN", str(Path(__file__).resolve().parents[3] / "target" / "release" / "gdtest")))
     ap.add_argument("--godot-exe", default=os.environ.get("GODOT_EXE", ""))
     ap.add_argument("--project", default=os.path.basename(os.environ.get("GODOT_PROJECT_PATH", "")) or "unknown",
                     help="label for the project the numbers come from")

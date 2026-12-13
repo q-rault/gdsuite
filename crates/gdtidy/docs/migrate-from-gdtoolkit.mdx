@@ -22,7 +22,7 @@ needs to change. Formatting differences with gdformat are listed on the
 [Formatting](/docs/formatting#differences-with-gdformat) page.
 ## Differences with gdlint
 
-gdtidy keeps 24 of gdlint 4.5's rules with the same names, defaults and findings, and `max-line-length` with a different tab width. This page lists every place where the two report something different, and why. The comparison test (`GDTIDY_PARITY=1`, see [`crates/gdtidy/tests/parity.rs`](https://github.com/q-rault/gdtidy/blob/main/crates/gdtidy/tests/parity.rs)) checks it: it fails if gdlint reports something gdtidy does not, and lists what only gdtidy reports.
+gdtidy keeps 24 of gdlint 4.5's rules with the same names, defaults and findings, and `max-line-length` with a different tab width. This page lists every place where the two report something different, and why. The comparison test (`GDTIDY_PARITY=1`, see [`crates/gdtidy/tests/parity.rs`](https://github.com/q-rault/gdsuite/blob/main/crates/gdtidy/tests/parity.rs)) checks it: it fails if gdlint reports something gdtidy does not, and lists what only gdtidy reports.
 
 On the 14 public projects used to test gdsyntax (1,119 files), gdlint could not parse 21 files, which gdtidy lints as usual. On the other 1,098 files, gdtidy reports all 835 of gdlint's findings, plus 8 from the static-function difference below.
 

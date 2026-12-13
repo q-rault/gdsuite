@@ -58,8 +58,8 @@ The pages' sources are in [`docs/`](docs/): edit them there.
 
 ## Workspace
 
-- `crates/gdtest/`: CLI runner
-- `crates/gdtest-analysis/`: GDScript discovery and migration library
+- [`src/`](src/): CLI runner
+- [`gdtest-analysis`](../gdtest-analysis/): GDScript discovery and migration library
 - `addons/gdtest/`: runtime harness shipped into Godot projects
 - `addons/gdtest_editor/`: optional editor UI
 - `benchmarks/`: benchmark and evaluation scripts, comparing gdtest with GUT and gdUnit4 ([README](benchmarks/README.md))

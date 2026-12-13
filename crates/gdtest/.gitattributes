@@ -7,11 +7,3 @@
 *.ogg binary
 *.mp3 binary
 *.import binary
-
-# Keep the Asset Library / Asset Store archive focused on the installable addon.
-/** export-ignore
-/addons !export-ignore
-/addons/** !export-ignore
-/README.md !export-ignore
-/LICENSE-APACHE !export-ignore
-/LICENSE-MIT !export-ignore

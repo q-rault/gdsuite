@@ -8,7 +8,8 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 description = "Format and lint GDScript, following the official Godot style guide"
-readme = "../../README.md"
+readme = "README.md"
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE*"]
 keywords = ["godot", "gdscript", "formatter", "linter", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 

@@ -89,16 +89,12 @@ package-editor:
 
 # Build the VS Code extension (.vsix).
 package-vscode:
-    cd vscode-gdtest && npm ci --silent && npm run package
+    cd ../../editors/vscode-gdtest && npm ci --silent && npm run package
 
 # Build the Zed extension WASM binary (requires: rustup target add wasm32-wasip1).
 package-zed:
-    cd zed-gdtest && cargo build --release --target wasm32-wasip1
-    cp zed-gdtest/target/wasm32-wasip1/release/zed_gdtest.wasm zed-gdtest/extension.wasm
+    cd ../../editors/zed-gdtest && cargo build --release --target wasm32-wasip1
+    cp ../../editors/zed-gdtest/target/wasm32-wasip1/release/zed_gdtest.wasm ../../editors/zed-gdtest/extension.wasm
 
 # Package all publishable artifacts.
 package-all: package-editor package-vscode package-zed
-
-# Copy addons/ into the gdtest crate, which embeds them for `gdtest init`.
-sync-assets:
-    python scripts/sync_assets.py

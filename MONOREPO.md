@@ -20,9 +20,10 @@ history. A permanent branch pointing at the import can also preserve it.
 
 ## Integration plan
 
-1. Import all six trees under `crates/`. Keep the gdtest Godot project,
-   fixtures, standalone extensions, addon sources and embedded copies together.
-   Preserve the gdtidy docs beside its nested package for its example tests.
+1. Keep each package at `crates/<package>/` and its documentation in
+   `docs/` inside the package. The gdtest CLI embeds its Godot project's
+   `addons/` directly. Its standalone extensions live in
+   `editors/vscode-gdtest/` and `editors/zed-gdtest/`.
 2. Resolve seven internal dependencies locally. Keep independent package
    versions and registry requirements for Cargo installations. Keep separate
    WebAssembly builds for Zed and the playground. Check the dependency graph

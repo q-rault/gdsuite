@@ -1,6 +1,6 @@
 ; gdtest repo-root Godot project.
 ; Hosts the runtime addon so Godot can run it with `--path . -s addons/gdtest/gdtest_worker.gd`.
-; The Rust workspace lives alongside and is ignored via .gdignore files in crates/ and target/.
+; Godot skips the Rust sources and integration tests via src/.gdignore and tests/.gdignore.
 
 config_version=5
 

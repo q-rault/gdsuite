@@ -20,8 +20,8 @@ pass: Health checks passed (health, 78ms)
 Run it whenever you finish a change, before you commit. Run it in [CI](/ci)
 too: it runs the same steps with the same settings there.
 
-It doesn't run your tests: `gdsuite test` does, as the editor has a Problems
-dock for the check and a Tests dock for the tests.
+By default, tests run separately with `gdsuite test`. In the editor, use
+the Problems dock for checks and the Tests dock for tests.
 
 ## The steps
 
@@ -63,11 +63,13 @@ fixed](/check/linting#what-can-be-fixed) for the list of fixes.
 
 ## Only what changed, before each commit
 
-`gdsuite check --changed` checks only what Git sees changed or new, staged
-or not: the changed scripts are formatted and linted, they and the files
-that use them are compiled, and only the tests they can affect run. Code
-health, which is about the whole project, is skipped. When nothing changed,
-it passes in an instant.
+`gdsuite check --changed` limits the configured steps to files Git sees as
+changed or new, including unstaged changes. By default it checks formatting
+and lint on changed scripts, then compiles them and the files that use them.
+It skips code health. Add `--fix` to write fixes.
+
+Affected tests run only if [`check.steps`](#the-steps) includes `"test"`.
+To run them separately, use `gdsuite test --changed-only`.
 
 To run it before each commit, `gdsuite hook install`: see [Check before
 each commit](/pre-commit).

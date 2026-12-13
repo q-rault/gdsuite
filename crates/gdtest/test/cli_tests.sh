@@ -5,11 +5,11 @@
 # exit codes, TAP output, reporters, and `gdtest init` against a real
 # temporary Godot project.
 #
-# Run from the gdtest repo root:
+# Run from crates/gdtest/ after building gdtest from the workspace root:
 #   bash test/cli_tests.sh
 #
 # Prerequisites:
-#   - cargo build --release already done
+#   - cargo build -p gdtest --release already done
 #   - GODOT_EXE set in environment or .env for tests that spawn real Godot
 
 set -euo pipefail
@@ -23,7 +23,7 @@ if [[ -f "$REPO_ROOT/.env" ]]; then
 fi
 
 GDTEST="${GDTEST_BIN:-$REPO_ROOT/../../target/release/gdtest}"
-[[ -x "$GDTEST" ]] || { echo "ERROR: $GDTEST not found - run: cargo build --release" >&2; exit 1; }
+[[ -x "$GDTEST" ]] || { echo "ERROR: $GDTEST not found - run: cargo build -p gdtest --release" >&2; exit 1; }
 REAL_GODOT_EXE="${GODOT_EXE:-}"
 
 PASS=0

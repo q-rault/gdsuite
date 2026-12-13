@@ -29,8 +29,8 @@ on:
         required: false
   pull_request:
     paths:
-      - crates/gdtest/crates/gdtest-analysis/src/gut_migrate.rs
-      - crates/gdtest/crates/gdtest-analysis/src/gdunit4_migrate.rs
+      - crates/gdtest-analysis/src/gut_migrate.rs
+      - crates/gdtest-analysis/src/gdunit4_migrate.rs
       - crates/gdtest/addons/gdtest/**
       - crates/gdtest/benchmarks/api_coverage.py
       - crates/gdtest/benchmarks/docs_api_sync.py

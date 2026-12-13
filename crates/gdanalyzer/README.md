@@ -25,7 +25,7 @@ never an error Godot would not report.
 
 ## How it works
 
-- **Parsing** is [gdsyntax](https://github.com/q-rault/gdsyntax)'s, the
+- **Parsing** is [gdsyntax](https://github.com/q-rault/gdsuite/tree/main/crates/gdsyntax)'s, the
   lossless parser of the [gdsuite](https://github.com/q-rault/gdsuite)
   tools. `lower` turns its tree into the tree Godot's analyzer works on, and
   does what Godot's parser does beyond syntax: scopes, names declared twice,
@@ -148,9 +148,9 @@ that reports nothing passes them: the columns that matter are the `errors`
 and `warnings` ones, and the false errors, which must stay at 0.
 
 `cargo test` runs the same suite as a floor (no false error, no panic, at
-least 509 exact for 4.8 and 496 for 4.7). It reads the test scripts gdsyntax vendors: clone
-[gdsyntax](https://github.com/q-rault/gdsyntax) next to this repository, or
-set `GDANALYZER_GODOT_TESTS` to its `tests/godot/4.8` folder. The 4.7
+least 509 exact for 4.8 and 496 for 4.7). It reads the test scripts included in
+`../gdsyntax/tests/godot/4.8`. Set `GDANALYZER_GODOT_TESTS` to use another
+copy of that directory. The 4.7
 scripts next to it are checked too, as a 4.7 project.
 
 ```bash

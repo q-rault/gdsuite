@@ -14,4 +14,4 @@ This crate is an internal dependency of `gdtest`, split out so the analysis laye
 
 **Stability:** there is no API stability promise outside `gdtest`. Each `gdtest` release depends on the `gdtest-analysis` release with exactly the same version, and any version may change the API. If you depend on this crate directly, pin an exact version (`gdtest-analysis = "=X.Y.Z"`).
 
-See the workspace [README](../../README.md) for end-user setup and CLI usage.
+See the [gdtest README](../gdtest/README.md) for end-user setup and CLI usage.

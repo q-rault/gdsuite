@@ -8,6 +8,7 @@ repository.workspace = true
 authors.workspace = true
 description = "Fast external test runner for Godot 4 - Rust orchestrator + GDScript harness"
 readme = "README.md"
+include = ["/src/**", "/addons/**", "/Cargo.toml", "/README.md", "/LICENSE*"]
 keywords = ["godot", "gdscript", "testing", "test-runner"]
 categories = ["command-line-utilities", "development-tools::testing"]
 

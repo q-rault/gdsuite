@@ -4,7 +4,7 @@
 use std::{fs, process::Command};
 
 fn read(path: &str) -> String {
-    fs::read_to_string(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR")))
+    fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR")))
         .unwrap()
         .replace("\r\n", "\n")
 }
@@ -19,7 +19,7 @@ fn gdtest_help(args: &[&str]) -> String {
 }
 
 fn all_pages() -> String {
-    let dir = format!("{}/../../docs", env!("CARGO_MANIFEST_DIR"));
+    let dir = format!("{}/docs", env!("CARGO_MANIFEST_DIR"));
     let mut pages = String::new();
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -110,7 +110,7 @@ fn fields(config: &str, name: &str) -> Vec<String> {
 
 #[test]
 fn every_setting_is_documented() {
-    let config = read("crates/gdtest/src/config.rs");
+    let config = read("src/config.rs");
     let docs = read("docs/configuration.mdx");
     let settings = fields(&config, "GdtestConfig");
     assert!(settings.len() >= 10, "found only {settings:?}");

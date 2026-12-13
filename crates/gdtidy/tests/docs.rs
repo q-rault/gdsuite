@@ -13,7 +13,7 @@ fn gdtidy(args: &[&str]) -> String {
 }
 
 fn page(name: &str) -> String {
-    fs::read_to_string(format!("{}/../../docs/{name}", env!("CARGO_MANIFEST_DIR")))
+    fs::read_to_string(format!("{}/docs/{name}", env!("CARGO_MANIFEST_DIR")))
         .unwrap()
         .replace("\r\n", "\n")
 }

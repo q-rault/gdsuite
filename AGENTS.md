@@ -15,10 +15,9 @@ changes in GDSuite.
 - `src/` and `tests/` contain the GDSuite CLI, LSP and integration tests.
 - `crates/gdsyntax` parses GDScript. `crates/gdanalyzer` provides types and
   diagnostics for GDSuite, gdcompile and gdhealth.
-- `crates/gdcompile` and `crates/gdhealth` are Cargo packages. The gdtidy,
-  gdtest and gdtest-analysis packages live in `crates/gdtidy/crates/` and
-  `crates/gdtest/crates/`. Keep gdtest's Godot project and harness together
-  under `crates/gdtest/`.
+- Each tool package lives in `crates/<package>/`, including `gdtest-analysis`.
+  Keep gdtest's Godot project and harness together under `crates/gdtest/`.
+  The CLI embeds the files in `addons/` directly.
 - `editor/` contains the Godot addon. `editors/` contains editor extensions.
 - Edit documentation in `docs/content/` or `crates/<tool>/docs/`.
   Run `npm run sync-content` from `docs/` to check imports after `npm ci`.

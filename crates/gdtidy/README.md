@@ -59,8 +59,8 @@ So `gdtidy lint` never reports what `gdtidy fmt` would fix, nor what Godot alrea
 
 | Crate | What it is |
 | --- | --- |
-| [`gdtidy`](crates/gdtidy) | The command-line tool |
-| [`gdsyntax`](https://github.com/q-rault/gdsyntax) | A GDScript parser translated from Godot's own, with a lossless tree, shared with the other gdsuite tools. It has its own repository and is on crates.io. |
+| [`gdtidy`](src/) | The command-line tool |
+| [`gdsyntax`](https://github.com/q-rault/gdsuite/tree/main/crates/gdsyntax) | A GDScript parser translated from Godot's own, with a lossless tree, shared with the other gdsuite tools. |
 
 ## License
 

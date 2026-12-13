@@ -496,10 +496,9 @@ pub struct CheckArgs {
     /// formatting. Only for the steps the check runs.
     #[arg(long)]
     pub fix: bool,
-    /// Check only what Git sees changed or new: the changed scripts are
-    /// formatted and linted, they and the files that use them compiled, and
-    /// the tests they can affect run. Code health is skipped. For a
-    /// pre-commit hook: `gdsuite hook install`.
+    /// Limit configured steps to changed and new files in Git. Compile also
+    /// checks files that use them. Affected tests run only if check.steps
+    /// includes "test". Code health is skipped. Use --fix to write changes.
     #[arg(long)]
     pub changed: bool,
 }

@@ -6,11 +6,11 @@ members = [
     "crates/gdanalyzer",
     "crates/gdcompile",
     "crates/gdhealth",
-    "crates/gdtest/crates/gdtest",
-    "crates/gdtest/crates/gdtest-analysis",
-    "crates/gdtidy/crates/gdtidy",
+    "crates/gdtest",
+    "crates/gdtest-analysis",
+    "crates/gdtidy",
 ]
-exclude = ["crates/gdtest/zed-gdtest", "editors/zed", "docs/playground"]
+exclude = ["editors/zed-gdtest", "editors/zed", "docs/playground"]
 
 [workspace.package]
 edition = "2024"
@@ -25,9 +25,9 @@ gdsyntax = { path = "crates/gdsyntax", version = "0.3.0" }
 gdanalyzer = { path = "crates/gdanalyzer", version = "0.12.0" }
 gdhealth = { path = "crates/gdhealth", version = "=0.4.7" }
 gdcompile = { path = "crates/gdcompile", version = "=0.8.0" }
-gdtest = { path = "crates/gdtest/crates/gdtest", version = "=0.4.1" }
-gdtest-analysis = { path = "crates/gdtest/crates/gdtest-analysis", version = "=0.4.1" }
-gdtidy = { path = "crates/gdtidy/crates/gdtidy", version = "=0.5.2" }
+gdtest = { path = "crates/gdtest", version = "=0.4.1" }
+gdtest-analysis = { path = "crates/gdtest-analysis", version = "=0.4.1" }
+gdtidy = { path = "crates/gdtidy", version = "=0.5.2" }
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
