@@ -50,11 +50,11 @@ export function DiagnosticSearch({ items }: { items: Diagnostic[] }) {
       <p>{item.summary}</p>
       {item.setting && <code className="block break-all text-xs text-fd-muted-foreground">{item.setting}</code>}
       {item.alias && item.group === 'Health' && <p>In summary.txt: <code>{item.alias}</code></p>}
-      {item.before && <details>
+      {item.before !== undefined && <details>
         <summary className="cursor-pointer font-medium">{item.after ? 'Before and after' : 'Example'}</summary>
-        {[item.before, item.after].map((source, i) => source && <div key={i} className="my-3">
+        {[item.before, item.after].map((source, i) => source !== undefined && <div key={i} className="my-3">
           {item.after && <strong>{i ? 'After' : 'Before'}</strong>}
-          <pre className="my-2 overflow-auto rounded-lg bg-fd-muted p-3 text-xs"><code>{source}</code></pre>
+          <pre className="my-2 overflow-auto rounded-lg bg-fd-muted p-3 text-xs"><code>{source || '(empty script)'}</code></pre>
           <a className="underline" href={playgroundUrl({ source, godot: '4.8',
             levels: item.group === 'Godot' && item.alias ? { [item.alias]: 1 } : {} })}>
             Open {item.after ? (i ? 'corrected script' : 'original script') : 'example'} in Playground

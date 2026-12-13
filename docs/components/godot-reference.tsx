@@ -78,7 +78,7 @@ export function WarningList() {
               Default: <strong>{LEVEL[w.level]}</strong>. Setting: <code>{w.setting}</code>
               {w.since && <>. Since Godot {w.since}: a project made with an older version doesn&apos;t get it.</>}
             </p>
-            {w.example ? (
+            {w.example !== null ? (
               <TryIt source={w.example} levels={{ [w.code]: 1 }} />
             ) : (
               <p>
