@@ -13,12 +13,17 @@ the zip. Tags with a prerelease suffix
 
 ## Nightly channel
 
-**Nightly** checks main daily at 02:17 UTC. Set the repository variable
-`PAUSE_NIGHTLY=true` to suspend the schedule. Manual runs on main default
-to a dry run. Clear **dry_run** to publish even if the previous nightly
-has the same sources. A scheduled run skips version-only release commits
-and changes confined to documentation, tests or CI after the first build.
-Run **ci** manually on main first if a release commit has no CI result.
+**Nightly** checks main every hour at minute 17 UTC. The first build has
+no waiting period. A scheduled build then requires both a new commit on
+main since the highest published nightly version and at least 12 hours
+since the last nightly publication, including manual ones. Every commit
+counts, even a docs change, a version bump or a revert. A missing or
+unsuccessful CI result defers the scheduled build until the next check.
+
+Set `PAUSE_NIGHTLY=true` to suspend the schedule. Manual runs on main
+default to a dry run. Clear **dry_run** to publish without waiting for the
+interval or another commit. Before building and again before publishing,
+the workflow rejects stale versions and retries from older runs.
 
 A green CI run for the source commit and the full Godot E2E matrix are
 required. Each build stamps the next patch candidate in its own checkout,
@@ -36,11 +41,17 @@ publish to crates.io, the extension marketplaces or the docs preview,
 and leave Latest and the Action's major tag unchanged.
 
 To promote the latest nightly, select **promote_nightly** in **Cut release**
-and choose a stable bump. The workflow refuses if main has moved since
-that nightly. Run Nightly manually on current main in that case. The
-stable build uses the same sources with the chosen stable version and
-rebuilds the archives. Leave promotion unchecked for an independent release,
-including alpha, beta and RC builds.
+and choose a stable bump. The workflow pins the source commit of the
+highest published nightly version before the E2E matrix starts. It must
+belong to main's history and use the same base version as main. If an
+intervening release changed that version, publish a fresh nightly first.
+
+The stable tag points to a version-only commit directly on the selected
+nightly source. The release PR applies that version change to main by
+squash, preserving subsequent work without shipping it in this stable.
+The tag and the squash commit therefore have different SHAs. The archives
+are rebuilt with the stable version. Leave promotion unchecked for an
+independent release, including alpha, beta and RC builds.
 
 ## Releasing
 
@@ -51,6 +62,7 @@ including alpha, beta and RC builds.
 | bump | `patch`, `minor` or `major` |
 | pre | `none` for a stable release, or `alpha`, `beta`, `rc` |
 | version | an exact version instead, such as `0.6.0-rc.1` (overrides the two above) |
+| promote_nightly | use the latest published nightly as the stable source |
 | dry run | pick the version and run the tests, push nothing |
 
 It updates the version in `Cargo.toml`, `.gdsuite-release.toml` (`[suite]`,

@@ -1,5 +1,8 @@
 """Offline checks for nightly selection, packaging and stable promotion."""
+from contextlib import chdir
+from datetime import datetime, timezone
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -21,35 +24,68 @@ class Nightly(unittest.TestCase):
         self.root = Path(tmp.name)
         self.out = self.root / "output"
         env = patch.dict(os.environ, GITHUB_OUTPUT=str(self.out), GITHUB_SHA="abc",
-                         GITHUB_EVENT_NAME="schedule", GITHUB_RUN_NUMBER="9", GITHUB_RUN_ATTEMPT="1")
+                         GITHUB_EVENT_NAME="schedule", GITHUB_RUN_NUMBER="10", GITHUB_RUN_ATTEMPT="1")
         env.start()
         self.addCleanup(env.stop)
 
-    def test_docs_only(self):
-        with patch.object(nightly, "output", side_effect=["docs", "nightly", "docs/index.mdx\ncrates/gdtest/docs/x.mdx"]), \
-             patch.object(nightly, "candidate", return_value=(TAG, "previous")):
-            nightly.plan()
-        self.assertFalse(self.out.exists())
+    def test_twelve_hours_and_new_commits(self):
+        items = [{"tagName": TAG, "publishedAt": "2026-12-13T00:00:00Z"}]
+        noon = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+        self.assertTrue(nightly.due([], "abc", noon))
+        self.assertFalse(nightly.due(items, "abc", noon.replace(hour=11, minute=59)))
+        with patch.object(nightly, "commit", return_value="abc"), patch.object(nightly, "require_ancestor"):
+            self.assertFalse(nightly.due(items, "abc", noon))
+            self.assertTrue(nightly.due(items, "docs-only", noon))
 
     def test_no_ci_no_publish(self):
         for result in ('[]', '[{"conclusion":"failure"}]', '[{"conclusion":null}]'):
-            with patch.object(nightly, "output", side_effect=["new", "", result]), self.assertRaises(SystemExit):
+            with patch.object(nightly, "history", return_value=[]), patch.object(nightly, "output", return_value=result):
                 nightly.plan()
         self.assertFalse(self.out.exists())
 
-    def test_new_build(self):
-        with patch.object(nightly, "candidate", return_value=(TAG, "previous")), \
-             patch.object(nightly, "output", side_effect=["fix", "nightly", "crates/gdtest/crates/gdtest/src/lib.rs",
-                                                        '[{"conclusion":"success"}]']), \
-             patch.object(release, "cargo_version", return_value="0.19.0"):
+    def test_manual_bypasses_interval_but_not_ci(self):
+        with patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch"), \
+             patch.object(nightly, "history", return_value=[{"tagName": TAG}]), \
+             patch.object(nightly, "output", side_effect=["[]", '[{"conclusion":"success"}]']), \
+             patch.object(release, "cargo_version", return_value="0.19.0"), \
+             patch.object(nightly, "datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 13, tzinfo=timezone.utc)
+            with self.assertRaises(SystemExit):
+                nightly.plan()
             nightly.plan()
-        self.assertRegex(self.out.read_text(), r"^tag=v0\.19\.1-nightly\.\d{8}\.9\.1\n$")
+        self.assertEqual(self.out.read_text().strip(), "tag=v0.19.1-nightly.20261213.10.1")
 
-    def test_promote_only_the_tested_commit(self):
-        with patch.object(nightly, "output", side_effect=[f'version="{TAG[1:]}"', "abc"]):
+    def test_old_run_cannot_overwrite_newer_publication(self):
+        items = [{"tagName": TAG}, {"tagName": TAG.replace(".9.", ".10.")}]
+        self.assertEqual(nightly.latest(items), items[1]["tagName"])
+        for tag in [TAG, TAG.replace("1213.9", "1214.9"), TAG.replace("1213.9", "1212.11")]:
+            with self.assertRaises(SystemExit):
+                nightly.check_order(tag, items)
+        nightly.check_order(TAG.replace(".9.1", ".10.2"), items)
+
+    def test_promote_pins_the_ancestor_even_after_main_advances(self):
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(self.root), *args], text=True).strip()
+
+        git("init", "-q")
+        git("config", "user.name", "Test")
+        git("config", "user.email", "test@example.org")
+        (self.root / "Cargo.toml").write_text('[package]\nversion = "0.19.0"\n')
+        git("add", "Cargo.toml")
+        git("-c", "commit.gpgsign=false", "commit", "-qm", "nightly source")
+        sha = git("rev-parse", "HEAD")
+        git("tag", "--no-sign", TAG)
+        git("-c", "commit.gpgsign=false", "commit", "-qm", "new work", "--allow-empty")
+        with patch.dict(os.environ, GITHUB_SHA=git("rev-parse", "HEAD")), \
+             patch.object(nightly, "history", return_value=[{"tagName": TAG}]), \
+             patch.object(release, "cargo_version", return_value="0.19.0"), \
+             chdir(self.root):
             nightly.promote()
-        with patch.object(nightly, "candidate", return_value=(TAG, "other")), self.assertRaises(SystemExit):
-            nightly.promote()
+            self.assertEqual(self.out.read_text().strip(), f"sha={sha}")
+            with patch.object(release, "cargo_version", return_value="0.19.1"), self.assertRaises(SystemExit):
+                nightly.promote()
+            with self.assertRaises(SystemExit):
+                nightly.require_ancestor("HEAD", sha)
 
     def test_zip_and_checksums(self):
         addon = self.root / "addon"

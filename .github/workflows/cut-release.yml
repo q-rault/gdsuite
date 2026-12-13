@@ -26,7 +26,7 @@ on:
         type: string
         required: false
       promote_nightly:
-        description: Require main to match the latest published nightly before cutting stable
+        description: Build stable from the latest published nightly, even if main has advanced
         type: boolean
         default: false
       dry_run:
@@ -43,11 +43,28 @@ concurrency:
   group: cut-release
 
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.nightly.outputs.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: nightly
+        if: inputs.promote_nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/nightly.py promote
+
   e2e:
+    needs: source
     uses: ./.github/workflows/e2e.yml
+    with:
+      source: ${{ needs.source.outputs.sha }}
 
   release:
-    needs: e2e
+    needs: [source, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Check the branch
@@ -59,6 +76,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: ${{ needs.source.outputs.sha }}
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -89,14 +107,12 @@ jobs:
           echo "### ${current} → ${version}" >> "$GITHUB_STEP_SUMMARY"
           echo "Releasing ${current} → ${version}"
 
-      - name: Verify the nightly candidate
+      - name: Check the promotion version
         if: inputs.promote_nightly
         env:
-          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           [[ "$VERSION" != *-* ]] || { echo "::error::Promotion requires a stable version"; exit 1; }
-          python3 scripts/nightly.py promote
 
       - name: Bump the version
         env:
@@ -157,6 +173,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           base=$(git rev-parse HEAD)
+          promote=${{ inputs.promote_nightly }}
           # Already at this version (Cut release run again after a failed
           # release, see RELEASING.md): tag main as it is.
           if git diff --quiet HEAD; then
@@ -166,14 +183,15 @@ jobs:
             # main only takes pull requests: the release commit goes through
             # one, merged at once. Merged with the default token, it starts
             # no CI, as the direct push did before.
-            git commit -am "release: v${VERSION}"
+            git commit -m "release: v${VERSION}" -- Cargo.toml Cargo.lock .gdsuite-release.toml editor/addons/gdsuite/plugin.cfg
+            stamped=$(git rev-parse HEAD)
             branch="release/v${VERSION}"
             git push -f origin "HEAD:refs/heads/${branch}"
             pr=$(gh pr create --base main --head "$branch" --title "release: v${VERSION}" \
               --body "Opened and merged by [Cut release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).")
             # If main moved since the checkout, stop: the release would hold
             # commits this run did not test.
-            if [ "$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)" != "$base" ]; then
+            if [ "$promote" != true ] && [ "$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)" != "$base" ]; then
               gh pr close "$pr" --delete-branch --comment "main moved during Cut release: run it again."
               echo "::error::main moved since the checkout: run Cut release again"
               exit 1
@@ -188,7 +206,12 @@ jobs:
             done
             sha=$(gh pr view "$pr" --json mergeCommit --jq .mergeCommit.oid)
             git fetch -q origin main
-            if [ "$(git rev-parse "${sha}^")" != "$base" ]; then
+            if [ "$promote" = true ]; then
+              # The squash updates main's version only. Its tree may include
+              # unrelated changes that were never part of the nightly.
+              sha="$stamped"
+              test "$(git rev-parse "${sha}^")" = "$base"
+            elif [ "$(git rev-parse "${sha}^")" != "$base" ]; then
               echo "::error::main moved while the release PR was merged: ${sha} is not on top of ${base}. Check main, then run Cut release again (it tags main as it is)"
               exit 1
             fi
@@ -225,6 +248,9 @@ jobs:
         run: |
           gh workflow run release.yml --ref "v${VERSION}"
           gh workflow run docs.yml --ref main
+          # The bot's squash does not trigger push CI. Nightly needs a
+          # passing run on the new main commit, including version bumps.
+          gh workflow run ci.yml --ref main
           echo "Started [Publish release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/release.yml) for v${VERSION}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dry run summary
