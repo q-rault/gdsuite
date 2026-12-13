@@ -18,6 +18,7 @@ on:
       - upstream-api-coverage
       - upstream-migration-e2e
       - Cache cleanup
+      - Nightly
       - Cut release
       - Publish release
     types: [completed]

@@ -55,6 +55,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: python3 scripts/release.py check-version-sync
       - run: python3 -B scripts/test_publish_workspace.py
+      - run: python3 -B scripts/test_nightly.py
       # Two versions of a GD* crate means a tool was built against an older
       # library: the binary would carry both (gdanalyzer's engine data is
       # 1.6 MB per Godot version) and they could disagree.

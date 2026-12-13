@@ -24,7 +24,7 @@ inputs:
     default: ''
   gdsuite-version:
     description: >-
-      The GDSuite to install, such as 0.15.0 or v0.15.0, or latest. Empty: the version of
+      The GDSuite to install, such as 0.15.0 or v0.15.0, or stable (latest) or nightly. Empty: the version of
       the project's addon (addons/gdsuite/plugin.cfg), else the latest.
     default: ''
   check:

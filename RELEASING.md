@@ -1,15 +1,46 @@
 # Releasing gdsuite
 
-A release is one run of **Cut release**, from the Actions tab.
-Merging to `main` releases nothing.
+Stable releases are manual. Run **Cut release** from the Actions tab.
+Merges to `main` become eligible for the scheduled nightly build.
 
 Cut release commits the new version and pushes a `v<version>` tag, then starts
 **Publish release** (`.github/workflows/release.yml`) on it. Publish release
-checks that the tag matches the version in `Cargo.toml`, builds the four
+checks that the tag matches the version in `Cargo.toml`, builds the five
 archives and the editor addon zip, publishes missing workspace versions to crates.io
 using trusted publishing, then creates the GitHub release with the archives and
 the zip. Tags with a prerelease suffix
 (`v0.6.0-rc.1`) become GitHub prereleases, never marked "Latest".
+
+## Nightly channel
+
+**Nightly** checks main daily at 02:17 UTC. Set the repository variable
+`PAUSE_NIGHTLY=true` to suspend the schedule. Manual runs on main default
+to a dry run. Clear **dry_run** to publish even if the previous nightly
+has the same sources. A scheduled run skips version-only release commits
+and changes confined to documentation, tests or CI after the first build.
+Run **ci** manually on main first if a release commit has no CI result.
+
+A green CI run for the source commit and the full Godot E2E matrix are
+required. Each build stamps the next patch candidate in its own checkout,
+for example `0.19.1-nightly.20261213.9.1` (UTC date, workflow run number,
+attempt). Main keeps its original version. Both channels use
+`build-artifacts.yml` for the five CLI archives, addon and example project.
+
+The nightly job verifies the manifest against all archives and the addon.
+It creates a versioned GitHub prerelease at the source commit, then updates
+only `download.cfg` on the separate `nightly` prerelease. The channel tag
+itself is not the source revision. Keep versioned releases available for
+projects pinned to their addon version. If updating the channel fails,
+rerun the complete workflow to generate a new version. Nightlies never
+publish to crates.io, the extension marketplaces or the docs preview,
+and leave Latest and the Action's major tag unchanged.
+
+To promote the latest nightly, select **promote_nightly** in **Cut release**
+and choose a stable bump. The workflow refuses if main has moved since
+that nightly. Run Nightly manually on current main in that case. The
+stable build uses the same sources with the chosen stable version and
+rebuilds the archives. Leave promotion unchecked for an independent release,
+including alpha, beta and RC builds.
 
 ## Releasing
 

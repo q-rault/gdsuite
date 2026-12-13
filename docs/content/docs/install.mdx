@@ -175,5 +175,30 @@ The tools are built into `gdsuite`, so updating it updates everything:
 Then commit `addons/`, so your team gets the same version. GDSuite never looks
 for updates on its own: only these two do, when you ask.
 
-An older `gdsuite` never replaces a newer addon: it says to update `gdsuite`
-instead.
+### Stable and nightly
+
+New installations use stable by default. Nightlies are test builds from
+main. To try one without changing the project's addons, use
+`gdsuite update --channel nightly --no-setup` outside the project.
+
+```bash
+gdsuite update --channel nightly --check
+gdsuite update --channel nightly
+gdsuite update --channel stable
+```
+
+The CLI and the editor follow their installed channel on subsequent checks.
+An explicit switch can go back to an older version and replace the matching
+addon. A different project's newer addon and locally edited files stay
+protected. Review addon changes before committing them.
+
+For a fresh nightly install, set `GDSUITE_VERSION=nightly` when running
+the install script. Use a separate `GDSUITE_INSTALL_DIR` to keep both
+binaries. A specific nightly version keeps a team on the same build.
+Nightlies are available on GitHub only. Cargo installations stay on stable.
+
+Versions up to 0.19.0 predate channel switching. To try the first nightly
+from an older installation, download its versioned archive from GitHub
+Releases. Keep a copy of the stable project's addons before switching.
+Returning to an older CLI that predates channels may also require restoring
+those addons from version control.

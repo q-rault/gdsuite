@@ -13,7 +13,45 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
 
-const LATEST: &str = "https://github.com/q-rault/gdsuite/releases/latest/download/";
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Channel {
+    Stable,
+    Nightly,
+}
+
+impl Channel {
+    pub fn installed(version: &str) -> Self {
+        if version.contains("-nightly.") {
+            Self::Nightly
+        } else {
+            Self::Stable
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Stable => "stable",
+            Self::Nightly => "nightly",
+        }
+    }
+
+    fn manifest(self) -> &'static str {
+        match self {
+            Self::Stable => {
+                "https://github.com/q-rault/gdsuite/releases/latest/download/download.cfg"
+            }
+            Self::Nightly => {
+                "https://github.com/q-rault/gdsuite/releases/download/nightly/download.cfg"
+            }
+        }
+    }
+
+    pub fn should_install(self, current: &str, target: &str) -> bool {
+        Self::installed(target) == self
+            && (Self::installed(current) != self || crate::editor_addon::is_newer(target, current))
+    }
+}
+
 const PROGRAM: &str = if cfg!(windows) {
     "gdsuite.exe"
 } else {
@@ -43,12 +81,23 @@ fn target() -> Option<&'static str> {
 }
 
 /// The latest release, from its download.cfg.
-pub fn latest(work: &Path) -> Result<Release> {
+pub fn latest(work: &Path, channel: Channel) -> Result<Release> {
     let target = target().context("there is no gdsuite release for this computer")?;
     let path = work.join("download.cfg");
-    fetch(&format!("{LATEST}download.cfg"), &path)?;
+    fetch(channel.manifest(), &path)?;
     let text = fs::read_to_string(&path).context("failed to read the release's download.cfg")?;
-    parse(&text, target).with_context(|| format!("the latest release has no gdsuite for {target}"))
+    let release = parse(&text, target)
+        .with_context(|| format!("the latest release has no gdsuite for {target}"))?;
+    if Channel::installed(&release.version) != channel
+        || (channel == Channel::Stable && release.version.contains('-'))
+    {
+        bail!(
+            "unexpected version {} in the {} channel",
+            release.version,
+            channel.name()
+        );
+    }
+    Ok(release)
 }
 
 /// The `[release]` and `[target]` values of a download.cfg.
@@ -178,6 +227,21 @@ mod tests {
     use super::*;
 
     const CFG: &str = "; Written by scripts/addon_zip.py\n\n[release]\n\nversion=\"0.19.0\"\nurl=\"https://example.com/v0.19.0/\"\n\n[x86_64-apple-darwin]\n\nfile=\"gdsuite-v0.19.0-x86_64-apple-darwin.tar.gz\"\nsha256=\"ABC\"\nsize=1\n\n[aarch64-apple-darwin]\n\nfile=\"arm.tar.gz\"\nsha256=\"def\"\n";
+
+    #[test]
+    fn updates_within_a_channel_and_allows_explicit_switches() {
+        let nightly = "0.19.1-nightly.20261213.9.1";
+        let next = "0.19.1-nightly.20261213.10.1";
+        assert_eq!(Channel::installed(nightly), Channel::Nightly);
+        assert_eq!(Channel::installed("0.19.1-rc.1"), Channel::Stable);
+        assert!(Channel::Nightly.should_install(nightly, next));
+        assert!(!Channel::Nightly.should_install(next, nightly));
+        assert!(!Channel::Nightly.should_install(next, next));
+        assert!(Channel::Stable.should_install(next, "0.19.0"));
+        assert!(Channel::Nightly.should_install("0.20.0", next));
+        assert!(!Channel::Stable.should_install("0.20.0", "0.19.0"));
+        assert!(!Channel::Stable.should_install("0.19.0", next));
+    }
 
     #[test]
     fn reads_the_release_of_this_target() {

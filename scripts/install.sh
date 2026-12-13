@@ -5,16 +5,16 @@
 #   curl -fsSL https://github.com/q-rault/gdsuite/releases/latest/download/install.sh | sh
 #
 # GDSUITE_INSTALL_DIR: where to put it (default ~/.local/bin).
-# GDSUITE_VERSION: a version such as 0.17.0 instead of the latest.
+# GDSUITE_VERSION: stable (default), nightly, or an exact version.
 set -eu
 
 repo="https://github.com/q-rault/gdsuite/releases"
 dir="${GDSUITE_INSTALL_DIR:-$HOME/.local/bin}"
-if [ -n "${GDSUITE_VERSION:-}" ]; then
-  base="$repo/download/v${GDSUITE_VERSION#v}"
-else
-  base="$repo/latest/download"
-fi
+case "${GDSUITE_VERSION:-stable}" in
+  stable|latest) base="$repo/latest/download" ;;
+  nightly) base="$repo/download/nightly" ;;
+  *) base="$repo/download/v${GDSUITE_VERSION#v}" ;;
+esac
 
 fail() {
   echo "gdsuite install: $*" >&2
@@ -56,6 +56,11 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fetch "$base/download.cfg" "$tmp/download.cfg" || fail "can't read $base/download.cfg"
+if [ "${GDSUITE_VERSION:-}" = nightly ]; then
+  version=$(sed -n 's/^version="\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*-nightly\.[0-9]\{8\}\.[0-9][0-9]*\.[0-9][0-9]*\)"$/\1/p' "$tmp/download.cfg")
+  [ -n "$version" ] || fail "invalid nightly manifest"
+  base="$repo/download/v$version"
+fi
 # The [target] section's file= and sha256=.
 value() {
   sed -n "/^\[$target\]/,/^\[/s/^$1=\"\(.*\)\"/\1/p" "$tmp/download.cfg"

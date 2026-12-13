@@ -246,7 +246,14 @@ fn remove_dropped(project_root: &Path, record: &mut BTreeMap<String, String>) ->
 
 /// The version of the project's addon, when it is newer than this gdsuite.
 pub fn newer_project_addon(project_root: &Path) -> Option<String> {
-    project_version(project_root).filter(|version| is_newer(version, env!("CARGO_PKG_VERSION")))
+    project_version(project_root).filter(|version| {
+        let current = env!("CARGO_PKG_VERSION");
+        // Only an explicit channel switch may replace the exact addon we left.
+        let switching = std::env::var("GDSUITE_SWITCH_FROM").as_ref() == Ok(version)
+            && crate::self_update::Channel::installed(version)
+                != crate::self_update::Channel::installed(current);
+        !switching && is_newer(version, current)
+    })
 }
 
 /// The version in the project's addons/gdsuite/plugin.cfg.

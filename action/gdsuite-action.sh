@@ -132,7 +132,16 @@ latest_gdsuite() {
 resolve_gdsuite() {
   local wanted="${INPUT_VERSION:-}" cfg
   wanted="${wanted#v}"
-  if [ -n "$wanted" ] && [ "$wanted" != latest ]; then
+  if [ "$wanted" = nightly ]; then
+    cfg=$(mktemp)
+    curl -fsSL --retry 3 -o "$cfg" "https://github.com/${GDSUITE_REPO}/releases/download/nightly/download.cfg" \
+      || die "Could not read the nightly channel."
+    GDSUITE_VERSION=$(ini_value "$cfg" release version)
+    rm -f "$cfg"
+    [[ "$GDSUITE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+\.[0-9]+$ ]] || die "Invalid nightly version."
+    return
+  fi
+  if [ -n "$wanted" ] && [ "$wanted" != latest ] && [ "$wanted" != stable ]; then
     GDSUITE_VERSION="$wanted"
     return
   fi
@@ -289,6 +298,9 @@ step_install_gdsuite() {
     fi
     file=$(ini_value "$dir/download.cfg" "$target" file)
     expected=$(ini_value "$dir/download.cfg" "$target" sha256)
+  fi
+  if [[ "$version" == *-nightly.* && -z "$expected" ]]; then
+    die "Missing checksum for nightly $version."
   fi
   archive="$dir/$file"
   echo "Downloading GDSuite ${version} (${file})"

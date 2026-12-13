@@ -79,7 +79,7 @@ const tags = git('tag', '--list', 'v*')
   .split('\n')
   .filter(Boolean)
   .map((tag) => ({ tag, version: parse(tag) }))
-  .filter((entry) => entry.version)
+  .filter((entry) => entry.version && !entry.version.pre?.startsWith('nightly.'))
   .sort((a, b) => compare(a.version, b.version));
 const releases = tags.filter((entry) => entry.version.pre === null);
 const latest = releases.at(-1);

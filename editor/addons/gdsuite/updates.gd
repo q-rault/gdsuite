@@ -11,6 +11,7 @@ const ScriptEdits = preload("script_edits.gd")
 const Ui = preload("ui.gd")
 
 const LATEST := "https://github.com/q-rault/gdsuite/releases/latest/download/download.cfg"
+const NIGHTLY := "https://github.com/q-rault/gdsuite/releases/download/nightly/download.cfg"
 const NOTES := "https://github.com/q-rault/gdsuite/releases/tag/v%s"
 
 ## The ProgramSetup that downloads gdsuite and sets the project up.
@@ -53,7 +54,8 @@ func check() -> void:
 	Installer._use_proxy(_http)
 	_http.request_completed.connect(_on_checked)
 	add_child(_http)
-	if _http.request(LATEST) != OK:
+	var current: String = program_setup.wanted_version()
+	if _http.request(NIGHTLY if current.contains("-nightly.") else LATEST) != OK:
 		_done_checking()
 		ScriptEdits.toast("Could not check for updates", true)
 		return

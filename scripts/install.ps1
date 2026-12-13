@@ -5,13 +5,13 @@
 #
 # $env:GDSUITE_INSTALL_DIR: where to put it (default %LOCALAPPDATA%\gdsuite\bin),
 # added to your user PATH.
-# $env:GDSUITE_VERSION: a version such as 0.17.0 instead of the latest.
+# $env:GDSUITE_VERSION: stable (default), nightly, or an exact version.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = 'https://github.com/q-rault/gdsuite/releases'
 $dir = if ($env:GDSUITE_INSTALL_DIR) { $env:GDSUITE_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'gdsuite\bin' }
-$base = if ($env:GDSUITE_VERSION) { "$repo/download/v$($env:GDSUITE_VERSION.TrimStart('v'))" } else { "$repo/latest/download" }
+$base = if ($env:GDSUITE_VERSION -eq "nightly") { "$repo/download/nightly" } elseif ($env:GDSUITE_VERSION -and $env:GDSUITE_VERSION -notin "stable", "latest") { "$repo/download/v$($env:GDSUITE_VERSION.TrimStart('v'))" } else { "$repo/latest/download" }
 $target = 'x86_64-pc-windows-msvc'
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("gdsuite-" + [Guid]::NewGuid())
@@ -21,6 +21,11 @@ try {
     $cfgPath = Join-Path $tmp 'download.cfg'
     Invoke-WebRequest -UseBasicParsing "$base/download.cfg" -OutFile $cfgPath
     $cfg = (Get-Content -Raw $cfgPath) -replace "`r", ''
+    if ($env:GDSUITE_VERSION -eq "nightly") {
+        $nightly = [regex]::Match($cfg, '(?m)^version="(\d+\.\d+\.\d+-nightly\.\d{8}\.\d+\.\d+)"$').Groups[1].Value
+        if (-not $nightly) { throw "Invalid nightly manifest" }
+        $base = "$repo/download/v$nightly"
+    }
     # The [target] section's file= and sha256=.
     $section = [regex]::Match($cfg, '(?ms)^\[' + $target + '\][^\n]*\n(.*?)(?=^\[|\z)').Groups[1].Value
     $file = [regex]::Match($section, '(?m)^file="(.*)"').Groups[1].Value

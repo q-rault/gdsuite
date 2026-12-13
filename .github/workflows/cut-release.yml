@@ -25,6 +25,10 @@ on:
         description: 'Exact version instead, such as 1.3.0-rc.1 (leave empty to use the two choices above)'
         type: string
         required: false
+      promote_nightly:
+        description: Require main to match the latest published nightly before cutting stable
+        type: boolean
+        default: false
       dry_run:
         description: 'Dry run: pick the version and run the tests, but push nothing'
         type: boolean
@@ -73,6 +77,10 @@ jobs:
           else
             version=$(python3 scripts/release.py next-version "$BUMP" "$PRE")
           fi
+          if [[ "$version" == *-nightly.* ]]; then
+            echo "::error::Use the Nightly workflow for nightly versions"
+            exit 1
+          fi
           if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
             echo "::error::v${version} is already tagged"
             exit 1
@@ -80,6 +88,15 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "### ${current} → ${version}" >> "$GITHUB_STEP_SUMMARY"
           echo "Releasing ${current} → ${version}"
+
+      - name: Verify the nightly candidate
+        if: inputs.promote_nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [[ "$VERSION" != *-* ]] || { echo "::error::Promotion requires a stable version"; exit 1; }
+          python3 scripts/nightly.py promote
 
       - name: Bump the version
         env:

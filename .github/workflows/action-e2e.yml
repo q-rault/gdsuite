@@ -20,7 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: shellcheck action/gdsuite-action.sh
+      - run: shellcheck action/gdsuite-action.sh action/test-nightly.sh
+      - run: bash action/test-nightly.sh
 
   # A clean project in a subfolder: Godot from project.godot, the latest
   # GDSuite, tests found in test/.

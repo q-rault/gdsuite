@@ -223,15 +223,17 @@ fn update(context: &ProjectContext, args: UpdateArgs) -> Result<()> {
     let current = env!("CARGO_PKG_VERSION");
     let fail = |error: anyhow::Error| command_error(EXIT_SETUP_ERROR, format!("{error:#}"));
     let work = tempfile_dir().map_err(fail)?;
-    let release = self_update::latest(work.path()).map_err(fail)?;
-    if !editor_addon::is_newer(&release.version, current) {
+    let installed = self_update::Channel::installed(current);
+    let channel = args.channel.unwrap_or(installed);
+    let release = self_update::latest(work.path(), channel).map_err(fail)?;
+    if !channel.should_install(current, &release.version) {
         output.info(format!("gdsuite {current} is the latest release"));
         return Ok(());
     }
     if args.check {
         output.info(format!(
-            "gdsuite {} is out (this is {current}): `gdsuite update` installs it",
-            release.version
+            "gdsuite {} is available (this is {current}): `gdsuite update --channel {}` installs it",
+            release.version, channel.name()
         ));
         return Ok(());
     }
@@ -252,6 +254,9 @@ fn update(context: &ProjectContext, args: UpdateArgs) -> Result<()> {
     }
     output.step("setting the project up with the new gdsuite");
     let mut setup = std::process::Command::new(&to);
+    if channel != installed {
+        setup.env("GDSUITE_SWITCH_FROM", current);
+    }
     setup.arg("--project-root").arg(&context.root).arg("setup");
     if let Some(godot) = args.godot.godot_exe.as_ref() {
         setup.arg("--godot-exe").arg(godot);
@@ -671,6 +676,7 @@ fn doctor(context: &ProjectContext, cli_godot: Option<&Path>, args: DoctorArgs) 
     }
 
     let report = DoctorReport {
+        channel: self_update::Channel::installed(env!("CARGO_PKG_VERSION")).name(),
         command: "doctor".to_string(),
         status: verdict_label(&status).to_string(),
         paths: DoctorPaths::from_context(context),
@@ -2198,6 +2204,7 @@ fn render_doctor_pretty(output: &OutputContext, report: &DoctorReport) {
     output.kv("config", &report.paths.config);
     output.kv("manifest", &report.paths.manifest);
     output.kv("installation", &report.paths.installation);
+    output.kv("channel", report.channel);
     output.blank();
 
     for (name, label) in [
@@ -2263,6 +2270,7 @@ fn render_doctor_plain(output: &OutputContext, report: &DoctorReport) {
     output.kv("config", &report.paths.config);
     output.kv("manifest", &report.paths.manifest);
     output.kv("installation", &report.paths.installation);
+    output.kv("channel", report.channel);
     for (name, source) in &report.settings {
         output.kv(&format!("{name}_settings"), source);
     }
@@ -2322,6 +2330,7 @@ fn command_error(code: u8, message: String) -> anyhow::Error {
 
 #[derive(Debug, Serialize)]
 struct DoctorReport {
+    channel: &'static str,
     command: String,
     status: String,
     paths: DoctorPaths,
