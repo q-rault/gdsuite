@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "sync-content": "node --import tsx ./lib/docs/import-product-docs.ts",
-    "build": "npm run sync-content && next build",
+    "build": "npm run sync-content && node --import tsx --test scripts/diagnostics.test.mjs && next build",
     "dev": "node scripts/dev.mjs",
     "start": "next start",
     "postinstall": "fumadocs-mdx"

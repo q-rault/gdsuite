@@ -1,0 +1,46 @@
+{
+  "function-name": [
+    "func GetScore() -> int:\n\treturn 10",
+    "func get_score() -> int:\n\treturn 10"
+  ],
+  "class-name": [
+    "class_name player_stats",
+    "class_name PlayerStats"
+  ],
+  "signal-name": [
+    "signal scoreChanged",
+    "signal score_changed"
+  ],
+  "function-argument-name": [
+    "func heal(hitPoints: int) -> int:\n\treturn hitPoints",
+    "func heal(hit_points: int) -> int:\n\treturn hit_points"
+  ],
+  "constant-name": [
+    "const max_score = 100",
+    "const MAX_SCORE = 100"
+  ],
+  "duplicated-load": [
+    "func icons() -> Array:\n\treturn [load(\"res://coin.png\"), load(\"res://coin.png\")]",
+    "func icons() -> Array:\n\tvar coin = load(\"res://coin.png\")\n\treturn [coin, coin]"
+  ],
+  "comparison-with-itself": [
+    "func won(score: int) -> bool:\n\treturn score == score",
+    "func won(score: int) -> bool:\n\treturn score == 100"
+  ],
+  "no-else-return": [
+    "func label(won: bool) -> String:\n\tif won:\n\t\treturn \"Win\"\n\telse:\n\t\treturn \"Loss\"",
+    "func label(won: bool) -> String:\n\tif won:\n\t\treturn \"Win\"\n\treturn \"Loss\""
+  ],
+  "unnecessary-pass": [
+    "func score() -> int:\n\tpass\n\treturn 10",
+    "func score() -> int:\n\treturn 10"
+  ],
+  "self-assignment": [
+    "var score := 0\n\nfunc reset() -> void:\n\tscore = score",
+    "var score := 0\n\nfunc reset() -> void:\n\tscore = 0"
+  ],
+  "unknown-rule-in-comment": [
+    "# lint: ignore=function-nam\nfunc play() -> void:\n\tpass",
+    "# lint: ignore=function-name\nfunc play() -> void:\n\tpass"
+  ]
+}

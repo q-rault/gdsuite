@@ -25,7 +25,7 @@ type Reference = {
   }[];
 };
 
-function readReference(): Reference | null {
+export function readReference(): Reference | null {
   const file = path.join(process.cwd(), 'lib', 'generated', 'godot-reference.json');
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Reference) : null;
 }

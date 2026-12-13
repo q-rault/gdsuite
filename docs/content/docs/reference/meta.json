@@ -1,6 +1,7 @@
 {
   "title": "Reference",
   "pages": [
+    "diagnostics",
     "commands",
     "gdsuite-toml",
     "reports",
