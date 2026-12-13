@@ -69,11 +69,12 @@ func test_mouse_move_absolute_over_time() -> void:
 	await runner.simulate_mouse_move_absolute(Vector2(100, 50), 0.2)
 	var pad: Node = runner.scene()
 	assert_int(pad.mouse_moves).is_greater(2)
-	assert_vector(pad.mouse_position).is_equal(Vector2(100, 50))
-	assert_vector(runner.get_mouse_position()).is_equal(Vector2(100, 50))
+	# The tween stops when Godot considers the position approximately equal.
+	assert_bool(pad.mouse_position.is_equal_approx(Vector2(100, 50))).is_true()
+	assert_bool(runner.get_mouse_position().is_equal_approx(Vector2(100, 50))).is_true()
 
 func test_mouse_move_relative_over_time() -> void:
 	var runner := scene_runner(TOUCH_PAD)
 	runner.set_mouse_position(Vector2(10, 10))
 	await runner.simulate_mouse_move_relative(Vector2(20, -5), 0.1, Tween.TRANS_QUAD)
-	assert_vector(runner.get_mouse_position()).is_equal(Vector2(30, 5))
+	assert_bool(runner.get_mouse_position().is_equal_approx(Vector2(30, 5))).is_true()
