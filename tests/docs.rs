@@ -339,3 +339,44 @@ fn the_godot_versions_page_follows_godot_versions_json() {
         "godot-versions.mdx should say: {sentence}"
     );
 }
+
+#[test]
+fn documentation_links_and_toml_examples_are_current() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    mdx_files(&root.join("docs/content"), &mut files);
+    for entry in fs::read_dir(root.join("crates")).unwrap() {
+        let docs = entry.unwrap().path().join("docs");
+        if docs.is_dir() {
+            mdx_files(&docs, &mut files);
+        }
+    }
+    let links = regex::Regex::new(r#"https://github\.com/q-rault/(gdsuite|gdtest|gdcompile|gdhealth|gdsyntax|gdtidy|gdanalyzer)/(blob|tree)/main/([^\s)#?"'<>]+)"#).unwrap();
+    let blocks =
+        regex::Regex::new(r"(?ms)^[ \t]*```toml[ \t]*\r?\n(.*?)^[ \t]*```[ \t]*\r?$").unwrap();
+    let mut failures = Vec::new();
+    for file in files {
+        let source = fs::read_to_string(&file).unwrap();
+        for link in links.captures_iter(&source) {
+            let path = root.join(&link[3]);
+            if &link[1] != "gdsuite"
+                || !match &link[2] {
+                    "tree" => path.is_dir(),
+                    _ => path.is_file(),
+                }
+            {
+                failures.push(format!(
+                    "{}: stale source link {}",
+                    file.display(),
+                    &link[0]
+                ));
+            }
+        }
+        for block in blocks.captures_iter(&source) {
+            if let Err(error) = toml::from_str::<toml::Table>(&block[1]) {
+                failures.push(format!("{}: {error}", file.display()));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

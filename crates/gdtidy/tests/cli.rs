@@ -543,13 +543,30 @@ fn every_rule_is_documented() {
         .output()
         .unwrap();
     let rules: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut rows: Vec<_> = docs
+        .lines()
+        .filter(|line| line.starts_with("| [`"))
+        .collect();
     for rule in rules.as_array().unwrap() {
         let id = rule["id"].as_str().unwrap();
+        let default = if rule["default_enabled"] == true {
+            "on"
+        } else {
+            "off"
+        };
+        let fix = if rule["fixable"] == true { "yes" } else { "" };
+        let expected = format!("| [`{id}`](#{id}) | {default} | {fix} |");
+        let index = rows
+            .iter()
+            .position(|row| *row == expected)
+            .unwrap_or_else(|| panic!("expected docs/rules.mdx row: {expected}"));
+        rows.remove(index);
         assert!(
             docs.contains(&format!("\n## {id}\n")),
             "docs/rules.mdx has no section for {id}"
         );
     }
+    assert!(rows.is_empty(), "unexpected rule rows: {rows:?}");
 }
 
 #[test]
