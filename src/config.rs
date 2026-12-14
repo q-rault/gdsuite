@@ -762,6 +762,38 @@ lint_on_save = true
     }
 
     #[test]
+    fn command_summaries_follow_check_defaults_and_known_settings() {
+        let summaries: serde_json::Value =
+            serde_json::from_str(include_str!("../docs/content/command-summaries.json")).unwrap();
+        let defaults = GdsuiteConfig::default();
+        assert_eq!(
+            summaries["check"]["steps"],
+            serde_json::to_value(defaults.check.steps).unwrap()
+        );
+        assert!(
+            summaries["test"]["scope"]
+                .as_str()
+                .unwrap()
+                .contains(&defaults.commands.default_test_target),
+            "update the default test target in the test summary"
+        );
+        for (command, summary) in summaries.as_object().unwrap() {
+            let settings = summary["config"].as_array().unwrap();
+            assert!(!settings.is_empty(), "{command} has no settings");
+            for setting in settings {
+                let name = setting.as_str().unwrap();
+                let (section, key) = name.split_once('.').unwrap_or((name, ""));
+                assert!(
+                    KNOWN_SECTIONS.iter().any(|(s, keys)| {
+                        *s == section && (key.is_empty() || keys.is_some_and(|k| k.contains(&key)))
+                    }),
+                    "unknown setting in the {command} summary: {name}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_init_template_has_no_unknown_keys() {
         let value: toml::Value = toml::from_str(&default_config_template(None)).unwrap();
         assert!(unknown_keys(&value).is_empty());

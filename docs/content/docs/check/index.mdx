@@ -3,8 +3,10 @@ title: Check your code
 description: One command runs formatting, linting, Godot errors & warnings and code health, the same way everywhere. Tests run on their own.
 ---
 
-`gdsuite check` runs the checks one after the other, and stops at the first
-that finds a problem:
+Run `gdsuite check` before you commit and in [CI](/ci). It uses the same
+steps and settings in both places.
+
+<CommandSummary command="check" />
 
 ```bash
 gdsuite check
@@ -17,10 +19,7 @@ pass: Compile check passed (compile, 289ms)
 pass: Health checks passed (health, 78ms)
 ```
 
-Run it whenever you finish a change, before you commit. Run it in [CI](/ci)
-too: it runs the same steps with the same settings there.
-
-By default, tests run separately with `gdsuite test`. In the editor, use
+Run tests separately with `gdsuite test`. In the editor, use
 the Problems dock for checks and the Tests dock for tests.
 
 ## The steps

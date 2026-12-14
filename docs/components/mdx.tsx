@@ -5,6 +5,7 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import { AnnotatedShot } from '@/components/annotated-shot';
 import { BeforeAfter } from '@/components/before-after';
+import { CommandSummary } from '@/components/command-summary';
 import { DiagnosticCatalog } from '@/components/diagnostic-catalog';
 import { Fidelity } from '@/components/fidelity';
 import { GodotApiChanges, WarningList } from '@/components/godot-reference';
@@ -20,6 +21,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Accordions,
     AnnotatedShot,
     BeforeAfter,
+    CommandSummary,
     DiagnosticCatalog,
     Fidelity,
     GodotApiChanges,

@@ -1,0 +1,73 @@
+{
+  "check": {
+    "scope": "The whole project. Tests run separately by default.",
+    "steps": ["fmt", "lint", "compile", "health"],
+    "writes": "Leaves scripts alone by default. Health writes a report. Godot may refresh its cache and create .uid files.",
+    "godot": "Required when the compile or test step runs.",
+    "config": ["check.steps", "check.health_fail_on", "check.health_compare"],
+    "flags": {
+      "--changed": "Use staged, unstaged and untracked files in Git. Check formatting and lint on changed scripts. Compile changed files and files that use them. Skip health. Run affected tests only if enabled.",
+      "--fix": "Apply safe lint fixes, then format scripts before checking. Only enabled steps can edit scripts.",
+      "--changed --fix": "Apply fixes across the project before Git selects files to check. This can edit scripts you haven’t touched.",
+      "--report json": "Print and save the check results."
+    }
+  },
+  "fmt": {
+    "scope": "All project scripts, or the files and folders you name.",
+    "steps": "Format each script and verify that the result still parses the same way.",
+    "writes": "Rewrites scripts in place by default.",
+    "godot": false,
+    "config": ["fmt"],
+    "flags": {
+      "--check": "List scripts that need formatting and fail if any do. Leave files alone.",
+      "--diff": "Show the proposed changes without writing them."
+    }
+  },
+  "lint": {
+    "scope": "All project scripts, or the files and folders you name.",
+    "steps": "Run the enabled rules and report each problem with its file and line.",
+    "writes": "Leaves scripts alone unless you request fixes.",
+    "godot": false,
+    "config": ["lint"],
+    "flags": {
+      "--fix": "Apply safe fixes in place and report the remaining problems.",
+      "--report json": "Print findings as JSON."
+    }
+  },
+  "compile": {
+    "scope": "The whole project, or the files and folders you name.",
+    "steps": "Compile scripts and shaders, load scenes and check resource paths.",
+    "writes": "No build or export. Godot may refresh its cache and create .uid files.",
+    "godot": "Required by default.",
+    "config": ["compile.strict", "compile.warnings_as_errors", "project.godot_exe"],
+    "flags": {
+      "--fast": "Check scripts without starting Godot.",
+      "--hybrid": "Use Godot only for shaders and scripts the analyzer cannot fully check.",
+      "--strict": "Also flag unsafe access to methods and properties. Requires the full check."
+    }
+  },
+  "test": {
+    "scope": "Tests in test/ by default. Name a file or folder before any flags to replace the default target.",
+    "steps": "Check the default target for script errors, then run tests. Explicit targets skip the preliminary check.",
+    "writes": "Addon setup can update addons/gdtest/, .gitignore and .gitattributes. Tests can also write files.",
+    "godot": "Required. Tests run without a window.",
+    "config": ["commands.default_test_target", "test", "project.godot_exe"],
+    "flags": {
+      "--filter combat": "Run tests whose file or function name matches combat.",
+      "--changed-only": "Run tests affected by uncommitted changes in Git.",
+      "--report json": "Print and save the test results."
+    }
+  },
+  "health": {
+    "scope": "Project scripts and their dependencies.",
+    "steps": "Measure size and complexity, find dependency cycles and rank hotspots.",
+    "writes": "Saves the full report in reports/code-health/ by default.",
+    "godot": false,
+    "config": ["health", "commands.default_health_subcommand"],
+    "flags": {
+      "--quick": "List findings without reading Git history or writing a report.",
+      "--compare main": "Identify new or worse findings since the branch split from main.",
+      "--fail-on critical": "Fail on critical findings."
+    }
+  }
+}

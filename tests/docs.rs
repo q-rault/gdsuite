@@ -39,10 +39,13 @@ fn long_options(help: &str) -> BTreeSet<String> {
     help.lines()
         .filter_map(|line| {
             let line = line.trim_start();
-            let line = line.strip_prefix("-").map_or(line, |rest| {
-                // `-j, --jobs`
-                rest.split_once(", ").map_or(line, |(_, long)| long)
-            });
+            // Only strip a short option (`-j, --jobs`). The description of
+            // a long option can also contain a comma.
+            let line = line
+                .strip_prefix('-')
+                .and_then(|rest| rest.get(1..))
+                .and_then(|rest| rest.strip_prefix(", "))
+                .unwrap_or(line);
             line.strip_prefix("--").map(|rest| {
                 rest.split([' ', '=', '<'])
                     .next()
@@ -92,6 +95,41 @@ fn every_command_and_option_is_in_the_commands_page() {
         "docs/content/docs/reference/commands.mdx doesn't mention: {}",
         missing.join(", ")
     );
+}
+
+#[test]
+fn command_summaries_match_the_cli_and_its_bundled_tools() {
+    let summaries: serde_json::Value =
+        serde_json::from_str(include_str!("../docs/content/command-summaries.json")).unwrap();
+    let commands = subcommands(&help(&[]));
+    for (command, summary) in summaries.as_object().unwrap() {
+        assert!(commands.contains(command), "unknown command: {command}");
+        let full = help(&[command]);
+        let own = full.split("Options of `").next().unwrap();
+        assert_eq!(
+            summary["godot"].is_string(),
+            long_options(own).contains("--godot-exe"),
+            "check Godot requirements for {command}"
+        );
+        let options = long_options(&full);
+        let flags = summary["flags"].as_object().unwrap();
+        assert!(!flags.is_empty(), "no flags for {command}");
+        for example in flags.keys() {
+            assert!(example.starts_with("--"), "invalid flag: {example}");
+            for flag in example.split_whitespace().filter(|s| s.starts_with("--")) {
+                assert!(
+                    options.contains(flag),
+                    "unknown flag: gdsuite {command} {flag}"
+                );
+            }
+        }
+    }
+    for mode in ["--changed", "--fix", "--changed --fix"] {
+        assert!(
+            summaries["check"]["flags"][mode].is_string(),
+            "missing check {mode}"
+        );
+    }
 }
 
 #[test]

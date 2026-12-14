@@ -17,7 +17,7 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite doctor` | Show where Godot and each tool are, their versions, and what is missing |
 | `gdsuite fmt` | [Format](/check/formatting) the project's scripts |
 | `gdsuite lint` | [Lint](/check/linting) the project's scripts |
-| `gdsuite compile` | [Compile](/check/compiling) the project's scripts, shaders and scenes with Godot, writing nothing |
+| `gdsuite compile` | [Compile](/check/compiling) the project's scripts, shaders and scenes with Godot, without building or exporting the game |
 | `gdsuite test` | Run the [tests](/testing) in `default_test_target` (`test/`) |
 | `gdsuite health` | Measure [code health](/check/code-health), and write its full report in `reports/code-health/` |
 | `gdsuite check` | Run the [check](/check) steps in order, stopping at the first that fails. `--fix` first fixes what can be fixed safely |
@@ -25,7 +25,7 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite types SCRIPT` | The types gdanalyzer infers for a script's declarations written without a type (or with `:=`). `--add <LINE>` writes the type of the declaration on that line (`--name <NAME>` picks one when the line has several), `--all` every variable's and parameter's type it can write, each only when the script stays free of errors with it. `--source <FILE>` reads the script's text from that file and prints the result instead of writing the script |
 | `gdsuite unused` | [List](/explore#what-nothing-uses) the functions, signals and constants nothing in the project names (scripts, scenes, resources, strings and comments included). Names starting with `_`, `test_*` and `bench_*` functions and `addons/` are left out. A list to check, not a gate: it never fails |
 | `gdsuite signals` | [Map the project's signals](/explore#signals): where each is declared, emitted and connected (in scripts and scenes), and which are never emitted or never connected. Matched by name |
-| `gdsuite check --changed` | Check only what Git sees changed: see [Only what changed](/check#only-what-changed-before-each-commit) |
+| `gdsuite check --changed` | [Check changes](/check#only-what-changed-before-each-commit) and compile files that use them. With `--fix`, edits can affect the whole project before Git selects files |
 | `gdsuite report [NAME]` | Print a saved [report](/reference/reports): `latest` (the default), `check`, `test`, `health`, or `ci` to combine them |
 | `gdsuite hook install\|uninstall\|run` | Install or remove the Git [pre-commit hook](/pre-commit), which runs `gdsuite check --changed`. `install --staged` runs `gdsuite hook run` instead: fix, format and lint the staged scripts, without Godot (`--check-only` changes no file). `--force` replaces a hook gdsuite can't add to |
 | `gdsuite config get\|set\|unset\|add\|remove KEY [VALUE]` | Read or change `gdsuite.toml`, keeping its comments. Keys are dotted (`lint.disable`, `editor.test_on_save`); a change gdsuite can't read is undone |

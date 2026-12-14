@@ -7,7 +7,7 @@ description: Find the errors and warnings Godot would show you, in every script,
 your project, and load its scenes, and reports what is broken.** The Godot
 editor shows you errors in the script you have open; the compile check finds
 them everywhere, including in the scripts you haven't touched today but that
-your change broke. It writes nothing: no build, no export.
+your change broke. It doesn't build or export the game.
 
 ```gdscript
 # hud.gd: nobody opened it since level_2.tscn was renamed
@@ -130,6 +130,8 @@ It reports errors, not bugs: whether your code does the right thing is what
 paths built while the game runs, or shader code inside a scene.
 
 ## Run it
+
+<CommandSummary command="compile" />
 
 ```bash
 gdsuite compile                     # the whole project
