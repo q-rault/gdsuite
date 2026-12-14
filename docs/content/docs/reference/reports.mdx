@@ -44,9 +44,9 @@ With `--report json` (or `[reports] default = "json"`), `check`, `test` and
 | --- | --- |
 | `status` | `"ok"`, or `"failed"` if any step failed |
 | `command` | `check`, `test`, `health` or `ci` |
-| `steps[].name` | `fmt`, `lint`, `compile`, `test` or `health` |
-| `steps[].status` | `"ok"` or `"failed"`. `check` stops at the first failed step, so the steps after it are not listed |
-| `steps[].summary` | One line, as printed in text mode |
+| `steps[].name` | `fmt`, `lint`, `compile`, `test` or `health`, preceded by `fix` with `check --fix` |
+| `steps[].status` | `"ok"` or `"failed"`. By default, `check` stops at the first failed step. `check --all --report json` includes the remaining configured steps in order |
+| `steps[].summary` | A short description of the result, including the error message when a tool couldn't run |
 | `steps[].findings` | The step's problems, when it reports them one by one |
 | `steps[].artifacts` | Files the step wrote, as `{ "name", "path" }`, such as code health's `summary.txt` and `health.json` |
 

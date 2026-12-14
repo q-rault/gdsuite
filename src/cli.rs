@@ -98,7 +98,7 @@ The places are the ones `gdsuite rename` would change: the uses gdanalyzer resol
     )]
     Health(HealthArgs),
     #[command(
-        about = "Run the [check] steps in order (format, lint, compile, health), stopping at the first that fails"
+        about = "Run the configured [check] steps in order, stopping at the first failure by default"
     )]
     Check(CheckArgs),
     #[command(
@@ -492,6 +492,10 @@ pub struct CheckArgs {
     pub report: Option<String>,
     #[command(flatten)]
     pub godot: GodotArgs,
+    /// Continue after failures and report all configured steps in order.
+    /// The command still fails if any step fails.
+    #[arg(long)]
+    pub all: bool,
     /// Fix what can be fixed first: lint problems with a safe fix, then
     /// formatting. Only for the steps the check runs.
     #[arg(long)]

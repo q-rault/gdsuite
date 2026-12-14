@@ -45,6 +45,26 @@ Remove a step from the list to skip it, for example `health` while you set it
 up. A step the list leaves out is off in the editor too (see [Turn a feature
 off](/configure#turn-a-feature-off)).
 
+## See all failures in one run
+
+Use `--all` to keep going after a step fails. For example, if formatting
+and lint both fail, you see both sets of problems and the results of the
+remaining steps.
+
+```bash
+gdsuite check --all
+gdsuite check --all --changed --fix
+```
+
+The steps still run in the order in `check.steps`. Tests run only if the
+list includes `"test"`. With `--changed --fix`, only changed and new scripts
+get fixes, and code health is still skipped.
+
+The command exits with `12` if any check found problems, even if the last
+step passed. If a step couldn't run, the first such [exit code](/reference/commands#exit-codes)
+takes precedence. A configuration or Git error that prevents the run still
+stops it immediately.
+
 ## Fix what can be fixed
 
 `gdsuite check --fix` first fixes what can be fixed safely, then checks:
@@ -114,6 +134,7 @@ The **Check** icon of the top bar and the **Check** button of the
 
 ## For scripts and CI
 
-`gdsuite check --report json` prints the result of every step as JSON and
-saves it in `reports/gdsuite/check.json`. See [Run it in CI](/ci) and
+`gdsuite check --report json` prints the result of each step it ran as JSON
+and saves it in `reports/gdsuite/check.json`. Use `gdsuite check --all --report json`
+to include the steps after a failure. See [Run it in CI](/ci) and
 [Reports](/reference/reports).

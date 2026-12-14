@@ -1514,22 +1514,6 @@ fn compile(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
     Ok(())
 }
 
-fn check(context: &ProjectContext, args: CheckArgs) -> Result<()> {
-    let config = load_runtime_config(context)?;
-    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
-    let mut steps = Vec::new();
-    if args.fix {
-        steps.push(run_fix_step(context, &config)?);
-    }
-    let changed = if args.changed {
-        Some(changed_files(context)?)
-    } else {
-        None
-    };
-    steps.extend(run_check_steps(context, &config, changed.as_ref())?);
-    finish_check_pipeline(context, &config, report_mode, steps)
-}
-
 /// What `check --changed` checks: the files Git sees changed (staged or
 /// not) or new, and for the compile step the files that use them.
 struct Changed {
@@ -2458,52 +2442,111 @@ impl CheckStepResult {
     }
 }
 
-fn run_check_steps(
-    context: &ProjectContext,
-    config: &GdsuiteConfig,
-    changed: Option<&Changed>,
-) -> Result<Vec<CheckStepResult>> {
-    let mut steps = Vec::new();
+#[derive(Default)]
+struct CheckRun {
+    steps: Vec<CheckStepResult>,
+    execution_error: Option<u8>,
+}
+
+impl CheckRun {
+    fn last_failed(&self) -> bool {
+        self.steps
+            .last()
+            .is_some_and(|s| s.report.status == "failed")
+    }
+
+    fn step(&mut self, name: &str, run: impl FnOnce() -> Result<CheckStepResult>) -> Result<()> {
+        let started = Instant::now();
+        let result = match run() {
+            Ok(result) => result,
+            Err(error) => {
+                // With --all a tool that couldn't run needn't prevent other
+                // checks. Keep its exit code even if they find problems too.
+                let Some(err) = error.downcast_ref::<CommandError>() else {
+                    return Err(error);
+                };
+                if !matches!(err.code, EXIT_SETUP_ERROR | EXIT_TOOLCHAIN_ERROR) {
+                    return Err(error);
+                }
+                self.execution_error.get_or_insert(err.code);
+                let ms = started.elapsed().as_millis();
+                CheckStepResult::failed(
+                    StepReport::failed(name, ms, &err.message),
+                    "Could not run check",
+                    name,
+                    ms,
+                    Vec::new(),
+                    err.message.clone(),
+                )
+            }
+        };
+        self.steps.push(result);
+        Ok(())
+    }
+}
+
+fn check(context: &ProjectContext, args: CheckArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let report_mode = resolve_report_mode(&config, args.report.as_deref())?;
+    let changed = args.changed.then(|| changed_files(context)).transpose()?;
+    let scripts = changed.as_ref().map(|c| c.scripts.as_slice());
+    let mut run = CheckRun::default();
+    if args.fix {
+        run.step("fix", || run_fix_step(context, &config, scripts))?;
+    }
 
     for step in &config.check.steps {
-        let scripts = changed.map(|c| c.scripts.as_slice());
-        let result = match step {
+        if !args.all && run.last_failed() {
+            break;
+        }
+        match step {
             CheckStep::Fmt if scripts.is_some_and(<[String]>::is_empty) => {
-                nothing_changed("fmt", "no changed scripts")
+                run.steps.push(nothing_changed("fmt", "no changed scripts"));
             }
             CheckStep::Lint if scripts.is_some_and(<[String]>::is_empty) => {
-                nothing_changed("lint", "no changed scripts")
+                run.steps
+                    .push(nothing_changed("lint", "no changed scripts"));
             }
-            CheckStep::Compile if changed.is_some_and(|c| c.compile.is_empty()) => {
-                nothing_changed("compile", "no changed files")
+            CheckStep::Compile if changed.as_ref().is_some_and(|c| c.compile.is_empty()) => {
+                run.steps
+                    .push(nothing_changed("compile", "no changed files"));
             }
             // Code health is about the whole project, and its history.
-            CheckStep::Health if changed.is_some() => {
-                nothing_changed("health", "skipped with --changed")
+            CheckStep::Health if args.changed => {
+                run.steps
+                    .push(nothing_changed("health", "skipped with --changed"));
             }
-            CheckStep::Fmt => run_fmt_step(context, scripts)?,
-            CheckStep::Lint => run_lint_step(context, scripts)?,
-            CheckStep::Compile => {
-                run_compile_step(context, config, changed.map(|c| c.compile.as_slice()))?
-            }
-            CheckStep::Test => run_test_step(context, config, changed.is_some())?,
-            CheckStep::Health => run_health_check_step(context, config)?,
-        };
-        let failed = result.report.status == "failed";
-        steps.push(result);
-        if failed {
-            break;
+            CheckStep::Fmt => run.step("fmt", || run_fmt_step(context, scripts))?,
+            CheckStep::Lint => run.step("lint", || run_lint_step(context, scripts))?,
+            CheckStep::Compile => run.step("compile", || {
+                run_compile_step(
+                    context,
+                    &config,
+                    changed.as_ref().map(|c| c.compile.as_slice()),
+                )
+            })?,
+            CheckStep::Test => run.step("test", || {
+                run_test_step(context, &config, args.changed, report_mode == "json")
+            })?,
+            CheckStep::Health => run.step("health", || run_health_check_step(context, &config))?,
         }
     }
 
-    Ok(steps)
+    finish_check_pipeline(context, &config, report_mode, run)
 }
 
 /// What `check --fix` does before the steps: the safe lint fixes, then
 /// formatting, as a fix can leave code to format. Only those of the steps the
-/// check runs. What is left is theirs to report, so this step never fails.
-fn run_fix_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<CheckStepResult> {
-    #[derive(Deserialize, Default)]
+/// check runs. What is left is theirs to report.
+fn run_fix_step(
+    context: &ProjectContext,
+    config: &GdsuiteConfig,
+    scripts: Option<&[String]>,
+) -> Result<CheckStepResult> {
+    if scripts.is_some_and(<[String]>::is_empty) {
+        return Ok(nothing_changed("fix", "no changed scripts"));
+    }
+    #[derive(Deserialize)]
     struct Fixed {
         #[serde(default)]
         fixed: usize,
@@ -2513,15 +2556,16 @@ fn run_fix_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<Chec
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     let run = |args: &[&str]| -> Result<Fixed> {
-        let args = args.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let mut args = args.iter().map(ToString::to_string).collect::<Vec<_>>();
+        args.extend(step_paths(scripts));
         let output = process::run(&toolchain.gdtidy, &args, &context.root)
             .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
-        Ok(serde_json::from_str(&output.stdout).unwrap_or_default())
+        serde_json::from_str(&output.stdout).map_err(|_| check_tool_error("gdtidy", &output))
     };
     let steps = &config.check.steps;
     let mut done = Vec::new();
     if steps.contains(&CheckStep::Lint) {
-        let fixed = run(&["lint", "--format", "json", "--fix", "."])?.fixed;
+        let fixed = run(&["lint", "--format", "json", "--fix"])?.fixed;
         if fixed > 0 {
             done.push(format!(
                 "fixed {fixed} lint problem{}",
@@ -2530,7 +2574,7 @@ fn run_fix_step(context: &ProjectContext, config: &GdsuiteConfig) -> Result<Chec
         }
     }
     if steps.contains(&CheckStep::Fmt) {
-        let formatted = run(&["fmt", "--format", "json", "."])?.changed.len();
+        let formatted = run(&["fmt", "--format", "json"])?.changed.len();
         if formatted > 0 {
             done.push(format!(
                 "formatted {formatted} file{}",
@@ -2560,6 +2604,19 @@ fn step_paths(paths: Option<&[String]>) -> Vec<String> {
     }
 }
 
+fn check_tool_error(tool: &str, output: &process::ProcessOutput) -> anyhow::Error {
+    let reason = if output.status.success() {
+        "did not return a valid report".to_string()
+    } else {
+        process::describe_exit(output.status.code())
+    };
+    let details = collect_nonempty_lines(&output.stdout, &output.stderr).join("\n");
+    command_error(
+        EXIT_TOOLCHAIN_ERROR,
+        format!("{tool} {reason}\n{details}").trim_end().to_string(),
+    )
+}
+
 fn run_fmt_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
@@ -2571,7 +2628,7 @@ fn run_fmt_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<
     let output = process::run(&toolchain.gdtidy, &cmd_args, &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let duration_ms = started.elapsed().as_millis();
-    let diagnostics = fmt_diagnostics(&output);
+    let diagnostics = fmt_diagnostics(&output)?;
 
     if diagnostics.is_empty() {
         return Ok(CheckStepResult::passed(
@@ -2603,6 +2660,9 @@ fn run_lint_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result
     let output = process::run(&toolchain.gdtidy, &lint_args(paths), &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
     let lint_report = JsonLintReport::from_output(&output);
+    if !lint_report.success && lint_report.findings.is_empty() {
+        return Err(check_tool_error("gdtidy", &output));
+    }
     let findings = lint_report
         .findings
         .iter()
@@ -2672,6 +2732,9 @@ fn run_compile_step(
         ));
     }
 
+    if output.status.code() != Some(1) {
+        return Err(check_tool_error("gdcompile", &output));
+    }
     let diagnostics = collect_nonempty_lines(&output.stdout, &output.stderr);
 
     Ok(CheckStepResult::failed(
@@ -2688,28 +2751,46 @@ fn run_test_step(
     context: &ProjectContext,
     config: &GdsuiteConfig,
     changed: bool,
+    json: bool,
 ) -> Result<CheckStepResult> {
+    let started = Instant::now();
+    let toolchain = load_toolchain_or_error(context)?;
+    install_test_addons_if_needed(context, config, &toolchain)?;
     let mut args = vec![config.commands.default_test_target.clone()];
     // The tests the uncommitted changes can affect, as gdtest finds them.
     if changed {
         args.push("--changed-only".to_string());
     }
-    let report = run_test_step_with_args(context, args)?;
-    let duration_ms = report.duration_ms;
-    if report.status == "ok" {
-        return Ok(CheckStepResult::passed(
-            report,
+    // Keep gdtest's output with this step in text mode, and off the
+    // report's stdout in JSON mode.
+    let output = process::run(&toolchain.gdtest, &args, &context.root)
+        .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
+    let duration_ms = started.elapsed().as_millis();
+    if !matches!(output.status.code(), Some(0 | 1)) {
+        return Err(check_tool_error("gdtest", &output));
+    }
+    let diagnostics = if json {
+        eprint!("{}{}", output.stdout, output.stderr);
+        Vec::new()
+    } else {
+        collect_nonempty_lines(&output.stdout, &output.stderr)
+    };
+    if output.status.success() {
+        let mut step = CheckStepResult::passed(
+            StepReport::ok("test", duration_ms, "tests passed"),
             "Tests passed",
             "test",
             duration_ms,
-        ));
+        );
+        step.diagnostics = diagnostics;
+        return Ok(step);
     }
     Ok(CheckStepResult::failed(
-        report,
+        StepReport::failed("test", duration_ms, "tests failed"),
         "Tests failed",
         "test",
         duration_ms,
-        Vec::new(),
+        diagnostics,
         "Fix the reported test failure and rerun `gdsuite check`.".to_string(),
     ))
 }
@@ -2942,8 +3023,9 @@ fn finish_check_pipeline(
     context: &ProjectContext,
     config: &GdsuiteConfig,
     report_mode: String,
-    steps: Vec<CheckStepResult>,
+    run: CheckRun,
 ) -> Result<()> {
+    let steps = run.steps;
     let report = SuiteReport::from_steps(
         "check",
         context,
@@ -2957,7 +3039,7 @@ fn finish_check_pipeline(
 
     if report.status == "failed" {
         return Err(command_error(
-            EXIT_VALIDATION_ERROR,
+            run.execution_error.unwrap_or(EXIT_VALIDATION_ERROR),
             "check failed".to_string(),
         ));
     }
@@ -2968,16 +3050,16 @@ fn render_check_text_results(steps: &[CheckStepResult]) {
     for step in steps {
         if step.report.status == "ok" {
             println!("pass: {}", step.success_message);
-            continue;
+        } else {
+            println!("error: {}", step.failure_message);
         }
-
-        println!("error: {}", step.failure_message);
         for line in &step.diagnostics {
             println!("{line}");
         }
-        println!();
-        println!("{}", step.failure_summary);
-        break;
+        if !step.failure_summary.is_empty() {
+            println!();
+            println!("{}", step.failure_summary);
+        }
     }
 }
 
@@ -2993,9 +3075,8 @@ fn collect_nonempty_lines(stdout: &str, stderr: &str) -> Vec<String> {
 
 /// What fails the format check, from `gdtidy fmt --check --format json`: the
 /// files that would change, and files gdtidy could not format safely. Files
-/// with a syntax error are left to the compile step, as in lint. Output that is not
-/// gdtidy's report is shown as it is.
-fn fmt_diagnostics(output: &process::ProcessOutput) -> Vec<String> {
+/// with a syntax error are left to the compile step, as in lint.
+fn fmt_diagnostics(output: &process::ProcessOutput) -> Result<Vec<String>> {
     #[derive(serde::Deserialize)]
     struct Report {
         changed: Vec<String>,
@@ -3007,13 +3088,9 @@ fn fmt_diagnostics(output: &process::ProcessOutput) -> Vec<String> {
         reason: String,
         message: String,
     }
-    let Ok(report) = serde_json::from_str::<Report>(&output.stdout) else {
-        if output.status.success() {
-            return Vec::new();
-        }
-        return collect_nonempty_lines(&output.stdout, &output.stderr);
-    };
-    report
+    let report: Report =
+        serde_json::from_str(&output.stdout).map_err(|_| check_tool_error("gdtidy", output))?;
+    Ok(report
         .changed
         .into_iter()
         .map(|path| format!("{path}: would be reformatted"))
@@ -3024,7 +3101,7 @@ fn fmt_diagnostics(output: &process::ProcessOutput) -> Vec<String> {
                 .filter(|s| s.reason != "syntax-error")
                 .map(|s| format!("{}: {}", s.path, s.message)),
         )
-        .collect()
+        .collect())
 }
 
 fn format_formatting_summary(diagnostics: &[String]) -> String {
@@ -3057,12 +3134,6 @@ fn lint_diagnostics(report: &JsonLintReport) -> Vec<String> {
 }
 
 fn lint_failure_summary(report: &JsonLintReport) -> String {
-    if report.findings.is_empty() {
-        return format!(
-            "{}. Fix the gdtidy setup and rerun `gdsuite check`.",
-            report.summary.as_deref().unwrap_or("gdtidy failed")
-        );
-    }
     let count = report.findings.len();
     let noun = if count == 1 { "problem" } else { "problems" };
     let fixable = report.findings.iter().filter(|f| f.fixable).count();
