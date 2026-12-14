@@ -1,6 +1,8 @@
 """Exercise the release planner without invoking Cargo or contacting crates.io."""
 
+import io
 import json
+import tarfile
 import unittest
 from unittest.mock import patch
 
@@ -46,6 +48,26 @@ class PublishPlan(unittest.TestCase):
         self.assertEqual(self.run_plan("0.20.0-rc.1", published), [
             ["cargo", "publish", "--locked", "-p", "gdsuite"]
         ])
+
+
+class BuildInputs(unittest.TestCase):
+    @staticmethod
+    def crate(files):
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+            for path, data in files.items():
+                member = tarfile.TarInfo(f"gdtest-0.4.2/{path}")
+                member.size = len(data)
+                archive.addfile(member, io.BytesIO(data))
+        return buffer.getvalue()
+
+    def test_compares_embedded_addons(self):
+        # gdtest embeds its Godot harness from addons/: an edit there must
+        # require a new version, like a change under src/.
+        before = planner.build_inputs(self.crate({"addons/gdtest/gdt.gd": b"old"}))
+        after = planner.build_inputs(self.crate({"addons/gdtest/gdt.gd": b"new"}))
+        self.assertNotEqual(before, after)
+        self.assertEqual(planner.build_inputs(self.crate({"README.md": b"docs"})), {})
 
 
 if __name__ == "__main__":

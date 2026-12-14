@@ -119,7 +119,7 @@ class ScriptErrorLogger extends Logger:
 		return [unhandled, handled]
 
 var _script_error_logger := ScriptErrorLogger.new()
-const HARNESS_VERSION := "0.4.1"
+const HARNESS_VERSION := "0.4.2"
 
 var _current_failures: Array[String] = []
 # One per failure of _current_failures: where it happened, the line of code,

@@ -38,7 +38,7 @@ def build_inputs(archive):
             if not member.isfile():
                 continue
             path = member.name.split("/", 1)[1]
-            if path.startswith(("src/", "assets/", "data/", "editor/")) or path in (
+            if path.startswith(("src/", "addons/", "assets/", "data/", "editor/")) or path in (
                 "build.rs", ".gdsuite-release.toml"
             ):
                 result[path] = crate.extractfile(member).read()
