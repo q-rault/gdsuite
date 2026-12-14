@@ -394,3 +394,62 @@ fn install_needs_a_git_repository() {
         .failure()
         .stderr(predicate::str::contains("git init"));
 }
+
+#[cfg(unix)]
+#[test]
+fn check_changed_compiles_dependents_of_deleted_scripts() {
+    let repo = Repo::new();
+    repo.write(
+        "game/gdsuite.toml",
+        "[check]\nsteps = [\"fmt\", \"lint\", \"compile\"]\n",
+    );
+    repo.write("game/user.gd", "const Base = preload(\"res://base.gd\")\n");
+    repo.write(
+        "game/main.tscn",
+        "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://base.gd\" id=\"1\"]\n",
+    );
+    repo.write("game/compiler", "#!/bin/sh\necho \"$@\" > targets\n");
+    let compiler = repo.project.join("compiler");
+    set_executable(&compiler);
+    repo.write(
+        "game/.gdsuite/state/manifest.json",
+        &serde_json::json!({
+            "godot_exe": "/bin/false", "gdtest": "/bin/false", "gdhealth": "/bin/false",
+            "gdtidy": "/bin/false", "gdcompile": compiler
+        })
+        .to_string(),
+    );
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-qm", "add dependents"]);
+    fs::remove_file(repo.project.join("base.gd")).unwrap();
+
+    repo.gdsuite()
+        .args(["check", "--changed"])
+        .assert()
+        .success();
+    assert_eq!(
+        repo.read("game/targets").trim(),
+        "--no-warnings main.tscn user.gd"
+    );
+}
+
+#[test]
+fn changed_only_selects_tests_of_deleted_scenes() {
+    let repo = Repo::new();
+    repo.write("game/main.tscn", "[gd_scene format=3]\n");
+    repo.write(
+        "game/test_main.gd",
+        "const Main = preload(\"res://main.tscn\")\nfunc test_main():\n\tpass\n",
+    );
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-qm", "add scene and test"]);
+    repo.git(&["rm", "game/main.tscn"]);
+
+    Command::cargo_bin("gdsuite")
+        .unwrap()
+        .current_dir(&repo.project)
+        .args(["tool", "gdtest", "--list", "--changed-only", "test_main.gd"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("test_main"));
+}

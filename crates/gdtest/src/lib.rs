@@ -1260,7 +1260,8 @@ fn get_changed_files(project_abs: &Path, since_ref: Option<&str>) -> Vec<String>
         .arg(project_abs)
         .arg("diff")
         .arg("--name-only")
-        .arg("--diff-filter=ACMRT");
+        .arg("--relative")
+        .arg("--diff-filter=ACDMRT");
     if let Some(r) = since_ref {
         cmd.arg(r);
     }

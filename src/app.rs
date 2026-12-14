@@ -1574,10 +1574,10 @@ fn changed_files(context: &ProjectContext) -> Result<Changed> {
     files.extend(git(&["ls-files", "--others", "--exclude-standard"])?);
     files.sort();
     files.dedup();
-    files.retain(|file| context.root.join(file).is_file());
+    // Deleted paths still lead to dependents, but cannot be formatted or linted.
     let scripts = files
         .iter()
-        .filter(|file| file.ends_with(".gd"))
+        .filter(|file| file.ends_with(".gd") && context.root.join(file).is_file())
         .cloned()
         .collect();
     let compiled: Vec<String> = files
