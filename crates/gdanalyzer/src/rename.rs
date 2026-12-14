@@ -29,11 +29,11 @@ use crate::variant::Variant;
 /// One occurrence of the name to replace.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Edit {
-    /// The `res://` path of the script.
+    /// The `res://` path of the file.
     pub path: String,
     /// Its line, from 1.
     pub line: i32,
-    /// The bytes of the name in the script's text.
+    /// The bytes of the name in the file's text.
     pub start: usize,
     pub end: usize,
 }
@@ -521,6 +521,60 @@ fn text_files(root: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
     found
 }
 
+/// Match serialized exports only on nodes whose attached script declares
+/// or inherits the variable.
+fn scene_properties(
+    project: &Project,
+    declaring: &str,
+    res: &str,
+    text: &str,
+    old_name: &str,
+    edits: &mut BTreeSet<Edit>,
+) {
+    use gdsyntax::resource::{self, AstNode, ResourceKind};
+
+    let tree = resource::parse(text);
+    let mut scripts = BTreeSet::new();
+    for section in tree.file().sections() {
+        match section.name().as_deref() {
+            Some("ext_resource") => {
+                if let (Some(id), Some(path)) = (section.field_str("id"), section.field_str("path"))
+                    && path.ends_with(".gd")
+                    && chain(project, &resolve_path(res, &path))
+                        .0
+                        .iter()
+                        .any(|p| p == declaring)
+                {
+                    scripts.insert(id);
+                }
+            }
+            Some("node")
+                if section
+                    .property("script")
+                    .and_then(|value| value.ext_resource_id())
+                    .is_some_and(|id| scripts.contains(&id)) =>
+            {
+                for property in section.properties().filter(|p| p.key() == old_name) {
+                    let Some(key) = property.syntax().first_token() else {
+                        continue;
+                    };
+                    if key.kind() == ResourceKind::KEY && key.text() == old_name {
+                        let range = key.text_range();
+                        let start = usize::from(range.start());
+                        edits.insert(Edit {
+                            path: res.to_string(),
+                            line: tree.position(start).line as i32,
+                            start,
+                            end: usize::from(range.end()),
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn rename_member(
     project: &Project,
     declaring: &str,
@@ -680,6 +734,14 @@ fn rename_member(
             let Ok(text) = std::fs::read_to_string(&file) else {
                 continue;
             };
+            if matches!(
+                script.tree[declaration].kind,
+                Kind::Variable { exported: true, .. }
+            ) && res.ends_with(".tscn")
+                && text.contains(old_name)
+            {
+                scene_properties(project, declaring, &res, &text, old_name, &mut edits);
+            }
             for (i, line) in text.lines().enumerate() {
                 if line.contains(&quoted) {
                     doubt(
@@ -695,7 +757,7 @@ fn rename_member(
     Ok((edits.into_iter().collect(), doubts.into_iter().collect()))
 }
 
-/// `source` with the edits of one script applied.
+/// `source` with the edits of one file applied.
 pub fn apply(source: &str, edits: &[Edit], new_name: &str) -> String {
     let mut sorted: Vec<&Edit> = edits.iter().collect();
     sorted.sort_by_key(|e| std::cmp::Reverse(e.start));

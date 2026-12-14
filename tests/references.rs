@@ -111,3 +111,38 @@ fn rename_dry_run_lists_the_places_and_writes_nothing() {
         before
     );
 }
+
+#[test]
+fn rename_export_updates_only_nodes_using_its_script() {
+    let dir = project();
+    let script = dir.path().join("enemy.gd");
+    fs::write(&script, "extends Node\n@export var hp := 3\n").unwrap();
+    fs::copy(&script, dir.path().join("game.gd")).unwrap();
+    let scene = dir.path().join("game.tscn");
+    let before = r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemy.gd" id="1"]
+[ext_resource type="Script" path="res://game.gd" id="2"]
+
+[node name="Enemy" type="Node"]
+script = ExtResource("1")
+hp = 42
+
+[node name="Other" type="Node" parent="."]
+script = ExtResource("2")
+hp = 7
+"#;
+    fs::write(&scene, before).unwrap();
+    gdsuite(&dir)
+        .args(["rename", "enemy.gd", "2:13", "health"])
+        .assert()
+        .success();
+    assert_eq!(
+        fs::read_to_string(script).unwrap(),
+        "extends Node\n@export var health := 3\n"
+    );
+    assert_eq!(
+        fs::read_to_string(scene).unwrap(),
+        before.replace("hp = 42", "health = 42")
+    );
+}

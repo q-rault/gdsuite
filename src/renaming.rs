@@ -66,7 +66,7 @@ pub fn explain(error: &RenameError) -> String {
     text
 }
 
-/// Writes a rename's edits to the project's files: the scripts it changes.
+/// Writes a rename's edits to the project's files.
 pub fn write(
     root: &Path,
     project: &Project,
