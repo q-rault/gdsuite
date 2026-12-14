@@ -6,9 +6,10 @@
     "godot": "Required when the compile or test step runs.",
     "config": ["check.steps", "check.health_fail_on", "check.health_compare"],
     "flags": {
+      "--all": "Continue after failures in the configured steps. Tests still run only if enabled.",
       "--changed": "Use staged, unstaged and untracked files in Git. Check formatting and lint on changed scripts. Compile changed files and files that use them. Skip health. Run affected tests only if enabled.",
       "--fix": "Apply safe lint fixes, then format scripts before checking. Only enabled steps can edit scripts.",
-      "--changed --fix": "Apply fixes across the project before Git selects files to check. This can edit scripts you haven’t touched.",
+      "--changed --fix": "Apply fixes only to changed and new scripts.",
       "--report json": "Print and save the check results."
     }
   },

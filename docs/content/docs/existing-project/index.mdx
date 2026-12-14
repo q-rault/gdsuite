@@ -9,14 +9,12 @@ Start with a clean Git branch so you can see exactly what changes. With the
 
 ## Take a first look
 
-Run these commands **one at a time**. [Check](/check) stops at the first
-failing step, so a formatting problem could hide a broken scene.
+Run [check](/check) with `--all` so a formatting failure won't hide a broken
+scene. This runs the steps configured for your project and reports each result.
+With the default settings, you get the four checks below.
 
 ```bash
-gdsuite fmt --check
-gdsuite lint
-gdsuite compile
-gdsuite health
+gdsuite check --all
 ```
 
 - **Formatting** lists scripts that would change. Preview the actual edits
@@ -28,7 +26,7 @@ gdsuite health
 - **Health** writes `reports/code-health/summary.txt`. Pick a hotspot you
   expect to work on soon.
 
-These commands don't apply fixes to your scripts. Reports, Godot imports
+This command doesn't apply fixes to your scripts. Reports, Godot imports
 and updates to an already installed editor addon can still appear on disk.
 Check `git status --short` before committing anything.
 

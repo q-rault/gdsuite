@@ -124,7 +124,7 @@ fn command_summaries_match_the_cli_and_its_bundled_tools() {
             }
         }
     }
-    for mode in ["--changed", "--fix", "--changed --fix"] {
+    for mode in ["--all", "--changed", "--fix", "--changed --fix"] {
         assert!(
             summaries["check"]["flags"][mode].is_string(),
             "missing check {mode}"

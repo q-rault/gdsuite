@@ -104,7 +104,7 @@ fn set_executable(path: &Path) {
 fn set_executable(_path: &Path) {}
 
 #[test]
-fn check_changed_limits_checks_but_fixes_the_project_before_selecting_files() {
+fn check_changed_limits_checks_and_fixes_to_changed_scripts() {
     let repo = Repo::new();
     repo.write(
         "game/gdsuite.toml",
@@ -128,17 +128,13 @@ fn check_changed_limits_checks_but_fixes_the_project_before_selecting_files() {
         .stdout(predicate::str::contains("untouched.gd").not());
     assert_eq!(repo.read("game/new.gd"), UNFORMATTED);
 
-    // Start clean. If Git picks the targets before the fixes, fmt will
-    // report "no changed scripts" instead of checking the rewritten files.
-    repo.git(&["add", "-A"]);
-    repo.git(&["commit", "-q", "-m", "more unformatted scripts"]);
     repo.gdsuite()
         .args(["check", "--changed", "--fix"])
         .assert()
         .success()
         .stdout(predicate::str::contains("Formatting check passed"))
         .stdout(predicate::str::contains("skipped with --changed"));
-    assert_eq!(repo.read("game/untouched.gd"), FORMATTED);
+    assert_eq!(repo.read("game/untouched.gd"), UNFORMATTED);
     assert_eq!(repo.read("game/new.gd"), FORMATTED);
     assert!(!repo.project.join("reports/code-health").exists());
 }
