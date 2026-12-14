@@ -1,100 +1,126 @@
 ---
 title: Add GDSuite to an existing project
-description: Adopt GDSuite in a project that already has code, settings, or other tools, one step at a time.
+description: Audit your game without rewriting scripts, fix one folder at a time, and decide when each check should block a pull request.
 ---
 
-A project with months of code will have a lot to report the first time. That
-is normal. Adopt GDSuite one step at a time, and keep each step in its own
-commit, so your history stays readable.
+Start with a clean Git branch so you can see exactly what changes. With the
+[CLI installed](/install), open a terminal in the folder containing
+`project.godot`. You can try the built-in tools before running `gdsuite init`.
 
-<Steps>
-<Step>
+## Take a first look
 
-### Set it up
-
-Commit or stash your work, then in the project's folder:
+Run these commands **one at a time**. [Check](/check) stops at the first
+failing step, so a formatting problem could hide a broken scene.
 
 ```bash
-gdsuite init
-```
-
-`init` converts a `gdlintrc` or `gdformatrc` from gdtoolkit into
-`gdsuite.toml`. Review the result with `git diff` and commit.
-
-Tests written for GUT or gdUnit4 are converted by `gdsuite migrate`: see
-[Coming from GUT](/existing-project/from-gut) and [Coming from
-gdUnit4](/existing-project/from-gdunit4).
-
-</Step>
-<Step>
-
-### Format everything, in one commit
-
-```bash
-gdsuite fmt
-```
-
-Run the game to make sure nothing changed (formatting never changes what code
-does, but it's a good habit), then commit this alone, with a message such as
-"Format with GDSuite". If your team uses `git blame`, add that commit to a
-`.git-blame-ignore-revs` file so it doesn't hide who wrote each line.
-
-</Step>
-<Step>
-
-### Tame the linter
-
-```bash
+gdsuite fmt --check
 gdsuite lint
+gdsuite compile
+gdsuite health
 ```
 
-Read the list by rule, not by line. For each rule that reports a lot:
+- **Formatting** lists scripts that would change. Preview the actual edits
+  with `gdsuite fmt --diff`.
+- **Lint** names the rule on each finding. Look for repeated rules and
+  [look up examples](/reference/lint-rules) before fixing them in bulk.
+- **Compile** needs a compatible [Godot](/godot-versions). Investigate errors
+  like missing resources first, especially if several scenes use the same file.
+- **Health** writes `reports/code-health/summary.txt`. Pick a hotspot you
+  expect to work on soon.
 
-- if it catches real problems, fix them (`gdsuite lint --fix` repairs the
-  simple ones);
-- if your team disagrees with it, turn it off in `gdsuite.toml`:
+These commands don't apply fixes to your scripts. Reports, Godot imports
+and updates to an already installed editor addon can still appear on disk.
+Check `git status --short` before committing anything.
+
+## Agree on rules
+
+When you're ready to add the editor and test addons, run `gdsuite init`.
+Review new files as well as `git diff`. If you used gdtoolkit, check the
+[imported settings](/existing-project/from-gdtoolkit). Commit setup separately
+from script changes.
+
+For each frequent lint finding, decide whether the rule fits the project.
+For example, if your team allows 130 columns and doesn't limit the number
+of public methods, edit the corresponding sections in
+[`gdsuite.toml`](/configure):
 
 ```toml
 [lint]
 disable = ["max-public-methods"]
+
+[lint.rules.max-line-length]
+max = 130
 ```
 
-Commit when `gdsuite lint` is clean.
+For a single exception, use a [line comment](/check/linting#when-you-disagree-with-a-rule).
+If the rule catches real problems, keep it enabled and track the remaining
+work by folder. Rerun lint after changing the settings.
 
-</Step>
-<Step>
+## Fix one folder
 
-### Fix the errors
+Replace `player/` with a folder you own. The first two commands **write
+scripts**. Review the diff after each and keep mechanical edits separate
+from gameplay changes.
 
 ```bash
-gdsuite compile
+gdsuite lint --fix player/
+git diff -- player/
+gdsuite fmt player/
+git diff -- player/
+gdsuite lint player/
+gdsuite fmt --check player/
 ```
 
-These are real errors: missing files, broken references, wrong calls. Fix
-them; warnings can wait, and you can [silence the ones you
-disagree with](/check/compiling#change-whats-reported).
+Fix remaining findings by hand, run the game and your usual tests, then
+commit. If you choose to format the whole project at once, give that change
+its own commit. You can list its hash in `.git-blame-ignore-revs` and use
+`git blame --ignore-revs-file .git-blame-ignore-revs` with a file path.
 
-</Step>
-<Step>
+Before each commit, try `gdsuite check --changed`. It includes staged,
+unstaged and new untracked files. Formatting and lint inspect whole changed
+scripts, so older issues in those scripts can still fail the check. Compile
+also checks dependents. Health is skipped.
 
-### Turn on the full check
+## Keep a baseline for existing debt
 
-Code health is the last step of `gdsuite check` and doesn't fail it by
-default, so you can now run the whole check before every commit:
+Record the starting commit and save the first audit results with your
+cleanup tasks. For formatting and lint, use that list to plan the next
+folder. A saved report doesn't exempt old findings from a check.
 
-```bash
-gdsuite check
+[Code health](/check/code-health#fail-the-check-on-findings) can compare
+against Git directly. On a feature branch, try `gdsuite health --compare main`
+if `main` is your base. By default, health findings are informational.
+To block new or worsened critical findings, edit the existing `[check]`
+section once you're running the health step:
+
+```toml
+[check]
+steps = ["fmt", "lint", "compile", "health"]
+health_fail_on = "critical"
+health_compare = "origin/main"
 ```
 
-Then [add it to CI](/ci), so it stays clean.
+Use a ref available locally and in CI. Fetch the base branch and its history
+(`fetch-depth: 0` with GitHub Actions). An empty `health_compare` counts
+every finding at the chosen level, including old ones.
 
-</Step>
-</Steps>
+## Introduce CI one check at a time
+
+1. **Start with a passing check.** For example, if the game compiles, run
+   `gdsuite compile` in CI. Keep your existing tests running.
+2. **Protect cleaned folders.** Add `gdsuite fmt --check player/` and
+   `gdsuite lint player/` as required steps. Expand the paths as more folders
+   pass. Avoid `check --changed` here. It compares with the checked-out
+   `HEAD`, so a clean CI checkout can skip every committed change in a PR.
+3. **Check the whole project.** Once all folders pass, replace the individual
+   commands with `gdsuite check` and use the [CI workflow](/ci). Tests run
+   separately by default. Keep health informational until you've reviewed
+   the comparison against your base branch.
 
 ## Coming from another tool
 
-- [Coming from gdtoolkit](/existing-project/from-gdtoolkit): gdformat and
-  gdlint settings, silencing comments, and what formats differently.
+- [Coming from gdtoolkit](/existing-project/from-gdtoolkit) covers gdformat and
+  gdlint settings, silencing comments and formatting differences.
 - [Coming from GUT](/existing-project/from-gut) and [Coming from
-  gdUnit4](/existing-project/from-gdunit4): map your tests to GDSuite's.
+  gdUnit4](/existing-project/from-gdunit4) map your tests to GDSuite's.
   gdUnit4 tests can keep running while you move them.
