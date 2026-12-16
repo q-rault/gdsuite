@@ -103,6 +103,17 @@ pub struct Edge {
     pub line: usize,
 }
 
+/// Why a change affects a file: see [`Graph::explain`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reason {
+    /// The changed file it uses, or one the change affects.
+    pub uses: String,
+    /// How; `None` for a use added with [`Graph::add_use`].
+    pub kind: Option<UseKind>,
+    /// The 1-based line of the first such use, when the source has it.
+    pub line: Option<usize>,
+}
+
 /// `uses` once per target and kind, at its first line, without a mention of
 /// a target that is also used in a way that says how.
 fn settle(uses: UseLines) -> Vec<Use> {
@@ -154,6 +165,14 @@ impl Graph {
     /// `project_abs`, but in folders whose name starts with a dot, folders
     /// with a `.gdignore`, and other projects nested in it.
     pub fn build(project_abs: &Path) -> Graph {
+        Graph::build_with_past(project_abs, &[])
+    }
+
+    /// [`Graph::build`], knowing what changed files were: `past` is the
+    /// `res://` path and earlier text of files deleted or edited since. A
+    /// script that still uses a `class_name` or a `uid://` one of them gave
+    /// uses that file, though nothing in the project gives it any more.
+    pub fn build_with_past(project_abs: &Path, past: &[(String, String)]) -> Graph {
         let mut sources: HashMap<String, FileDeps> = HashMap::new();
         let mut uids: HashMap<String, String> = HashMap::new();
         let mut stack = vec![project_abs.to_path_buf()];
@@ -201,6 +220,19 @@ impl Graph {
                 if file.as_str() < *taken {
                     *taken = file.as_str();
                 }
+            }
+        }
+
+        let (mut past_sources, mut past_uids) = (HashMap::new(), HashMap::new());
+        for (res, text) in past {
+            read_text(text, res.clone(), &mut past_sources, &mut past_uids);
+        }
+        for (uid, file) in past_uids {
+            uids.entry(uid).or_insert(file);
+        }
+        for (file, deps) in &past_sources {
+            if let Some(class) = deps.class_name.as_deref() {
+                classes.entry(class).or_insert(file.as_str());
             }
         }
 
@@ -339,6 +371,52 @@ impl Graph {
         start
     }
 
+    /// The files of [`Graph::dependents_of`], each with the use that links it
+    /// to `changed` by the fewest files: `None` for the changed files.
+    /// Following [`Reason::uses`] from file to file leads to a changed one.
+    pub fn explain(
+        &self,
+        changed: &[String],
+    ) -> std::collections::BTreeMap<String, Option<Reason>> {
+        let mut found: std::collections::BTreeMap<String, Option<Reason>> =
+            changed.iter().map(|file| (file.clone(), None)).collect();
+        let mut level: BTreeSet<String> = changed.iter().cloned().collect();
+        for (file, folders) in &self.folders {
+            let loaded = level
+                .iter()
+                .find(|c| folders.iter().any(|f| in_folder(c, f)));
+            if let Some(loaded) = loaded
+                && !found.contains_key(file)
+            {
+                found.insert(file.clone(), Some(self.reason(file, loaded, true)));
+            }
+        }
+        level.extend(found.keys().cloned());
+        while !level.is_empty() {
+            let mut next = BTreeSet::new();
+            for used in &level {
+                for user in self.reverse.get(used).into_iter().flatten() {
+                    if !found.contains_key(user) {
+                        found.insert(user.clone(), Some(self.reason(user, used, false)));
+                        next.insert(user.clone());
+                    }
+                }
+            }
+            level = next;
+        }
+        found
+    }
+
+    /// How `file` uses `used`. `folder`: it loads from the folder it is in.
+    fn reason(&self, file: &str, used: &str, folder: bool) -> Reason {
+        let edge = self.uses(file).iter().find(|edge| edge.to == used);
+        Reason {
+            uses: used.to_string(),
+            kind: edge.map(|e| e.kind).or(folder.then_some(UseKind::Folder)),
+            line: edge.map(|e| e.line),
+        }
+    }
+
     /// Every file that uses one of `start`, directly or through other files.
     /// It has a file of `start` only when a cycle leads back to it.
     pub fn users_of(&self, start: &HashSet<String>) -> HashSet<String> {
@@ -379,19 +457,28 @@ fn read_file(
     if !matches!(ext, "gd" | "tscn" | "tres" | "uid" | "import") {
         return;
     }
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return;
-    };
-    match ext {
+    if let Ok(text) = std::fs::read_to_string(path) {
+        read_text(&text, res, sources, uids);
+    }
+}
+
+/// [`read_file`], from a file's text.
+fn read_text(
+    text: &str,
+    res: String,
+    sources: &mut HashMap<String, FileDeps>,
+    uids: &mut HashMap<String, String>,
+) {
+    match res.rsplit_once('.').map_or("", |(_, ext)| ext) {
         "gd" => {
-            let deps = parse_script(&text, &res);
+            let deps = parse_script(text, &res);
             sources.insert(res, deps);
         }
         "tscn" | "tres" => {
-            if let Some(uid) = header_uid(&text) {
+            if let Some(uid) = header_uid(text) {
                 uids.insert(uid, res.clone());
             }
-            sources.insert(res, parse_text_resource(&text));
+            sources.insert(res, parse_text_resource(text));
         }
         // `a.gd.uid` holds the uid of `a.gd`.
         "uid" => {
@@ -401,11 +488,12 @@ fn read_file(
             }
         }
         // `icon.png.import` holds the uid of `icon.png`.
-        _ => {
-            if let Some(uid) = header_uid(&text) {
+        "import" => {
+            if let Some(uid) = header_uid(text) {
                 uids.insert(uid, res.trim_end_matches(".import").to_string());
             }
         }
+        _ => {}
     }
 }
 
@@ -765,6 +853,44 @@ mod tests {
 
     fn s(paths: &[&str]) -> Vec<String> {
         paths.iter().map(|p| p.to_string()).collect()
+    }
+
+    #[test]
+    fn past_names_and_reasons_lead_to_deleted_files() {
+        let dir = project(&[
+            ("project.godot", ""),
+            ("game.gd", "extends Node\n\nvar e: Enemy\n"),
+            (
+                "main.tscn",
+                "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://game.gd\" id=\"1\"]\n",
+            ),
+            (
+                "bag.gd",
+                "func f(id):\n\treturn load(\"res://items/\" + id)\n",
+            ),
+        ]);
+        let enemy = "res://enemy.gd".to_string();
+        assert_eq!(
+            Graph::build(&dir.0)
+                .dependents_of(std::slice::from_ref(&enemy))
+                .len(),
+            1
+        );
+        let past = [(enemy.clone(), "class_name Enemy\n".to_string())];
+        let graph = Graph::build_with_past(&dir.0, &past);
+        let found = graph.explain(&[enemy.clone(), "res://items/a.tres".to_string()]);
+        let reason = |file: &str| found[file].clone().unwrap();
+        assert_eq!(found[&enemy], None);
+        assert_eq!(
+            reason("res://game.gd"),
+            Reason {
+                uses: enemy,
+                kind: Some(UseKind::ClassName),
+                line: Some(3)
+            }
+        );
+        assert_eq!(reason("res://main.tscn").uses, "res://game.gd");
+        assert_eq!(reason("res://bag.gd").kind, Some(UseKind::Folder));
     }
 
     #[test]

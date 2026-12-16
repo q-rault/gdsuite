@@ -85,8 +85,14 @@ impl Graph {
     /// Reads the project's scripts, scenes and resources, and what its tests
     /// were seen using.
     pub fn build(project_abs: &Path) -> Graph {
+        Graph::build_with_past(project_abs, &[])
+    }
+
+    /// [`Graph::build`], knowing the earlier text of changed files: see
+    /// [`gdsyntax::project::Graph::build_with_past`].
+    pub fn build_with_past(project_abs: &Path, past: &[(String, String)]) -> Graph {
         let mut graph = Graph {
-            project: gdsyntax::project::Graph::build(project_abs),
+            project: gdsyntax::project::Graph::build_with_past(project_abs, past),
             ..Graph::default()
         };
         for (test, paths) in read_uses(project_abs) {

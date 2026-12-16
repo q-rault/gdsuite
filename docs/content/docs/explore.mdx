@@ -1,13 +1,98 @@
 ---
 title: Explore your project
-description: What nothing uses, where each signal goes, how much is typed, which script uses which. Lists to read, not checks that fail.
+description: What a change affects, what a scene connects, what nothing uses, how much is typed. Lists to read, and edits to review before they are written.
 ---
 
-Four commands answer questions about the whole project: before a clean-up,
+These commands answer questions about the whole project: before a clean-up,
 when you join a project, or to see where it stands. None of them is a step of
-[Check](/check): they don't fail, apart from `typing --min` if you ask for it.
+[Check](/check). Each takes `--report json`, for tools and agents.
 
 The outputs below are from the example game of [First steps](/first-steps).
+
+## What a change affects
+
+`gdsuite impact` lists the files a change can break, with the line that links
+each to it, then the tests to run:
+
+```bash
+gdsuite impact pickups/coin.gd       # if I change this file
+gdsuite impact                       # what I changed since the last commit
+gdsuite impact --since origin/main   # everything on this branch
+```
+
+```text
+Changed (1)
+  pickups/coin.gd
+Affected (4)
+  levels/level_1.tscn:7 --ext_resource--> pickups/coin.tscn:3 --ext_resource--> pickups/coin.gd
+  pickups/chest.gd:12 --class_name--> pickups/coin.gd
+  pickups/chest.tscn:3 --ext_resource--> pickups/chest.gd:12 --class_name--> pickups/coin.gd
+  pickups/coin.tscn:3 --ext_resource--> pickups/coin.gd
+Tests: 0 of 2
+Check with
+  gdsuite compile levels/level_1.tscn pickups/chest.gd pickups/chest.tscn pickups/coin.gd pickups/coin.tscn
+```
+
+Deleted and moved files count too: a script that still names a class you
+deleted is affected. A `load()` of a path built at run time can't be followed,
+so the tests that reach one are always listed.
+
+## What a scene has to do with the scripts
+
+`gdsuite scene inspect` shows which script each node has, even when it comes
+from the scene the node is an instance of, the exported variables the scene
+sets, and where each connected signal and method is declared:
+
+```bash
+gdsuite scene inspect pickups/chest.tscn
+```
+
+```text
+pickups/chest.tscn
+  .  (Area2D)  pickups/chest.gd
+      coin_scene = ExtResource("2_coin")  (pickups/chest.gd:6)
+  Sprite  (AnimatedSprite2D)
+  Sprite/Body  (Polygon2D)
+  Collision  (CollisionShape2D)
+Connections
+  pickups/chest.tscn:36  . body_entered -> . _on_body_entered (pickups/chest.gd:8)
+```
+
+`gdsuite rename` and `gdsuite references` use the same reading: renaming
+`_on_body_entered` in `chest.gd` changes this connection, and not those of
+other scenes whose scripts have a method of that name.
+
+## Plan an edit, then apply it
+
+`gdsuite plan` works out an edit across files without writing it, to review it
+or hand it to someone else:
+
+```bash
+gdsuite plan rename pickups/chest.gd 6:13 loot --out plan.json
+gdsuite apply plan.json
+```
+
+```text
+pickups/chest.gd
+     6 - @export var coin_scene : PackedScene
+       + @export var loot : PackedScene
+    12 - 		var coin:Coin=coin_scene.instantiate()
+       + 		var coin:Coin=loot.instantiate()
+pickups/chest.tscn
+    24 - coin_scene = ExtResource("2_coin")
+       + loot = ExtResource("2_coin")
+Plan: rename coin_scene to loot
+It affects 1 other file(s) and 0 of 2 test file(s)
+Apply it with gdsuite apply plan.json
+```
+
+`gdsuite plan types` does the same for every type gdanalyzer can write. It
+leaves out a script whose types would make an error in another one, and says
+which.
+
+`gdsuite apply` writes nothing when a file of the plan has changed since, or
+when an edit would add an error to a script. It checks scripts without Godot:
+run the commands it prints afterwards to check scenes and tests too.
 
 ## What nothing uses
 
@@ -86,7 +171,8 @@ gdsuite types player.gd --all     # writes every type it can
 
 A type is written only when the script stays free of errors with it. Other
 scripts are not checked again: a member's type can make another script's use
-of it an error, which the next check shows.
+of it an error. [`gdsuite plan types`](#plan-an-edit-then-apply-it) checks them
+too.
 
 ## Which script uses which
 
@@ -102,8 +188,8 @@ uses which. Two places show it:
   such as `game_state.gd ↔ ui/hud.gd` and, in a Git repository, the scripts
   that change most.
 
-`gdsuite dependents FILE` answers the reverse question for one file: which
-files a change to it can affect, as JSON, for tools and agents.
+[`gdsuite impact FILE`](#what-a-change-affects) answers the reverse question
+for one file: which files a change to it can affect.
 
 ## Go further
 

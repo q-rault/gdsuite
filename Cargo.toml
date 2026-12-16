@@ -65,6 +65,8 @@ gdtidy.workspace = true
 gdcompile.workspace = true
 # Which file of a project uses which: `gdsuite dependents`.
 gdsyntax.workspace = true
+# What changed and which tests it affects: `gdsuite impact`.
+gdtest-analysis.workspace = true
 anstream = "1.0"
 anstyle = "1.0"
 anyhow = "1.0"

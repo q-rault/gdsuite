@@ -59,7 +59,7 @@ wins over the config file.
 | `--tag <TAG>` | `GDTEST_INCLUDE_TAGS` | Only tests with this [tag](/docs/running-tests#tags) (repeatable, any of them) |
 | `--exclude-tag <TAG>` | `GDTEST_EXCLUDE_TAGS` | Skip tests with this tag (repeatable) |
 | `--changed-only` | — | Only tests affected by uncommitted changes (`git diff HEAD`) |
-| `--changed-since <REF>` | — | Only tests affected by changes since a git ref, e.g. `origin/main` |
+| `--changed-since <REF>` | — | Only tests affected by what changed since the branch left a git ref, e.g. `origin/main`, committed or not |
 | `--affected-by <FILE>` | — | Only tests a change to this file can [affect](/docs/running-tests#only-what-your-change-affects) (repeatable) |
 | `--partition <SPEC>` | — | Run one shard of the suite (see [below](#partitioning-ci-sharding)) |
 | `--list` | — | Print the discovered tests as `file :: func` and exit |

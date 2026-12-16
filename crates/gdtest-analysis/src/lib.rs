@@ -23,6 +23,7 @@
 /// Default discovery globs used when no `include` key is in `gdtest.toml`.
 pub const DEFAULT_PATTERNS: &[&str] = &["test/**/*.gd", "**/*.test.gd"];
 
+pub mod changes;
 pub mod coverage;
 pub mod deps;
 pub mod framework_api;

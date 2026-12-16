@@ -403,6 +403,7 @@ dependencies = [
  "gdhealth",
  "gdsyntax",
  "gdtest",
+ "gdtest-analysis",
  "gdtidy",
  "lsp-server",
  "lsp-types",

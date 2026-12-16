@@ -54,6 +54,7 @@ pub mod lower;
 pub mod project;
 pub mod rename;
 pub mod rules;
+pub mod scene;
 pub mod script;
 pub mod types;
 pub mod uses;

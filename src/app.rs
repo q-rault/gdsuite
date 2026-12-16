@@ -11,10 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     cli::{
-        CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs, GodotArgs,
-        GodotUpgradeArgs, HealthArgs, HookAction, HookArgs, InitArgs, LintArgs, MigrateArgs,
-        OutputModeArg, ReferencesArgs, RenameArgs, ReportArgs, SetupArgs, TypesArgs, TypingArgs,
-        UnusedArgs, UpdateArgs,
+        ApplyArgs, CheckArgs, Commands, DependentsArgs, DoctorArgs, FmtArgs, ForwardReportArgs,
+        GodotArgs, GodotUpgradeArgs, HealthArgs, HookAction, HookArgs, ImpactArgs, InitArgs,
+        LintArgs, MigrateArgs, OutputModeArg, PlanAction, PlanArgs, ReferencesArgs, RenameArgs,
+        ReportArgs, SceneAction, SceneArgs, SetupArgs, TypesArgs, TypingArgs, UnusedArgs,
+        UpdateArgs,
     },
     config::{CheckStep, CompatibilityVerdict, GdsuiteConfig, HealthFailOn, Manifest},
     config_command, editor_addon, health, hook,
@@ -59,6 +60,10 @@ pub fn run() -> Result<()> {
         Commands::Migrate(args) => migrate(&context, args),
         Commands::Rename(args) => rename(&context, args),
         Commands::References(args) => references(&context, args),
+        Commands::Scene(args) => scene(&context, args),
+        Commands::Impact(args) => impact(&context, args),
+        Commands::Plan(args) => plan(&context, args),
+        Commands::Apply(args) => apply(&context, args),
         Commands::Setup(args) => setup(&context, cli_godot, args),
         Commands::Update(args) => update(&context, args),
         Commands::Doctor(args) => doctor(&context, cli_godot, args),
@@ -940,6 +945,92 @@ fn script_position(
     Ok((res, line - 1, column - 1))
 }
 
+/// Prints a report as JSON every console can show.
+pub(crate) fn print_json(report: &impl Serialize) -> Result<()> {
+    println!("{}", ascii_json(serde_json::to_string_pretty(report)?));
+    Ok(())
+}
+
+fn scene(context: &ProjectContext, args: SceneArgs) -> Result<()> {
+    let SceneAction::Inspect(args) = args.action;
+    let config = load_runtime_config(context)?;
+    let json = resolve_report_mode(&config, args.report.as_deref())? == "json";
+    crate::scene::inspect(context, &args.scene, json)
+}
+
+fn impact(context: &ProjectContext, args: ImpactArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let json = resolve_report_mode(&config, args.report.as_deref())? == "json";
+    let target = &config.commands.default_test_target;
+    crate::impact::run(context, &args.files, args.since.as_deref(), target, json)
+}
+
+fn plan(context: &ProjectContext, args: PlanArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let json = resolve_report_mode(&config, args.report.as_deref())? == "json";
+    let target = &config.commands.default_test_target;
+    let plan = match args.action {
+        PlanAction::Rename(args) => {
+            let (res, line, column) = script_position(context, &args.script, &args.at)?;
+            let source = fs::read_to_string(context.root.join(res.trim_start_matches("res://")))
+                .map_err(|e| {
+                    command_error(EXIT_VALIDATION_ERROR, format!("can't read {res}: {e}"))
+                })?;
+            let offset =
+                crate::renaming::offset_at(&source, line, column, crate::renaming::characters)
+                    .ok_or_else(|| {
+                        command_error(
+                            EXIT_VALIDATION_ERROR,
+                            format!("{res} has no line {}", line + 1),
+                        )
+                    })?;
+            crate::plan::rename(context, &res, offset, &args.new_name, target)?
+        }
+        PlanAction::Types(args) => {
+            let scripts = if args.changed {
+                changed_files(context)?
+                    .scripts
+                    .into_iter()
+                    .map(|file| format!("res://{file}"))
+                    .collect()
+            } else if args.scripts.is_empty() {
+                crate::typing::scripts(&context.root)
+                    .iter()
+                    .filter_map(|path| crate::typing::res_path(&context.root, path.to_str()?))
+                    .collect()
+            } else {
+                let mut named = Vec::new();
+                for script in &args.scripts {
+                    let res = crate::typing::res_path(&context.root, script)
+                        .filter(|res| {
+                            res.ends_with(".gd")
+                                && context
+                                    .root
+                                    .join(res.trim_start_matches("res://"))
+                                    .is_file()
+                        })
+                        .ok_or_else(|| {
+                            command_error(
+                                EXIT_VALIDATION_ERROR,
+                                format!("{script} is not a script of the project"),
+                            )
+                        })?;
+                    named.push(res);
+                }
+                named
+            };
+            crate::plan::types(context, &scripts, target)?
+        }
+    };
+    crate::plan::show(context, &plan, args.out.as_deref(), json)
+}
+
+fn apply(context: &ProjectContext, args: ApplyArgs) -> Result<()> {
+    let config = load_runtime_config(context)?;
+    let json = resolve_report_mode(&config, args.report.as_deref())? == "json";
+    crate::plan::apply(context, &args.plan, json)
+}
+
 fn references(context: &ProjectContext, args: ReferencesArgs) -> Result<()> {
     use crate::renaming;
     let config = load_runtime_config(context)?;
@@ -1525,39 +1616,13 @@ struct Changed {
 }
 
 fn changed_files(context: &ProjectContext) -> Result<Changed> {
-    let git = |args: &[&str]| -> Result<Vec<String>> {
-        let output = std::process::Command::new("git")
-            .args(args)
-            .current_dir(&context.root)
-            .output()
-            .map_err(|error| {
-                command_error(EXIT_USAGE_ERROR, format!("--changed needs Git: {error}"))
-            })?;
-        if !output.status.success() {
-            return Err(command_error(
+    let gdtest_analysis::changes::Changes { files, past } =
+        gdtest_analysis::changes::since(&context.root, None).map_err(|error| {
+            command_error(
                 EXIT_USAGE_ERROR,
-                format!(
-                    "--changed needs the project in a Git repository: {}",
-                    String::from_utf8_lossy(&output.stderr).trim()
-                ),
-            ));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .filter(|line| !line.is_empty())
-            .map(str::to_string)
-            .collect())
-    };
-    // Paths relative to the project root, which may be below the
-    // repository's.
-    let mut files = match git(&["diff", "--name-only", "--relative", "HEAD"]) {
-        Ok(files) => files,
-        // No commit yet: everything staged is new.
-        Err(_) => git(&["diff", "--name-only", "--relative", "--cached"])?,
-    };
-    files.extend(git(&["ls-files", "--others", "--exclude-standard"])?);
-    files.sort();
-    files.dedup();
+                format!("--changed needs the project in a Git repository: {error:#}"),
+            )
+        })?;
     // Deleted paths still lead to dependents, but cannot be formatted or linted.
     let scripts = files
         .iter()
@@ -1583,7 +1648,7 @@ fn changed_files(context: &ProjectContext) -> Result<Changed> {
     let compile = if compiled.is_empty() {
         Vec::new()
     } else {
-        gdsyntax::project::Graph::build(&context.root)
+        gdsyntax::project::Graph::build_with_past(&context.root, &past)
             .dependents_of(&compiled)
             .into_iter()
             .filter(|file| {
@@ -2308,7 +2373,7 @@ fn doctor_summary(status: &CompatibilityVerdict) -> String {
     }
 }
 
-fn command_error(code: u8, message: String) -> anyhow::Error {
+pub(crate) fn command_error(code: u8, message: String) -> anyhow::Error {
     CommandError { code, message }.into()
 }
 

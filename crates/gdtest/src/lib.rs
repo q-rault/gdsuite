@@ -172,8 +172,8 @@ struct Cli {
     #[arg(long, conflicts_with = "changed_since")]
     changed_only: bool,
 
-    /// Run only tests affected by changes since <REF> (e.g. `origin/main`).
-    /// Uses `git diff <REF> HEAD --name-only`.
+    /// Run only tests affected by what changed since the branch left <REF>
+    /// (e.g. `origin/main`), committed or not.
     #[arg(long, value_name = "REF")]
     changed_since: Option<String>,
 
@@ -785,6 +785,7 @@ async fn run_pool(
     let mut files = gdtest_analysis::resolve(&file_targets, &project_abs, &patterns, &exclude)?;
 
     // Test impact analysis: keep only the test files the changes can affect.
+    let mut past = Vec::new();
     let changed: Option<(Vec<String>, String)> = if !affected_by.is_empty() {
         let mut paths = Vec::new();
         for path in &affected_by {
@@ -792,7 +793,10 @@ async fn run_pool(
         }
         Some((paths, "the given files".to_string()))
     } else if changed_only || changed_since.is_some() {
-        let changed = get_changed_files(&project_abs, changed_since.as_deref());
+        let found = gdtest_analysis::changes::since(&project_abs, changed_since.as_deref())
+            .context("test impact: can't tell what changed")?;
+        let changed = found.res_paths();
+        past = found.past;
         if changed.is_empty() {
             eprintln!("gdtest: test impact: no changed files found");
             return Ok(());
@@ -802,7 +806,7 @@ async fn run_pool(
         None
     };
     if let Some((changed, what)) = changed {
-        let graph = gdtest_analysis::deps::Graph::build(&project_abs);
+        let graph = gdtest_analysis::deps::Graph::build_with_past(&project_abs, &past);
         let mut test_files: Vec<String> = files.clone();
         test_files.extend(explicit_tests.iter().map(|t| t.display_script.clone()));
         match graph.impact(&changed, &test_files) {
@@ -1248,54 +1252,16 @@ fn do_rewrites(files: &[String], project_abs: &Path) -> anyhow::Result<HashMap<S
     Ok(map)
 }
 
-/// Return res:// paths of the files changed relative to HEAD (or
-/// `since_ref`): scripts, scenes, resources, data.
-/// Runs `git diff --name-only` + `git ls-files --others` for untracked files.
-fn get_changed_files(project_abs: &Path, since_ref: Option<&str>) -> Vec<String> {
-    let mut paths: Vec<String> = Vec::new();
-
-    // Tracked changes: staged + unstaged vs HEAD (or vs `since_ref`)
-    let mut cmd = std::process::Command::new("git");
-    cmd.arg("-C")
-        .arg(project_abs)
-        .arg("diff")
-        .arg("--name-only")
-        .arg("--relative")
-        .arg("--diff-filter=ACDMRT");
-    if let Some(r) = since_ref {
-        cmd.arg(r);
-    }
-    cmd.arg("HEAD");
-    if let Ok(out) = cmd.output()
-        && let Ok(text) = std::str::from_utf8(&out.stdout)
-    {
-        for line in text.lines() {
-            if let Ok(rp) = gdtest_analysis::to_res_path(&project_abs.join(line), project_abs) {
-                paths.push(rp);
-            }
-        }
-    }
-
-    // Untracked .gd files (only relevant for --changed-only, not --changed-since)
-    if since_ref.is_none() {
-        let mut cmd2 = std::process::Command::new("git");
-        cmd2.arg("-C")
-            .arg(project_abs)
-            .arg("ls-files")
-            .arg("--others")
-            .arg("--exclude-standard");
-        if let Ok(out2) = cmd2.output()
-            && let Ok(text2) = std::str::from_utf8(&out2.stdout)
-        {
-            for line in text2.lines() {
-                if let Ok(rp) = gdtest_analysis::to_res_path(&project_abs.join(line), project_abs) {
-                    paths.push(rp);
-                }
-            }
-        }
-    }
-
-    paths
+/// The project's test files in `targets`, as `res://` paths, with the
+/// `include` and `exclude` of its `gdtest.toml`.
+pub fn test_files(project: &Path, targets: &[String]) -> anyhow::Result<Vec<String>> {
+    let path = project.to_string_lossy();
+    gdtest_analysis::resolve(
+        targets,
+        project,
+        &config::load_include(&path),
+        &config::load_exclude(&path),
+    )
 }
 
 /// Run mutation testing: discover items from `targets`, then for each mutation

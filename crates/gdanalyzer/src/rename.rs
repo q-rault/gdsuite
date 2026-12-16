@@ -3,8 +3,10 @@
 //! the whole project, at the references the analysis resolved to it and
 //! only those. When a name could still mean the symbol and the analysis
 //! can't tell (an access on a value of unknown type, the name in a string,
-//! a scene's signal connection, a member declared again in a subclass),
-//! nothing is renamed: the doubts are returned instead.
+//! a member declared again in a subclass), nothing is renamed: the doubts
+//! are returned instead. In scenes and resources, the saved properties and
+//! connections of nodes whose script has the member are renamed with it
+//! ([`crate::scene`]).
 //!
 //! ```
 //! use gdanalyzer::{project::Project, rename};
@@ -19,10 +21,11 @@
 //! assert_eq!(places, [("res://enemy.gd", 4), ("res://game.gd", 5)]);
 //! ```
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::ast::{IdentifierSource, Kind, MemberKind, NodeId};
 use crate::project::{Project, resolve_path};
+use crate::scene::{Attached, Owner, Place, SceneIndex};
 use crate::script::ParsedScript;
 use crate::variant::Variant;
 
@@ -488,89 +491,202 @@ fn member_name_free(project: &Project, path: &str, new_name: &str) -> Result<(),
     Ok(())
 }
 
-/// The text files besides scripts that can name a member: scenes and
-/// resources (signal connections, animation method tracks) and
-/// `project.godot`.
-fn text_files(root: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
-    let mut found = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if path.is_dir() {
-                if !name.starts_with('.') && !path.join("project.godot").exists() {
-                    stack.push(path);
-                }
-            } else if (name.ends_with(".tscn")
-                || name.ends_with(".tres")
-                || name == "project.godot")
-                && let Ok(rel) = path.strip_prefix(root)
-            {
-                found.push((
-                    format!("res://{}", rel.to_string_lossy().replace('\\', "/")),
-                    path,
-                ));
-            }
-        }
-    }
-    found.sort();
-    found
+/// A member a scene can name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SceneMember {
+    Export,
+    Function,
+    Signal,
+    /// A variable or constant scenes don't save.
+    Other,
 }
 
-/// Match serialized exports only on nodes whose attached script declares
-/// or inherits the variable.
-fn scene_properties(
+/// Where a script or one it extends declares a member: see
+/// [`declaration_in`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declared {
+    /// The `res://` path of the script that declares it.
+    pub path: String,
+    pub line: i32,
+    pub kind: MemberKind,
+    /// A variable with `@export`.
+    pub exported: bool,
+}
+
+/// The declaration of the member `name` a node with the script at `path`
+/// has: in the script, or the closest script it extends.
+pub fn declaration_in(project: &Project, path: &str, name: &str) -> Option<Declared> {
+    chain(project, path).0.into_iter().find_map(|path| {
+        let script = project.analyzed(&path)?;
+        let Kind::Class(class) = &script.tree[script.head?].kind else {
+            return None;
+        };
+        let member = class.get_member(name)?;
+        let node = &script.tree[member.node];
+        Some(Declared {
+            line: node.start_line,
+            kind: member.kind,
+            exported: matches!(node.kind, Kind::Variable { exported: true, .. }),
+            path,
+        })
+    })
+}
+
+/// Finds the member in the project's scenes and resources: the saved
+/// properties and connections of nodes whose script declares or inherits it
+/// are `edits`; the name where the files can't tell whose it is, `doubts`.
+fn in_scenes(
     project: &Project,
     declaring: &str,
-    res: &str,
-    text: &str,
     old_name: &str,
+    member: SceneMember,
     edits: &mut BTreeSet<Edit>,
+    doubts: &mut BTreeSet<Doubt>,
 ) {
-    use gdsyntax::resource::{self, AstNode, ResourceKind};
-
-    let tree = resource::parse(text);
-    let mut scripts = BTreeSet::new();
-    for section in tree.file().sections() {
-        match section.name().as_deref() {
-            Some("ext_resource") => {
-                if let (Some(id), Some(path)) = (section.field_str("id"), section.field_str("path"))
-                    && path.ends_with(".gd")
-                    && chain(project, &resolve_path(res, &path))
-                        .0
-                        .iter()
-                        .any(|p| p == declaring)
-                {
-                    scripts.insert(id);
-                }
+    let index = SceneIndex::new(project);
+    // Whether a node with this script has the member: `None` when its bases
+    // can't be followed.
+    let mut related: HashMap<String, Option<bool>> = HashMap::new();
+    let mut has_member = |owner: Owner| match owner {
+        Owner::Native(_) => Some(false),
+        Owner::Unknown => None,
+        Owner::Script(path) => *related.entry(path).or_insert_with_key(|path| {
+            if !path.ends_with(".gd") {
+                return Some(false);
             }
-            Some("node")
-                if section
-                    .property("script")
-                    .and_then(|value| value.ext_resource_id())
-                    .is_some_and(|id| scripts.contains(&id)) =>
-            {
-                for property in section.properties().filter(|p| p.key() == old_name) {
-                    let Some(key) = property.syntax().first_token() else {
-                        continue;
-                    };
-                    if key.kind() == ResourceKind::KEY && key.text() == old_name {
-                        let range = key.text_range();
-                        let start = usize::from(range.start());
-                        edits.insert(Edit {
-                            path: res.to_string(),
-                            line: tree.position(start).line as i32,
-                            start,
-                            end: usize::from(range.end()),
-                        });
+            let (scripts, native) = chain(project, path);
+            if scripts.iter().any(|s| s == declaring) {
+                Some(true)
+            } else {
+                native.map(|_| false)
+            }
+        }),
+    };
+    let quoted = format!("\"{old_name}\"");
+    for (res, file) in index.files() {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            continue;
+        };
+        if !text.contains(old_name) {
+            continue;
+        }
+        let Some(scene) = index.scene(res) else {
+            continue;
+        };
+        let mut doubt = |line: i32, reason: &str| {
+            doubts.insert(Doubt {
+                path: res.clone(),
+                line,
+                reason: reason.to_string(),
+            });
+        };
+        // Quoted names told apart below: no doubt about them.
+        let mut settled = scene.structural.clone();
+        let mut settle = |has: Option<bool>, place: Option<Place>, line: i32, what: &str| {
+            if let Some(place) = place {
+                settled.push((place.start, place.end));
+            }
+            match (has, place) {
+                (Some(false), _) => {}
+                (Some(true), Some(place)) => {
+                    edits.insert(Edit {
+                        path: res.clone(),
+                        line: place.line,
+                        start: place.start,
+                        end: place.end,
+                    });
+                }
+                (Some(true), None) => doubt(line, "the name isn't written there as it is declared"),
+                (None, _) => doubt(line, what),
+            }
+        };
+        if member == SceneMember::Export {
+            let what = "a saved property, on a node whose script can't be told";
+            for node in &scene.nodes {
+                for p in node.properties.iter().chain(&node.node_paths) {
+                    if p.name == old_name {
+                        settle(
+                            has_member(index.owner(res, &node.path)),
+                            p.place,
+                            p.line,
+                            what,
+                        );
                     }
                 }
             }
-            _ => {}
+            for holder in &scene.resources {
+                for p in holder.properties.iter().filter(|p| p.name == old_name) {
+                    let has = match &holder.script {
+                        Attached::File(path) => has_member(Owner::Script(path.clone())),
+                        Attached::Other => None,
+                        Attached::Nothing | Attached::Removed => Some(false),
+                    };
+                    let what = "a saved property, on a resource whose script can't be told";
+                    settle(has, p.place, p.line, what);
+                }
+            }
+        }
+        for c in &scene.connections {
+            if c.signal == old_name {
+                let has = match member {
+                    SceneMember::Signal => has_member(index.owner(res, &c.from)),
+                    _ => Some(false),
+                };
+                settle(
+                    has,
+                    c.signal_place,
+                    c.line,
+                    "a connection, from a node whose script can't be told",
+                );
+            }
+            if c.method == old_name {
+                let has = match member {
+                    SceneMember::Function => has_member(index.owner(res, &c.to)),
+                    _ => Some(false),
+                };
+                settle(
+                    has,
+                    c.method_place,
+                    c.line,
+                    "a connection, to a node whose script can't be told",
+                );
+            }
+        }
+        for (line, source) in &scene.built_in_scripts {
+            let names = gdsyntax::project::parse_script(source, res).names;
+            if names.contains(old_name) {
+                doubt(*line, "the name in a script built into the file");
+            }
+        }
+        let line_of = |at: usize| text[..at].matches('\n').count() as i32 + 1;
+        for (at, _) in text.match_indices(&quoted) {
+            if !settled
+                .iter()
+                .any(|&(start, end)| start <= at + 1 && at + 1 + old_name.len() <= end)
+            {
+                doubt(line_of(at), "the name in a scene or resource");
+            }
+        }
+        // An animation's track: `NodePath("Enemy:hp")`, `NodePath(".:hp:x")`.
+        for pattern in [format!(":{old_name}\""), format!(":{old_name}:")] {
+            for (at, _) in text.match_indices(&pattern) {
+                doubt(line_of(at), "the name in a property path");
+            }
+        }
+        if scene.has_errors {
+            doubt(1, "the file has syntax errors");
+        }
+    }
+    // Project settings can name one too.
+    if let Some(text) = project.source("res://project.godot") {
+        for (i, line) in text.lines().enumerate() {
+            if line.contains(&quoted) {
+                doubts.insert(Doubt {
+                    path: "res://project.godot".to_string(),
+                    line: i as i32 + 1,
+                    reason: "the name in a scene or resource".to_string(),
+                });
+            }
         }
     }
 }
@@ -728,32 +844,20 @@ fn rename_member(
             }
         }
     }
-    if let Some(root) = project.root() {
-        let quoted = format!("\"{old_name}\"");
-        for (res, file) in text_files(root) {
-            let Ok(text) = std::fs::read_to_string(&file) else {
-                continue;
-            };
-            if matches!(
-                script.tree[declaration].kind,
-                Kind::Variable { exported: true, .. }
-            ) && res.ends_with(".tscn")
-                && text.contains(old_name)
-            {
-                scene_properties(project, declaring, &res, &text, old_name, &mut edits);
-            }
-            for (i, line) in text.lines().enumerate() {
-                if line.contains(&quoted) {
-                    doubt(
-                        &mut doubts,
-                        &res,
-                        i as i32 + 1,
-                        "the name in a scene or resource",
-                    );
-                }
-            }
-        }
-    }
+    let member = match (&script.tree[declaration].kind, kind) {
+        (Kind::Variable { exported: true, .. }, _) => SceneMember::Export,
+        (_, Some(MemberKind::Function)) => SceneMember::Function,
+        (_, Some(MemberKind::Signal)) => SceneMember::Signal,
+        _ => SceneMember::Other,
+    };
+    in_scenes(
+        project,
+        declaring,
+        old_name,
+        member,
+        &mut edits,
+        &mut doubts,
+    );
     Ok((edits.into_iter().collect(), doubts.into_iter().collect()))
 }
 

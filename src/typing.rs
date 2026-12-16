@@ -305,9 +305,13 @@ pub fn add_types(
     source: Option<&str>,
     target: &Target,
 ) -> Option<AddedTypes> {
-    let mut project = project_with(root, res, source);
+    add_types_to(&mut project_with(root, res, source), res, target)
+}
+
+/// [`add_types`], in a project that keeps the script with its types.
+pub fn add_types_to(project: &mut Project, res: &str, target: &Target) -> Option<AddedTypes> {
     let mut text = project.source(res)?;
-    let declarations = inferred::project_declarations(&project, res)?;
+    let declarations = inferred::project_declarations(project, res)?;
     let wanted: Vec<(i32, Option<String>, String)> = match target {
         Target::Line(line, name) => {
             let on_line: Vec<_> = declarations
@@ -335,7 +339,7 @@ pub fn add_types(
     };
     let (mut added, mut skipped) = (Vec::new(), Vec::new());
     for (line, name, shown) in wanted {
-        match inferred::add_type(&project, res, line, name.as_deref()) {
+        match inferred::add_type(project, res, line, name.as_deref()) {
             Ok(typed) => {
                 // The declaration's type, as it was listed.
                 let annotation = declarations

@@ -53,7 +53,7 @@ pub enum Commands {
         about = "Rename a variable, constant, function or signal everywhere it is used",
         long_about = "Rename a variable, constant, function or signal everywhere it is used.
 
-A local is renamed in its function; a member of a script class in every script that uses it, at the uses gdanalyzer resolved to it. When the name could still mean it somewhere the analysis can't tell (a value of unknown type, the name in a string or a scene, a script with errors), nothing is written and those places are listed. `gdsuite rename player.gd 12:9 health`."
+A local is renamed in its function; a member of a script class in every script that uses it, at the uses gdanalyzer resolved to it, and in the saved properties and connections of scene nodes that have the script. When the name could still mean it somewhere the analysis can't tell (a value of unknown type, the name in a string, a node whose script the scene doesn't tell, a script with errors), nothing is written and those places are listed. `gdsuite rename player.gd 12:9 health`."
     )]
     Rename(RenameArgs),
     #[command(
@@ -63,6 +63,29 @@ A local is renamed in its function; a member of a script class in every script t
 The places are the ones `gdsuite rename` would change: the uses gdanalyzer resolved to the symbol. Places that may use it, where the analysis can't tell (a value of unknown type, the name in a string or a scene), are listed apart. `gdsuite references player.gd 12:9`."
     )]
     References(ReferencesArgs),
+    #[command(about = "Show what a scene's nodes and connections have to do with the scripts")]
+    Scene(SceneArgs),
+    #[command(
+        about = "Show what a change affects, why, and the commands that check it",
+        long_about = "Show what a change affects, why, and the commands that check it.
+
+The change is FILES, or else what Git says changed since the last commit, or since the branch left --since. Each affected script, scene and resource is listed with the uses that lead from it to a changed file, then the tests the change can affect. Deleted and moved files count: the scripts that still name a deleted class are affected. `gdsuite impact --since origin/main`."
+    )]
+    Impact(ImpactArgs),
+    #[command(
+        about = "Work out an edit across files without writing it, to review then apply",
+        long_about = "Work out an edit across files without writing it, to review then apply.
+
+The edited scripts, and those that use them, are analyzed with the edit: one that would add an error is not planned. `gdsuite plan rename player.gd 12:9 health --out plan.json`, then `gdsuite apply plan.json`."
+    )]
+    Plan(PlanArgs),
+    #[command(
+        about = "Apply a plan `gdsuite plan` saved, if it still fits the project",
+        long_about = "Apply a plan `gdsuite plan` saved, if it still fits the project.
+
+Nothing is written when a file the plan edits has changed since, or when the edits would add an error to a script."
+    )]
+    Apply(ApplyArgs),
     #[command(about = "Install or repair what the project needs, such as after cloning it")]
     Setup(SetupArgs),
     #[command(
@@ -244,6 +267,89 @@ pub struct ReferencesArgs {
     /// unsaved text
     #[arg(long)]
     pub source: Option<String>,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct SceneArgs {
+    #[command(subcommand)]
+    pub action: SceneAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SceneAction {
+    /// List a scene's nodes with their scripts (written in the scene, or in
+    /// the one they come from), the exported variables it sets, and its
+    /// connections with where each signal and method is declared
+    Inspect(SceneInspectArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct SceneInspectArgs {
+    /// The .tscn file: a path, or a res:// path
+    pub scene: String,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ImpactArgs {
+    /// The changed files. By default, those Git says changed
+    #[arg(value_name = "FILES", conflicts_with = "since")]
+    pub files: Vec<String>,
+    /// What changed since the branch left this commit or branch, such as
+    /// origin/main, committed or not
+    #[arg(long, value_name = "REV")]
+    pub since: Option<String>,
+    #[arg(long, value_parser = ["json", "text"])]
+    pub report: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct PlanArgs {
+    #[command(subcommand)]
+    pub action: PlanAction,
+    /// Save the plan in this file
+    #[arg(long, value_name = "FILE", global = true)]
+    pub out: Option<PathBuf>,
+    /// Print the plan as text or JSON
+    #[arg(long, value_parser = ["json", "text"], global = true)]
+    pub report: Option<String>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PlanAction {
+    /// Rename a variable, constant, function or signal, as `gdsuite rename`
+    Rename(PlanRenameArgs),
+    /// Write the types gdanalyzer infers, in every script or those named. A
+    /// script whose types would break another is left as it is
+    Types(PlanTypesArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PlanRenameArgs {
+    /// The script: a path, or a res:// path
+    pub script: String,
+    /// Where the name is: LINE:COLUMN, from 1, as editors show them
+    pub at: String,
+    /// The new name
+    pub new_name: String,
+}
+
+#[derive(Debug, Args)]
+pub struct PlanTypesArgs {
+    /// The scripts: paths, or res:// paths
+    pub scripts: Vec<String>,
+    /// The scripts Git says changed since the last commit
+    #[arg(long, conflicts_with = "scripts")]
+    pub changed: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ApplyArgs {
+    /// The plan, as `gdsuite plan --out` saved it
+    pub plan: PathBuf,
     #[arg(long, value_parser = ["json", "text"])]
     pub report: Option<String>,
 }
