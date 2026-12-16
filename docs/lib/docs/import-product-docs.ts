@@ -233,6 +233,7 @@ function renderSpec(spec: ImportSpec): { sourcePath: string; text: string } {
   rewritten = rewriteImportedPage(source, rewritten, routeFor(source));
   rewritten = rewriteCommands(source, rewritten);
   rewritten = rewriteSettings(source, rewritten);
+  if (spec.to === 'reference/lint-rules') rewritten = addLintExamples(rewritten);
   return { sourcePath, text: rewritten };
 }
 
@@ -257,6 +258,18 @@ function routeFor(source: ProductDocsSource): (pageId: string, hash?: string) =>
     }
     return `/${spec.to}`;
   };
+}
+
+/** Each rule's example at the end of its section: file-name has none, as it is about the file. */
+function addLintExamples(text: string): string {
+  const rules = [...text.matchAll(/^\| \[`([\w-]+)`\]/gm)].map((match) => match[1]);
+  return splitOutsideFences(text, /^## (.+)$/m)
+    .map((part) =>
+      part.heading && part.heading !== 'file-name' && rules.includes(part.heading)
+        ? `${part.text.trimEnd()}\n\n<ProblemExample kind="lint" id="${part.heading}" />\n\n`
+        : part.text,
+    )
+    .join('');
 }
 
 /** The anchor Fumadocs gives a heading. */

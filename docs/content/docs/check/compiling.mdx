@@ -34,7 +34,55 @@ Without it, you would find this when a player reaches the exit.
 Errors fail the check. Warnings are listed by `gdsuite compile` and the
 editor, but don't fail the check, unless you ask them to.
 
-<TryIt source={"extends Node\n\n\nfunc _ready() -> void:\n\tvar unused := 1\n\tvar label: int = \"moving\"\n\tprint(label)\n"} />
+## Common errors and their fixes
+
+Each script below gives the error shown under it. **Try it** opens the script
+in an editor that checks it as you type.
+
+### A name Godot doesn't know
+
+Usually a typo, or a variable declared in another function. Check the
+spelling first, then where it is declared.
+
+<ProblemExample kind="errors" id="unknown-name" />
+
+### A value of the wrong type
+
+The type after `:` is a promise: Godot refuses a value that breaks it.
+Change the value, or the type.
+
+<ProblemExample kind="errors" id="wrong-type" />
+
+### The wrong number of arguments
+
+Often after a parameter was added: the calls in other scripts still pass the
+old ones. Pass the new argument, or give the parameter a default value.
+
+<ProblemExample kind="errors" id="missing-argument" />
+
+### A function that doesn't always return
+
+With `-> int`, every path must end with a `return`. Add what to return when
+no condition matches.
+
+<ProblemExample kind="errors" id="missing-return" />
+
+### A call written for Godot 3
+
+`move_and_slide()` now reads the body's `velocity` instead of taking it. Old
+tutorials still show the Godot 3 call.
+
+<ProblemExample kind="errors" id="renamed-in-godot-4" />
+
+### A missing `:`
+
+Every line that opens a block ends with one: `if`, `for`, `while`, `match`,
+`func`, `class`. Fix the first syntax error before the others: they often
+come from it.
+
+<ProblemExample kind="errors" id="missing-colon" />
+
+For Godot's warnings, see [every warning with its fix](/reference/warnings).
 
 ## Two ways to check
 

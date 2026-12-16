@@ -1,3 +1,5 @@
+import type { Example } from '@/components/problem-view';
+
 export type Diagnostic = {
   id: string;
   group: 'Lint' | 'Compile' | 'Health' | 'Godot';
@@ -7,8 +9,7 @@ export type Diagnostic = {
   fixable?: boolean;
   setting?: string;
   alias?: string;
-  before?: string;
-  after?: string;
+  example?: Example;
 };
 
 const normalize = (value: string) => value.toLowerCase().replaceAll('_', '-');

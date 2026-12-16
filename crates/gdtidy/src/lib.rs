@@ -790,8 +790,33 @@ pub mod embed {
         }
     }
 
+    /// The text with every safe lint fix applied, as `gdtidy lint --fix` does;
+    /// `None` when there is nothing to fix.
+    pub fn fix(source: &str, settings: &str) -> Result<Option<String>, String> {
+        let config = config(settings)?;
+        let fixed = lint::fix_file("script.gd".to_string(), source.as_bytes(), &config);
+        Ok(fixed.map(|(text, _)| text))
+    }
+
+    /// Every lint rule's id, and whether `--fix` repairs it.
+    pub fn rules() -> Vec<(&'static str, bool)> {
+        crate::rules::RULES
+            .iter()
+            .map(|rule| (rule.id, rule.fixable))
+            .collect()
+    }
+
     #[cfg(test)]
     mod tests {
+        #[test]
+        fn fixes_text_with_the_settings() {
+            let source = "#Says hello.\nfunc hello() -> void:\n\tpass\n";
+            assert_eq!(super::fix(source, "").unwrap(), None);
+            let fixed = super::fix(source, "[lint]\nenable = [\"comment-space\"]").unwrap();
+            assert!(fixed.unwrap().starts_with("# Says hello."));
+            assert!(super::rules().contains(&("comment-space", true)));
+        }
+
         #[test]
         fn formats_and_lints_text() {
             let formatted = super::format("extends Node\nvar x=1\n", "").unwrap();

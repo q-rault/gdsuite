@@ -30,8 +30,10 @@ for example `cargo test --locked -p gdcompile -p gdsuite`. Use
 Add a regression test for bug fixes. Before handing off a shared change,
 run the workspace checks in the README and report any skipped checks.
 
-The playground has its own WebAssembly build settings. For parser, analyzer
-or formatter changes, also run `cargo test --manifest-path docs/playground/Cargo.toml`.
+The playground has its own WebAssembly build settings. For parser, analyzer,
+linter or formatter changes, also run `cargo test --manifest-path docs/playground/Cargo.toml`.
+It checks the docs' examples in `docs/playground/examples/`: a new lint rule
+needs one there.
 
 Local path dependencies let all packages use the current checkout. Keep
 the root lockfile in sync with dependency changes. Follow RELEASING.md for

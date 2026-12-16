@@ -1,6 +1,6 @@
 # One example per Godot warning, for the docs' warnings reference.
-# Each `## CODE` section is a script that gives that warning when every
-# warning is on; the reference generator fails when one doesn't.
+# Each `## CODE` section is a script that gives that warning when it is on,
+# then, after `## FIXED`, one that doesn't. src/examples.rs checks them.
 
 ## UNASSIGNED_VARIABLE
 extends Node
@@ -8,6 +8,14 @@ extends Node
 
 func _ready() -> void:
 	var speed
+	print(speed)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var speed := 4.0
 	print(speed)
 
 ## UNASSIGNED_VARIABLE_OP_ASSIGN
@@ -19,12 +27,29 @@ func _ready() -> void:
 	total += 1
 	print(total)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var total := 0
+	total += 1
+	print(total)
+
 ## UNUSED_VARIABLE
 extends Node
 
 
 func _ready() -> void:
 	var speed := 4.0
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var speed := 4.0
+	print(speed)
 
 ## UNUSED_LOCAL_CONSTANT
 extends Node
@@ -33,10 +58,27 @@ extends Node
 func _ready() -> void:
 	const SPEED = 4.0
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	const SPEED = 4.0
+	print(SPEED)
+
 ## UNUSED_PRIVATE_CLASS_VARIABLE
 extends Node
 
 var _speed := 4.0
+
+## FIXED
+extends Node
+
+var _speed := 4.0
+
+
+func _ready() -> void:
+	print(_speed)
 
 ## UNUSED_PARAMETER
 extends Node
@@ -45,10 +87,26 @@ extends Node
 func hit(damage: int) -> void:
 	pass
 
+## FIXED
+extends Node
+
+
+func hit(_damage: int) -> void:
+	pass
+
 ## UNUSED_SIGNAL
 extends Node
 
 signal died
+
+## FIXED
+extends Node
+
+signal died
+
+
+func die() -> void:
+	died.emit()
 
 ## SHADOWED_VARIABLE
 extends Node
@@ -60,6 +118,16 @@ func _ready() -> void:
 	var speed := 2.0
 	print(speed)
 
+## FIXED
+extends Node
+
+var speed := 4.0
+
+
+func _ready() -> void:
+	var start_speed := 2.0
+	print(start_speed)
+
 ## SHADOWED_VARIABLE_BASE_CLASS
 extends Node
 
@@ -67,6 +135,14 @@ extends Node
 func _ready() -> void:
 	var name := "player"
 	print(name)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var player_name := "player"
+	print(player_name)
 
 ## SHADOWED_GLOBAL_IDENTIFIER
 extends Node
@@ -76,6 +152,14 @@ func _ready() -> void:
 	var print := 1
 	var _x := print
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var copies := 1
+	var _x := copies
+
 ## UNREACHABLE_CODE
 extends Node
 
@@ -83,6 +167,14 @@ extends Node
 func speed() -> float:
 	return 4.0
 	print("never")
+
+## FIXED
+extends Node
+
+
+func speed() -> float:
+	print("speed")
+	return 4.0
 
 ## UNREACHABLE_PATTERN
 extends Node
@@ -95,6 +187,17 @@ func describe(value: int) -> void:
 		1:
 			print("one")
 
+## FIXED
+extends Node
+
+
+func describe(value: int) -> void:
+	match value:
+		1:
+			print("one")
+		_:
+			print("any")
+
 ## STANDALONE_EXPRESSION
 extends Node
 
@@ -102,12 +205,27 @@ extends Node
 func _ready() -> void:
 	1 + 2
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var sum := 1 + 2
+	print(sum)
+
 ## STANDALONE_TERNARY
 extends Node
 
 
 func _ready() -> void:
 	print("a") if randf() > 0.5 else print("b")
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	print("a" if randf() > 0.5 else "b")
 
 ## INCOMPATIBLE_TERNARY
 extends Node
@@ -117,15 +235,33 @@ func _ready() -> void:
 	var value = 1 if randf() > 0.5 else "one"
 	print(value)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var value = 1 if randf() > 0.5 else 2
+	print(value)
+
 ## UNTYPED_DECLARATION
 extends Node
 
 var speed = 4.0
 
+## FIXED
+extends Node
+
+var speed: float = 4.0
+
 ## INFERRED_DECLARATION
 extends Node
 
 var speed := 4.0
+
+## FIXED
+extends Node
+
+var speed: float = 4.0
 
 ## UNSAFE_PROPERTY_ACCESS
 extends Node
@@ -135,6 +271,15 @@ func _ready() -> void:
 	var node: Node = get_parent()
 	print(node.velocity)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var body := get_parent() as CharacterBody2D
+	if body:
+		print(body.velocity)
+
 ## UNSAFE_METHOD_ACCESS
 extends Node
 
@@ -142,6 +287,15 @@ extends Node
 func _ready() -> void:
 	var node: Node = get_parent()
 	node.jump()
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var node: Node = get_parent()
+	if node.has_method("jump"):
+		node.call("jump")
 
 ## UNSAFE_CAST
 extends Node
@@ -152,6 +306,16 @@ func _ready() -> void:
 	var target := value as Node
 	print(target)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var value: Variant = get_meta("target")
+	if value is Node:
+		var target: Node = value
+		print(target)
+
 ## UNSAFE_CALL_ARGUMENT
 extends Node
 
@@ -159,6 +323,19 @@ extends Node
 func _ready() -> void:
 	var node: Node = get_parent()
 	follow(node)
+
+
+func follow(target: Node2D) -> void:
+	print(target)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var node := get_parent() as Node2D
+	if node:
+		follow(node)
 
 
 func follow(target: Node2D) -> void:
@@ -175,12 +352,34 @@ func _ready() -> void:
 func reset():
 	print("reset")
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	reset()
+
+
+func reset():
+	print("reset")
+
 ## RETURN_VALUE_DISCARDED
 extends Node
 
 
 func _ready() -> void:
 	speed()
+
+
+func speed() -> float:
+	return 4.0
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	print(speed())
 
 
 func speed() -> float:
@@ -194,12 +393,26 @@ func _ready() -> void:
 	var color := Color.RED
 	print(color.html("ff0000"))
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	print(Color.html("ff0000"))
+
 ## REDUNDANT_AWAIT
 extends Node
 
 
 func _ready() -> void:
 	await print("now")
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	print("now")
 
 ## MISSING_AWAIT
 extends Node
@@ -212,12 +425,30 @@ func _ready() -> void:
 func wait() -> void:
 	await get_tree().process_frame
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	await wait()
+
+
+func wait() -> void:
+	await get_tree().process_frame
+
 ## ASSERT_ALWAYS_TRUE
 extends Node
 
 
 func _ready() -> void:
 	assert(true)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	assert(is_inside_tree())
 
 ## ASSERT_ALWAYS_FALSE
 extends Node
@@ -226,6 +457,13 @@ extends Node
 func _ready() -> void:
 	assert(0)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	assert(get_child_count() > 0)
+
 ## INTEGER_DIVISION
 extends Node
 
@@ -233,12 +471,27 @@ extends Node
 func _ready() -> void:
 	print(5 / 2)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	print(5 / 2.0)
+
 ## NARROWING_CONVERSION
 extends Node
 
 
 func _ready() -> void:
 	var lives: int = 2.5
+	print(lives)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var lives: int = roundi(2.5)
 	print(lives)
 
 ## INT_AS_ENUM_WITHOUT_CAST
@@ -252,6 +505,17 @@ func _ready() -> void:
 	var state: State = one
 	print(state)
 
+## FIXED
+extends Node
+
+enum State { IDLE, RUN }
+
+
+func _ready() -> void:
+	var one := 1
+	var state: State = one as State
+	print(state)
+
 ## INT_AS_ENUM_WITHOUT_MATCH
 extends Node
 
@@ -262,14 +526,32 @@ func _ready() -> void:
 	var state: State = 5 as State
 	print(state)
 
+## FIXED
+extends Node
+
+enum State { IDLE, RUN }
+
+
+func _ready() -> void:
+	var state: State = State.RUN
+	print(state)
+
 ## ENUM_VARIABLE_WITHOUT_DEFAULT
 extends Node
 
 enum State { RUN = 1, JUMP = 2 }
 var state: State
 
+## FIXED
+extends Node
+
+enum State { RUN = 1, JUMP = 2 }
+var state: State = State.RUN
+
 ## EMPTY_FILE
 
+## FIXED
+extends Node
 
 ## CONFUSABLE_IDENTIFIER
 extends Node
@@ -279,6 +561,14 @@ func _ready() -> void:
 	var spееd := 1
 	print(spееd)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var speed := 1
+	print(speed)
+
 ## CONFUSABLE_LOCAL_DECLARATION
 extends Node
 
@@ -287,6 +577,17 @@ func _ready() -> void:
 	if randf() > 0.5:
 		var speed := 1
 		print(speed)
+	var speed := 2
+	print(speed)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	if randf() > 0.5:
+		var boost := 1
+		print(boost)
 	var speed := 2
 	print(speed)
 
@@ -301,12 +602,34 @@ func _ready() -> void:
 	var speed := 1
 	print(speed)
 
+## FIXED
+extends Node
+
+var speed := 2
+
+
+func _ready() -> void:
+	print(speed)
+	var slow_speed := 1
+	print(slow_speed)
+
 ## CONFUSABLE_CAPTURE_REASSIGNMENT
 extends Node
 
 
 func _ready() -> void:
 	var count := 0
+	var add := func() -> void: count += 1
+	add.call()
+	print(count)
+
+## FIXED
+extends Node
+
+var count := 0
+
+
+func _ready() -> void:
 	var add := func() -> void: count += 1
 	add.call()
 	print(count)
@@ -320,12 +643,29 @@ func _ready() -> void:
 	line.points[0] = Vector2.ZERO
 	add_child(line)
 
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var line := Line2D.new()
+	line.points = PackedVector2Array([Vector2.ZERO])
+	add_child(line)
+
 ## INFERENCE_ON_VARIANT
 extends Node
 
 
 func _ready() -> void:
 	var value := get_meta("speed")
+	print(value)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	var value: float = get_meta("speed")
 	print(value)
 
 ## NATIVE_METHOD_OVERRIDE
@@ -335,17 +675,39 @@ extends Node
 func get_name() -> StringName:
 	return &"player"
 
+## FIXED
+extends Node
+
+
+func get_player_name() -> StringName:
+	return &"player"
+
 ## GET_NODE_DEFAULT_WITHOUT_ONREADY
 extends Node
 
 var sprite: Node = $Sprite
+
+## FIXED
+extends Node
+
+@onready var sprite: Node = $Sprite
 
 ## ONREADY_WITH_CAST
 extends Node
 
 @onready var sprite = $Sprite as Sprite2D
 
+## FIXED
+extends Node
+
+@onready var sprite: Sprite2D = $Sprite
+
 ## ONREADY_WITH_EXPORT
 extends Node
 
 @export @onready var sprite: Node = $Sprite
+
+## FIXED
+extends Node
+
+@export var sprite: Node

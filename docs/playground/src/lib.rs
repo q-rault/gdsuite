@@ -2,17 +2,20 @@
 //! browser. The page passes JSON:
 //!
 //! ```json
-//! {"source": "extends Node ...", "godot": "4.7", "levels": {"UNUSED_VARIABLE": 2}}
+//! {"source": "extends Node ...", "godot": "4.7", "levels": {"UNUSED_VARIABLE": 2},
+//!  "settings": "[lint]\nenable = [\"comment-space\"]"}
 //! ```
 //!
 //! (`levels`: 0 ignore, 1 warn, 2 error, for the warnings the page sets;
-//! the others keep Godot's default), and reads back JSON:
+//! the others keep Godot's default; `settings`: the `[lint]` and `[fmt]`
+//! sections of a `gdsuite.toml`), and reads back JSON (`fixed`: the script
+//! after `gdsuite lint --fix`, `null` when nothing can be fixed):
 //!
 //! ```json
 //! {"errors": [{"line": 4, "column": 18, "message": "..."}],
 //!  "warnings": [{"line": 5, "column": 6, "code": "unused-variable", "message": "..."}],
 //!  "inferred": [{"line": 4, "column": 6, "name": "speed", "type": "float"}],
-//!  "lint": [...], "lint_error": null,
+//!  "lint": [...], "lint_error": null, "fixed": null,
 //!  "formatted": "...", "format_error": null}
 //! ```
 //!
@@ -26,6 +29,9 @@ use gdanalyzer::engine::GodotVersion;
 use gdanalyzer::warning::{self, Level};
 use gdanalyzer::{inferred, project::Project};
 use serde_json::{Value, json};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod examples;
 
 fn level_number(level: Level) -> u8 {
     match level {
@@ -57,15 +63,21 @@ fn project_godot(levels: &serde_json::Map<String, Value>) -> String {
     text
 }
 
-/// The script's text and what it gives, as JSON.
-pub fn check(source: &str, version: GodotVersion, settings: &warning::Settings) -> Value {
+/// What a script gives, as JSON. `levels` are the warnings', `settings` the
+/// text of a `gdsuite.toml`.
+pub fn check(
+    source: &str,
+    version: GodotVersion,
+    levels: &warning::Settings,
+    settings: &str,
+) -> Value {
     let path = "res://script.gd";
     let mut project = Project::new();
     project.set_godot_version(version);
     project.add_script(path, source);
     let (mut script, parsed) = project.analyze_source(source, path);
     if parsed {
-        script.apply_warning_settings(settings);
+        script.apply_warning_settings(levels);
     } else {
         script.warnings.clear();
     }
@@ -106,20 +118,21 @@ pub fn check(source: &str, version: GodotVersion, settings: &warning::Settings) 
             }))
         })
         .collect();
-    let (lint, lint_error) = match gdtidy::embed::lint_json(source, "") {
+    let (lint, lint_error) = match gdtidy::embed::lint_json(source, settings) {
         Ok(found) => (
             serde_json::from_str(&found).unwrap_or(Value::Null),
             Value::Null,
         ),
         Err(error) => (json!([]), Value::String(error)),
     };
-    let (formatted, format_error) = match gdtidy::embed::format(source, "") {
+    let fixed = gdtidy::embed::fix(source, settings).unwrap_or(None);
+    let (formatted, format_error) = match gdtidy::embed::format(source, settings) {
         Ok(text) => (Value::String(text), Value::Null),
         Err(error) => (Value::Null, Value::String(error)),
     };
     json!({
         "errors": errors, "warnings": warnings, "inferred": inferred,
-        "lint": lint, "lint_error": lint_error,
+        "lint": lint, "lint_error": lint_error, "fixed": fixed,
         "formatted": formatted, "format_error": format_error,
     })
 }
@@ -137,8 +150,9 @@ pub fn handle(request: &str) -> Value {
         _ => GodotVersion::V4_8,
     };
     let levels = request["levels"].as_object().cloned().unwrap_or_default();
-    let settings = warning::Settings::parse(&project_godot(&levels));
-    check(source, version, &settings)
+    let levels = warning::Settings::parse(&project_godot(&levels));
+    let settings = request["settings"].as_str().unwrap_or("");
+    check(source, version, &levels, settings)
 }
 
 static mut RESULT: Vec<u8> = Vec::new();
@@ -199,6 +213,25 @@ mod tests {
                 .unwrap()
                 .contains("print(speed, bad)")
         );
+    }
+
+    #[test]
+    fn lints_and_fixes_with_the_settings() {
+        let source = "#Says hello.\nfunc hello() -> void:\n\tpass\n";
+        assert_eq!(run(json!({"source": source}))["lint"], json!([]));
+        let settings = "[lint]\nenable = [\"comment-space\"]";
+        let result = run(json!({"source": source, "settings": settings}));
+        assert_eq!(result["lint"][0]["rule"], "comment-space", "{result}");
+        assert!(result["fixed"].as_str().unwrap().starts_with("# Says"));
+        let result = run(json!({"source": source, "settings": "[lint]\nnope = 1"}));
+        assert!(result["lint_error"].is_string(), "{result}");
+    }
+
+    #[test]
+    fn every_example_shows_its_problem_and_solves_it() {
+        if let Err(failures) = super::examples::all() {
+            panic!("{}", failures.join("\n"));
+        }
     }
 
     #[test]

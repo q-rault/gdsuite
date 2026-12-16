@@ -418,21 +418,3 @@ fn documentation_links_and_toml_examples_are_current() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
-
-#[test]
-fn catalog_examples_trigger_and_resolve_the_named_lint() {
-    let examples: std::collections::BTreeMap<String, [String; 2]> =
-        serde_json::from_str(include_str!("../docs/content/lint-examples.json")).unwrap();
-    assert!(!examples.is_empty());
-    for (id, [before, after]) in examples {
-        for (source, expected) in [(before, true), (after, false)] {
-            let findings: Vec<serde_json::Value> =
-                serde_json::from_str(&gdtidy::embed::lint_json(&source, "").unwrap()).unwrap();
-            assert_eq!(
-                findings.iter().any(|d| d["rule"] == id),
-                expected,
-                "{id}: {source} {findings:?}"
-            );
-        }
-    }
-}

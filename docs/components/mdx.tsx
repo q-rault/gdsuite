@@ -8,11 +8,10 @@ import { BeforeAfter } from '@/components/before-after';
 import { CommandSummary } from '@/components/command-summary';
 import { DiagnosticCatalog } from '@/components/diagnostic-catalog';
 import { Fidelity } from '@/components/fidelity';
-import { GodotApiChanges, WarningList } from '@/components/godot-reference';
+import { GodotApiChanges, ProblemExample, WarningList } from '@/components/godot-reference';
 import { Playground } from '@/components/playground';
 import { PlaygroundLink } from '@/components/playground-link';
 import { ToolMap } from '@/components/tool-map';
-import { TryIt } from '@/components/try-it';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -27,12 +26,12 @@ export function getMDXComponents(components?: MDXComponents) {
     GodotApiChanges,
     Playground,
     PlaygroundLink,
+    ProblemExample,
     Step,
     Steps,
     Tabs,
     Tab,
     ToolMap,
-    TryIt,
     WarningList,
     ...components,
   } satisfies MDXComponents;

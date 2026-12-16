@@ -1,0 +1,105 @@
+# Script errors beginners meet, for the docs: a script that gives the error,
+# then, after `## FIXED`, one that gives none. src/examples.rs checks them.
+
+## unknown-name
+extends Node
+
+var health := 100
+
+
+func _ready() -> void:
+	print(heatlh)
+
+## FIXED
+extends Node
+
+var health := 100
+
+
+func _ready() -> void:
+	print(health)
+
+## wrong-type
+extends Node
+
+var lives: int = "three"
+
+## FIXED
+extends Node
+
+var lives: int = 3
+
+## missing-argument
+extends Node
+
+
+func _ready() -> void:
+	hit(10)
+
+
+func hit(damage: int, critical: bool) -> void:
+	print(damage, critical)
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	hit(10, false)
+
+
+func hit(damage: int, critical: bool) -> void:
+	print(damage, critical)
+
+## missing-return
+extends Node
+
+
+func price(item: String) -> int:
+	if item == "sword":
+		return 100
+
+## FIXED
+extends Node
+
+
+func price(item: String) -> int:
+	if item == "sword":
+		return 100
+	return 0
+
+## renamed-in-godot-4
+extends CharacterBody2D
+
+var speed := 200.0
+
+
+func _physics_process(_delta: float) -> void:
+	velocity = Vector2.RIGHT * speed
+	move_and_slide(velocity)
+
+## FIXED
+extends CharacterBody2D
+
+var speed := 200.0
+
+
+func _physics_process(_delta: float) -> void:
+	velocity = Vector2.RIGHT * speed
+	move_and_slide()
+
+## missing-colon
+extends Node
+
+
+func _ready() -> void:
+	if is_inside_tree()
+		print("ready")
+
+## FIXED
+extends Node
+
+
+func _ready() -> void:
+	if is_inside_tree():
+		print("ready")

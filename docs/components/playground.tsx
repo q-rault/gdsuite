@@ -16,6 +16,8 @@ type Result = {
     severity: string;
   }[];
   lint_error: string | null;
+  /** The script after `gdsuite lint --fix`, when it changes something. */
+  fixed: string | null;
   formatted: string | null;
   format_error: string | null;
 };
@@ -78,11 +80,15 @@ export type PlaygroundState = {
   source: string;
   godot: GodotVersion;
   levels: Levels;
+  /** The `[lint]` and `[fmt]` sections of a gdsuite.toml. */
+  settings?: string;
 };
 
 /** The part of a Playground URL after `#`: the state, as base64url JSON. */
 export function encodeState(state: PlaygroundState): string {
-  const bytes = new TextEncoder().encode(JSON.stringify({ s: state.source, g: state.godot, l: state.levels }));
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ s: state.source, g: state.godot, l: state.levels, t: state.settings || undefined }),
+  );
   let binary = '';
   bytes.forEach((b) => (binary += String.fromCharCode(b)));
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -98,6 +104,7 @@ export function decodeState(hash: string): PlaygroundState | null {
       source: data.s,
       godot: data.g === '4.6' || data.g === '4.7' ? data.g : '4.8',
       levels: typeof data.l === 'object' && data.l ? data.l : {},
+      settings: typeof data.t === 'string' ? data.t : '',
     };
   } catch {
     return null;
@@ -114,7 +121,7 @@ const LEVEL_NAMES = ['Ignore', 'Warn', 'Error'];
 /** The editor's line height, in pixels: the margin and the text follow it. */
 const LINE_HEIGHT = 20;
 
-type PanelTab = 'errors' | 'warnings' | 'lint' | 'formatted' | 'types';
+export type PanelTab = 'errors' | 'warnings' | 'lint' | 'formatted' | 'types';
 
 /**
  * A GDScript editor that checks the script in the browser as you type:
@@ -125,6 +132,8 @@ export function Playground({
   initial,
   shareable = true,
   compact = false,
+  firstTab = null,
+  answer,
 }: {
   /** The script and settings it starts with; a share link's, on the Playground page. */
   initial?: Partial<PlaygroundState>;
@@ -132,10 +141,15 @@ export function Playground({
   shareable?: boolean;
   /** A small editor for an example in a page: fewer panels, an "Open in Playground" link. */
   compact?: boolean;
+  /** The panel's tab at first, rather than the first one with a finding. */
+  firstTab?: PanelTab | null;
+  /** The example's corrected script, for a "Show the solution" button. */
+  answer?: string;
 }) {
   const [source, setSource] = useState(initial?.source ?? SAMPLE);
   const [godot, setGodot] = useState<GodotVersion>(initial?.godot ?? '4.8');
   const [levels, setLevels] = useState<Levels>(initial?.levels ?? {});
+  const [settings, setSettings] = useState(initial?.settings ?? '');
   const [defaults, setDefaults] = useState<{ code: string; level: number }[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -150,6 +164,7 @@ export function Playground({
       setSource(shared.source);
       setGodot(shared.godot);
       setLevels(shared.levels);
+      setSettings(shared.settings ?? '');
     }
   }, [shareable]);
 
@@ -164,7 +179,7 @@ export function Playground({
             call<{ warnings: { code: string; level: number }[] }>(exportsRef.current, { list_warnings: true }).warnings,
           );
         }
-        setResult(call<Result>(exportsRef.current, { source, godot, levels }));
+        setResult(call<Result>(exportsRef.current, { source, godot, levels, settings }));
       } catch (error) {
         if (!cancelled) setFailure(String(error));
       }
@@ -173,7 +188,7 @@ export function Playground({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [source, godot, levels, defaults.length]);
+  }, [source, godot, levels, settings, defaults.length]);
 
   const allOn = defaults.length > 0 && defaults.every((w) => (levels[w.code] ?? w.level) !== 0);
   const preset =
@@ -187,7 +202,7 @@ export function Playground({
     if (value === 'all') setLevels(Object.fromEntries(defaults.map((w) => [w.code, 1])));
   };
   const share = async () => {
-    const url = new URL(playgroundUrl({ source, godot, levels }), window.location.href).href;
+    const url = new URL(playgroundUrl({ source, godot, levels, settings }), window.location.href).href;
     window.history.replaceState(null, '', url);
     // The link is in the address bar either way.
     await navigator.clipboard?.writeText(url).catch(() => {});
@@ -197,7 +212,7 @@ export function Playground({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [caretLine, setCaretLine] = useState(1);
-  const [tab, setTab] = useState<PanelTab | null>(null);
+  const [tab, setTab] = useState<PanelTab | null>(firstTab);
 
   const lines = source.split('\n');
   // The worst finding of each line, for its mark in the margin.
@@ -236,6 +251,7 @@ export function Playground({
   const updateCaret = (area: HTMLTextAreaElement) =>
     setCaretLine(area.value.slice(0, area.selectionStart).split('\n').length);
 
+  const button = 'cursor-pointer rounded px-2 py-0.5';
   const row = 'flex cursor-pointer gap-3 px-3 py-0.5 hover:bg-white/5';
   const lineNumber = (line: number) => <span style={{ color: C.lineNumber }}>{line}</span>;
   const panel = (() => {
@@ -264,15 +280,31 @@ export function Playground({
             ));
       case 'lint':
         if (result.lint_error) return <p className="px-3 py-1">Not linted: {result.lint_error}</p>;
-        return result.lint.length === 0
-          ? none
-          : result.lint.map((d) => (
+        if (result.lint.length === 0) return none;
+        return (
+          <>
+            {result.fixed !== null && (
+              <div className="flex items-center gap-3 px-3 py-1" style={{ color: C.lineNumber }}>
+                <button
+                  type="button"
+                  onClick={() => setSource(result.fixed ?? source)}
+                  className={button}
+                  style={{ background: C.border, color: C.text }}
+                >
+                  Apply fixes
+                </button>
+                as <code>gdsuite lint --fix</code> does.
+              </div>
+            )}
+            {result.lint.map((d) => (
               <div key={`${d.line}:${d.column}:${d.rule}`} className={row} onClick={() => goTo(d.line)}>
                 {lineNumber(d.line)}
                 <span style={{ color: C.warning }}>{d.message}</span>
                 <span className="ms-auto shrink-0" style={{ color: C.lineNumber }}>{d.rule}</span>
               </div>
-            ));
+            ))}
+          </>
+        );
       case 'formatted':
         return result.format_error ? (
           <p className="px-3 py-1">Not formatted: {result.format_error}</p>
@@ -284,7 +316,7 @@ export function Playground({
                 <button
                   type="button"
                   onClick={() => setSource(result.formatted ?? source)}
-                  className="rounded px-2 py-0.5"
+                  className={button}
                   style={{ background: C.border, color: C.text }}
                 >
                   Format the script
@@ -455,15 +487,41 @@ export function Playground({
           </select>
         </label>
         {compact ? (
-          <a href={playgroundUrl({ source, godot, levels })} className="underline">
-            Open in Playground
-          </a>
+          <>
+            {answer !== undefined && source !== answer && (
+              <button type="button" onClick={() => setSource(answer)} className="cursor-pointer underline">
+                Show the solution
+              </button>
+            )}
+            {initial?.source !== undefined && source !== initial.source && (
+              <button type="button" onClick={() => setSource(initial.source ?? '')} className="cursor-pointer underline">
+                Start over
+              </button>
+            )}
+            <a href={playgroundUrl({ source, godot, levels, settings })} className="underline">
+              Open in Playground
+            </a>
+          </>
         ) : (
           <button type="button" onClick={share} className="rounded border px-2 py-0.5">
             {copied ? 'Link copied' : 'Share link'}
           </button>
         )}
       </div>
+      {!compact && (
+        <details className="mt-2 text-sm" open={settings !== '' || undefined}>
+          <summary className="cursor-pointer">Lint and format settings (as in gdsuite.toml)</summary>
+          <textarea
+            aria-label="gdsuite.toml"
+            spellCheck={false}
+            rows={5}
+            value={settings}
+            onChange={(event) => setSettings(event.target.value)}
+            placeholder={'[lint]\nenable = ["comment-space"]'}
+            className="mt-2 block w-full rounded border bg-fd-card p-2 font-mono text-xs"
+          />
+        </details>
+      )}
       {!compact && defaults.length > 0 && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer">Each warning&apos;s level (as in Project Settings → Debug → GDScript)</summary>

@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { TryIt } from '@/components/try-it';
+import { ProblemView, type Example } from '@/components/problem-view';
 
-/** What docs/playground/examples/reference.rs writes, from gdanalyzer. */
+/** What docs/playground/examples/reference.rs writes, from gdanalyzer and gdtidy. */
 type Reference = {
   godot: string[];
   warnings: {
@@ -11,8 +11,8 @@ type Reference = {
     level: 'ignore' | 'warn' | 'error';
     message: string;
     since: string | null;
-    example: string | null;
   }[];
+  examples: Record<'lint' | 'warnings' | 'errors', Record<string, Example>>;
   api: {
     from: string;
     to: string;
@@ -28,6 +28,14 @@ type Reference = {
 export function readReference(): Reference | null {
   const file = path.join(process.cwd(), 'lib', 'generated', 'godot-reference.json');
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Reference) : null;
+}
+
+/** An example of docs/playground/examples, next to its solution. */
+export function ProblemExample({ kind, id }: { kind: 'lint' | 'errors'; id: string }) {
+  const examples = readReference()?.examples[kind];
+  if (!examples) return null;
+  if (!examples[id]) throw new Error(`No example of ${kind} ${id}`);
+  return <ProblemView example={examples[id]} tab={kind} />;
 }
 
 function Missing() {
@@ -78,8 +86,8 @@ export function WarningList() {
               Default: <strong>{LEVEL[w.level]}</strong>. Setting: <code>{w.setting}</code>
               {w.since && <>. Since Godot {w.since}: a project made with an older version doesn&apos;t get it.</>}
             </p>
-            {w.example !== null ? (
-              <TryIt source={w.example} levels={{ [w.code]: 1 }} />
+            {reference.examples.warnings[w.code] ? (
+              <ProblemView example={reference.examples.warnings[w.code]} levels={{ [w.code]: 1 }} tab="warnings" />
             ) : (
               <p>
                 No one-script example: <code>gdsuite compile</code> reports it, as Godot does.

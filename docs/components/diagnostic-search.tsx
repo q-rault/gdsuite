@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { playgroundUrl } from './playground';
+import type { PanelTab } from './playground';
+import { ProblemView } from './problem-view';
 import { filterDiagnostics, type Diagnostic } from '@/lib/docs/diagnostics';
 
+const TABS: Record<string, PanelTab> = { Lint: 'lint', Compile: 'errors', Godot: 'warnings' };
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
 export function DiagnosticSearch({ items }: { items: Diagnostic[] }) {
@@ -50,16 +52,10 @@ export function DiagnosticSearch({ items }: { items: Diagnostic[] }) {
       <p>{item.summary}</p>
       {item.setting && <code className="block break-all text-xs text-fd-muted-foreground">{item.setting}</code>}
       {item.alias && item.group === 'Health' && <p>In summary.txt: <code>{item.alias}</code></p>}
-      {item.before !== undefined && <details>
-        <summary className="cursor-pointer font-medium">{item.after ? 'Before and after' : 'Example'}</summary>
-        {[item.before, item.after].map((source, i) => source !== undefined && <div key={i} className="my-3">
-          {item.after && <strong>{i ? 'After' : 'Before'}</strong>}
-          <pre className="my-2 overflow-auto rounded-lg bg-fd-muted p-3 text-xs"><code>{source || '(empty script)'}</code></pre>
-          <a className="underline" href={playgroundUrl({ source, godot: '4.8',
-            levels: item.group === 'Godot' && item.alias ? { [item.alias]: 1 } : {} })}>
-            Open {item.after ? (i ? 'corrected script' : 'original script') : 'example'} in Playground
-          </a>
-        </div>)}
+      {item.example && <details>
+        <summary className="cursor-pointer font-medium">Example and solution</summary>
+        <ProblemView example={item.example} tab={TABS[item.group]}
+          levels={item.group === 'Godot' && item.alias ? { [item.alias]: 1 } : {}} />
       </details>}
       <a className="inline-block text-fd-primary underline" href={base + '/reference/' + item.link}>
         {item.group} reference &rarr;

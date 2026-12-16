@@ -1,0 +1,443 @@
+# Two scripts per lint rule, for the docs: one the rule reports, then, after
+# `## FIXED`, the same with the problem solved. `## SETTINGS` lines are the
+# gdsuite.toml they need: a rule that is off by default, a limit low enough
+# for a short script. src/examples.rs checks them all.
+
+## function-name
+func GetScore() -> int:
+	return 10
+
+## FIXED
+func get_score() -> int:
+	return 10
+
+## class-name
+class_name player_stats
+
+## FIXED
+class_name PlayerStats
+
+## sub-class-name
+class inventory_slot:
+	var count := 0
+
+## FIXED
+class InventorySlot:
+	var count := 0
+
+## signal-name
+signal scoreChanged
+
+## FIXED
+signal score_changed
+
+## class-variable-name
+var maxHealth := 100
+
+## FIXED
+var max_health := 100
+
+## class-load-variable-name
+var coinScene = load("res://coin.tscn")
+
+## FIXED
+var coin_scene = load("res://coin.tscn")
+
+## function-variable-name
+func total(coins: int) -> int:
+	var coinValue := 5
+	return coins * coinValue
+
+## FIXED
+func total(coins: int) -> int:
+	var coin_value := 5
+	return coins * coin_value
+
+## function-preload-variable-name
+extends Node
+
+
+func spawn() -> void:
+	var coin_scene = preload("res://coin.tscn")
+	add_child(coin_scene.instantiate())
+
+## FIXED
+extends Node
+
+
+func spawn() -> void:
+	var CoinScene = preload("res://coin.tscn")
+	add_child(CoinScene.instantiate())
+
+## function-argument-name
+func heal(hitPoints: int) -> int:
+	return hitPoints
+
+## FIXED
+func heal(hit_points: int) -> int:
+	return hit_points
+
+## loop-variable-name
+func free_all(enemies: Array[Node]) -> void:
+	for nextEnemy in enemies:
+		nextEnemy.queue_free()
+
+## FIXED
+func free_all(enemies: Array[Node]) -> void:
+	for next_enemy in enemies:
+		next_enemy.queue_free()
+
+## enum-name
+enum enemy_state { IDLE, CHASE }
+
+## FIXED
+enum EnemyState { IDLE, CHASE }
+
+## enum-element-name
+enum EnemyState { Idle, Chase }
+
+## FIXED
+enum EnemyState { IDLE, CHASE }
+
+## constant-name
+const max_score = 100
+
+## FIXED
+const MAX_SCORE = 100
+
+## load-constant-name
+const coin_scene = preload("res://coin.tscn")
+
+## FIXED
+const CoinScene = preload("res://coin.tscn")
+
+## class-definitions-order
+extends Node
+
+var health := 100
+
+signal died
+
+## FIXED
+extends Node
+
+signal died
+
+var health := 100
+
+## max-returns
+## SETTINGS [lint.rules.max-returns]
+## SETTINGS max = 2
+func price(item: String) -> int:
+	if item == "sword":
+		return 100
+	if item == "shield":
+		return 80
+	return 0
+
+## FIXED
+const PRICES = {"sword": 100, "shield": 80}
+
+
+func price(item: String) -> int:
+	return PRICES.get(item, 0)
+
+## function-arguments-number
+## SETTINGS [lint.rules.function-arguments-number]
+## SETTINGS max = 3
+extends Node
+
+
+func spawn(scene: PackedScene, x: float, y: float, angle: float) -> void:
+	var enemy: Node2D = scene.instantiate()
+	enemy.position = Vector2(x, y)
+	enemy.rotation = angle
+	add_child(enemy)
+
+## FIXED
+extends Node
+
+
+func spawn(scene: PackedScene, place: Transform2D) -> void:
+	var enemy: Node2D = scene.instantiate()
+	enemy.transform = place
+	add_child(enemy)
+
+## max-public-methods
+## SETTINGS [lint.rules.max-public-methods]
+## SETTINGS max = 2
+extends Node
+
+var health := 100
+var coins := 0
+
+
+func heal(amount: int) -> void:
+	health += amount
+
+
+func add_coins(amount: int) -> void:
+	coins += amount
+
+
+func spend_coins(amount: int) -> void:
+	coins -= amount
+
+## FIXED
+extends Node
+
+var health := 100
+var wallet := Wallet.new()
+
+
+func heal(amount: int) -> void:
+	health += amount
+
+
+class Wallet:
+	var coins := 0
+
+	func add(amount: int) -> void:
+		coins += amount
+
+	func spend(amount: int) -> void:
+		coins -= amount
+
+## max-file-lines
+## SETTINGS [lint.rules.max-file-lines]
+## SETTINGS max = 10
+extends Node
+
+var health := 100
+var coins := 0
+
+
+func heal(amount: int) -> void:
+	health += amount
+
+
+func add_coins(amount: int) -> void:
+	coins += amount
+
+## FIXED
+# The coins moved to a script of their own, wallet.gd.
+extends Node
+
+var health := 100
+
+
+func heal(amount: int) -> void:
+	health += amount
+
+## max-line-length
+func greet(player: String, level: int, coins: int) -> String:
+	return "Welcome back, " + player + "! You are at level " + str(level) + " with " + str(coins) + " coins."
+
+## FIXED
+func greet(player: String, level: int, coins: int) -> String:
+	var text := "Welcome back, %s! You are at level %d with %d coins."
+	return text % [player, level, coins]
+
+## max-function-lines
+## SETTINGS [lint]
+## SETTINGS enable = ["max-function-lines"]
+## SETTINGS [lint.rules.max-function-lines]
+## SETTINGS max = 4
+extends Node
+
+var health := 100
+var coins := 0
+
+
+func restart() -> void:
+	health = 100
+	coins = 0
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		enemy.queue_free()
+	print("Ready")
+
+## FIXED
+extends Node
+
+var health := 100
+var coins := 0
+
+
+func restart() -> void:
+	health = 100
+	coins = 0
+	_remove_enemies()
+	print("Ready")
+
+
+func _remove_enemies() -> void:
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		enemy.queue_free()
+
+## max-branches
+## SETTINGS [lint]
+## SETTINGS enable = ["max-branches"]
+## SETTINGS [lint.rules.max-branches]
+## SETTINGS max = 2
+func damage(weapon: String) -> int:
+	var amount := 1
+	if weapon == "sword":
+		amount = 10
+	elif weapon == "bow":
+		amount = 6
+	elif weapon == "dagger":
+		amount = 4
+	return amount
+
+## FIXED
+const DAMAGE = {"sword": 10, "bow": 6, "dagger": 4}
+
+
+func damage(weapon: String) -> int:
+	return DAMAGE.get(weapon, 1)
+
+## max-nesting-depth
+## SETTINGS [lint]
+## SETTINGS enable = ["max-nesting-depth"]
+## SETTINGS [lint.rules.max-nesting-depth]
+## SETTINGS max = 2
+func hit_all(targets: Array[Node], amount: int) -> void:
+	if amount > 0:
+		for target in targets:
+			if target.has_method("hit"):
+				target.call("hit", amount)
+
+## FIXED
+func hit_all(targets: Array[Node], amount: int) -> void:
+	if amount <= 0:
+		return
+	for target in targets:
+		if target.has_method("hit"):
+			target.call("hit", amount)
+
+## duplicated-load
+func icons() -> Array:
+	return [load("res://coin.png"), load("res://coin.png")]
+
+## FIXED
+func icons() -> Array:
+	var coin = load("res://coin.png")
+	return [coin, coin]
+
+## comparison-with-itself
+func won(score: int) -> bool:
+	return score == score
+
+## FIXED
+func won(score: int) -> bool:
+	return score == 100
+
+## no-elif-return
+func grade(score: int) -> String:
+	if score > 90:
+		return "Gold"
+	elif score > 50:
+		return "Silver"
+	return "Bronze"
+
+## FIXED
+func grade(score: int) -> String:
+	if score > 90:
+		return "Gold"
+	if score > 50:
+		return "Silver"
+	return "Bronze"
+
+## no-else-return
+func label(won: bool) -> String:
+	if won:
+		return "Win"
+	else:
+		return "Loss"
+
+## FIXED
+func label(won: bool) -> String:
+	if won:
+		return "Win"
+	return "Loss"
+
+## unnecessary-pass
+func score() -> int:
+	pass
+	return 10
+
+## FIXED
+func score() -> int:
+	return 10
+
+## self-assignment
+var score := 0
+
+
+func set_score(new_score: int) -> void:
+	score = score
+	print(new_score)
+
+## FIXED
+var score := 0
+
+
+func set_score(new_score: int) -> void:
+	score = new_score
+	print(new_score)
+
+## loop-variable-assignment
+func doubled(scores: Array[int]) -> Array[int]:
+	for score in scores:
+		score = score * 2
+	return scores
+
+## FIXED
+func doubled(scores: Array[int]) -> Array[int]:
+	for i in scores.size():
+		scores[i] = scores[i] * 2
+	return scores
+
+## doc-tag
+## Moves the player.
+## @deprecated Use [method walk].
+func move() -> void:
+	pass
+
+## FIXED
+## Moves the player.
+## @deprecated: Use [method walk].
+func move() -> void:
+	pass
+
+## comment-space
+## SETTINGS [lint]
+## SETTINGS enable = ["comment-space"]
+#Gives the player a second chance.
+func revive() -> void:
+	pass
+
+## FIXED
+# Gives the player a second chance.
+func revive() -> void:
+	pass
+
+## private-call
+## SETTINGS [lint]
+## SETTINGS enable = ["private-call"]
+func attack(enemy: Node) -> void:
+	enemy._take_hit(10)
+
+## FIXED
+func attack(enemy: Node) -> void:
+	enemy.take_hit(10)
+
+## unknown-rule-in-comment
+# lint: ignore=function-nam
+func GetScore() -> int:
+	return 10
+
+## FIXED
+# lint: ignore=function-name
+func GetScore() -> int:
+	return 10
