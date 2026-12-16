@@ -14,6 +14,7 @@ mod plan;
 mod process;
 mod renaming;
 mod scene;
+mod script_map;
 mod self_update;
 mod signals;
 mod tool_pins;

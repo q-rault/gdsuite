@@ -360,7 +360,7 @@ fn health_quick_prints_findings_and_the_graph() {
     assert_eq!(
         report["graph"],
         serde_json::json!({
-            "scripts": [{ "path": "a.gd", "group": "g", "lines": 9 }],
+            "scripts": [{ "path": "a.gd", "group": "g", "lines": 9, "folder": "" }],
             "edges": [["a.gd", "b.gd", 2, "class"]],
             "cycles": [],
         })

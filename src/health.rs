@@ -1,12 +1,16 @@
 //! Code health findings, as gdsuite shows them: one shape with lint and the
 //! compile check, so that editors list them all alike.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::{BTreeSet, HashMap},
+    fs,
+    path::Path,
+};
 
 use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 
-use crate::process;
+use crate::{process, script_map};
 
 /// A gdhealth finding, in the shape of a `lint --report json` finding.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +81,11 @@ struct Script {
     path: String,
     group: Option<String>,
     lines: usize,
+    /// Its folder on the editor's map, and its place there: none for a
+    /// script without a link.
+    folder: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    place: Option<(f64, f64)>,
 }
 
 // gdhealth's reports; only the fields gdsuite uses.
@@ -198,6 +207,16 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
         .collect();
     let mut edges: Vec<_> = edges.into_iter().collect();
     edges.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+    let paths: Vec<String> = graph.files.iter().map(|file| file.path.clone()).collect();
+    let index: HashMap<&str, usize> = (paths.iter().enumerate())
+        .map(|(i, path)| (path.as_str(), i))
+        .collect();
+    let links: Vec<(usize, usize)> = edges
+        .iter()
+        .filter_map(|(from, to, ..)| Some((*index.get(from.as_str())?, *index.get(to.as_str())?)))
+        .collect();
+    let folders = script_map::folders(&paths);
+    let places = script_map::places(&folders, &links);
     Ok(QuickReport {
         status: "ok",
         success: true,
@@ -207,10 +226,13 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
             scripts: graph
                 .files
                 .into_iter()
-                .map(|file| Script {
+                .zip(folders.into_iter().zip(places))
+                .map(|(file, (folder, place))| Script {
                     path: file.path,
                     group: file.group,
                     lines: file.line_count,
+                    folder,
+                    place,
                 })
                 .collect(),
             edges,

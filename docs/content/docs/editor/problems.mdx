@@ -100,14 +100,25 @@ project says so (see [the check](/check#code-health)). Select one for what it
 means, the scripts it involves, and **What to do**, with the place to start:
 "line 122: a match with 16 branches". Click a line to go to it.
 
-**List | Graph** switches to a graph of which script uses which: the scripts
-that use others on the left, what they use on the right, cycles in red. Each
-script shows its problems' count. With **Current**, the graph shows the script
-you're editing and its neighbours.
+**List | Graph** switches to a map of which script uses which. Each circle is a
+script: the longer the script, the larger the circle, with one colour per
+folder. Scripts linked to each other are drawn close together. A red or yellow
+ring marks a script with errors or warnings, with their count after its name,
+and red arrows mark cycles.
 
-- Scroll to zoom, drag to move, double-click empty space to see it all.
-- Click a script to see what it uses and what uses it, and how (`extends`,
-  `preload`, class name, autoload, scene). Double-click it to open it.
+- Scroll to zoom, drag to move, double-click empty space to see it all. Names
+  appear where there is room: zoom in to read more of them.
+- Type in the search field to find a script by its name, or by its folder with
+  a `/`: `ui/`. Press Enter to select it.
+- Click a folder's name to hide its scripts, or show them again.
+- Click a script to see what it uses, in blue, and what uses it, in green, and
+  how (`extends`, `preload`, class name, autoload, scene). Click a link's line
+  number to go to the line that makes it. Double-click a script to open it.
+
+With **Current**, the graph shows only the script you're editing, with what
+uses it on one side and what it uses on the other. **Show only its links**, in
+the details of a selected script, does the same for that script.
+
 - A health problem's **Show in the graph** selects its script there.
 
 Health in the editor is a quick look: it skips what needs Git history. **⚙ →

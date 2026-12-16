@@ -6,9 +6,8 @@ extends VBoxContainer
 ##   × or ⚠  line:col  message  code · tool
 ## where the code names the problem (`max-line-length`, `unused-variable`) and
 ## the tool is the one that found it: format, lint, compile or health. The scripts
-## that formatting would change are one row at the top. Below the list, the
-## problem selected: all of its message, what its code means, and what can
-## be done about it.
+## that formatting would change are one row at the top. Below the list, the problem
+## selected: all of its message, what its code means, and what to do about it.
 
 signal problems_changed
 ## A check started or ended, or a file changed: what `result` and
@@ -902,12 +901,19 @@ func _on_action(id: int) -> void:
 			action_requested.emit("format_all", _context_problem)
 
 
-## A link of the details: "docs", "open:" and a script, or "line:" and a
-## line of the problem's script.
+## A link of the details: "docs", "open:PATH", "at:LINE:PATH", "line:LINE" of the
+## problem's script, or "links:PATH": Current shows it, as the script edited.
 func _on_link(meta: Variant) -> void:
 	var link := str(meta)
 	if link.begins_with("open:"):
 		action_requested.emit("open", { "file": link.trim_prefix("open:"), "line": 1 })
+	elif link.begins_with("at:"):
+		var at := link.split(":", true, 2)
+		action_requested.emit("open", { "file": at[2], "line": int(at[1]) })
+	elif link.begins_with("links:"):
+		_current_only.button_pressed = true
+		set_current_script(link.trim_prefix("links:"))
+		action_requested.emit("open", { "file": _current_script, "line": 1 })
 	elif link.begins_with("line:") and not _context_problem.is_empty():
 		var line := int(link.trim_prefix("line:"))
 		action_requested.emit("open", { "file": _context_problem.file, "line": line })
