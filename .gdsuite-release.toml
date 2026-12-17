@@ -9,7 +9,7 @@ tested = "==0.4.3"
 
 [tools.gdhealth]
 acquire = { kind = "bundled" }
-tested = "==0.5.0"
+tested = "==0.6.0"
 
 [tools.gdcompile]
 acquire = { kind = "bundled" }
@@ -17,7 +17,7 @@ tested = "==0.8.2"
 
 [tools.gdtidy]
 acquire = { kind = "bundled" }
-tested = "==0.5.3"
+tested = "==0.6.0"
 
 [contracts.gdtest]
 required_harness = "==0.4.3"
