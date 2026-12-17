@@ -698,7 +698,9 @@ fn rename_member(
     old_name: &str,
     new_name: Option<&str>,
 ) -> Result<(Vec<Edit>, Vec<Doubt>), RenameError> {
-    let script = project.analyzed(declaring).ok_or(RenameError::NotFound)?;
+    let script = project
+        .analyzed_whole(declaring)
+        .ok_or(RenameError::NotFound)?;
     if !script.errors.is_empty() {
         return Err(RenameError::ScriptHasErrors(declaring.to_string()));
     }
@@ -753,7 +755,7 @@ fn rename_member(
         if !text.contains(old_name) && new_name.is_none_or(|new| !text.contains(new)) {
             continue;
         }
-        let Some(other) = project.analyzed(&path) else {
+        let Some(other) = project.analyzed_whole(&path) else {
             continue;
         };
         // A subclass: the new name must be free there too, and the old
@@ -1006,6 +1008,25 @@ mod tests {
         let found = references(&p, "res://a.gd", local.rfind("n)").unwrap()).unwrap();
         let lines: Vec<_> = found.places.iter().map(|e| e.line).collect();
         assert_eq!(lines, [5, 6, 6]);
+        assert!(found.maybe.is_empty());
+    }
+
+    #[test]
+    fn references_reach_scripts_in_a_dependency_cycle() {
+        // Hud needs GameState, which needs Hud: GameState is first analyzed
+        // while Hud still is, without Hud's members.
+        let hud = "class_name Hud\nextends Node\n\n\nfunc show_coins() -> void:\n\tpass\n\n\n\
+                   func _ready() -> void:\n\tGameState.hud = self\n";
+        let state = "class_name GameState\nextends RefCounted\n\nstatic var hud: Hud\n\n\n\
+                     static func add() -> void:\n\thud.show_coins()\n";
+        let p = project(&[("res://hud.gd", hud), ("res://game_state.gd", state)]);
+        let found = references(&p, "res://hud.gd", hud.find("show_coins").unwrap()).unwrap();
+        let places: Vec<_> = found
+            .places
+            .iter()
+            .map(|e| (e.path.as_str(), e.line))
+            .collect();
+        assert_eq!(places, [("res://game_state.gd", 8), ("res://hud.gd", 5)]);
         assert!(found.maybe.is_empty());
     }
 }

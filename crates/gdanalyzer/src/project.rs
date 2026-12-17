@@ -55,6 +55,12 @@ pub struct Project {
     /// The `res://` paths of the scripts on disk, sorted.
     scripts_on_disk: Vec<String>,
     cache: RefCell<HashMap<String, Slot>>,
+    /// The scripts being analyzed, the first one first: each needed by the
+    /// one before it.
+    analyzing: RefCell<Vec<String>>,
+    /// Scripts analyzed while a script they need was still being analyzed
+    /// (a dependency cycle): what comes from it is unknown to them.
+    partial: RefCell<HashSet<String>>,
 }
 
 impl Project {
@@ -228,7 +234,10 @@ impl Project {
     pub fn analyzed(&self, path: &str) -> Option<Rc<ParsedScript>> {
         match self.cache.borrow().get(path) {
             Some(Slot::Done(s)) => return s.clone(),
-            Some(Slot::InProgress) => return None,
+            Some(Slot::InProgress) => {
+                self.reached_in_progress(path);
+                return None;
+            }
             None => {}
         }
         let Some(source) = self.source(path) else {
@@ -275,7 +284,43 @@ impl Project {
     /// Whether the script at `path` is being analyzed: a dependency cycle
     /// reached it again.
     pub(crate) fn is_in_progress(&self, path: &str) -> bool {
-        matches!(self.cache.borrow().get(path), Some(Slot::InProgress))
+        let in_progress = matches!(self.cache.borrow().get(path), Some(Slot::InProgress));
+        if in_progress {
+            self.reached_in_progress(path);
+        }
+        in_progress
+    }
+
+    /// A script being analyzed needed `path`, itself still being analyzed:
+    /// the scripts analyzed since `path` started miss part of it.
+    fn reached_in_progress(&self, path: &str) {
+        let analyzing = self.analyzing.borrow();
+        if let Some(at) = analyzing.iter().position(|p| p == path) {
+            self.partial
+                .borrow_mut()
+                .extend(analyzing[at + 1..].iter().cloned());
+        }
+    }
+
+    /// [`Project::analyzed`], and analyzed again once nothing is being
+    /// analyzed when a dependency cycle left it part of what it needs: the
+    /// types a script whose analysis is done gives it. For what has to know
+    /// every use of a name, such as a rename.
+    pub fn analyzed_whole(&self, path: &str) -> Option<Rc<ParsedScript>> {
+        let script = self.analyzed(path)?;
+        if !self.analyzing.borrow().is_empty() || !self.partial.borrow_mut().remove(path) {
+            return Some(script);
+        }
+        let source = self.source(path)?;
+        let (whole, parsed) = self.analyze_source(&source, path);
+        if !parsed {
+            return Some(script);
+        }
+        let whole = Rc::new(whole);
+        self.cache
+            .borrow_mut()
+            .insert(path.to_string(), Slot::Done(Some(whole.clone())));
+        Some(whole)
     }
 
     /// Parses and analyzes a script of this project, with its pending
@@ -291,7 +336,9 @@ impl Project {
                 .cache
                 .borrow_mut()
                 .insert(path.to_string(), Slot::InProgress);
+            self.analyzing.borrow_mut().push(path.to_string());
             crate::analyzer::Analyzer::with_project(&mut script, self).analyze();
+            self.analyzing.borrow_mut().pop();
             script.apply_pending_warnings();
             let mut cache = self.cache.borrow_mut();
             match previous {
