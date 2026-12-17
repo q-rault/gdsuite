@@ -110,6 +110,11 @@ pub struct CheckConfig {
     /// the project's main branch; `""`, nothing, so every finding counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub health_compare: Option<String>,
+    /// What lint findings are compared with: set, only findings the scripts
+    /// didn't have where the branch left this revision fail the check. Left
+    /// out, every finding fails it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lint_compare: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -343,6 +348,7 @@ impl Default for CheckConfig {
             steps: default_check_steps(),
             health_fail_on: HealthFailOn::default(),
             health_compare: None,
+            lint_compare: None,
         }
     }
 }
@@ -532,7 +538,7 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 12] = [
     ("reports", Some(&["default", "artifacts_dir"])),
     (
         "check",
-        Some(&["steps", "health_fail_on", "health_compare"]),
+        Some(&["steps", "health_fail_on", "health_compare", "lint_compare"]),
     ),
     ("compile", Some(&["strict", "warnings_as_errors"])),
     ("map", Some(&["groups"])),

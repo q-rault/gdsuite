@@ -35,8 +35,8 @@ test     = ["test/**"]
 file_lines_warn     = 500
 file_lines_critical = 1000
 
-function_lines_warn     = 40
-function_lines_critical = 80
+function_lines_warn     = 50
+function_lines_critical = 100
 
 cyclomatic_warn     = 10
 cyclomatic_critical = 15

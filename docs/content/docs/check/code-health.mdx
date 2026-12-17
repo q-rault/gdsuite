@@ -49,7 +49,7 @@ top files:
 top functions:
 - terrain_grid.gd::_cast_light (hotspot: 72, lines: 90, cyclomatic: 19, nesting: 4, params: 0)
 policy findings:
-- [critical] function_lines_threshold: terrain_grid.gd::_cast_light spans 90 lines (warn 40, critical 80)
+- [critical] function_lines_threshold: terrain_grid.gd::_cast_light spans 110 lines (warn 50, critical 100)
 ```
 
 `gdsuite check` and the editor name the same finding `function-lines`;
@@ -88,7 +88,7 @@ Each finding has a limit you can move, in `gdsuite.toml`:
 ```toml
 [health.thresholds]
 cyclomatic_warn = 12             # a function's complexity: 10 by default
-function_lines_warn = 60         # a function's lines of code: 40 by default
+function_lines_warn = 70         # a function's lines of code: 50 by default
 
 [health.discovery]
 exclude = ["addons/**", "reports/**", "generated/**"]   # scripts to leave out

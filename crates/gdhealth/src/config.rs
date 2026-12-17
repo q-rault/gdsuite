@@ -410,11 +410,11 @@ fn critical_file_lines() -> usize {
 }
 
 fn warn_function_lines() -> usize {
-    40
+    50
 }
 
 fn critical_function_lines() -> usize {
-    80
+    100
 }
 
 fn warn_cyclomatic() -> usize {

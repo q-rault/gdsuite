@@ -25,7 +25,7 @@ top functions:
 cycles:
 - net/network_replay_artifact.gd
 policy findings:
-- [critical] function_lines_threshold: terrain_grid.gd::_cast_light has 90 lines of code (warn above 40, critical above 80)
+- [critical] function_lines_threshold: terrain_grid.gd::_cast_light has 110 lines of code (warn above 50, critical above 100)
 ```
 
 ---
@@ -125,7 +125,7 @@ column; `summary.txt` and gdhealth's own files use the second.
 
 | Rule | In `summary.txt` | Triggered by | To change it or turn it off |
 |---|---|---|---|
-| `function-lines` | `function_lines_threshold` | A function has more lines of code than `function_lines_warn` (40) or `function_lines_critical` (80) | Raise the limits in [`[health.thresholds]`](/reference/health-settings#thresholds) |
+| `function-lines` | `function_lines_threshold` | A function has more lines of code than `function_lines_warn` (50) or `function_lines_critical` (100) | Raise the limits in [`[health.thresholds]`](/reference/health-settings#thresholds) |
 | `cyclomatic` | `cyclomatic_threshold` | A function's complexity (1, plus each `if`, `elif`, loop, `match` branch, `and`, `or`: how many paths run through it) exceeds `cyclomatic_warn` (10) or `cyclomatic_critical` (15) | Raise the limits in `[health.thresholds]` |
 | `nesting` | `nesting_threshold` | Blocks in a function are nested deeper than `nesting_warn` (3) or `nesting_critical` (4) | Raise the limits in `[health.thresholds]` |
 | `cycle-detected` | `cycle_detected` | Scripts depend on each other in a loop | List the scripts in [`[health.policy] allow_cycles`](/reference/health-settings#allow_cycles) |

@@ -620,7 +620,7 @@ mod tests {
         let found = read(
             r#"{"policy_findings": [
                 {"rule_id": "function_lines_threshold", "severity": "critical",
-                 "message": "a/b.gd::_ready spans 90 lines (warn 40, critical 80)",
+                 "message": "a/b.gd::_ready spans 110 lines (warn 50, critical 100)",
                  "file": "a/b.gd", "line": 12, "related_files": ["a/b.gd"],
                  "hints": [{"line": 20, "text": "Lines 20–50: this for block is 31 lines."}]},
                 {"rule_id": "split-file-candidate", "severity": "info",
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(found.len(), 2);
         assert_eq!(
             found[0].line_text(),
-            "a/b.gd:12:1: error[function-lines]: _ready() spans 90 lines (warn 40, critical 80)"
+            "a/b.gd:12:1: error[function-lines]: _ready() spans 110 lines (warn 50, critical 100)"
         );
         assert!(found[0].related.is_empty());
         assert_eq!(

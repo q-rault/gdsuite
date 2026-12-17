@@ -219,3 +219,57 @@ fn changed_outside_git_fails_before_fixing_even_with_all() {
         UNFORMATTED
     );
 }
+
+#[test]
+fn lint_compare_fails_only_on_findings_new_since_the_base() {
+    let dir = project("[check]\nsteps = ['lint']\nlint_compare = 'main'\n");
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .current_dir(dir.path())
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(args)
+            .assert()
+            .success();
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-qm", "base"]);
+    git(&["checkout", "-qb", "feature"]);
+    check(&dir)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Lint check passed, with 1 finding older than main",
+        ));
+
+    // The old finding moves down, and a new one is added.
+    let moved = format!("# Moved.\n{UNFORMATTED}func OtherBad( ) -> void:\n\tpass\n");
+    fs::write(dir.path().join("sample.gd"), moved).unwrap();
+    let report = json_report(&dir, &[], 12);
+    let findings = report["steps"][0]["findings"].as_array().unwrap();
+    let changes = findings
+        .iter()
+        .map(|finding| finding["change"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(changes, ["existing", "new"], "{findings:?}");
+    check(&dir)
+        .assert()
+        .code(12)
+        .stdout(predicate::str::contains("OtherBad"))
+        .stdout(predicate::str::contains("BadName").not())
+        .stdout(predicate::str::contains("Found 1 lint problem"));
+
+    // A new script has no older findings, and an unknown base is an error.
+    fs::write(dir.path().join("sample.gd"), UNFORMATTED).unwrap();
+    fs::write(dir.path().join("new.gd"), UNFORMATTED).unwrap();
+    json_report(&dir, &[], 12);
+    fs::write(
+        dir.path().join("gdsuite.toml"),
+        "[check]\nsteps = ['lint']\nlint_compare = 'missing'\n",
+    )
+    .unwrap();
+    check(&dir)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("lint_compare"));
+}

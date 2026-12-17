@@ -368,8 +368,8 @@ fn is_allowlisted_cycle(cycle: &[String], allowlist: &Option<GlobSet>) -> bool {
 }
 
 fn threshold_severity(value: usize, warn: usize, critical: usize) -> Option<Severity> {
-    // A limit is the most allowed, as in gdtidy and most linters: warn 40
-    // lets 40 through and flags 41.
+    // A limit is the most allowed, as in gdtidy and most linters: warn 50
+    // lets 50 through and flags 51.
     if value > critical {
         Some(Severity::Critical)
     } else if value > warn {

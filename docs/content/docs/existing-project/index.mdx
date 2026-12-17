@@ -82,8 +82,26 @@ also checks dependents. Health is skipped.
 ## Keep a baseline for existing debt
 
 Record the starting commit and save the first audit results with your
-cleanup tasks. For formatting and lint, use that list to plan the next
-folder. A saved report doesn't exempt old findings from a check.
+cleanup tasks. For formatting, use that list to plan the next folder:
+`gdsuite check --fix` formats a whole folder at once.
+
+Lint can compare against Git, so you can turn it on before the old findings
+are fixed. With `lint_compare`, the lint step fails only on findings that a
+script didn't have where your branch left that revision:
+
+```toml
+[check]
+lint_compare = "origin/main"
+```
+
+A finding counts as old when the same rule flags a line with the same text,
+even if the line moved. A line you edit is checked again. On `main` itself,
+every finding is old, so the check passes there: remove `lint_compare` once
+the cleanup is done.
+
+Compile has no baseline. A compile error can stop a script from loading, so
+it always fails the check. Godot's warnings fail it only with
+[`warnings_as_errors`](/check/compiling#change-whats-reported).
 
 [Code health](/check/code-health#fail-the-check-on-findings) can compare
 against Git directly. On a feature branch, try `gdsuite health --compare main`

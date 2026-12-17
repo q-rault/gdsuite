@@ -79,7 +79,7 @@ fn long_function(name: &str) -> String {
         "func {name}() -> void:
 "
     );
-    for i in 0..45 {
+    for i in 0..60 {
         text += &format!(
             "    var v{i} := {i}
 "

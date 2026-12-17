@@ -27,7 +27,7 @@ the Problems dock for checks and the Tests dock for tests.
 | Step | What it does | It fails when | Fix it with |
 | --- | --- | --- | --- |
 | `fmt` | Checks [formatting](/check/formatting), changes nothing | A script isn't formatted | `gdsuite check --fix` |
-| `lint` | Runs the [linter](/check/linting) | A rule reports a problem | `gdsuite check --fix`, then by hand |
+| `lint` | Runs the [linter](/check/linting) | A rule reports a problem, new since `lint_compare` if set | `gdsuite check --fix`, then by hand |
 | `compile` | [Compiles](/check/compiling) scripts, shaders and scenes with Godot | Godot reports an error | By hand |
 | `test` | Runs your [tests](/testing) (not by default) | A test fails | By hand |
 | `health` | Measures [code health](/check/code-health), and lists its findings | Code health could not run, or a finding is at the level of `health_fail_on` | By hand |
@@ -100,7 +100,7 @@ script and the line:
 
 ```text
 pass: Health checks passed, with 2 findings to look at (health, 812ms)
-enemies/spawner.gd:40:1: warning[function-lines]: spawn_wave() spans 52 lines (warn 40, critical 80)
+enemies/spawner.gd:40:1: warning[function-lines]: spawn_wave() spans 62 lines (warn 50, critical 100)
 player/player.gd:1:1: warning[cycle-detected]: dependency cycle detected: player/player.gd -> ui/hud.gd
 ```
 

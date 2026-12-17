@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     fs,
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -2020,7 +2020,7 @@ fn print_lint_report(report: &JsonLintReport, mode: &str) -> Result<()> {
 }
 
 /// What `gdtidy lint --format json` reported, as gdsuite shows it.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 struct JsonLintReport {
     status: &'static str,
     success: bool,
@@ -2033,7 +2033,7 @@ struct JsonLintReport {
     stderr: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 struct JsonLintFinding {
     file: String,
     line: usize,
@@ -2043,6 +2043,10 @@ struct JsonLintFinding {
     rule: Option<String>,
     /// `gdtidy lint --fix` can fix it.
     fixable: bool,
+    /// With `[check] lint_compare`: `"existing"` when the file already had
+    /// it at that revision, which does not fail the check, or `"new"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    change: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -2156,6 +2160,7 @@ impl JsonLintReport {
                     message: d.message,
                     rule: Some(d.code.unwrap_or(d.rule)),
                     fixable: false,
+                    change: None,
                 })
                 .collect(),
             skipped: Vec::new(),
@@ -2199,6 +2204,7 @@ impl JsonLintReport {
                 message: d.message,
                 rule: Some(d.rule),
                 fixable: d.fixable,
+                change: None,
             })
             .collect::<Vec<_>>();
         let skipped = report
@@ -2586,7 +2592,7 @@ fn check(context: &ProjectContext, args: CheckArgs) -> Result<()> {
                     .push(nothing_changed("health", "skipped with --changed"));
             }
             CheckStep::Fmt => run.step("fmt", || run_fmt_step(context, scripts))?,
-            CheckStep::Lint => run.step("lint", || run_lint_step(context, scripts))?,
+            CheckStep::Lint => run.step("lint", || run_lint_step(context, &config, scripts))?,
             CheckStep::Compile => run.step("compile", || {
                 run_compile_step(
                     context,
@@ -2721,16 +2727,30 @@ fn run_fmt_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<
     ))
 }
 
-fn run_lint_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result<CheckStepResult> {
+fn run_lint_step(
+    context: &ProjectContext,
+    config: &GdsuiteConfig,
+    scripts: Option<&[String]>,
+) -> Result<CheckStepResult> {
     let started = Instant::now();
     let toolchain = load_toolchain_or_error(context)?;
     warn_unconverted_configs(context);
     let paths = scripts.map(<[String]>::to_vec).unwrap_or_default();
     let output = process::run(&toolchain.gdtidy, &lint_args(paths), &context.root)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
-    let lint_report = JsonLintReport::from_output(&output);
+    let mut lint_report = JsonLintReport::from_output(&output);
     if !lint_report.success && lint_report.findings.is_empty() {
         return Err(check_tool_error("gdtidy", &output));
+    }
+    // A project that adopts gdsuite late: only what a change adds fails.
+    let compared = config
+        .check
+        .lint_compare
+        .as_deref()
+        .filter(|rev| !rev.trim().is_empty());
+    let mut existing = 0;
+    if let Some(rev) = compared {
+        existing = mark_existing_lint(context, &toolchain.gdtidy, rev, &mut lint_report)?;
     }
     let findings = lint_report
         .findings
@@ -2756,22 +2776,118 @@ fn run_lint_step(context: &ProjectContext, scripts: Option<&[String]>) -> Result
     };
 
     if lint_report.success {
-        return Ok(CheckStepResult::passed(
-            report,
-            "Lint check passed",
-            "lint",
-            duration_ms,
-        ));
+        let label = match (compared, existing) {
+            (Some(rev), 1) => format!("Lint check passed, with 1 finding older than {rev}"),
+            (Some(rev), count @ 2..) => {
+                format!("Lint check passed, with {count} findings older than {rev}")
+            }
+            _ => "Lint check passed".to_string(),
+        };
+        return Ok(CheckStepResult::passed(report, &label, "lint", duration_ms));
     }
 
+    // Older findings stay in the report, and only the new ones are shown.
+    let new_report = JsonLintReport {
+        findings: lint_report
+            .findings
+            .iter()
+            .filter(|finding| finding.change != Some("existing"))
+            .cloned()
+            .collect(),
+        stderr: lint_report.stderr.clone(),
+        ..JsonLintReport::default()
+    };
     Ok(CheckStepResult::failed(
         report,
         "Lint check failed",
         "lint",
         duration_ms,
-        lint_diagnostics(&lint_report),
-        lint_failure_summary(&lint_report),
+        lint_diagnostics(&new_report),
+        lint_failure_summary(&new_report),
     ))
+}
+
+/// Marks the findings that the files already had where the branch left
+/// `rev`, and returns how many. A finding is the same one when it has the
+/// same rule on a line with the same text, wherever the line moved. When
+/// only older findings remain, the report succeeds.
+fn mark_existing_lint(
+    context: &ProjectContext,
+    gdtidy: &Path,
+    rev: &str,
+    report: &mut JsonLintReport,
+) -> Result<usize> {
+    let base = git_output(&context.root, &["merge-base", "HEAD", rev]).ok_or_else(|| {
+        command_error(
+            EXIT_USAGE_ERROR,
+            format!(
+                "[check] lint_compare: `{rev}` is not a commit this branch shares history with"
+            ),
+        )
+    })?;
+    let base = base.trim();
+    let mut files = report
+        .findings
+        .iter()
+        .map(|finding| finding.file.clone())
+        .collect::<Vec<_>>();
+    files.sort();
+    files.dedup();
+    let mut existing = 0;
+    for file in files {
+        let relative = file.trim_start_matches("./");
+        // A file that is new since `rev` has no older findings.
+        let Some(old_text) = git_output(&context.root, &["show", &format!("{base}:./{relative}")])
+        else {
+            continue;
+        };
+        let mut args = lint_args(Vec::new());
+        args.extend(["-".to_string(), "--stdin-filename".to_string()]);
+        args.push(relative.to_string());
+        let output = process::run_with_stdin(gdtidy, &args, &context.root, old_text.clone().into())
+            .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
+        let old_lines = old_text.lines().collect::<Vec<_>>();
+        let mut old = HashMap::<(Option<String>, &str), usize>::new();
+        for finding in JsonLintReport::from_output(&output).findings {
+            let line = old_lines.get(finding.line.wrapping_sub(1)).copied();
+            *old.entry((finding.rule, line.unwrap_or("").trim()))
+                .or_default() += 1;
+        }
+        let new_text = fs::read_to_string(context.root.join(relative)).unwrap_or_default();
+        let new_lines = new_text.lines().collect::<Vec<_>>();
+        for finding in report.findings.iter_mut().filter(|f| f.file == file) {
+            let line = new_lines.get(finding.line.wrapping_sub(1)).copied();
+            let key = (finding.rule.clone(), line.unwrap_or("").trim());
+            let older = old.get_mut(&key).filter(|count| **count > 0);
+            finding.change = Some(if let Some(count) = older {
+                *count -= 1;
+                existing += 1;
+                "existing"
+            } else {
+                "new"
+            });
+        }
+    }
+    if report.findings.iter().all(|f| f.change == Some("existing")) {
+        report.success = true;
+        report.status = "ok";
+    }
+    Ok(existing)
+}
+
+/// What `git -C root ARGS` prints, when it succeeds.
+fn git_output(root: &Path, args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 fn run_compile_step(
