@@ -171,6 +171,7 @@ func _enter_tree() -> void:
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, _tests_menu)
 	_types_menu = TypesMenu.new()
 	_types_menu.run_now = _runner.run_now
+	_types_menu.run = _runner.run
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _types_menu)
 
 	_refactor = Refactor.new()
@@ -641,9 +642,11 @@ func _on_script_changed(_script: Script) -> void:
 	_show_markers()
 	_show_test_marks()
 	_code_info.script_changed()
+	_types_menu.find_ahead(code_edit, ScriptEdits.current_path(), false)
 
 
 func _on_text_changed(code_edit: CodeEdit, path: String) -> void:
+	_types_menu.find_ahead(code_edit, path, true)
 	if not _checker.saving and code_edit.get_version() != code_edit.get_saved_version():
 		_dock.mark_stale(path)
 		_checker.text_edited(path, code_edit)
