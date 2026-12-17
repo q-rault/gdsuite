@@ -27,6 +27,7 @@ const Hover = preload("hover.gd")
 const Underlines = preload("underlines.gd")
 const CodeInfo = preload("code_info.gd")
 const PlacesDialog = preload("places_dialog.gd")
+const MapGroups = preload("map_groups.gd")
 
 const TESTS_OFF := "Tests are turned off for this project: [editor] tests = false in gdsuite.toml"
 const NOT_FOUND := "gdsuite not found: install it, or set its path in Editor Settings > GDSuite"
@@ -143,6 +144,8 @@ func _enter_tree() -> void:
 	_dock_host = _add_dock(_dock, "Problems", "gdsuite_problems")
 
 	_checker.runner = _runner
+	MapGroups.runner = _runner
+	MapGroups.saved = _checker.health
 	_checker.dock = _dock
 	_checker.files_written.connect(_on_files_written)
 	add_child(_checker)

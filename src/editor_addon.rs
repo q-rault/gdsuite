@@ -67,6 +67,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("graph_view.gd.uid"),
     addon_file!("project_map.gd"),
     addon_file!("project_map.gd.uid"),
+    addon_file!("map_groups.gd"),
+    addon_file!("map_groups.gd.uid"),
     addon_file!("script_columns.gd"),
     addon_file!("script_columns.gd.uid"),
     addon_file!("problem_store.gd"),

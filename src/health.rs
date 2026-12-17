@@ -2,7 +2,7 @@
 //! compile check, so that editors list them all alike.
 
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fs,
     path::Path,
 };
@@ -84,29 +84,36 @@ struct Graph {
 }
 
 #[derive(Debug, Serialize)]
-struct MapFile {
-    path: String,
-    kind: &'static str,
-    folder: String,
-    cluster: String,
-    radius: f64,
-    place: (f64, f64),
-    cluster_place: (f64, f64),
-}
-
-#[derive(Debug, Serialize)]
 struct Script {
     path: String,
     group: Option<String>,
     lines: usize,
-    /// Its groups on the editor's map: its folder, and the scripts it is
-    /// most linked to.
+    #[serde(flatten)]
+    map: MapPlace,
+}
+
+#[derive(Debug, Serialize)]
+struct MapFile {
+    path: String,
+    kind: &'static str,
+    #[serde(flatten)]
+    map: MapPlace,
+}
+
+/// A script's or file's groups on the editor's map: its folder, the files it
+/// is most linked to, and one's own group when there are some; its shape's
+/// radius, and its place in the map of each grouping.
+#[derive(Debug, Serialize)]
+struct MapPlace {
     folder: String,
     cluster: String,
-    /// Its circle's radius there, and its place in the map of each group.
     radius: f64,
     place: (f64, f64),
     cluster_place: (f64, f64),
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_place: Option<(f64, f64)>,
 }
 
 // gdhealth's reports; only the fields gdsuite uses.
@@ -206,7 +213,12 @@ fn how(kind: &str) -> &'static str {
 
 /// Runs gdhealth without Git history, which takes most of its time and no
 /// finding needs, and without writing the project's report.
-pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
+/// `groups` are one's own groups for the map (see `script_map::custom_groups`).
+pub fn quick(
+    gdhealth: &Path,
+    root: &Path,
+    groups: &BTreeMap<String, Vec<String>>,
+) -> Result<QuickReport> {
     let (report, graph) = if process::bundled_tool_name(gdhealth) == Some("gdhealth") {
         analyze_here(root)?
     } else {
@@ -214,7 +226,7 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
     };
     let scripts: Vec<String> = graph.files.iter().map(|file| file.path.clone()).collect();
     let files = script_map::files::project_files(root, &scripts);
-    Ok(quick_report(report, graph, files))
+    Ok(quick_report(report, graph, files, groups))
 }
 
 /// gdhealth built into gdsuite: one analysis, without starting a program.
@@ -282,6 +294,7 @@ fn quick_report(
     report: Report,
     graph: GraphReport,
     files: script_map::files::ProjectFiles,
+    groups: &BTreeMap<String, Vec<String>>,
 ) -> QuickReport {
     let findings = findings(report);
     let errors = findings.iter().filter(|f| f.severity == "error").count();
@@ -368,24 +381,35 @@ fn quick_report(
     };
     let places = script_map::places(&numbers(&folders), &radii, &links);
     let cluster_places = script_map::places(&numbers(&clusters), &radii, &links);
-    let mut map = folders
-        .into_iter()
-        .zip(clusters)
-        .zip(radii)
-        .zip(places.into_iter().zip(cluster_places));
-    let script_places: Vec<_> = map.by_ref().take(script_count).collect();
-    let map_files = (files.files.into_iter().zip(map))
-        .map(
-            |((path, kind), (((folder, cluster), radius), (place, cluster_place)))| MapFile {
-                path,
-                kind,
-                folder,
-                cluster,
-                radius,
-                place,
-                cluster_place,
-            },
+    let (custom, custom_places) = if groups.is_empty() {
+        (vec![None; paths.len()], vec![None; paths.len()])
+    } else {
+        let custom = script_map::custom_groups(&paths, groups);
+        let places = script_map::places(&numbers(&custom), &radii, &links);
+        (
+            custom.into_iter().map(Some).collect(),
+            places.into_iter().map(Some).collect(),
         )
+    };
+    let mut map = (folders.into_iter().zip(clusters).zip(radii))
+        .zip(places.into_iter().zip(cluster_places))
+        .zip(custom.into_iter().zip(custom_places))
+        .map(
+            |((((folder, cluster), radius), (place, cluster_place)), (custom, custom_place))| {
+                MapPlace {
+                    folder,
+                    cluster,
+                    radius: (radius * 10.0).round() / 10.0,
+                    place,
+                    cluster_place,
+                    custom,
+                    custom_place,
+                }
+            },
+        );
+    let script_places: Vec<MapPlace> = map.by_ref().take(script_count).collect();
+    let map_files = (files.files.into_iter().zip(map))
+        .map(|((path, kind), map)| MapFile { path, kind, map })
         .collect();
     QuickReport {
         status: "ok",
@@ -397,18 +421,12 @@ fn quick_report(
                 .files
                 .into_iter()
                 .zip(script_places)
-                .map(
-                    |(file, (((folder, cluster), radius), (place, cluster_place)))| Script {
-                        path: file.path,
-                        group: file.group,
-                        lines: file.line_count,
-                        folder,
-                        cluster,
-                        radius: (radius * 10.0).round() / 10.0,
-                        place,
-                        cluster_place,
-                    },
-                )
+                .map(|(file, map)| Script {
+                    path: file.path,
+                    group: file.group,
+                    lines: file.line_count,
+                    map,
+                })
                 .collect(),
             edges,
             cycles: graph.cycles.into_iter().filter(|c| c.len() > 1).collect(),
@@ -549,7 +567,9 @@ mod tests {
         write("alone.gd", "extends Node\n");
 
         let gdhealth = process::bundled_tool_path("gdhealth");
-        let report = serde_json::to_value(quick(&gdhealth, project.path()).unwrap()).unwrap();
+        let report =
+            serde_json::to_value(quick(&gdhealth, project.path(), &BTreeMap::new()).unwrap())
+                .unwrap();
         let scripts = report["graph"]["scripts"].as_array().unwrap();
         let script = |path: &str| {
             scripts
@@ -572,6 +592,22 @@ mod tests {
                 .iter()
                 .all(|script| script["cluster_place"].is_array())
         );
+        // Without groups of one's own, none.
+        assert!(script("alone.gd").get("custom").is_none());
+        let groups = BTreeMap::from([("Player".to_string(), vec!["player/".to_string()])]);
+        let grouped = serde_json::to_value(quick(&gdhealth, project.path(), &groups).unwrap());
+        let grouped = grouped.unwrap();
+        let custom = |path: &str| {
+            let scripts = grouped["graph"]["scripts"].as_array().unwrap();
+            let script = scripts
+                .iter()
+                .find(|script| script["path"] == path)
+                .unwrap();
+            assert!(script["custom_place"].is_array());
+            script["custom"].clone()
+        };
+        assert_eq!(custom("player/hud.gd"), "Player");
+        assert_eq!(custom("alone.gd"), script_map::UNGROUPED);
         // The HUD listens to the player's signal.
         assert_eq!(
             report["graph"]["signals"],

@@ -1565,7 +1565,11 @@ fn run_health(context: &ProjectContext, args: HealthArgs) -> Result<()> {
 /// json`, with the dependency graph.
 fn health_quick(context: &ProjectContext, report_mode: &str) -> Result<()> {
     let toolchain = load_toolchain_or_error(context)?;
-    let report = health::quick(&toolchain.gdhealth, &context.root)
+    // The map's own groups; a gdsuite.toml gdsuite can't read has none.
+    let groups = load_runtime_config(context)
+        .map(|config| config.map.groups)
+        .unwrap_or_default();
+    let report = health::quick(&toolchain.gdhealth, &context.root, &groups)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, format!("{error:#}")))?;
     if report_mode == "json" {
         println!("{}", ascii_json(serde_json::to_string(&report)?));

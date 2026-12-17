@@ -108,7 +108,10 @@ linked to each other are drawn close together, and each group has a colour,
 and an area with its name in capitals around it. A red or yellow dot marks a
 file with errors or warnings, with their count after its name. Every link is a
 faint curve of the colour of the file that uses the other, fading towards it,
-so that the tangled parts of the project show; red ones are cycles. Dashed lines
+so that the tangled parts of the project show; red ones are cycles. Seen
+whole, the links between two groups are bundled into a band as wide as they
+are many; zoom in and the bands come apart into their links, the thinnest
+first. Dashed lines
 are signals: a script connecting to a signal that another script declares,
 brightest at the script with the signal. Scripts linked to no other are in a
 row under the map.
@@ -124,6 +127,11 @@ Three buttons choose the groups:
   folders is code that doesn't follow them.
 - **Problems**: the folders' map, each script coloured by its problems: red
   with errors, yellow with warnings.
+- **Yours**: the groups you choose. **Edit groups** lists them, a line each:
+  a name, a colon, then folders, files or patterns, `Player:
+  gameplay/player/, **/*_hud.gd`. It starts from a group per folder, saves
+  them to [`gdsuite.toml`](/reference/gdsuite-toml) and lays the map out
+  again. A file in none is in "not grouped", in grey.
 
 On the map:
 
@@ -139,6 +147,9 @@ On the map:
   a `/`: `ui/`. Press Enter to select it.
 - Click a group's name above the map to hide its scripts, or show them again.
   **Signals** hides the dashed lines, **Files** the scenes and other files.
+  **Heat** puts a red or yellow glow around each file with problems, the
+  larger the more problems. **Hubs** sizes each script by its links instead of
+  its length, with what it uses in blue and what uses it in green around it.
   With the files, a script used through a scene is linked to the scene, which
   holds the script; without them, to the script itself.
 - Click a script to frame it with its neighbours. The details below list what

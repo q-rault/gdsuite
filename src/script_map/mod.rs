@@ -29,6 +29,66 @@ const NAMED_SHARE: f64 = 0.6;
 /// The group of the scripts linked to no other.
 pub const UNLINKED: &str = "no links";
 
+/// The group of the files in none of one's own groups.
+pub const UNGROUPED: &str = "not grouped";
+
+/// The group of one's own each of `paths` is in, from `groups`: name -> the
+/// folders, files or patterns of its files. A path in several is in the
+/// group whose matching entry is the longest: `ui/hud/` wins over `ui/`.
+pub fn custom_groups(paths: &[String], groups: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    let entries: Vec<(&str, usize, Matcher)> = (groups.iter())
+        .flat_map(|(name, entries)| {
+            entries.iter().filter_map(move |entry| {
+                let entry = entry.trim().trim_start_matches("res://");
+                Some((name.as_str(), entry.len(), Matcher::new(entry)?))
+            })
+        })
+        .collect();
+    (paths.iter())
+        .map(|path| {
+            (entries.iter())
+                .filter(|(_, _, matcher)| matcher.matches(path))
+                .max_by_key(|(_, length, _)| *length)
+                .map_or(UNGROUPED, |(name, ..)| name)
+                .to_string()
+        })
+        .collect()
+}
+
+/// A folder or file, or a pattern with `*`, `?` or `[`.
+enum Matcher {
+    Prefix(String),
+    Pattern(globset::GlobMatcher),
+}
+
+impl Matcher {
+    fn new(entry: &str) -> Option<Matcher> {
+        if entry.is_empty() {
+            return None;
+        }
+        if entry.contains(['*', '?', '[']) {
+            let glob = globset::GlobBuilder::new(entry)
+                .literal_separator(true)
+                .build()
+                .ok()?;
+            return Some(Matcher::Pattern(glob.compile_matcher()));
+        }
+        Some(Matcher::Prefix(entry.trim_end_matches('/').to_string()))
+    }
+
+    fn matches(&self, path: &str) -> bool {
+        match self {
+            Matcher::Prefix(prefix) => {
+                path == prefix
+                    || path
+                        .strip_prefix(prefix.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+            }
+            Matcher::Pattern(glob) => glob.is_match(path),
+        }
+    }
+}
+
 /// The radius of the circle of a script `lines` long, at 100%.
 pub fn radius(lines: usize) -> f64 {
     (4.0 + (lines as f64).sqrt() / 3.0).min(14.0)
@@ -175,6 +235,28 @@ mod tests {
 
     fn strings(names: &[&str]) -> Vec<String> {
         names.iter().map(|name| name.to_string()).collect()
+    }
+
+    #[test]
+    fn a_file_is_in_the_group_of_the_longest_entry_it_matches() {
+        let groups = BTreeMap::from([
+            ("UI".to_string(), vec!["ui/".to_string()]),
+            (
+                "HUD".to_string(),
+                vec!["res://ui/hud".to_string(), "**/*_hud.gd".to_string()],
+            ),
+        ]);
+        let paths = [
+            "ui/menu.gd",
+            "ui/hud/bar.gd",
+            "game/player_hud.gd",
+            "uix/a.gd",
+        ]
+        .map(String::from);
+        assert_eq!(
+            custom_groups(&paths, &groups),
+            ["UI", "HUD", "HUD", UNGROUPED]
+        );
     }
 
     #[test]

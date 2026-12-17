@@ -14,8 +14,10 @@ var line := {}
 ## circle's radius, and its place in the map of each.
 var folder := {}
 var cluster := {}
+## Every script and file -> its group of one's own, when there are some.
+var custom := {}
 var radius := {}
-var places := { "folder": {}, "cluster": {} }
+var places := { "folder": {}, "cluster": {}, "custom": {} }
 ## path -> {errors, warnings}: the problems listed for each script.
 var counts := {}
 ## [from, to, line, signal]: `from` connects, at `line`, to `signal` of `to`.
@@ -43,7 +45,7 @@ func load_graph(graph: Dictionary) -> void:
 		table.clear()
 	radius.clear()
 	signals.clear()
-	for table: Dictionary in [kinds, file_how, _file_uses, _file_used_by]:
+	for table: Dictionary in [kinds, file_how, _file_uses, _file_used_by, custom]:
 		table.clear()
 	for grouping: String in places:
 		places[grouping].clear()
@@ -54,17 +56,13 @@ func load_graph(graph: Dictionary) -> void:
 		cluster[path] = str(script.get("cluster", folder[path]))
 		# An older gdsuite program gives no map.
 		if script.has("radius"):
-			radius[path] = float(script.radius)
-			places.folder[path] = Vector2(script.place[0], script.place[1])
-			places.cluster[path] = Vector2(script.cluster_place[0], script.cluster_place[1])
+			_read_place(path, script)
 	for file: Dictionary in graph.get("files", []):
 		var path := "res://" + str(file.path)
 		kinds[path] = str(file.kind)
 		folder[path] = str(file.folder)
 		cluster[path] = str(file.cluster)
-		radius[path] = float(file.radius)
-		places.folder[path] = Vector2(file.place[0], file.place[1])
-		places.cluster[path] = Vector2(file.cluster_place[0], file.cluster_place[1])
+		_read_place(path, file)
 	for link: Array in graph.get("file_links", []):
 		var from := "res://" + str(link[0])
 		var to := "res://" + str(link[1])
@@ -98,6 +96,17 @@ func load_graph(graph: Dictionary) -> void:
 			for to: String in uses(from):
 				if members.has(to):
 					cycle_edges[[from, to]] = true
+
+
+## The radius of `path` and its place in the map of each grouping, from
+## `entry` of the graph.
+func _read_place(path: String, entry: Dictionary) -> void:
+	radius[path] = float(entry.radius)
+	places.folder[path] = Vector2(entry.place[0], entry.place[1])
+	places.cluster[path] = Vector2(entry.cluster_place[0], entry.cluster_place[1])
+	if entry.has("custom"):
+		custom[path] = str(entry.custom)
+		places.custom[path] = Vector2(entry.custom_place[0], entry.custom_place[1])
 
 
 func is_empty() -> bool:

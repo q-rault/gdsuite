@@ -405,6 +405,7 @@ dependencies = [
  "gdtest",
  "gdtest-analysis",
  "gdtidy",
+ "globset",
  "lsp-server",
  "lsp-types",
  "predicates",

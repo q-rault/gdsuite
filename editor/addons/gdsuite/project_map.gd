@@ -10,12 +10,15 @@ enum Mode {
 	FOLDERS,
 	LINKS,
 	PROBLEMS,
+	CUSTOM,
 }
+const MapGroups = preload("map_groups.gd")
 ## How the map groups and colours the scripts: [text, icon, tooltip].
 const MODES := [
 	["Folders", "Folder", "Group the scripts by folder"],
 	["Links", "GraphEdit", "Group the scripts most linked to each other, whatever their folder"],
 	["Problems", "StatusWarning", "Colour the scripts by their problems, grouped by folder"],
+	["Yours", "Groups", "Group the scripts and files as you choose: Edit groups"],
 ]
 ## The colours of the groups with the most scripts; the others share a grey.
 ## None is red or yellow: those are problems.
@@ -29,6 +32,8 @@ const OTHER_COLOR := Color("8a8f98")
 const OTHER := "other"
 ## The group gdsuite gives the scripts linked to no other (see `script_map.rs`).
 const UNLINKED := "no links"
+## The group of the files in none of one's own (see `script_map::custom_groups`).
+const UNGROUPED := "not grouped"
 ## The smallest a circle is drawn, in pixels at 100%.
 const MIN_RADIUS := 3.0
 ## A group of fewer scripts has no area drawn around it.
@@ -51,6 +56,12 @@ const HELP := (
 const SETTING := "graph_map_mode"
 const SIGNALS_SETTING := "graph_map_signals"
 const FILES_SETTING := "graph_map_files"
+const HEAT_SETTING := "graph_map_heat"
+const HUBS_SETTING := "graph_map_hubs"
+const NO_GROUPS := "No groups of your own yet: press Edit groups to make some."
+## Under this many times the zoom that shows the whole map, the links
+## between two groups are bundled; fewer the closer you zoom.
+const BUNDLES_UNTIL := 3.0
 ## How a file uses another, as the details say it.
 const FILE_HOW := {
 	"script": "script of a node",
@@ -85,7 +96,14 @@ var _bar: HFlowContainer
 var _search: LineEdit
 var _signals: Button
 var _files: Button
+var _heat: Button
+var _hubs: Button
+var _edit_groups: Button
 var _changed: Callable
+## group -> the middle of its scripts, before zoom: where its bundles go.
+var _centers := {}
+## The glow of Heat.
+var _glow: GradientTexture2D
 
 
 ## Adds the map's controls to `bar`; `changed` is called with whether to fit
@@ -122,6 +140,42 @@ func build_bar(bar: HFlowContainer, changed: Callable) -> void:
 			_changed.call(false)
 	)
 	_files.button_pressed = settings.get_project_metadata("gdsuite", FILES_SETTING, true)
+	_heat = _setting_toggle(bar, "Heat", HEAT_SETTING,
+			"A glow around each file with problems: the larger, the more problems")
+	_hubs = _setting_toggle(bar, "Hubs", HUBS_SETTING,
+			"Size each script by its links instead of its length, with what it uses in blue and "
+			+ "what uses it in green around it")
+	_edit_groups = Ui.button(bar, "Edit", "Edit groups", "Choose the groups of the map",
+			func() -> void: MapGroups.edit(canvas, _suggested_groups()))
+
+
+## A toggle redrawing the map, saved in the project's `setting`, off at first.
+func _setting_toggle(bar: Container, text: String, setting: String, tooltip: String) -> Button:
+	var settings := EditorInterface.get_editor_settings()
+	# A lambda keeps the value of a variable it uses: the toggle, once made,
+	# is found in this dictionary.
+	var made := {}
+	var toggle := Ui.counted_toggle(bar, null, text, tooltip,
+			func() -> void:
+				if made.has("toggle"):
+					settings.set_project_metadata("gdsuite", setting, made.toggle.button_pressed)
+				canvas.queue_redraw())
+	made.toggle = toggle
+	toggle.button_pressed = settings.get_project_metadata("gdsuite", setting, false)
+	return toggle
+
+
+## The groups to start from when there are none: a group per folder.
+func _suggested_groups() -> String:
+	var folders := {}
+	for path: String in data.folder:
+		if data.folder[path] != "":
+			folders[data.folder[path]] = true
+	var lines := PackedStringArray()
+	for folder: String in folders:
+		lines.append("%s: %s/" % [folder.get_file(), folder])
+	lines.sort()
+	return "\n".join(lines)
 
 
 ## Whether the map shows the scenes, resources and other files.
@@ -146,9 +200,14 @@ func _on_mode(chosen: int) -> void:
 	_changed.call(true)
 
 
-## The groups the map is laid out by: folders, or communities.
+## The groups the map is laid out by: folders, communities, or one's own.
 func _grouping() -> String:
-	return "cluster" if mode == Mode.LINKS else "folder"
+	match mode:
+		Mode.LINKS:
+			return "cluster"
+		Mode.CUSTOM:
+			return "custom"
+	return "folder"
 
 
 func _group(path: String) -> String:
@@ -164,7 +223,7 @@ func _toggle_of(path: String) -> String:
 ## How the map names a group: a folder by its last part; a group of
 ## linked scripts has a name of its own.
 func _name(group: String) -> String:
-	if mode == Mode.LINKS:
+	if mode == Mode.LINKS or mode == Mode.CUSTOM:
 		return group
 	return "res://" if group == "" else group.get_file()
 
@@ -185,6 +244,9 @@ func layout() -> void:
 	_signals.visible = not data.signals.is_empty()
 	Ui.show_count(_signals.get_meta("count"), data.signals.size(), Ui.faded(Ui.text_color()))
 	_files.visible = not data.kinds.is_empty()
+	_edit_groups.visible = mode == Mode.CUSTOM
+	if mode == Mode.CUSTOM and data.places.custom.is_empty() and message == "":
+		message = NO_GROUPS
 	Ui.show_count(_files.get_meta("count"), data.kinds.size(), Ui.faded(Ui.text_color()))
 	var map: Dictionary = data.places[_grouping()]
 	var files := shows_files()
@@ -213,14 +275,15 @@ func _show_groups() -> void:
 	var colors := {}
 	for group: String in groups:
 		# One group over the limit is shown as well as "other" would be.
-		if group == UNLINKED:
+		if group == UNLINKED or group == UNGROUPED:
 			continue
 		if colors.size() < COLORS.size():
 			colors[group] = COLORS[colors.size()]
 		else:
 			colors[OTHER] = OTHER_COLOR
-	if counts.has(UNLINKED):
-		colors[UNLINKED] = OTHER_COLOR
+	for grey: String in [UNGROUPED, UNLINKED]:
+		if counts.has(grey):
+			colors[grey] = OTHER_COLOR
 	if colors == _colors:
 		return
 	_colors = colors
@@ -259,6 +322,13 @@ func _on_toggled() -> void:
 func _place_areas() -> void:
 	_areas.clear()
 	_alone_at = Vector2.INF
+	_centers.clear()
+	var counts := {}
+	for path: String in places:
+		_centers[_group(path)] = _centers.get(_group(path), Vector2.ZERO) + places[path]
+		counts[_group(path)] = counts.get(_group(path), 0) + 1
+	for group: String in counts:
+		_centers[group] /= counts[group]
 	var members := {}
 	for path: String in places:
 		if not data.is_linked(path):
@@ -310,7 +380,14 @@ func rect(path: String) -> Rect2:
 
 
 func _screen_radius(path: String) -> float:
-	return maxf(data.radius.get(path, 0.0) * zoom, MIN_RADIUS * editor_scale())
+	var radius: float = data.radius.get(path, 0.0)
+	if _hubs != null and _hubs.button_pressed and not data.is_file(path):
+		radius = clampf(3.0 + sqrt(_links_of(path)) * 1.6, 3.0, 16.0)
+	return maxf(radius * zoom, MIN_RADIUS * editor_scale())
+
+
+func _links_of(path: String) -> int:
+	return data.uses(path).size() + data.used_by(path).size()
 
 
 # --- Search ------------------------------------------------------------------
@@ -380,6 +457,8 @@ func draw(lit: String, selected: String) -> void:
 	_draw_links(lit)
 	if shows_signals():
 		_draw_signals(lit)
+	if _heat.button_pressed:
+		_draw_heat(lit)
 	# No name covers the bar or another name, and most cover no circle.
 	var taken: Array[Rect2] = [Rect2(Vector2.ZERO, _bar.size)]
 	var circles: Array[Rect2] = []
@@ -451,8 +530,7 @@ func _draw_area(area: Dictionary) -> void:
 	for point: Vector2 in area.points:
 		points.append(screen(point))
 	var color: Color = area.color
-	canvas.draw_colored_polygon(points, Color(color, 0.07))
-	canvas.draw_polyline(points, Color(color, 0.35), 1.0, true)
+	canvas.draw_colored_polygon(points, Color(color, 0.08))
 
 
 ## The group's name over its area, in its colour.
@@ -501,11 +579,16 @@ func _draw_links(lit: String) -> void:
 	var faint_colors := PackedColorArray()
 	var lit_links := []
 	var quiet := 0.05 if lit != "" or _search.text != "" else 0.22
-	for link: Array in _links():
+	var links := _links()
+	var bundles := _bundles(links, lit)
+	_draw_bundles(bundles, quiet)
+	for link: Array in links:
 		var from: String = link[0]
 		var to: String = link[1]
 		if lit != "" and (from == lit or to == lit):
 			lit_links.append(link)
+			continue
+		if bundles.has([_group(from), _group(to)]):
 			continue
 		var points := _link_curve(from, to, 6)
 		var color := _circle_color(from)
@@ -529,6 +612,42 @@ func _draw_links(lit: String) -> void:
 			colors.append(Color(color, lerpf(0.25, 1.0, float(index) / maxi(points.size() - 1, 1))))
 		if points.size() > 1:
 			canvas.draw_polyline_colors(points, colors, 1.5 * editor_scale(), true)
+
+
+## [group, other group] -> how many of `links` go from the first to the
+## second, for the pairs bundled at this zoom: those with the most links,
+## fewer and fewer as the map is zoomed in. Neither cycles nor the links of
+## the script `lit` are bundled.
+func _bundles(links: Array, lit: String) -> Dictionary:
+	var ratio := zoom / maxf(fit_zoom, 0.0001)
+	if ratio >= BUNDLES_UNTIL:
+		return {}
+	var counts := {}
+	for link: Array in links:
+		var pair := [_group(link[0]), _group(link[1])]
+		if pair[0] == pair[1] or data.cycle_edges.has(link) or lit in link:
+			continue
+		counts[pair] = counts.get(pair, 0) + 1
+	var least := ceili(2 * ratio * ratio)
+	for pair: Array in counts.keys():
+		if counts[pair] < least:
+			counts.erase(pair)
+	return counts
+
+
+## A band from the middle of a group to that of another per bundle, as wide
+## as it has links, of the first group's colour fading towards the second.
+func _draw_bundles(bundles: Dictionary, quiet: float) -> void:
+	for pair: Array in bundles:
+		if not _centers.has(pair[0]) or not _centers.has(pair[1]):
+			continue
+		var points := curve(screen(_centers[pair[0]]), screen(_centers[pair[1]]), 16)
+		var color: Color = _colors.get(pair[0], OTHER_COLOR)
+		var colors := PackedColorArray()
+		for index in points.size():
+			colors.append(Color(color, quiet * 1.8 * (1.0 - 0.85 * index / (points.size() - 1))))
+		var width := minf(1.0 + bundles[pair] * 0.7, 12.0) * editor_scale()
+		canvas.draw_polyline_colors(points, colors, width, true)
 
 
 ## [from, to] of each link the map shows: between scripts, and with the
@@ -595,6 +714,32 @@ func _link_curve(from: String, to: String, steps: int) -> PackedVector2Array:
 	return curve(start, end, steps)
 
 
+## A glow of red or yellow around each file with errors or warnings, as
+## wide as they are many.
+func _draw_heat(lit: String) -> void:
+	if _glow == null:
+		var gradient := Gradient.new()
+		gradient.set_color(0, Color.WHITE)
+		gradient.set_color(1, Color(1, 1, 1, 0))
+		_glow = GradientTexture2D.new()
+		_glow.gradient = gradient
+		_glow.fill = GradientTexture2D.FILL_RADIAL
+		_glow.fill_from = Vector2(0.5, 0.5)
+		_glow.fill_to = Vector2(1.0, 0.5)
+	for path: String in places:
+		var count: Dictionary = data.counts.get(path, {})
+		var errors: int = count.get("errors", 0)
+		var warnings: int = count.get("warnings", 0)
+		var weight := errors * 2 + warnings
+		if weight == 0:
+			continue
+		var reach := minf(14.0 + 8.0 * weight, 90.0) * zoom
+		var color := Problem.severity_color("error" if errors > 0 else "warning")
+		color.a = 0.15 if is_faded(path, lit) else 0.4
+		canvas.draw_texture_rect(_glow, Rect2(screen(places[path]), Vector2.ZERO).grow(reach),
+				false, color)
+
+
 func uses_color() -> Color:
 	return canvas.get_theme_color("accent_color", "Editor")
 
@@ -622,6 +767,15 @@ func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 	var gap := 1.5 * editor_scale()
 	_draw_shape(kind, at, radius + gap, background)
 	_draw_shape(kind, at, radius, color)
+	if _hubs.button_pressed and _links_of(path) >= 4 and not faded:
+		# What it uses, then what uses it, round it.
+		var share := float(data.uses(path).size()) / _links_of(path)
+		var around := radius + 2.5 * editor_scale()
+		var width := 1.5 * editor_scale()
+		var start := -PI / 2
+		canvas.draw_arc(at, around, start, start + TAU * share, 24, uses_color(), width, true)
+		canvas.draw_arc(at, around, start + TAU * share, start + TAU, 24, used_by_color(), width,
+				true)
 	if is_selected:
 		var ring := radius + 4 * editor_scale()
 		canvas.draw_arc(at, ring, 0, TAU, 32, Ui.text_color(), 2 * editor_scale(), true)
