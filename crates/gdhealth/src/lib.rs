@@ -16,6 +16,7 @@ pub mod isolate;
 pub mod metrics;
 pub mod model;
 pub mod output;
+pub mod parallel;
 pub mod parser;
 pub mod policy;
 pub mod refactoring;
@@ -179,7 +180,7 @@ where
         }
         Command::ValidateDefects(options) => {
             let report_graph = graph::build_graph(&config, &options)?;
-            let report_metrics = metrics::compute_metrics(&config, &options)?;
+            let report_metrics = metrics::compute_metrics_of(&config, &options, &report_graph)?;
 
             let git_report = if config.git.enabled && !options.no_git {
                 crate::isolate::isolate("git-intelligence", || {

@@ -1,13 +1,11 @@
-use crate::analysis::{
-    analyze_file_graph, build_entity_metrics, build_entity_scan, compute_tfidf_scores,
-};
+use crate::analysis::{build_entity_metrics, build_entity_scan, compute_tfidf_scores};
 use crate::cli::CommandOptions;
 use crate::config::Config;
 use crate::duplication;
 use crate::error::{GdHealthError, Result};
 use crate::graph::build_graph;
 use crate::isolate::isolate;
-use crate::model::{FileMetric, FunctionMetric, MetricsReport, OutputMetadata};
+use crate::model::{FileMetric, FunctionMetric, GraphReport, MetricsReport, OutputMetadata};
 use crate::model::{SignalFileFlow, SignalFlowReport, SignalOperation, UnresolvedSignalReference};
 use crate::parser::signal_flow::analyze_signal_flow_tree;
 use crate::parser::structure::{self, FunctionKind};
@@ -19,11 +17,20 @@ pub(crate) use crate::parser::structure::SymbolSpan;
 
 pub fn compute_metrics(config: &Config, options: &CommandOptions) -> Result<MetricsReport> {
     let graph = build_graph(config, options)?;
+    compute_metrics_of(config, options, &graph)
+}
+
+/// The metrics of the project whose graph, from `build_graph`, is `graph`:
+/// the graph and its communities are not built again.
+pub fn compute_metrics_of(
+    config: &Config,
+    options: &CommandOptions,
+    graph: &GraphReport,
+) -> Result<MetricsReport> {
     let root = options.root.as_path();
-    let file_graph_analysis = analyze_file_graph(&graph);
-    let tfidf_scores = compute_tfidf_scores(root, &graph)?;
-    let community_by_file = file_graph_analysis
-        .communities
+    let tfidf_scores = compute_tfidf_scores(root, graph)?;
+    let community_by_file = graph
+        .file_communities
         .iter()
         .map(|item| (item.id.as_str(), item.community_id))
         .collect::<BTreeMap<_, _>>();
@@ -36,16 +43,25 @@ pub fn compute_metrics(config: &Config, options: &CommandOptions) -> Result<Metr
     let mut signal_files = Vec::new();
     let mut unresolved_signal_references = Vec::new();
 
-    for file in &graph.files {
+    let mut outgoing_counts = BTreeMap::<&str, usize>::new();
+    for edge in &graph.edges {
+        *outgoing_counts.entry(edge.from.as_str()).or_default() += 1;
+    }
+    // Each file is read and analyzed on its own: on every core.
+    let analyzed = crate::parallel::map(&graph.files, |file| {
         let content = read_file(root, &file.path)?;
         let tree = gdsyntax::parse(content);
-        let analysis = analyze_tree(&tree);
-        let signal_flow = analyze_signal_flow_tree(&file.path, &tree);
-        let outgoing_dependency_count = graph
-            .edges
-            .iter()
-            .filter(|edge| edge.from == file.path)
-            .count();
+        Ok::<_, GdHealthError>((
+            analyze_tree(&tree),
+            analyze_signal_flow_tree(&file.path, &tree),
+        ))
+    });
+    for (file, analyzed) in graph.files.iter().zip(analyzed) {
+        let (analysis, signal_flow) = analyzed?;
+        let outgoing_dependency_count = outgoing_counts
+            .get(file.path.as_str())
+            .copied()
+            .unwrap_or(0);
         let incoming_dependency_count = incoming_counts.get(&file.path).copied().unwrap_or(0);
         let cycle_count = cycle_memberships.get(&file.path).copied().unwrap_or(0);
 
@@ -179,12 +195,21 @@ pub fn compute_metrics(config: &Config, options: &CommandOptions) -> Result<Metr
             ))
     });
 
-    let entity_scan = build_entity_scan(root, &graph, &file_metrics)?;
-    let entity_metrics = build_entity_metrics(&entity_scan, &file_metrics);
+    // `build_graph` scanned the entities already, the same way: the scan
+    // doesn't use the file metrics.
+    let scanned;
+    let entity_scan = match &graph.entity_scan {
+        Some(scan) => scan,
+        None => {
+            scanned = build_entity_scan(root, graph, &file_metrics)?;
+            &scanned
+        }
+    };
+    let entity_metrics = build_entity_metrics(entity_scan, &file_metrics);
 
     let duplication_config = config.duplication.clone();
     let duplication_report = isolate("duplication", || {
-        duplication::detect(root, &graph, &duplication_config)
+        duplication::detect(root, graph, &duplication_config)
     });
 
     Ok(MetricsReport {

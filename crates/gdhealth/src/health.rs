@@ -5,7 +5,7 @@ use crate::fs;
 use crate::git;
 use crate::graph::build_graph;
 use crate::isolate::{isolate, isolate_or};
-use crate::metrics::compute_metrics;
+use crate::metrics::compute_metrics_of;
 use crate::model::{
     GitIntelligenceReport, GraphReport, HealthReport, HealthSummary, MetricsReport, OutputMetadata,
     PolicyReport,
@@ -29,7 +29,7 @@ pub fn build_health_artifacts(
     options: &CommandOptions,
 ) -> Result<HealthArtifacts> {
     let graph = build_graph(config, options)?;
-    let metrics = compute_metrics(config, options)?;
+    let metrics = compute_metrics_of(config, options, &graph)?;
     let mut policy_findings = collect_findings(config, &graph, &metrics)?;
     let cross_group_dependencies = collect_cross_group_dependencies(&graph);
 
