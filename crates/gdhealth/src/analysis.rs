@@ -67,11 +67,13 @@ pub fn build_entity_scan(
     let mut entities = Vec::new();
     let mut entity_by_file = BTreeMap::<String, String>::new();
 
-    for file in &graph.files {
-        if !file.path.ends_with(".gd") {
-            continue;
-        }
-
+    let scripts = graph
+        .files
+        .iter()
+        .filter(|file| file.path.ends_with(".gd"))
+        .collect::<Vec<_>>();
+    // Each script is read and parsed on its own: on every core.
+    let scanned = crate::parallel::map(&scripts, |file| {
         let absolute_path = root.join(&file.path);
         let content =
             fs::read_to_string(&absolute_path).map_err(|source| GdHealthError::ReadFile {
@@ -80,8 +82,11 @@ pub fn build_entity_scan(
             })?;
         let tree = gdsyntax::parse(content);
         let parsed = parse_tree(&file.path, &tree);
-        let analysis = analyze_tree(&tree);
         let class_name = parsed.class_name.as_ref().map(|item| item.name.clone());
+        Ok::<_, GdHealthError>((class_name, analyze_tree(&tree).method_count()))
+    });
+    for (file, scanned) in scripts.into_iter().zip(scanned) {
+        let (class_name, method_count) = scanned?;
         let entity_id = class_name.clone().unwrap_or_else(|| file.path.clone());
         let display_name = class_name
             .clone()
@@ -102,7 +107,7 @@ pub fn build_entity_scan(
             start_line: 1,
             end_line: file.line_count.max(1),
             line_count: file.line_count,
-            method_count: analysis.method_count(),
+            method_count,
         });
     }
 
@@ -358,37 +363,52 @@ pub fn detect_communities(
             .collect();
     }
 
-    let mut improved = true;
+    // Each move is weighed by how much it changes the modularity, from the
+    // node's own links and its two communities' total degrees: the same
+    // choice as computing the whole modularity again, without the n² cost.
+    let degrees = adjacency
+        .iter()
+        .map(|neighbors| neighbors.iter().map(|(_, weight)| *weight).sum::<f64>())
+        .collect::<Vec<_>>();
+    let m = degrees.iter().sum::<f64>() / 2.0;
+    let mut totals = degrees.clone();
+    let mut weight_to = vec![0.0; node_ids.len()];
+    let mut improved = m > f64::EPSILON;
     while improved {
         improved = false;
         for node_index in 0..node_ids.len() {
             let current = communities[node_index];
-            let baseline = compute_modularity_from_adjacency(&adjacency, &communities);
-            let mut best_score = baseline;
+            let degree = degrees[node_index];
+            let mut candidates = BTreeSet::new();
+            for (neighbor, weight) in &adjacency[node_index] {
+                let community = communities[*neighbor];
+                weight_to[community] += weight;
+                candidates.insert(community);
+            }
+            let own = weight_to[current];
+            let mut best_gain = 0.0;
             let mut best_community = current;
-            let mut candidates = adjacency[node_index]
-                .iter()
-                .map(|(neighbor, _)| communities[*neighbor])
-                .collect::<BTreeSet<_>>();
-            candidates.insert(current);
-
-            for candidate in candidates {
+            for &candidate in &candidates {
                 if candidate == current {
                     continue;
                 }
-
-                communities[node_index] = candidate;
-                let score = compute_modularity_from_adjacency(&adjacency, &communities);
-                if score > best_score + 1e-9
-                    || ((score - best_score).abs() <= 1e-9 && candidate < best_community)
+                let gain = (weight_to[candidate] - own) / m
+                    - degree * (totals[candidate] - totals[current] + degree) / (2.0 * m * m);
+                if gain > best_gain + 1e-9
+                    || ((gain - best_gain).abs() <= 1e-9 && candidate < best_community)
                 {
-                    best_score = score;
+                    best_gain = gain;
                     best_community = candidate;
                 }
             }
+            for community in candidates {
+                weight_to[community] = 0.0;
+            }
 
-            communities[node_index] = best_community;
             if best_community != current {
+                totals[current] -= degree;
+                totals[best_community] += degree;
+                communities[node_index] = best_community;
                 improved = true;
             }
         }
@@ -481,15 +501,14 @@ pub fn compute_modularity_for_ids(
         .map(|(index, id)| (id.as_str(), index))
         .collect::<BTreeMap<_, _>>();
     let adjacency = build_undirected_adjacency(node_ids.len(), directed_edges, &index_by_id);
+    let community_by_id = communities
+        .iter()
+        .rev()
+        .map(|item| (item.id.as_str(), item.community_id))
+        .collect::<BTreeMap<_, _>>();
     let ordered = node_ids
         .iter()
-        .map(|id| {
-            communities
-                .iter()
-                .find(|item| item.id == *id)
-                .map(|item| item.community_id)
-                .unwrap_or(0)
-        })
+        .map(|id| community_by_id.get(id.as_str()).copied().unwrap_or(0))
         .collect::<Vec<_>>();
     compute_modularity_from_adjacency(&adjacency, &ordered)
 }
@@ -540,4 +559,86 @@ pub fn dependency_pairs(edges: &[DependencyEdge]) -> Vec<(String, String)> {
         .iter()
         .map(|edge| (edge.from.clone(), edge.to.clone()))
         .collect()
+}
+
+#[cfg(test)]
+mod community_tests {
+    use super::*;
+
+    /// The communities as they were found before: each move weighed by
+    /// computing the whole modularity again.
+    fn by_whole_modularity(node_ids: &[String], edges: &[(String, String)]) -> Vec<usize> {
+        let index_by_id = node_ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| (id.as_str(), index))
+            .collect::<BTreeMap<_, _>>();
+        let adjacency = build_undirected_adjacency(node_ids.len(), edges, &index_by_id);
+        let mut communities = (0..node_ids.len()).collect::<Vec<_>>();
+        let mut improved = !edges.is_empty();
+        while improved {
+            improved = false;
+            for node_index in 0..node_ids.len() {
+                let current = communities[node_index];
+                let mut best_score = compute_modularity_from_adjacency(&adjacency, &communities);
+                let mut best_community = current;
+                let mut candidates = adjacency[node_index]
+                    .iter()
+                    .map(|(neighbor, _)| communities[*neighbor])
+                    .collect::<BTreeSet<_>>();
+                candidates.insert(current);
+                for candidate in candidates {
+                    if candidate == current {
+                        continue;
+                    }
+                    communities[node_index] = candidate;
+                    let score = compute_modularity_from_adjacency(&adjacency, &communities);
+                    if score > best_score + 1e-9
+                        || ((score - best_score).abs() <= 1e-9 && candidate < best_community)
+                    {
+                        best_score = score;
+                        best_community = candidate;
+                    }
+                }
+                communities[node_index] = best_community;
+                improved |= best_community != current;
+            }
+        }
+        renumber_communities(node_ids, &communities)
+    }
+
+    #[test]
+    fn communities_are_those_the_whole_modularity_finds() {
+        let mut seed = 11u64;
+        let mut random = move |below: usize| {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 33) as usize % below
+        };
+        for (nodes, edge_count) in [(2, 1), (12, 10), (40, 60), (120, 300), (200, 260)] {
+            let node_ids = (0..nodes).map(|n| format!("n{n}.gd")).collect::<Vec<_>>();
+            let edges = (0..edge_count)
+                .map(|_| {
+                    let from = random(nodes);
+                    // Mostly within groups of eight, as scripts of a folder.
+                    let to = if random(4) == 0 {
+                        random(nodes)
+                    } else {
+                        (from / 8 * 8 + random(8)).min(nodes - 1)
+                    };
+                    (node_ids[from].clone(), node_ids[to].clone())
+                })
+                .collect::<Vec<_>>();
+            let found = detect_communities(&node_ids, &edges)
+                .into_iter()
+                .map(|item| item.community_id)
+                .collect::<Vec<_>>();
+            assert_eq!(
+                found,
+                by_whole_modularity(&node_ids, &edges),
+                "{nodes} nodes"
+            );
+        }
+    }
 }

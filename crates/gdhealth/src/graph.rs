@@ -190,9 +190,7 @@ pub(crate) fn loads_with_script(kind: &DependencyKind) -> bool {
 }
 
 fn parse_project_files(root: &Path, files: &[ProjectFile]) -> Result<BTreeMap<String, ParsedFile>> {
-    let mut parsed = BTreeMap::new();
-
-    for file in files {
+    let parsed = crate::parallel::map(files, |file| {
         let absolute_path = root.join(&file.path);
         let content =
             fs::read_to_string(&absolute_path).map_err(|source| GdHealthError::ReadFile {
@@ -204,10 +202,9 @@ fn parse_project_files(root: &Path, files: &[ProjectFile]) -> Result<BTreeMap<St
         } else {
             ParsedFile::default()
         };
-        parsed.insert(file.path.clone(), parsed_file);
-    }
-
-    Ok(parsed)
+        Ok((file.path.clone(), parsed_file))
+    });
+    parsed.into_iter().collect()
 }
 
 fn collect_class_warnings(parsed_files: &BTreeMap<String, ParsedFile>) -> Vec<String> {

@@ -47,14 +47,22 @@ fn tokenize_files(root: &Path, graph: &GraphReport, window: usize) -> Vec<FileTo
     let mut next_id = 0u64;
     let mut files_tokens = Vec::new();
 
-    for file in &graph.files {
-        if !file.path.ends_with(".gd") {
-            continue;
-        }
-        let Ok(content) = fs::read_to_string(root.join(&file.path)) else {
+    let scripts = graph
+        .files
+        .iter()
+        .filter(|file| file.path.ends_with(".gd"))
+        .collect::<Vec<_>>();
+    // Each script is tokenized on its own, on every core; the ids of the
+    // kinds are then given in the scripts' order, as before.
+    let tokenized = crate::parallel::map(&scripts, |file| {
+        fs::read_to_string(root.join(&file.path))
+            .ok()
+            .map(|content| tokenize_kinds(&content))
+    });
+    for (file, tokens) in scripts.into_iter().zip(tokenized) {
+        let Some(tokens) = tokens else {
             continue;
         };
-        let tokens = tokenize_kinds(&content);
         if tokens.len() < window {
             continue;
         }

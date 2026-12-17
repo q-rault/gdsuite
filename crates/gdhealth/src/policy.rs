@@ -2,7 +2,7 @@ use crate::cli::CommandOptions;
 use crate::config::{Config, ForbiddenDependencyRule};
 use crate::error::{GdHealthError, Result};
 use crate::graph::build_graph;
-use crate::metrics::compute_metrics;
+use crate::metrics::compute_metrics_of;
 use crate::model::{
     FileMetric, FunctionMetric, GraphReport, OutputMetadata, PolicyFinding, PolicyReport,
 };
@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 pub fn evaluate_policy(config: &Config, options: &CommandOptions) -> Result<PolicyReport> {
     let graph = build_graph(config, options)?;
-    let metrics = compute_metrics(config, options)?;
+    let metrics = compute_metrics_of(config, options, &graph)?;
     let mut findings = collect_findings(config, &graph, &metrics)?;
     crate::compare::compare(options, &mut findings, |options| {
         Ok(evaluate_policy(config, options)?.findings)
