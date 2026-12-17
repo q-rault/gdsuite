@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-use crate::{process, tooling::ProjectContext};
+use crate::{baseline, config::FailOn, process, tooling::ProjectContext};
 
 const BEGIN: &str = "# >>> gdsuite pre-commit hook >>>";
 const END: &str = "# <<< gdsuite pre-commit hook <<<";
@@ -427,6 +427,14 @@ fn make_executable(_path: &Path) -> Result<()> {
 // ---------------------------------------------------------------------------
 // `gdsuite hook run`
 
+/// What stops the commit, as in `gdsuite check`: the level of `fail_on` of
+/// formatting and lint, but the problems the baseline has.
+pub struct Gate {
+    pub fmt: FailOn,
+    pub lint: FailOn,
+    pub baseline: baseline::Gate,
+}
+
 /// What `gdsuite hook run` found.
 #[derive(Default)]
 pub struct RunReport {
@@ -434,8 +442,10 @@ pub struct RunReport {
     pub checked: usize,
     /// Scripts it formatted or fixed, and staged again.
     pub fixed: Vec<String>,
-    /// Problems in the staged scripts, one line each.
+    /// Problems in the staged scripts that stop the commit, one line each.
     pub problems: Vec<String>,
+    /// Problems below the level of `fail_on`, which don't stop it.
+    pub warnings: Vec<String>,
     /// Scripts gdsuite could not read, such as with a syntax error. Godot
     /// reports those; they don't stop the commit.
     pub notes: Vec<String>,
@@ -450,7 +460,12 @@ pub struct RunReport {
 /// project's root, as `gdsuite check` would. Unless `check_only`, the files
 /// with no unstaged changes are fixed and staged again first. What is
 /// checked is what the commit records: the staged text.
-pub fn run(context: &ProjectContext, gdtidy: &Path, check_only: bool) -> Result<RunReport> {
+pub fn run(
+    context: &ProjectContext,
+    gdtidy: &Path,
+    check_only: bool,
+    gate: &mut Gate,
+) -> Result<RunReport> {
     let git = Git::new(&context.root);
     let staged = git.paths(&[
         "diff",
@@ -495,10 +510,10 @@ pub fn run(context: &ProjectContext, gdtidy: &Path, check_only: bool) -> Result<
     for script in &staged {
         let text = git.bytes(&["show", &format!(":./{}", script.path)])?;
         if script.fmt {
-            check_format(context, gdtidy, script, &text, &mut report)?;
+            check_format(context, gdtidy, script, &text, gate, &mut report)?;
         }
         if script.lint {
-            check_lint(context, gdtidy, script, &text, &mut report)?;
+            check_lint(context, gdtidy, script, &text, gate, &mut report)?;
         }
     }
     Ok(report)
@@ -568,6 +583,7 @@ fn check_format(
     gdtidy: &Path,
     script: &Script,
     text: &[u8],
+    gate: &mut Gate,
     report: &mut RunReport,
 ) -> Result<()> {
     let args = ["fmt", "--check", "-"].map(String::from);
@@ -575,10 +591,15 @@ fn check_format(
     match output.status.code() {
         Some(0) => {}
         Some(1) => {
-            report
-                .problems
-                .push(format!("{}: would be reformatted", script.path));
-            report.fixable = true;
+            let line = format!("{}: would be reformatted", script.path);
+            // An unformatted script is a warning, as in `gdsuite check`.
+            if gate.baseline.is_old_unformatted_text(&script.path, text) {
+            } else if gate.fmt.fails("warning") {
+                report.problems.push(line);
+                report.fixable = true;
+            } else {
+                report.warnings.push(line);
+            }
         }
         _ => {
             // gdtidy prints `<stdin>:line:column: skipped: why`.
@@ -601,6 +622,7 @@ fn check_lint(
     gdtidy: &Path,
     script: &Script,
     text: &[u8],
+    gate: &mut Gate,
     report: &mut RunReport,
 ) -> Result<()> {
     #[derive(Deserialize)]
@@ -636,12 +658,26 @@ fn check_lint(
             .unwrap_or("gdtidy could not lint it");
         bail!("{}: {why}", script.path);
     };
+    let staged = String::from_utf8_lossy(text);
+    let lines = staged.lines().collect::<Vec<_>>();
     for d in lint.diagnostics {
-        report.fixable |= d.fixable;
-        report.problems.push(format!(
+        let line = lines.get(d.line.wrapping_sub(1)).copied().unwrap_or("");
+        if gate
+            .baseline
+            .is_old_text("lint", &d.path, line, &d.rule, &d.severity)
+        {
+            continue;
+        }
+        let text = format!(
             "{}:{}:{}: {}[{}]: {}",
             d.path, d.line, d.column, d.severity, d.rule, d.message
-        ));
+        );
+        if gate.lint.fails(&d.severity) {
+            report.fixable |= d.fixable;
+            report.problems.push(text);
+        } else {
+            report.warnings.push(text);
+        }
     }
     Ok(())
 }

@@ -155,12 +155,23 @@ fn a_commit_formats_its_scripts_and_stages_them_again() {
 }
 
 #[test]
-fn a_lint_problem_stops_the_commit() {
+fn a_lint_error_stops_the_commit_and_a_warning_does_not() {
     let repo = Repo::new();
     repo.install();
+    let warning = "extends Node\n\n\nfunc g() -> void:\n\tvar Speed := 1\n\tprint(Speed)\n";
+    repo.write("game/warning.gd", warning);
+    repo.git(&["add", "game/warning.gd"]);
+    let commit = repo.git_output(&["commit", "-q", "-m", "warning"]);
+    assert!(commit.status.success(), "{commit:?}");
+    let stderr = String::from_utf8_lossy(&commit.stderr);
+    assert!(
+        stderr.contains("warning[function-variable-name]"),
+        "{stderr}"
+    );
+
     repo.write(
         "game/player.gd",
-        "extends Node\n\n\nfunc g() -> void:\n\tvar Speed := 1\n\tprint(Speed)\n",
+        "extends Node\n\n\nfunc g() -> void:\n\tvar speed := 1\n\tspeed = speed\n",
     );
     repo.git(&["add", "game/player.gd"]);
 
@@ -168,15 +179,21 @@ fn a_lint_problem_stops_the_commit() {
 
     assert!(!commit.status.success());
     let stderr = String::from_utf8_lossy(&commit.stderr);
-    assert!(stderr.contains("player.gd:5:"), "{stderr}");
+    assert!(stderr.contains("player.gd:6:"), "{stderr}");
+    assert!(stderr.contains("error[self-assignment]"), "{stderr}");
     assert!(stderr.contains("--no-verify"), "{stderr}");
-    assert_eq!(repo.git(&["rev-list", "--count", "HEAD"]).trim(), "1");
+    assert_eq!(repo.git(&["rev-list", "--count", "HEAD"]).trim(), "2");
 }
 
 #[test]
 fn a_script_with_unstaged_changes_is_checked_not_fixed() {
     let repo = Repo::new();
     repo.install();
+    // Unformatted, a script is a warning: it stops a commit only with
+    // `fail_on = "warning"`.
+    repo.write("game/gdsuite.toml", "[check]\nfail_on = \"warning\"\n");
+    repo.git(&["add", "game/gdsuite.toml"]);
+    repo.git(&["commit", "-q", "--no-verify", "-m", "settings"]);
     repo.write("game/player.gd", UNFORMATTED);
     repo.git(&["add", "game/player.gd"]);
     repo.write("game/player.gd", &format!("{UNFORMATTED}# not staged\n"));
@@ -204,6 +221,12 @@ fn check_only_changes_nothing() {
     repo.write("game/player.gd", UNFORMATTED);
     repo.git(&["add", "game/player.gd"]);
 
+    repo.gdsuite()
+        .args(["hook", "run", "--check-only"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("player.gd: would be reformatted"));
+    repo.write("game/gdsuite.toml", "[check]\nfail_on = \"warning\"\n");
     repo.gdsuite()
         .args(["hook", "run", "--check-only"])
         .assert()
@@ -491,4 +514,35 @@ fn changed_only_selects_tests_of_deleted_scenes() {
         .assert()
         .success()
         .stdout(predicate::str::contains("test_main"));
+}
+
+#[test]
+fn a_warning_the_baseline_has_does_not_stop_the_commit() {
+    let repo = Repo::new();
+    repo.install();
+    let warning = "extends Node\n\n\nfunc g() -> void:\n\tvar Speed := 1\n\tprint(Speed)\n";
+    repo.write("game/player.gd", warning);
+    repo.write(
+        "game/gdsuite.toml",
+        "[check]\nsteps = [\"fmt\", \"lint\"]\nfail_on = \"warning\"\n",
+    );
+    repo.gdsuite()
+        .args(["check", "--update-baseline"])
+        .assert()
+        .success();
+    repo.git(&["add", "-A"]);
+    let commit = repo.git_output(&["commit", "-q", "-m", "player"]);
+    assert!(commit.status.success(), "{commit:?}");
+
+    // A new warning, on a new line, stops it.
+    repo.write(
+        "game/player.gd",
+        &format!("{warning}\tvar Other := 2\n\tprint(Other)\n"),
+    );
+    repo.git(&["add", "game/player.gd"]);
+    let commit = repo.git_output(&["commit", "-q", "-m", "other"]);
+    assert!(!commit.status.success());
+    let stderr = String::from_utf8_lossy(&commit.stderr);
+    assert!(stderr.contains("\"Other\""), "{stderr}");
+    assert!(!stderr.contains("\"Speed\""), "{stderr}");
 }

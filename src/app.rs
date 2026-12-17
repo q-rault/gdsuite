@@ -136,7 +136,14 @@ fn run_hook(context: &ProjectContext, args: HookArgs) -> Result<()> {
 /// standard error, where Git shows a hook's output.
 fn hook_run(context: &ProjectContext, check_only: bool) -> Result<()> {
     let toolchain = load_toolchain_or_error(context)?;
-    let report = hook::run(context, &toolchain.gdtidy, check_only)
+    let config = load_runtime_config(context)?;
+    let mut gate = hook::Gate {
+        fmt: config.fail_on(&CheckStep::Fmt, None),
+        lint: config.fail_on(&CheckStep::Lint, None),
+        baseline: baseline::Gate::load(&context.root, false)
+            .map_err(|error| command_error(EXIT_USAGE_ERROR, format!("{error:#}")))?,
+    };
+    let report = hook::run(context, &toolchain.gdtidy, check_only, &mut gate)
         .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, format!("{error:#}")))?;
     let plural =
         |count: usize, noun: &str| format!("{count} {noun}{}", if count == 1 { "" } else { "s" });
@@ -154,6 +161,10 @@ fn hook_run(context: &ProjectContext, check_only: bool) -> Result<()> {
     }
     for note in &report.notes {
         eprintln!("gdsuite: not checked: {note}");
+    }
+    // Below the level of `fail_on`: shown, but the commit goes on.
+    for warning in &report.warnings {
+        eprintln!("{warning}");
     }
     if report.problems.is_empty() {
         let checked = report.checked - report.notes.len();

@@ -130,6 +130,36 @@ impl Gate {
     ) -> bool {
         let file = normalize(file);
         let text = self.line_text(&file, line);
+        self.is_old_line(step, file, text, rule, severity)
+    }
+
+    /// The same, for a problem on a line of this text, such as one of the
+    /// text Git has staged.
+    pub fn is_old_text(
+        &mut self,
+        step: &str,
+        file: &str,
+        line: &str,
+        rule: &str,
+        severity: &str,
+    ) -> bool {
+        self.is_old_line(
+            step,
+            normalize(file),
+            line.trim().to_string(),
+            rule,
+            severity,
+        )
+    }
+
+    fn is_old_line(
+        &mut self,
+        step: &str,
+        file: String,
+        text: String,
+        rule: &str,
+        severity: &str,
+    ) -> bool {
         if self.updating {
             self.recorded.findings.push(Entry {
                 step: step.to_string(),
@@ -156,11 +186,16 @@ impl Gate {
 
     /// Whether the script was unformatted already, and is unchanged since.
     pub fn is_old_unformatted(&mut self, file: &str) -> bool {
-        let file = normalize(file);
-        let Ok(bytes) = fs::read(self.root.join(&file)) else {
+        let Ok(bytes) = fs::read(self.root.join(normalize(file))) else {
             return false;
         };
-        let sha256 = format!("{:x}", Sha256::digest(&bytes));
+        self.is_old_unformatted_text(file, &bytes)
+    }
+
+    /// The same, for a script whose text is `bytes`, such as the staged one.
+    pub fn is_old_unformatted_text(&mut self, file: &str, bytes: &[u8]) -> bool {
+        let file = normalize(file);
+        let sha256 = format!("{:x}", Sha256::digest(bytes));
         if self.updating {
             self.recorded.unformatted.push(Unformatted { file, sha256 });
             self.old += 1;

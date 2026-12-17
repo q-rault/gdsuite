@@ -6,8 +6,9 @@ description: A Git pre-commit hook that checks what each commit changes, whateve
 The [editor addon](/editor) formats and lints a script when you save it in
 Godot. Scripts written in another editor, such as VS Code or Rider, or
 changed by a merge or a script, don't go through it. A Git **pre-commit
-hook** catches them: before each commit, gdsuite checks what changed, and a
-problem stops the commit.
+hook** catches them: before each commit, gdsuite checks what changed, and
+what [fails the check](/check#what-fails-the-check) stops the commit: errors,
+or warnings too with `fail_on = "warning"`.
 
 ```bash
 gdsuite hook install
@@ -48,19 +49,22 @@ For each staged `.gd` file of the project:
 
 1. **Fix and format.** Lint problems with a safe fix are fixed, the script is
    formatted, and the result is staged again, as `gdsuite check --fix` would.
-2. **Lint.** A problem left stops the commit, and is listed with its line:
+2. **Lint.** An error left stops the commit, and is listed with its line.
+   A warning is listed too, but stops it only with `fail_on = "warning"`,
+   unless the [baseline](/existing-project#keep-a-baseline-for-existing-debt)
+   has it:
 
 ```text
 $ git commit -m "Add the player"
-player.gd:5:6: warning[function-variable-name]: Function-scope variable name "Speed" is not valid
+player.gd:6:2: error[self-assignment]: `speed` is assigned to itself.
 ```
 
 Fix it, `git add` the script, and commit again.
 
 It checks the staged text, not the file on disk. A script you staged only
 part of (with `git add -p`, say) is checked but not changed, since fixing it
-would stage the rest too; when it needs formatting, the commit stops and says
-so. To only check, and never change a script:
+would stage the rest too; when it needs formatting, it says so, and with
+`fail_on = "warning"` the commit stops. To only check, and never change a script:
 
 ```bash
 gdsuite hook install --staged --check-only
