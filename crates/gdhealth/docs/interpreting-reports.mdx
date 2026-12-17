@@ -96,7 +96,7 @@ In `health.json`, cycles are arrays of file paths:
 ]
 ```
 
-**When to act:** Cycles in critical layers (net, server, ai) are reported as `warning`. Cycles elsewhere are `info`. Single-file self-cycles (a file preloading itself) can be suppressed via `allow_cycles` if intentional.
+**When to act:** Godot 4 loads scripts that use each other, even through `extends` and `preload`, so a cycle is a `warning`: a matter of design. It is `critical` when it is also a bug: scripts that `preload` scenes or resources which `preload` each other back, through two of them or more. Godot, loading one of them again before it is done, gives it empty, without an error, and the game fails when it uses it. Use `load()` there instead. Scripts that extend each other in a loop aren't reported here: Godot's compiler refuses them, and the compile check reports it. Cycles you keep on purpose go in `allow_cycles`.
 
 ---
 
@@ -142,7 +142,7 @@ To leave some scripts out of code health altogether, such as generated code, use
 
 **Act immediately:**
 - `forbidden_dependency` at `critical` — this is an architecture rule your team explicitly encoded
-- `cycle_detected` at `warning` — scripts that extend or preload each other in a loop
+- `cycle_detected` at `critical` — scenes or resources that preload each other, one of which loads empty
 
 **Schedule work:**
 - `function_lines_threshold` or `cyclomatic_threshold` at `critical` — these functions are refactor candidates for the next sprint

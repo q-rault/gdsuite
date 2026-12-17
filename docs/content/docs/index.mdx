@@ -9,6 +9,15 @@ Godot's errors and warnings for the whole project at once, not just the
 script you have open; **Tests** play
 pieces of your game and tell you when a change broke one.
 
+<Callout type="info" title="Beta">
+GDSuite works on real projects and is tested on Godot 4.6 to 4.8, on
+Windows, macOS and Linux. Until 1.0, settings and behaviour may still change
+between minor versions: see the
+[releases](https://github.com/q-rault/gdsuite/releases) before updating, and
+[open an issue](https://github.com/q-rault/gdsuite/issues) when something
+breaks.
+</Callout>
+
 **[Try it on an example game →](/first-steps)**, about 10 minutes, nothing to
 install but Godot. Already have a game? [Audit your project before making changes](/existing-project),
 or go straight to [installation](/install).
@@ -166,7 +175,7 @@ in an `if`; one `and` would do.
 
 ```text
 - [warning] nesting_threshold: levels/level.gd::_on_slime_defeated has nesting depth 4 (warn above 3, critical above 4)
-- [info] cycle_detected: dependency cycle: game_state.gd, ui/hud.gd use each other, by type or call only
+- [warning] cycle_detected: dependency cycle: game_state.gd, ui/hud.gd use each other
 ```
 
 ```text

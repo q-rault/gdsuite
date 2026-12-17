@@ -46,6 +46,9 @@ pub enum DependencyKind {
     Type,
     /// A script of a scene or resource the script uses.
     Scene,
+    /// A script of a scene or resource the script preloads: it loads with
+    /// the script.
+    PreloadScene,
     /// A script of a folder the script loads from.
     Folder,
 }

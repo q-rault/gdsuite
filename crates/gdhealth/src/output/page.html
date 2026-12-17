@@ -379,7 +379,7 @@ const GUIDE = {
     name: "Dependency cycle", noun: "cycle", verb: "Break the loop between",
     short: "Scripts that use each other in a loop.",
     what: "A uses B, B uses C, and C uses A again, through extends, preload, a class name, an autoload or a scene.",
-    why: "None of them can be changed, tested or reused without the others. A loop through extends or preload can also stop a script from loading.",
+    why: "None of them can be changed, tested or reused without the others. A loop of preloads through two scenes or resources is also a bug: Godot gives one of them empty, without an error.",
     how: [
       "Let one side emit a signal that the other connects to, instead of calling it.",
       "Move what both need to a third script that uses neither.",
@@ -945,7 +945,7 @@ const graph = (() => {
     const c = cycleOf.get(s.path);
     $("side").innerHTML = `<h2>${pathHtml(s.path)}</h2><div class="where">${plural(s.lines, "line")} · ${plural(s.functions.length, "function")}${s.commits_90d != null ? " · " + plural(s.commits_90d, "change") + " in 90 days" : ""}</div>
       ${f.length ? `<p><a class="jump" data-open="${esc(s.path)}">${plural(f.length, "finding")} to look at</a></p>` : ""}
-      ${c ? `<p style="color:var(--critical)">In a loop with ${plural(c.scripts.length - 1, "other script")}${c.severity === "warning" ? ", through extends or preload" : ""}. <a class="jump" data-guide="cycle_detected">What to do</a></p>` : ""}
+      ${c ? `<p style="color:var(--critical)">In a loop with ${plural(c.scripts.length - 1, "other script")}${c.severity === "critical" ? ", and a scene or resource in it loads empty" : ""}. <a class="jump" data-guide="cycle_detected">What to do</a></p>` : ""}
       <h3>Uses</h3>${list(uniqUses(s.uses), "No other script.")}
       <h3>Used by</h3>${list(uniqUses(s.used_by), "No other script.")}`;
   }
@@ -1021,7 +1021,7 @@ const graph = (() => {
     if (n) select(n.id);
   });
   $("cycles").innerHTML = D.cycles.length ? `<h2 class="section">Cycles</h2>` + D.cycles.map((c) =>
-    `<div class="cycle-row"><span class="badge ${c.severity}">${c.severity === "warning" ? "through extends or preload" : "through types or calls"}</span> ${c.scripts.map((s) => `<a class="jump" data-go="${esc(s)}">${esc(s)}</a>`).join(", ")}</div>`).join("") : "";
+    `<div class="cycle-row"><span class="badge ${c.severity}">${c.severity === "critical" ? "a scene or resource loads empty" : "use each other"}</span> ${c.scripts.map((s) => `<a class="jump" data-go="${esc(s)}">${esc(s)}</a>`).join(", ")}</div>`).join("") : "";
   return {
     start() { if (!started) { started = true; legend(); build(); side(); } },
     select(id) { this.start(); select(id); },

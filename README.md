@@ -1,5 +1,12 @@
 # gdsuite
 
+> **Beta.** GDSuite works on real projects and is tested on Godot 4.6 to 4.8,
+> on Windows, macOS and Linux. Until 1.0, settings and behaviour may still
+> change between minor versions: see the
+> [releases](https://github.com/q-rault/gdsuite/releases) before updating, and
+> [open an issue](https://github.com/q-rault/gdsuite/issues) when something
+> breaks.
+
 GDSuite keeps a Godot project tidy, correct and easy to change: it formats and
 lints GDScript, compile-checks the project with Godot, runs your tests, and
 measures code health, with one command:

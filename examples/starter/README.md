@@ -25,7 +25,7 @@ Spoilers, if you want to look for them yourself first.
 | `pickups/coin.gd` | Calls `GameState.add_coin()`, which doesn't exist (it's `add_coins`) | Compile check: an error |
 | `enemies/slime.gd` | A variable that is never used | Compile check: a warning |
 | `levels/level.gd` | `_on_slime_defeated()` nests four `if`s deep | Code health: a warning |
-| `game_state.gd`, `ui/hud.gd` | Each uses the other: a dependency loop | Code health: an info |
+| `game_state.gd`, `ui/hud.gd` | Each uses the other: a dependency loop | Code health: a warning |
 | `player/player.gd` | `heal()` can go over `MAX_HEALTH` | Tests: `test_heal_stops_at_max_health` fails |
 
 To fix the last one, `heal()` needs `health = mini(health + amount, MAX_HEALTH)`.

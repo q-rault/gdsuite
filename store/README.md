@@ -66,6 +66,10 @@ footer, or the Godot Contributors Chat), something like:
 > GDSuite checks and tests your Godot project, from the editor, a terminal
 > or CI.
 >
+> Beta: GDSuite works on real projects and is tested on Godot 4.6 to 4.8,
+> on Windows, macOS and Linux. Until 1.0, settings and behaviour may still
+> change between minor versions. Report what breaks on GitHub.
+>
 > Check: one click checks the whole project, every script and scene, also
 > the ones you haven't opened. The Problems dock lists everything with its
 > line and what to do:

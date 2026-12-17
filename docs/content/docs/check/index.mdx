@@ -101,7 +101,7 @@ script and the line:
 ```text
 pass: Health checks passed, with 2 findings to look at (health, 812ms)
 enemies/spawner.gd:40:1: warning[function-lines]: spawn_wave() spans 52 lines (warn 40, critical 80)
-player/player.gd:1:1: warning[cycle-detected]: dependency cycle detected: player/player.gd -> ui/hud.gd
+player/player.gd:1:1: warning[cycle-detected]: dependency cycle: player/player.gd, ui/hud.gd use each other
 ```
 
 Findings don't fail the check by default: code health is something to look
