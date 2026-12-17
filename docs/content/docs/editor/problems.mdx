@@ -94,9 +94,10 @@ A filter that is off is faded, as in the Output dock.
 ## Code health and the graph
 
 Code health findings are listed with the other problems: a function too long
-or too complex, scripts that use each other in a cycle. Critical findings are
-errors, the others warnings; they don't fail `gdsuite check` unless the
-project says so (see [the check](/check#code-health)). Select one for what it
+or too complex, scripts that use each other in a cycle. Bugs, such as two
+scenes that preload each other so that one loads empty, are errors, which
+fail `gdsuite check`; the others are warnings, even a function past its
+critical limit (see [the check](/check#code-health)). Select one for what it
 means, the scripts it involves, and **What to do**, with the place to start:
 "line 122: a match with 16 branches". Click a line to go to it.
 

@@ -25,6 +25,8 @@ description: Every gdsuite command, its options, and how to pass options to the 
 | `gdsuite test` | Run the [tests](/testing) in `default_test_target` (`test/`) |
 | `gdsuite health` | Measure [code health](/check/code-health), and write its full report in `reports/code-health/` |
 | `gdsuite check` | Run the [check](/check) steps in order, stopping at the first that fails. `--fix` first fixes what can be fixed safely |
+| `gdsuite check --fail-on error\|warning\|never` | Say [what fails the check](/check#what-fails-the-check) this time, whatever `[check] fail_on` says. `warning` fails on warnings and unformatted scripts too |
+| `gdsuite check --update-baseline` | Save what the check finds now, but compile errors and failed tests, to `gdsuite-baseline.json`: from then on, only [new problems](/existing-project#keep-a-baseline-for-existing-debt) fail it |
 | `gdsuite check --all` | [Continue after failures](/check#see-all-failures-in-one-run) and report every configured step. Any failure still fails the command |
 | `gdsuite typing` | How much of the project's GDScript is [statically typed](/explore#how-much-is-typed), per script and in all. `--min <PERCENT>` fails under it, `--list` lists each untyped declaration |
 | `gdsuite types SCRIPT` | The types gdanalyzer infers for a script's declarations written without a type (or with `:=`). `--add <LINE>` writes the type of the declaration on that line (`--name <NAME>` picks one when the line has several), `--all` every variable's and parameter's type it can write, each only when the script stays free of errors with it. `--source <FILE>` reads the script's text from that file and prints the result instead of writing the script |
@@ -104,7 +106,7 @@ settings:
 | `2` | The command line or `gdsuite.toml` is wrong: an unknown option, a setting gdsuite can't read, a file given to `--input` that can't be read |
 | `10` | Setting the project up failed (`init`, `setup`, the test addons) |
 | `11` | A tool could not run: Godot not found, a tool failed to start, or exited with an error of its own |
-| `12` | A check found problems: files to format, lint problems, compile errors, failed tests, or health findings at `health_fail_on` |
+| `12` | A check found problems at the level of `fail_on`: errors by default, or failed tests. With `fail_on = "warning"`, also warnings and files to format |
 | `70` | Something gdsuite did not expect, such as a file it could not write; the message says what. If it looks like a bug, [report it](https://github.com/q-rault/gdsuite/issues) |
 
 The last lines of the output say what happened. gdtest exits with `1` both

@@ -19,6 +19,7 @@ pub const CLASS_DEFINITIONS_ORDER: Rule = Rule {
     concern: "member-order",
     summary: "A class member comes after a section that should follow it.",
     default_enabled: true,
+    severity: super::Severity::Warning,
     fixable: false,
     options: &[RuleOption {
         name: "sections",

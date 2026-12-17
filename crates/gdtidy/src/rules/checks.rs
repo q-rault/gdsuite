@@ -10,15 +10,21 @@ use gdsyntax::SyntaxKind::{
 use gdsyntax::ast::{self, AstNode, BinaryOp, Expr};
 use gdsyntax::{SyntaxNode, SyntaxToken};
 
-use super::{Context, Edit, Finding, Fix, Rule, token_range};
+use super::{Context, Edit, Finding, Fix, Rule, Severity, token_range};
 
 macro_rules! simple_rule {
     ($const:ident, $id:literal, $concern:literal, $summary:literal, $on:literal, $fixable:literal, $check:ident) => {
+        simple_rule!(
+            $const, $id, $concern, $summary, $on, $fixable, $check, Warning
+        );
+    };
+    ($const:ident, $id:literal, $concern:literal, $summary:literal, $on:literal, $fixable:literal, $check:ident, $severity:ident) => {
         pub const $const: Rule = Rule {
             id: $id,
             concern: $concern,
             summary: $summary,
             default_enabled: $on,
+            severity: Severity::$severity,
             fixable: $fixable,
             options: &[],
             check: Some($check),
@@ -42,7 +48,8 @@ simple_rule!(
     "Something is compared with itself, as in `x == x`.",
     true,
     false,
-    comparison_with_itself
+    comparison_with_itself,
+    Error
 );
 simple_rule!(
     UNNECESSARY_PASS,
@@ -60,7 +67,8 @@ simple_rule!(
     "Something is assigned to itself, as in `x = x`.",
     true,
     false,
-    self_assignment
+    self_assignment,
+    Error
 );
 simple_rule!(
     LOOP_VARIABLE_ASSIGNMENT,
@@ -69,7 +77,8 @@ simple_rule!(
     "A `for` loop's variable is assigned in the loop, which does not change the iteration.",
     true,
     false,
-    loop_variable_assignment
+    loop_variable_assignment,
+    Error
 );
 simple_rule!(
     PRIVATE_CALL,

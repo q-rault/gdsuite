@@ -13,7 +13,7 @@ pub fn report(diagnostics: &[Diagnostic], skipped: &[Skipped]) -> Value {
                 "id": rule.id,
                 "shortDescription": { "text": rule.summary },
                 "helpUri": format!("https://q-rault.github.io/gdsuite/reference/lint-rules#{}", rule.id),
-                "defaultConfiguration": { "level": "warning", "enabled": rule.default_enabled },
+                "defaultConfiguration": { "level": rule.severity.as_str(), "enabled": rule.default_enabled },
                 "properties": { "concern": rule.concern, "fixable": rule.fixable },
             })
         })
@@ -24,7 +24,7 @@ pub fn report(diagnostics: &[Diagnostic], skipped: &[Skipped]) -> Value {
             json!({
                 "ruleId": d.rule,
                 "ruleIndex": RULES.iter().position(|r| r.id == d.rule),
-                "level": "warning",
+                "level": d.severity.as_str(),
                 "message": { "text": d.message },
                 "locations": [location(&d.path, d.line, d.column, Some((d.end_line, d.end_column)))],
             })

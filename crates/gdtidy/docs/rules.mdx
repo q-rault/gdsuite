@@ -3,7 +3,7 @@ title: Lint Rules
 description: Every rule gdtidy lint can report, its default and its options.
 ---
 
-Every rule the linter can report, with whether it is on by default and whether `--fix` repairs it.
+Every rule the linter can report, with whether it is on by default, how serious its findings are, and whether `--fix` repairs it. An error is most likely a bug, and fails `gdsuite check`; a warning is a matter of style, and fails it only with [`fail_on = "warning"`](/check#what-fails-the-check).
 
 ## Changing a rule
 
@@ -16,6 +16,7 @@ enable = ["max-function-lines"]    # turn on rules that are off
 
 [lint.rules.max-line-length]       # change a rule's options
 max = 130
+severity = "error"                 # or "warning": how serious its findings are
 ```
 
 To silence a rule in one place instead, write a comment in the script:
@@ -30,43 +31,43 @@ var Scene = preload("res://enemy.tscn")  # lint: ignore=class-load-variable-name
 
 ## All rules
 
-| Rule | Default | Fix |
-|---|---|---|
-| [`function-name`](#function-name) | on |  |
-| [`class-name`](#class-name) | on |  |
-| [`sub-class-name`](#sub-class-name) | on |  |
-| [`signal-name`](#signal-name) | on |  |
-| [`class-variable-name`](#class-variable-name) | on |  |
-| [`class-load-variable-name`](#class-load-variable-name) | on |  |
-| [`function-variable-name`](#function-variable-name) | on |  |
-| [`function-preload-variable-name`](#function-preload-variable-name) | on |  |
-| [`function-argument-name`](#function-argument-name) | on |  |
-| [`loop-variable-name`](#loop-variable-name) | on |  |
-| [`enum-name`](#enum-name) | on |  |
-| [`enum-element-name`](#enum-element-name) | on |  |
-| [`constant-name`](#constant-name) | on |  |
-| [`load-constant-name`](#load-constant-name) | on |  |
-| [`file-name`](#file-name) | off |  |
-| [`class-definitions-order`](#class-definitions-order) | on |  |
-| [`max-returns`](#max-returns) | on |  |
-| [`function-arguments-number`](#function-arguments-number) | on |  |
-| [`max-public-methods`](#max-public-methods) | on |  |
-| [`max-file-lines`](#max-file-lines) | on |  |
-| [`max-line-length`](#max-line-length) | on |  |
-| [`max-function-lines`](#max-function-lines) | off |  |
-| [`max-branches`](#max-branches) | off |  |
-| [`max-nesting-depth`](#max-nesting-depth) | off |  |
-| [`duplicated-load`](#duplicated-load) | on |  |
-| [`comparison-with-itself`](#comparison-with-itself) | on |  |
-| [`no-elif-return`](#no-elif-return) | on | yes |
-| [`no-else-return`](#no-else-return) | on | yes |
-| [`unnecessary-pass`](#unnecessary-pass) | on | yes |
-| [`self-assignment`](#self-assignment) | on |  |
-| [`loop-variable-assignment`](#loop-variable-assignment) | on |  |
-| [`doc-tag`](#doc-tag) | on | yes |
-| [`comment-space`](#comment-space) | off | yes |
-| [`private-call`](#private-call) | off |  |
-| [`unknown-rule-in-comment`](#unknown-rule-in-comment) | on |  |
+| Rule | Default | Severity | Fix |
+|---|---|---|---|
+| [`function-name`](#function-name) | on | warning |  |
+| [`class-name`](#class-name) | on | warning |  |
+| [`sub-class-name`](#sub-class-name) | on | warning |  |
+| [`signal-name`](#signal-name) | on | warning |  |
+| [`class-variable-name`](#class-variable-name) | on | warning |  |
+| [`class-load-variable-name`](#class-load-variable-name) | on | warning |  |
+| [`function-variable-name`](#function-variable-name) | on | warning |  |
+| [`function-preload-variable-name`](#function-preload-variable-name) | on | warning |  |
+| [`function-argument-name`](#function-argument-name) | on | warning |  |
+| [`loop-variable-name`](#loop-variable-name) | on | warning |  |
+| [`enum-name`](#enum-name) | on | warning |  |
+| [`enum-element-name`](#enum-element-name) | on | warning |  |
+| [`constant-name`](#constant-name) | on | warning |  |
+| [`load-constant-name`](#load-constant-name) | on | warning |  |
+| [`file-name`](#file-name) | off | warning |  |
+| [`class-definitions-order`](#class-definitions-order) | on | warning |  |
+| [`max-returns`](#max-returns) | on | warning |  |
+| [`function-arguments-number`](#function-arguments-number) | on | warning |  |
+| [`max-public-methods`](#max-public-methods) | on | warning |  |
+| [`max-file-lines`](#max-file-lines) | on | warning |  |
+| [`max-line-length`](#max-line-length) | on | warning |  |
+| [`max-function-lines`](#max-function-lines) | off | warning |  |
+| [`max-branches`](#max-branches) | off | warning |  |
+| [`max-nesting-depth`](#max-nesting-depth) | off | warning |  |
+| [`duplicated-load`](#duplicated-load) | on | warning |  |
+| [`comparison-with-itself`](#comparison-with-itself) | on | error |  |
+| [`no-elif-return`](#no-elif-return) | on | warning | yes |
+| [`no-else-return`](#no-else-return) | on | warning | yes |
+| [`unnecessary-pass`](#unnecessary-pass) | on | warning | yes |
+| [`self-assignment`](#self-assignment) | on | error |  |
+| [`loop-variable-assignment`](#loop-variable-assignment) | on | error |  |
+| [`doc-tag`](#doc-tag) | on | warning | yes |
+| [`comment-space`](#comment-space) | off | warning | yes |
+| [`private-call`](#private-call) | off | warning |  |
+| [`unknown-rule-in-comment`](#unknown-rule-in-comment) | on | warning |  |
 
 ## Naming rules
 
@@ -275,15 +276,15 @@ On by default. The same path is loaded twice in one file, with `load("...")` or 
 
 ## comparison-with-itself
 
-On by default. Something is compared with itself with `==`, `!=`, `<`, `<=`, `>` or `>=`, as in `x == x`, which is always true or always false. Spacing does not matter: `(x + 1) < (x+1)` counts. To test for NaN, use `is_nan(x)`.
+On by default, an error. Something is compared with itself with `==`, `!=`, `<`, `<=`, `>` or `>=`, as in `x == x`, which is always true or always false. Spacing does not matter: `(x + 1) < (x+1)` counts. To test for NaN, use `is_nan(x)`.
 
 ## self-assignment
 
-On by default. Something is assigned to itself with `=`, as in `x = x` or `self.position = self.position`, which does nothing. Godot does not warn about it.
+On by default, an error. Something is assigned to itself with `=`, as in `x = x` or `self.position = self.position`, which does nothing. Godot does not warn about it.
 
 ## loop-variable-assignment
 
-On by default. A `for` loop's variable is assigned inside the loop, as in `for item in items: item = 1`. The next iteration sets it again, so the assignment changes neither the list nor the iteration. Lambdas and inner loops with their own variable of the same name are not counted.
+On by default, an error. A `for` loop's variable is assigned inside the loop, as in `for item in items: item = 1`. The next iteration sets it again, so the assignment changes neither the list nor the iteration. Lambdas and inner loops with their own variable of the same name are not counted.
 
 ## unnecessary-pass
 

@@ -24,13 +24,13 @@ the Problems dock for checks and the Tests dock for tests.
 
 ## The steps
 
-| Step | What it does | It fails when | Fix it with |
-| --- | --- | --- | --- |
-| `fmt` | Checks [formatting](/check/formatting), changes nothing | A script isn't formatted | `gdsuite check --fix` |
-| `lint` | Runs the [linter](/check/linting) | A rule reports a problem, new since `lint_compare` if set | `gdsuite check --fix`, then by hand |
-| `compile` | [Compiles](/check/compiling) scripts, shaders and scenes with Godot | Godot reports an error | By hand |
-| `test` | Runs your [tests](/testing) (not by default) | A test fails | By hand |
-| `health` | Measures [code health](/check/code-health), and lists its findings | Code health could not run, or a finding is at the level of `health_fail_on` | By hand |
+| Step | What it does | Errors, which fail it | Warnings, which fail it only with `fail_on = "warning"` | Fix it with |
+| --- | --- | --- | --- | --- |
+| `fmt` | Checks [formatting](/check/formatting), changes nothing | None | A script isn't formatted | `gdsuite check --fix` |
+| `lint` | Runs the [linter](/check/linting) | A rule that finds a likely bug, such as `x = x` | Style, such as a name or a line's length | `gdsuite check --fix`, then by hand |
+| `compile` | [Compiles](/check/compiling) scripts, shaders and scenes with Godot | Godot's errors | Godot's warnings | By hand |
+| `test` | Runs your [tests](/testing) (not by default) | A test fails | None | By hand |
+| `health` | Measures [code health](/check/code-health), and lists its findings | A bug in how files depend on each other, such as a scene that loads empty | A function or a file past a limit, or a cycle | By hand |
 
 Tests are left out by default because they take longer than the rest. Run
 `gdsuite test` separately, or add them:
@@ -44,6 +44,34 @@ steps = ["fmt", "lint", "compile", "test", "health"]
 Remove a step from the list to skip it, for example `health` while you set it
 up. A step the list leaves out is off in the editor too (see [Turn a feature
 off](/configure#turn-a-feature-off)).
+
+## What fails the check
+
+Errors fail the check: they are most likely bugs, and can stop the game from
+working. Warnings don't: they are code to improve, shown in the editor and
+in the check's output:
+
+```text
+pass: Formatting check passed, with 1 script to format (fmt, 10ms)
+pass: Lint check passed, with 3 findings to look at (lint, 9ms)
+```
+
+To make warnings and unformatted scripts fail it too, once your code has
+none:
+
+```toml
+[check]
+fail_on = "warning"   # "error" by default, or "never"
+```
+
+Each step can say otherwise: `fmt_fail_on`, `lint_fail_on`,
+`compile_fail_on` or `health_fail_on`, such as `lint_fail_on = "warning"` to
+enforce the lint rules but not code health's limits. `gdsuite check
+--fail-on warning` does it for one run. A lint rule can be made an error,
+or a warning, with its [`severity`](/check/linting#make-a-rule-an-error).
+
+A project that has warnings already can still fail on new ones: see [Keep a
+baseline](/existing-project#keep-a-baseline-for-existing-debt).
 
 ## See all failures in one run
 
@@ -104,10 +132,10 @@ enemies/spawner.gd:40:1: warning[function-lines]: spawn_wave() spans 62 lines (w
 player/player.gd:1:1: warning[cycle-detected]: dependency cycle: player/player.gd, ui/hud.gd use each other
 ```
 
-Findings don't fail the check by default: code health is something to look
-at, not a rule. To fail on them, set `health_fail_on` to `"critical"` or
-`"warning"`. Only what a change adds then fails it, so a project with old
-findings can turn it on without fixing them all first: see [Fail the check on
+Warnings don't fail the check: a long function is something to look at, not
+a bug. A function past its critical limit is still a warning, whose message
+says so. Errors, such as two scenes that preload each other so that one loads
+empty, fail it. See [Fail the check on
 findings](/check/code-health#fail-the-check-on-findings).
 
 ## When it fails
@@ -119,7 +147,7 @@ The failing step says what it found and how to fix it:
 ```text
 pass: Formatting check passed (fmt, 10ms)
 error: Lint check failed (lint, 9ms)
-test/test_player.gd:12:24: warning[duplicated-load]: duplicated loading of "res://player/player.gd"
+player/player.gd:42:2: error[self-assignment]: `speed` is assigned to itself.
 
 Found 1 lint problem. Fix it and rerun `gdsuite check`.
 error: check failed

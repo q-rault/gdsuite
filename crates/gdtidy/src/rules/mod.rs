@@ -19,16 +19,29 @@ use serde::Serialize;
 
 use crate::config::RuleOptions;
 
+/// How serious a finding is. An error is most likely a bug, and fails
+/// `gdsuite check`; a warning is a matter of style, and fails it only with
+/// `--strict`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     Warning,
+    Error,
 }
 
 impl Severity {
     pub fn as_str(self) -> &'static str {
         match self {
             Severity::Warning => "warning",
+            Severity::Error => "error",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "warning" => Some(Severity::Warning),
+            "error" => Some(Severity::Error),
+            _ => None,
         }
     }
 }
@@ -107,6 +120,9 @@ pub struct Rule {
     pub summary: &'static str,
     /// Whether the rule runs without being enabled in `gdtidy.toml`.
     pub default_enabled: bool,
+    /// How serious its findings are, unless the rule's `severity` setting
+    /// says otherwise.
+    pub severity: Severity,
     /// Whether `--fix` can repair what the rule reports, at least where it is
     /// safe: each finding says whether it is.
     pub fixable: bool,
@@ -128,6 +144,7 @@ pub const UNKNOWN_RULE_IN_COMMENT: Rule = Rule {
     concern: "suppression-comments",
     summary: "A silencing comment (`# lint: ignore=` and the like) names a rule that does not exist.",
     default_enabled: true,
+    severity: Severity::Warning,
     fixable: false,
     options: &[],
     check: None,

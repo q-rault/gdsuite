@@ -108,7 +108,7 @@ fn check_changed_limits_checks_and_fixes_to_changed_scripts() {
     let repo = Repo::new();
     repo.write(
         "game/gdsuite.toml",
-        "[check]\nsteps = [\"fmt\", \"health\"]\n",
+        "[check]\nsteps = [\"fmt\", \"health\"]\nfail_on = \"warning\"\n",
     );
     repo.write("game/untouched.gd", UNFORMATTED);
     repo.git(&["add", "-A"]);
@@ -444,7 +444,10 @@ fn check_changed_compiles_dependents_of_deleted_scripts() {
         "game/main.tscn",
         "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://base.gd\" id=\"1\"]\n",
     );
-    repo.write("game/compiler", "#!/bin/sh\necho \"$@\" > targets\n");
+    repo.write(
+        "game/compiler",
+        "#!/bin/sh\necho \"$@\" > targets\necho '{\"ok\": true, \"files_checked\": 2, \"errors\": 0, \"warnings\": 0}'\n",
+    );
     let compiler = repo.project.join("compiler");
     set_executable(&compiler);
     repo.write(
@@ -465,7 +468,7 @@ fn check_changed_compiles_dependents_of_deleted_scripts() {
         .success();
     assert_eq!(
         repo.read("game/targets").trim(),
-        "--no-warnings main.tscn user.gd"
+        "--format json --no-warnings main.tscn user.gd"
     );
 }
 

@@ -611,6 +611,14 @@ pub struct CheckArgs {
     /// includes "test". Code health is skipped. Use --fix to write changes.
     #[arg(long)]
     pub changed: bool,
+    /// What fails every step, whatever gdsuite.toml says: `warning` also
+    /// fails on warnings and unformatted scripts, but those in the baseline.
+    #[arg(long, value_name = "LEVEL", value_parser = ["never", "error", "warning"])]
+    pub fail_on: Option<String>,
+    /// Save what the steps find now, but compile errors and failed tests,
+    /// to gdsuite-baseline.json: from then on, only new problems fail.
+    #[arg(long, conflicts_with = "changed")]
+    pub update_baseline: bool,
 }
 
 #[derive(Debug, Args)]

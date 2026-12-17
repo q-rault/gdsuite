@@ -39,11 +39,13 @@ can.
   ```toml
   [compile]
   strict = true               # also report unsafe-access
-  warnings_as_errors = true   # warnings fail the check, as errors do
+  warnings_as_errors = true   # warnings are errors, as in the check
   ```
 
-  Without `warnings_as_errors`, `gdsuite check` doesn't report warnings at all,
-  to save a second Godot run; `gdsuite compile` and the editor list them.
+  `[check] compile_fail_on = "warning"` fails the check on warnings but
+  keeps them warnings. Unless warnings can fail it, `gdsuite check` doesn't
+  report them at all, to save a second Godot run; `gdsuite compile` and the
+  editor list them.
 
 ## How it works, and what it can't see
 

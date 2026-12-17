@@ -101,29 +101,76 @@ pub struct ReportsConfig {
 pub struct CheckConfig {
     #[serde(default = "default_check_steps")]
     pub steps: Vec<CheckStep>,
-    /// Whether code health findings fail the check, and which. Left out of
-    /// the file, they never do.
+    /// What fails the check: errors, by default. Each step can say
+    /// otherwise with its own `<step>_fail_on`.
     #[serde(default)]
-    pub health_fail_on: HealthFailOn,
-    /// What health findings are compared with when `health_fail_on` fails
-    /// the check: only findings new or worse since then fail it. Left out,
-    /// the project's main branch; `""`, nothing, so every finding counts.
+    pub fail_on: FailOn,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fmt_fail_on: Option<FailOn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lint_fail_on: Option<FailOn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_fail_on: Option<FailOn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub health_fail_on: Option<FailOn>,
+    /// A revision health findings are compared with: only those new or
+    /// worse since then can fail the check. Left out, or `""`, none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub health_compare: Option<String>,
-    /// What lint findings are compared with: set, only findings the scripts
-    /// didn't have where the branch left this revision fail the check. Left
-    /// out, every finding fails it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lint_compare: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+/// The findings that fail a step: `error` ones, `warning` ones too (and
+/// unformatted scripts), or `never` any. gdhealth's `critical` is `error`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Default)]
 #[serde(rename_all = "lowercase")]
-pub enum HealthFailOn {
-    #[default]
+pub enum FailOn {
     Never,
-    Critical,
+    #[default]
+    #[serde(alias = "critical")]
+    Error,
     Warning,
+}
+
+impl FailOn {
+    /// Whether a finding of `severity` (`error`, `warning` or `info`) fails.
+    pub fn fails(self, severity: &str) -> bool {
+        match self {
+            FailOn::Never => false,
+            FailOn::Error => severity == "error",
+            FailOn::Warning => severity == "error" || severity == "warning",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "never" => Some(FailOn::Never),
+            "error" | "critical" => Some(FailOn::Error),
+            "warning" => Some(FailOn::Warning),
+            _ => None,
+        }
+    }
+}
+
+impl GdsuiteConfig {
+    /// What fails `step`: its own setting, or else `[check] fail_on`. The
+    /// older `[compile] warnings_as_errors` stands for `"warning"`.
+    /// `--fail-on` overrides them all.
+    pub fn fail_on(&self, step: &CheckStep, cli: Option<FailOn>) -> FailOn {
+        if let Some(cli) = cli {
+            return cli;
+        }
+        let check = &self.check;
+        let own = match step {
+            CheckStep::Fmt => check.fmt_fail_on,
+            CheckStep::Lint => check.lint_fail_on,
+            CheckStep::Compile => check
+                .compile_fail_on
+                .or(self.compile.warnings_as_errors.then_some(FailOn::Warning)),
+            CheckStep::Health => check.health_fail_on,
+            CheckStep::Test => None,
+        };
+        own.unwrap_or(check.fail_on)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -346,9 +393,12 @@ impl Default for CheckConfig {
     fn default() -> Self {
         Self {
             steps: default_check_steps(),
-            health_fail_on: HealthFailOn::default(),
+            fail_on: FailOn::default(),
+            fmt_fail_on: None,
+            lint_fail_on: None,
+            compile_fail_on: None,
+            health_fail_on: None,
             health_compare: None,
-            lint_compare: None,
         }
     }
 }
@@ -538,7 +588,15 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 12] = [
     ("reports", Some(&["default", "artifacts_dir"])),
     (
         "check",
-        Some(&["steps", "health_fail_on", "health_compare", "lint_compare"]),
+        Some(&[
+            "steps",
+            "fail_on",
+            "fmt_fail_on",
+            "lint_fail_on",
+            "compile_fail_on",
+            "health_fail_on",
+            "health_compare",
+        ]),
     ),
     ("compile", Some(&["strict", "warnings_as_errors"])),
     ("map", Some(&["groups"])),

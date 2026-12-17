@@ -118,8 +118,11 @@ jobs:
           }
           expect_failure "$gdsuite" check
           grep -q 'pickups/chest.gd: would be reformatted' out.txt
-          expect_failure "$gdsuite" lint
-          grep -q 'levels/level.gd:.*no-else-return' out.txt
+          grep -q 'pickups/coin.gd:10: error' out.txt
+          # A lint warning doesn't fail it, but is listed.
+          "$gdsuite" lint > out.txt 2>&1 || { cat out.txt; exit 1; }
+          cat out.txt
+          grep -q 'levels/level.gd:.*warning\[no-else-return\]' out.txt
           expect_failure "$gdsuite" compile
           grep -q 'pickups/coin.gd:10: error' out.txt
           grep -q 'enemies/slime.gd:.*unused-variable' out.txt

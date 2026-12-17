@@ -33,7 +33,7 @@ func is_dead() -> bool:
 </BeforeAfter>
 
 ```text
-player.gd:2:2: warning[self-assignment]: `health` is assigned to itself.
+player.gd:2:2: error[self-assignment]: `health` is assigned to itself.
 player.gd:8:2: warning[no-else-return]: Unnecessary "else" after "return"
 ```
 
@@ -117,9 +117,23 @@ between them. Comments written for gdlint (`# gdlint: ignore=...`) or for
 GDQuest's linter (`# gdlint-ignore-next-line ...`) work too. [Lint rules](/reference/lint-rules) says
 which rules are off by default, and each rule's options.
 
+### Make a rule an error
+
+A rule's findings are errors or warnings. Errors are most likely bugs, such
+as `x = x`, and fail [the check](/check#what-fails-the-check); warnings are a
+matter of style, and only fail it with `fail_on = "warning"`. [Lint
+rules](/reference/lint-rules) says which rules are errors. To change one:
+
+```toml
+[lint.rules.duplicated-load]
+severity = "error"                   # or "warning"
+```
+
 ## In a check
 
-Lint is the second step of [`gdsuite check`](/check), after formatting.
+Lint is the second step of [`gdsuite check`](/check), after formatting. Its
+errors fail the check; its warnings are listed, and fail it only with
+`fail_on = "warning"`.
 
 ## In the Godot editor
 

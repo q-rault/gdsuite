@@ -4,9 +4,11 @@
     "steps": ["fmt", "lint", "compile", "health"],
     "writes": "Leaves scripts alone by default. Health writes a report. Godot may refresh its cache and create .uid files.",
     "godot": "Required when the compile or test step runs.",
-    "config": ["check.steps", "check.health_fail_on", "check.health_compare"],
+    "config": ["check.steps", "check.fail_on", "check.health_compare"],
     "flags": {
       "--all": "Continue after failures in the configured steps. Tests still run only if enabled.",
+      "--fail-on warning": "Fail on warnings and unformatted scripts too, but those in the baseline.",
+      "--update-baseline": "Save what the check finds now to gdsuite-baseline.json: from then on, only new problems fail it.",
       "--changed": "Use staged, unstaged and untracked files in Git. Check formatting and lint on changed scripts. Compile changed files and files that use them. Skip health. Run affected tests only if enabled.",
       "--fix": "Apply safe lint fixes, then format scripts before checking. Only enabled steps can edit scripts.",
       "--changed --fix": "Apply fixes only to changed and new scripts.",

@@ -35,7 +35,7 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use regex::Regex;
 use toml::{Table, Value};
 
-use crate::rules::{self, OptionKind, Rule};
+use crate::rules::{self, OptionKind, Rule, Severity};
 
 pub const FILE_NAME: &str = "gdtidy.toml";
 
@@ -84,6 +84,8 @@ impl Pattern {
 #[derive(Debug, Clone, Default)]
 pub struct RuleOptions {
     values: HashMap<&'static str, OptionValue>,
+    /// The rule's `severity` setting, if any.
+    severity: Option<Severity>,
 }
 
 impl RuleOptions {
@@ -105,7 +107,16 @@ impl RuleOptions {
                 (option.name, value)
             })
             .collect();
-        RuleOptions { values }
+        RuleOptions {
+            values,
+            severity: None,
+        }
+    }
+
+    /// How serious the rule's findings are: its `severity` setting, or else
+    /// the rule's own.
+    pub fn severity(&self, rule: &Rule) -> Severity {
+        self.severity.unwrap_or(rule.severity)
     }
 
     /// An integer option. Panics if the rule does not declare it as one,
@@ -294,6 +305,13 @@ impl Config {
                         let where_ = format!("lint.rules.{id}");
                         let target = options.get_mut(rule.id).expect("every rule has options");
                         for (name, value) in as_table(table, &where_)? {
+                            if name == "severity" {
+                                let severity = value.as_str().and_then(Severity::parse);
+                                target.severity = Some(severity.ok_or_else(|| {
+                                    anyhow!("`{where_}.severity` must be \"error\" or \"warning\"")
+                                })?);
+                                continue;
+                            }
                             let option = rule.option(name).ok_or_else(|| {
                                 anyhow!("`{where_}`: `{id}` has no option `{name}`")
                             })?;
@@ -495,6 +513,23 @@ mod tests {
             .unwrap();
         assert_eq!(options.integer("max"), 130);
         assert_eq!(options.integer("tab-width"), 4);
+    }
+
+    #[test]
+    fn severity_overrides_the_rules_own() {
+        let config = parse("[lint.rules.max-line-length]\nseverity = \"error\"\n").unwrap();
+        let severity = |id: &str| {
+            let (rule, options) = config.rules.iter().find(|(rule, _)| rule.id == id).unwrap();
+            options.severity(rule)
+        };
+        assert_eq!(severity("max-line-length"), Severity::Error);
+        assert_eq!(severity("function-name"), Severity::Warning);
+        assert_eq!(severity("self-assignment"), Severity::Error);
+        let error = parse("[lint.rules.self-assignment]\nseverity = \"fatal\"\n").unwrap_err();
+        assert!(
+            error.to_string().contains("\"error\" or \"warning\""),
+            "{error}"
+        );
     }
 
     #[test]

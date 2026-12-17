@@ -12,6 +12,9 @@ const UNFORMATTED: &str = "extends Node\nfunc BadName( ) -> void:\n\tpass\n";
 fn project(config: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("project.godot"), "[application]\n").unwrap();
+    // Unformatted, with a lint warning: both fail the check only with
+    // `fail_on = "warning"`, which these tests mostly want.
+    let config = config.replacen("[check]\n", "[check]\nfail_on = 'warning'\n", 1);
     fs::write(dir.path().join("gdsuite.toml"), config).unwrap();
     fs::write(dir.path().join("sample.gd"), UNFORMATTED).unwrap();
     dir
@@ -220,56 +223,97 @@ fn changed_outside_git_fails_before_fixing_even_with_all() {
     );
 }
 
+fn plain_project(config: &str, script: &str) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("project.godot"), "[application]\n").unwrap();
+    fs::write(dir.path().join("gdsuite.toml"), config).unwrap();
+    fs::write(dir.path().join("sample.gd"), script).unwrap();
+    dir
+}
+
 #[test]
-fn lint_compare_fails_only_on_findings_new_since_the_base() {
-    let dir = project("[check]\nsteps = ['lint']\nlint_compare = 'main'\n");
-    let git = |args: &[&str]| {
-        Command::new("git")
-            .current_dir(dir.path())
-            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
-            .args(args)
-            .assert()
-            .success();
-    };
-    git(&["init", "-q", "-b", "main"]);
-    git(&["add", "."]);
-    git(&["commit", "-qm", "base"]);
-    git(&["checkout", "-qb", "feature"]);
+fn only_errors_fail_by_default() {
+    let dir = plain_project("[check]\nsteps = ['fmt', 'lint']\n", UNFORMATTED);
     check(&dir)
         .assert()
         .success()
         .stdout(predicate::str::contains(
-            "Lint check passed, with 1 finding older than main",
+            "Formatting check passed, with 1 script to format",
+        ))
+        .stdout(predicate::str::contains(
+            "Lint check passed, with 1 finding to look at",
+        ))
+        .stdout(predicate::str::contains("warning[function-name]"));
+    check(&dir).args(["--fail-on", "warning"]).assert().code(12);
+
+    // Assigning something to itself is most likely a bug: an error.
+    let bug = "extends Node\n\n\nfunc _ready() -> void:\n\tvar x := 1\n\tx = x\n";
+    fs::write(dir.path().join("sample.gd"), bug).unwrap();
+    check(&dir)
+        .assert()
+        .code(12)
+        .stdout(predicate::str::contains("error[self-assignment]"));
+    check(&dir).args(["--fail-on", "never"]).assert().success();
+    fs::write(
+        dir.path().join("gdsuite.toml"),
+        "[check]\nsteps = ['lint']\nlint_fail_on = 'never'\n",
+    )
+    .unwrap();
+    check(&dir).assert().success();
+}
+
+#[test]
+fn a_baseline_lets_only_new_problems_fail() {
+    let dir = plain_project(
+        "[check]\nsteps = ['fmt', 'lint']\nfail_on = 'warning'\n",
+        UNFORMATTED,
+    );
+    check(&dir).assert().code(12);
+    check(&dir)
+        .arg("--update-baseline")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Baseline: saved 2 problems to gdsuite-baseline.json",
+        ));
+    check(&dir)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Formatting check passed, with 1 script in the baseline",
+        ))
+        .stdout(predicate::str::contains(
+            "Lint check passed, with 1 finding in the baseline",
         ));
 
-    // The old finding moves down, and a new one is added.
-    let moved = format!("# Moved.\n{UNFORMATTED}func OtherBad( ) -> void:\n\tpass\n");
-    fs::write(dir.path().join("sample.gd"), moved).unwrap();
-    let report = json_report(&dir, &[], 12);
-    let findings = report["steps"][0]["findings"].as_array().unwrap();
-    let changes = findings
+    // The old finding moves down, and a new one is added: only the new one
+    // fails, and the edited script is to be formatted.
+    let edited = format!("# Moved.\n{UNFORMATTED}func OtherBad( ) -> void:\n\tpass\n");
+    fs::write(dir.path().join("sample.gd"), edited).unwrap();
+    let report = json_report(&dir, &["--all"], 12);
+    assert_eq!(outcomes(&report), [("fmt", "failed"), ("lint", "failed")]);
+    let changes = report["steps"][1]["findings"]
+        .as_array()
+        .unwrap()
         .iter()
         .map(|finding| finding["change"].as_str().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(changes, ["existing", "new"], "{findings:?}");
+    assert_eq!(changes, ["existing", "new"]);
     check(&dir)
+        .args(["--all"])
         .assert()
         .code(12)
         .stdout(predicate::str::contains("OtherBad"))
         .stdout(predicate::str::contains("BadName").not())
         .stdout(predicate::str::contains("Found 1 lint problem"));
 
-    // A new script has no older findings, and an unknown base is an error.
-    fs::write(dir.path().join("sample.gd"), UNFORMATTED).unwrap();
-    fs::write(dir.path().join("new.gd"), UNFORMATTED).unwrap();
-    json_report(&dir, &[], 12);
-    fs::write(
-        dir.path().join("gdsuite.toml"),
-        "[check]\nsteps = ['lint']\nlint_compare = 'missing'\n",
-    )
-    .unwrap();
+    // Fixed, a problem of the baseline is said to be gone.
+    let fixed = "extends Node\n\n\nfunc good_name() -> void:\n\tpass\n";
+    fs::write(dir.path().join("sample.gd"), fixed).unwrap();
     check(&dir)
         .assert()
-        .failure()
-        .stderr(predicate::str::contains("lint_compare"));
+        .success()
+        .stderr(predicate::str::contains(
+            "2 problems of gdsuite-baseline.json are fixed",
+        ));
 }

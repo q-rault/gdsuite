@@ -109,31 +109,35 @@ settings](/reference/health#settings).
 ## In a check
 
 Code health is the last step of [`gdsuite check`](/check). It lists its
-findings, but doesn't fail the check because of them, unless you ask it to.
+findings, and only its errors fail the check: bugs in how files depend on
+each other, such as two scenes that preload each other so that one loads
+empty, or a [forbidden dependency](/reference/health#settings) at
+`critical`. A measure past its critical limit, such as a function of 120
+lines, is a warning: code to improve, not a bug.
 
 ### Fail the check on findings
 
 ```toml
 [check]
-health_fail_on = "critical"   # or "warning"; "never" is the default
+health_fail_on = "warning"   # "error" by default, or "never"
 ```
 
-`"warning"` counts warnings and critical findings, not infos: a script whose
-functions could be split in two, for example, is only something to look at.
+`"warning"` counts warnings too, not infos: a script whose functions could
+be split in two, for example, is only something to look at.
 
-Only what a change adds fails it: a finding counts when it is new since the
-project's main branch, or worse than there, so a project with old findings
-can turn this on without fixing them all first. gdsuite compares with
-`origin/HEAD`, else `main` or `master`; to choose, or to count every finding:
+A project with old findings can turn this on without fixing them all first:
+[a baseline](/existing-project#keep-a-baseline-for-existing-debt) keeps them
+from failing it. Code health can also compare with a branch, so that only
+what a change adds, or makes worse, fails it:
 
 ```toml
 [check]
 health_fail_on = "warning"
-health_compare = "origin/develop"   # "" counts every finding
+health_compare = "origin/main"
 ```
 
-In CI, the checkout needs that branch's history: with `actions/checkout`, set
-`fetch-depth: 0` (see [Run it in CI](/ci)).
+In CI, the checkout then needs that branch's history: with
+`actions/checkout`, set `fetch-depth: 0` (see [Run it in CI](/ci)).
 
 ## In the Godot editor
 

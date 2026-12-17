@@ -76,62 +76,59 @@ its own commit. You can list its hash in `.git-blame-ignore-revs` and use
 
 Before each commit, try `gdsuite check --changed`. It includes staged,
 unstaged and new untracked files. Formatting and lint inspect whole changed
-scripts, so older issues in those scripts can still fail the check. Compile
-also checks dependents. Health is skipped.
+scripts, so older issues in those scripts can still fail the check, unless
+the [baseline](#keep-a-baseline-for-existing-debt) has them. Compile also
+checks dependents. Health is skipped.
 
 ## Keep a baseline for existing debt
 
-Record the starting commit and save the first audit results with your
-cleanup tasks. For formatting, use that list to plan the next folder:
-`gdsuite check --fix` formats a whole folder at once.
+By default, only errors fail [the check](/check#what-fails-the-check): likely
+bugs, such as a compile error or `x = x`. Fix those first; most projects
+have few. Warnings and unformatted scripts are listed but don't fail it.
 
-Lint can compare against Git, so you can turn it on before the old findings
-are fixed. With `lint_compare`, the lint step fails only on findings that a
-script didn't have where your branch left that revision:
-
-```toml
-[check]
-lint_compare = "origin/main"
-```
-
-A finding counts as old when the same rule flags a line with the same text,
-even if the line moved. A line you edit is checked again. On `main` itself,
-every finding is old, so the check passes there: remove `lint_compare` once
-the cleanup is done.
-
-Compile has no baseline. A compile error can stop a script from loading, so
-it always fails the check. Godot's warnings fail it only with
-[`warnings_as_errors`](/check/compiling#change-whats-reported).
-
-[Code health](/check/code-health#fail-the-check-on-findings) can compare
-against Git directly. On a feature branch, try `gdsuite health --compare main`
-if `main` is your base. By default, health findings are informational.
-To block new or worsened critical findings, edit the existing `[check]`
-section once you're running the health step:
+To have warnings fail it too, without fixing the old ones first, save them
+in a baseline:
 
 ```toml
 [check]
-steps = ["fmt", "lint", "compile", "health"]
-health_fail_on = "critical"
-health_compare = "origin/main"
+fail_on = "warning"
 ```
 
-Use a ref available locally and in CI. Fetch the base branch and its history
-(`fetch-depth: 0` with GitHub Actions). An empty `health_compare` counts
-every finding at the chosen level, including old ones.
+```bash
+gdsuite check --update-baseline
+git add gdsuite-baseline.json
+```
+
+`gdsuite-baseline.json` lists what the check found: from then on, only new
+problems fail it, on every branch and on `main` alike.
+
+- A lint, compile or health finding stays old when the same rule reports it
+  in the same file, on a line with the same text, even if the line moved.
+  A line you edit is checked again, and so is a finding that got worse.
+- An unformatted script stays allowed until you edit it: then it must be
+  formatted, which `gdsuite check --fix` does.
+- Compile errors and failed tests are never in it: a compile error can stop a
+  script from loading.
+
+When problems get fixed, the check says how many of the baseline are gone.
+Run `gdsuite check --update-baseline` again to drop them, and commit the
+smaller file: it shows the debt left.
+
+[Code health](/check/code-health#fail-the-check-on-findings) can also compare
+with a branch, with `health_compare`, so that a finding that gets worse fails
+the check even if the baseline has it.
 
 ## Introduce CI one check at a time
 
-1. **Start with a passing check.** For example, if the game compiles, run
-   `gdsuite compile` in CI. Keep your existing tests running.
-2. **Protect cleaned folders.** Add `gdsuite fmt --check player/` and
-   `gdsuite lint player/` as required steps. Expand the paths as more folders
-   pass. Avoid `check --changed` here. It compares with the checked-out
-   `HEAD`, so a clean CI checkout can skip every committed change in a PR.
-3. **Check the whole project.** Once all folders pass, replace the individual
-   commands with `gdsuite check` and use the [CI workflow](/ci). Tests run
-   separately by default. Keep health informational until you've reviewed
-   the comparison against your base branch.
+1. **Start with a passing check.** Run `gdsuite check` in CI: only errors
+   fail it. Keep your existing tests running.
+2. **Fail on warnings too.** Set `fail_on = "warning"` and save a
+   [baseline](#keep-a-baseline-for-existing-debt), so that only new
+   problems fail it. Or set it for one step first, such as
+   `lint_fail_on = "warning"`.
+3. **Shrink the baseline.** Fix one folder at a time, then run `gdsuite check
+   --update-baseline` and commit the smaller file. Tests run separately by
+   default.
 
 ## Coming from another tool
 

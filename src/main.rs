@@ -1,4 +1,5 @@
 mod app;
+mod baseline;
 mod bundled;
 mod cli;
 mod config;

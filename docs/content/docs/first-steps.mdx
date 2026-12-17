@@ -82,13 +82,18 @@ gdsuite check
 ```
 
 The check runs four steps in order (formatting, lint, compile, code
-health) and stops at the first one that finds something, formatting:
+health). Warnings are listed but don't fail it; it stops at the first error,
+in compile:
 
 ```text
-error: Formatting issues found (fmt, 6ms)
+pass: Formatting check passed, with 1 script to format (fmt, 6ms)
 pickups/chest.gd: would be reformatted
+pass: Lint check passed, with 1 finding to look at (lint, 6ms)
+levels/level.gd:21:2: warning[no-else-return]: Unnecessary "else" after "return"
+error: Compile check failed (compile, 339ms)
+pickups/coin.gd:10: error[gdscript-error]: Static function "add_coin()" not found in base "GameState".
 
-Found formatting issues in 1 file. Run `gdsuite check --fix` (or `gdsuite fmt`) to format them.
+Found 1 error. Fix it and rerun `gdsuite check`.
 error: check failed
 ```
 
@@ -123,7 +128,6 @@ pass: Formatting check passed (fmt, 6ms)
 pass: Lint check passed (lint, 6ms)
 error: Compile check failed (compile, 339ms)
 pickups/coin.gd:10: error[gdscript-error]: Static function "add_coin()" not found in base "GameState".
-gdcompile: 1 error(s), 0 warning(s) (9 scripts)
 
 Found 1 error. Fix it and rerun `gdsuite check`.
 error: check failed
@@ -168,15 +172,17 @@ gdsuite check
 pass: Formatting check passed (fmt, 7ms)
 pass: Lint check passed (lint, 8ms)
 pass: Compile check passed (compile, 298ms)
-pass: Health checks passed, with 1 finding to look at (health, 51ms)
+pass: Health checks passed, with 2 findings to look at (health, 51ms)
+game_state.gd:1:1: warning[cycle-detected]: dependency cycle: game_state.gd, ui/hud.gd use each other
+levels/level.gd:33:1: warning[nesting]: _on_slime_defeated() has nesting depth 4 (warn above 3, critical above 4)
 ```
 
 </Tab>
 
 </Tabs>
 
-The check passes. The two warnings and the loop between `game_state.gd` and
-`hud.gd` don't fail it: they are worth a look, not a stop. Try fixing them
+The check passes. Warnings don't fail it, such as Godot's unused variable in
+`slime.gd` and code health's two: they are worth a look, not a stop. Try fixing them
 too (the warning says how), or see [Code health](/check/code-health) for what a
 loop costs.
 

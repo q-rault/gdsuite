@@ -74,7 +74,7 @@ pub fn lint_file(shown: String, bytes: &[u8], config: &Config) -> Outcome {
 
     let suppressions = Suppressions::read(&tree);
     let mut diagnostics = Vec::new();
-    let mut report = |rule: &'static Rule, finding: Finding| {
+    let mut report = |rule: &'static Rule, severity: Severity, finding: Finding| {
         let start = tree.position(finding.range.start);
         if suppressions.is_suppressed(rule.id, start.line) {
             return;
@@ -86,7 +86,7 @@ pub fn lint_file(shown: String, bytes: &[u8], config: &Config) -> Outcome {
             column: start.column,
             end_line: end.line,
             end_column: end.column,
-            severity: Severity::Warning,
+            severity,
             rule: rule.id,
             concern: rule.concern,
             // Not every problem of a fixable rule can be fixed where it is.
@@ -108,13 +108,20 @@ pub fn lint_file(shown: String, bytes: &[u8], config: &Config) -> Outcome {
             &mut findings,
         );
         for finding in findings {
-            report(rule, finding);
+            report(rule, options.severity(rule), finding);
         }
     }
     if config.is_enabled(rules::UNKNOWN_RULE_IN_COMMENT.id) {
+        let rule = &rules::UNKNOWN_RULE_IN_COMMENT;
+        let severity = config
+            .rules
+            .iter()
+            .find(|(enabled, _)| enabled.id == rule.id)
+            .map_or(rule.severity, |(_, options)| options.severity(rule));
         for (range, name) in &suppressions.unknown {
             report(
-                &rules::UNKNOWN_RULE_IN_COMMENT,
+                rule,
+                severity,
                 Finding::new(
                     range.clone(),
                     format!("`{name}` is not a rule gdtidy knows (see `gdtidy rules`)."),

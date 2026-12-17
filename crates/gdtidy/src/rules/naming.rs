@@ -33,6 +33,7 @@ macro_rules! naming_rule {
             concern: $concern,
             summary: concat!("The name of ", $what, " does not match `pattern`."),
             default_enabled: true,
+            severity: super::Severity::Warning,
             fixable: false,
             options: &[RuleOption {
                 name: "pattern",
@@ -314,6 +315,7 @@ pub const FILE_NAME: Rule = Rule {
     concern: "naming:file",
     summary: "A script's file name does not match `pattern`.",
     default_enabled: false,
+    severity: super::Severity::Warning,
     fixable: false,
     options: &[RuleOption {
         name: "pattern",

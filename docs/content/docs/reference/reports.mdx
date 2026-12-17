@@ -44,10 +44,10 @@ With `--report json` (or `[reports] default = "json"`), `check`, `test` and
 | --- | --- |
 | `status` | `"ok"`, or `"failed"` if any step failed |
 | `command` | `check`, `test`, `health` or `ci` |
-| `steps[].name` | `fmt`, `lint`, `compile`, `test` or `health`, preceded by `fix` with `check --fix` |
+| `steps[].name` | `fmt`, `lint`, `compile`, `test` or `health`, preceded by `fix` with `check --fix`, and followed by `baseline` with `check --update-baseline` |
 | `steps[].status` | `"ok"` or `"failed"`. By default, `check` stops at the first failed step. `check --all --report json` includes the remaining configured steps in order |
 | `steps[].summary` | A short description of the result, including the error message when a tool couldn't run |
-| `steps[].findings` | The step's problems, when it reports them one by one |
+| `steps[].findings` | The step's problems, when it reports them one by one: those that fail it and those that don't. With a [baseline](/existing-project#keep-a-baseline-for-existing-debt), each has `"change"`: `"existing"` when the baseline has it, or `"new"` |
 | `steps[].artifacts` | Files the step wrote, as `{ "name", "path" }`, such as code health's `summary.txt` and `health.json` |
 
 ## Lint report

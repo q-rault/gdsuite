@@ -555,7 +555,8 @@ fn every_rule_is_documented() {
             "off"
         };
         let fix = if rule["fixable"] == true { "yes" } else { "" };
-        let expected = format!("| [`{id}`](#{id}) | {default} | {fix} |");
+        let severity = rule["severity"].as_str().unwrap();
+        let expected = format!("| [`{id}`](#{id}) | {default} | {severity} | {fix} |");
         let index = rows
             .iter()
             .position(|row| *row == expected)

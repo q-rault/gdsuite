@@ -75,26 +75,22 @@ later steps can run any `gdsuite` command. Its outputs are `godot-version`
 To check several projects of one repository, use the action once per
 project, each with its own `project-root`.
 
-## Make code health a gate
+## Fail the build on warnings
 
-By default, [code health](/check/code-health) findings are listed but don't fail
-`gdsuite check`. To fail the build on them, say so in `gdsuite.toml`:
+By default, only errors fail `gdsuite check`: likely bugs, such as a compile
+error or a scene that loads empty. To fail the build on warnings and
+unformatted scripts too, say so in `gdsuite.toml`:
 
 ```toml
 [check]
-health_fail_on = "critical"   # or "warning"
+fail_on = "warning"
 ```
 
-Only what a change adds fails it: a finding counts when it is new since the
-main branch, or worse than there, so an existing project can turn this on
-without fixing its old findings first (see [the check](/check#code-health)).
-To compare, the checkout needs the main branch's history:
-
-```yaml
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-```
+An existing project can do it before its old warnings are fixed: commit [a
+baseline](/existing-project#keep-a-baseline-for-existing-debt), and only new
+problems fail the build. Each step can also have its own level, such as
+`health_fail_on = "error"` to enforce the lint rules but not code health's
+limits (see [the check](/check#what-fails-the-check)).
 
 ## Keep the reports
 

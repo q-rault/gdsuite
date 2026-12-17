@@ -31,8 +31,9 @@ Without it, you would find this when a player reaches the exit.
 | **Missing files** | A scene that points at a deleted texture, a `load("res://...")` of a file that was moved, a broken autoload or main scene |
 | **Godot's warnings** | The warnings your project settings set to "warn", such as an unused variable |
 
-Errors fail the check. Warnings are listed by `gdsuite compile` and the
-editor, but don't fail the check, unless you ask them to.
+Errors fail the check: a script with an error may not load at all. Warnings
+are listed by `gdsuite compile` and the editor, but fail the check only with
+[`compile_fail_on = "warning"`](/check#what-fails-the-check).
 
 ## Common errors and their fixes
 
@@ -154,9 +155,12 @@ command line, the check and the editor alike:
 
 ```toml
 [compile]
-warnings_as_errors = true   # warnings fail the check, as errors do
 strict = true               # also report unsafe-access (below)
+warnings_as_errors = true   # warnings are errors, here and in the editor
 ```
+
+To have warnings fail the check but stay warnings in the editor, set
+`compile_fail_on = "warning"` in `[check]` instead.
 
 ## Typed code gets more out of it
 

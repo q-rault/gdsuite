@@ -25,6 +25,7 @@ macro_rules! limit_rule {
             concern: $concern,
             summary: $summary,
             default_enabled: $on,
+            severity: super::Severity::Warning,
             fixable: false,
             options: &[RuleOption {
                 name: "max",
@@ -41,6 +42,7 @@ pub const MAX_LINE_LENGTH: Rule = Rule {
     concern: "limit:line-length",
     summary: "A line is longer than the limit. Tabs count as `tab-width` columns.",
     default_enabled: true,
+    severity: super::Severity::Warning,
     fixable: false,
     options: &[
         RuleOption {
