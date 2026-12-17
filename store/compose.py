@@ -245,25 +245,38 @@ def logo(raw: Path, size: int) -> Image.Image:
 
 
 def thumbnail(raw: Path) -> Image.Image:
-    """The mark, the name and what it does, over the editor as it shows a
-    check: the store rejects thumbnails that are mostly text."""
+    """The mark, the name and what it does, over the Problems dock close up:
+    the store shows thumbnails small, and rejects those mostly text."""
     image = Image.new("RGB", (W, H), BACKGROUND)
     glow = Image.new("L", (W, H), 0)
     ImageDraw.Draw(glow).ellipse((-W * 0.2, -H * 0.6, W * 0.7, H * 0.5), 90)
     glow = glow.filter(ImageFilter.GaussianBlur(220))
     image.paste(GODOT_BLUE, (0, 0), glow)
-    mark = logo(raw, 190)
-    image.paste(mark, (MARGIN + 20, 50), mark)
+    # The mark as tall as the text beside it: from the top of the name's
+    # capitals to the line's baseline, both centred on the page.
     draw = ImageDraw.Draw(image)
-    draw.text((MARGIN + 250, 128), "GDSuite", font=font("Bold", 120), fill=TEXT, anchor="ls")
-    draw.text(
-        (MARGIN + 254, 212),
-        "Check code & test your Godot game, in the editor or in CI",
-        font=font("Medium", 44),
-        fill=FAINT,
-        anchor="ls",
-    )
-    paste(image, raw_image(raw, "welcome"), (MARGIN, 280, W - MARGIN, H + 300), most=1.25)
+    name, line = font("Bold", 200), font("SemiBold", 96)
+    gap, between = 64, 112
+    top = -name.getbbox("GDSuite", anchor="ls")[1]
+    height = top + between
+    tagline = "Check & test your Godot game"
+    width = round(max(name.getlength("GDSuite"), line.getlength(tagline)))
+    mark = logo(raw, height)
+    left = (W - (mark.width + gap + width)) // 2
+    y = 70
+    image.paste(mark, (left, y), mark)
+    x = left + mark.width + gap
+    # Bold capitals sit a little right of where they're drawn.
+    draw.text((x - 8, y + top), "GDSuite", font=name, fill=TEXT, anchor="ls")
+    draw.text((x, y + top + between), tagline, font=line, fill=TEXT, anchor="ls")
+    # The Problems dock as a check leaves it, close up, running off the
+    # bottom edge: its buttons and first rows.
+    dock = json.loads((raw / "welcome.json").read_text())["marks"]["problems"]
+    x0, y0, w = int(dock["x"]), int(dock["y"]), int(dock["w"])
+    shot = raw_image(raw, "welcome").crop((x0, y0, x0 + w, y0 + 360))
+    below = y + height + 80
+    tall = round(shot.height * (W - 2 * MARGIN) / w)
+    paste(image, shot, (MARGIN, below, W - MARGIN, below + tall))
     return image
 
 

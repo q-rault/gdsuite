@@ -33,4 +33,9 @@ func _on_exit_reached(body: Node2D) -> void:
 
 func _on_slime_defeated(slime: Slime, by_player: bool) -> void:
 	if by_player:
-		hud.show_coins(player.coins)
+		var coins := 1
+		if slime.target != null:
+			if slime.target == player:
+				if player.health < Player.MAX_HEALTH:
+					coins += 1
+		GameState.add_coins(player, coins)

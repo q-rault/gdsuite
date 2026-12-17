@@ -62,9 +62,10 @@ everything at once:
 - **Lint**: `level.gd` has an `else` after a `return` (`no-else-return`);
 - **Compile**: a red × in `coin.gd`, which calls `GameState.add_coin()`, a
   function that doesn't exist. Godot shows it too, but only once you open
-  `coin.gd`. Two yellow ⚠ are Godot's warnings: a variable never used in
-  `slime.gd`, a parameter never used in `level.gd`;
-- **Health**: a grey • for `game_state.gd` and `hud.gd`, which use each
+  `coin.gd`. A yellow ⚠ is Godot's warning: a variable never used in
+  `slime.gd`;
+- **Health**: a yellow ⚠ for `_on_slime_defeated()` in `level.gd`, four
+  `if`s deep, and a grey • for `game_state.gd` and `hud.gd`, which use each
   other.
 
 Each row gives the line, the message, the rule or Godot's warning, and

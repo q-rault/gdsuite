@@ -110,28 +110,13 @@ license, `addons/gdsuite/LICENSE-lucide` (ISC).
 
 **Link to source code**: https://github.com/q-rault/gdsuite
 
-**AI usage disclosure** (mandatory when AI helped build the asset), for
-example:
+**AI usage disclosure** (mandatory when AI helped build the asset). The
+field keeps about 255 characters, and cuts the rest:
 
-> GDSuite was developed with the help of Claude (Anthropic), an AI coding
-> assistant, under the author's direction and review.
->
-> - Code: much of the code was written with Claude: the editor addon
->   (GDScript), the `gdsuite` command-line program and the tools built into
->   it (Rust), and their tests. The author chose the design and features,
->   reviewed the changes, and tested them in the Godot editor and in CI on
->   Windows, macOS and Linux.
-> - Documentation: the docs site, READMEs and this description were drafted
->   with Claude and edited by the author.
-> - Media: the screenshots are real captures of the Godot editor running the
->   addon on the example project. Claude wrote the scripts that take them and
->   add the captions. The icons are drawn by people, not by AI: Godot's own
->   editor icons, and two icons from Lucide (file-check and flask-conical,
->   ISC license, https://lucide.dev) for Check and Tests, which the thumbnail
->   also shows. No image, icon, sound or other asset was generated or drawn
->   by AI.
-> - At runtime: the addon uses no AI. It sends nothing to an AI service, and
->   checks, formats and tests your project on your computer.
+> Much of the code, tests and docs were written with Claude (Anthropic),
+> under the author's design, review and testing. The screenshots are real
+> captures; no image or icon is AI-made. The addon uses no AI and sends
+> nothing to one.
 
 Adjust "much of the code" to what is true.
 
@@ -143,9 +128,10 @@ captures of the editor on the example project, `examples/starter`
 workflow again after a change to the docks.
 
 - **Thumbnail**: `thumbnail.png` (1920×1080, 16:9): the addon's Check icon
-  (Lucide's file-check) on a blue tile, the name and one line, over the
-  editor as it shows a check. The store rejects
-  thumbnails "dominated by text", hence the editor.
+  (Lucide's file-check) on a blue tile as tall as the name and a short
+  line beside it, large enough to read in the store's lists, over the
+  Problems dock close up as a check leaves it. The store rejects
+  thumbnails "dominated by text", hence the dock.
 - **Featured Image**: `featured.png` (1920×1080), for the home page
   carousel: the code with its error and the Problems dock large, with the
   icon, the name and "Check code & test your Godot game" beside them. Text and

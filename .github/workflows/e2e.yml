@@ -123,13 +123,13 @@ jobs:
           expect_failure "$gdsuite" compile
           grep -q 'pickups/coin.gd:10: error' out.txt
           grep -q 'enemies/slime.gd:.*unused-variable' out.txt
-          grep -q 'levels/level.gd:.*unused-parameter' out.txt
           expect_failure "$gdsuite" test
           grep -q '4 passed' out.txt
           grep -q '1 failed' out.txt
           grep -q 'test_heal_stops_at_max_health' out.txt
           "$gdsuite" health
           grep -q 'game_state.gd -> ui/hud.gd' reports/code-health/summary.txt
+          grep -q 'level.gd::_on_slime_defeated has nesting depth 4' reports/code-health/summary.txt
           # The fixes the README and first-steps.mdx give.
           expect_failure "$gdsuite" check --fix
           perl -pi -e 's/GameState\.add_coin\(/GameState.add_coins(/' pickups/coin.gd

@@ -15,7 +15,7 @@ or go straight to [installation](/install).
 
 <AnnotatedShot
   name="welcome"
-  alt="The Godot editor on the example game, just opened: coin.gd shows Godot’s error on line 10, and the Problems dock below lists a problem of each kind — a script to format, an unknown function, two unused variables, an else after return, and two scripts that use each other. The Check and Tests buttons are at the right of the top bar."
+  alt="The Godot editor on the example game, just opened: coin.gd shows Godot’s error on line 10, and the Problems dock below lists a problem of each kind — a script to format, an unknown function, an unused variable, an else after return, a function nested too deep, and two scripts that use each other. The Check and Tests buttons are at the right of the top bar."
   notes={[
     { mark: ['check', 'tests'], label: 'Check and Tests, in the top bar', at: 'below' },
     { mark: 'error', label: 'Godot’s error in the open script', at: 'left' },
@@ -151,7 +151,6 @@ func _on_body_entered(body: Node2D) -> void:
 ```text
 pickups/coin.gd:10: error[gdscript-error]: Static function "add_coin()" not found in base "GameState".
 enemies/slime.gd:13: warning[unused-variable]: The local variable "start" is declared but never used in the block.
-levels/level.gd:34: warning[unused-parameter]: The parameter "slime" is never used in the function "_on_slime_defeated()".
 ```
 
 </Tab>
@@ -161,15 +160,18 @@ levels/level.gd:34: warning[unused-parameter]: The parameter "slime" is never us
 `game_state.gd` updates the HUD, and the HUD reads the score from
 `game_state.gd`: neither can change, or be tested, without the other. Code
 health finds such loops, and the scripts and functions that are getting too
-big, in a report you can open in a browser.
+big or too tangled, in a report you can open in a browser. In
+`levels/level.gd`, `_on_slime_defeated()` has an `if` in an `if` in an `if`
+in an `if`; one `and` would do.
 
 ```text
+- [warning] nesting_threshold: levels/level.gd::_on_slime_defeated has nesting depth 4 (warn above 3, critical above 4)
 - [info] cycle_detected: dependency cycle: game_state.gd, ui/hud.gd use each other, by type or call only
 ```
 
 ```text
 top files:
-- levels/level.gd (hotspot: 45, lines: 36, funcs: 5, incoming: 0, outgoing: 3, cycles: 0)
+- levels/level.gd (hotspot: 61, lines: 41, funcs: 5, incoming: 0, outgoing: 4, cycles: 0)
 - player/player.gd (hotspot: 40, lines: 38, funcs: 3, incoming: 6, outgoing: 0, cycles: 0)
 ```
 
