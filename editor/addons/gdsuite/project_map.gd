@@ -13,6 +13,7 @@ enum Mode {
 	CUSTOM,
 }
 const MapGroups = preload("map_groups.gd")
+const MapLegend = preload("map_legend.gd")
 ## How the map groups and colours the scripts: [text, icon, tooltip].
 const MODES := [
 	["Folders", "Folder", "Group the scripts by folder"],
@@ -49,9 +50,8 @@ const NO_DATA := "The graph shows once Health has run: press Check."
 const NONE_LINKED := "No script of the project uses another."
 const OLD_PROGRAM := "The map of the project needs a newer gdsuite program. Current still works."
 const HELP := (
-	"A circle is a script: its size is its length. A square is a scene, a diamond a resource, "
-	+ "a triangle a shader. Point at one to see what it uses, in blue, and what uses it, in "
-	+ "green; red lines are cycles, dashed ones signals. "
+	"Point at a script to see what it uses, in blue, and what uses it, in green. Legend: "
+	+ "bottom left. "
 )
 const SETTING := "graph_map_mode"
 const SIGNALS_SETTING := "graph_map_signals"
@@ -78,6 +78,10 @@ const ERRORS_NAMED := 3
 const MORE_PER_ZOOM := 8
 ## The most neighbours of the script pointed at the map names.
 const NEIGHBOURS_NAMED := 14
+## The scripts with the most links that Hubs names and rings.
+const HUBS_NAMED := 8
+## The radius of the script with the most links, with Hubs.
+const HUB_RADIUS := 18.0
 
 var mode: Mode = Mode.FOLDERS
 ## Whether the last drawing moves: the signals of the script pointed at.
@@ -104,6 +108,9 @@ var _changed: Callable
 var _centers := {}
 ## The glow of Heat.
 var _glow: GradientTexture2D
+## With Hubs, the most links of a script, and the scripts with the most.
+var _most_links := 1
+var _hub_paths := []
 
 
 ## Adds the map's controls to `bar`; `changed` is called with whether to fit
@@ -143,8 +150,8 @@ func build_bar(bar: HFlowContainer, changed: Callable) -> void:
 	_heat = _setting_toggle(bar, "Heat", HEAT_SETTING,
 			"A glow around each file with problems: the larger, the more problems")
 	_hubs = _setting_toggle(bar, "Hubs", HUBS_SETTING,
-			"Size each script by its links instead of its length, with what it uses in blue and "
-			+ "what uses it in green around it")
+			"Size each script by its links, and ring and name the scripts with the most: what it "
+			+ "uses in blue, what uses it in green")
 	_edit_groups = Ui.button(bar, "Edit", "Edit groups", "Choose the groups of the map",
 			func() -> void: MapGroups.edit(canvas, _suggested_groups()))
 
@@ -382,12 +389,26 @@ func rect(path: String) -> Rect2:
 func _screen_radius(path: String) -> float:
 	var radius: float = data.radius.get(path, 0.0)
 	if _hubs != null and _hubs.button_pressed and not data.is_file(path):
-		radius = clampf(3.0 + sqrt(_links_of(path)) * 1.6, 3.0, 16.0)
+		radius = lerpf(MIN_RADIUS, HUB_RADIUS, sqrt(float(_links_of(path)) / _most_links))
 	return maxf(radius * zoom, MIN_RADIUS * editor_scale())
 
 
 func _links_of(path: String) -> int:
 	return data.uses(path).size() + data.used_by(path).size()
+
+
+func _shows_hubs() -> bool:
+	return _hubs != null and _hubs.button_pressed
+
+
+## The most links of a script, and the scripts with the most, the most first.
+func _find_hubs() -> void:
+	var scripts := places.keys().filter(
+		func(path: String) -> bool: return not data.is_file(path) and _links_of(path) > 0
+	)
+	scripts.sort_custom(func(a: String, b: String) -> bool: return _links_of(a) > _links_of(b))
+	_most_links = maxi(_links_of(scripts[0]), 1) if not scripts.is_empty() else 1
+	_hub_paths = scripts.slice(0, HUBS_NAMED)
 
 
 # --- Search ------------------------------------------------------------------
@@ -454,6 +475,8 @@ func draw(lit: String, selected: String) -> void:
 	for area: Dictionary in _areas:
 		_draw_area(area)
 	animating = false
+	if _shows_hubs():
+		_find_hubs()
 	_draw_links(lit)
 	if shows_signals():
 		_draw_signals(lit)
@@ -489,13 +512,16 @@ func _draw_names(
 		named.resize(mini(named.size(), NEIGHBOURS_NAMED + 1))
 	elif _search.text.strip_edges() != "":
 		named = shown.slice(0, NEIGHBOURS_NAMED)
+	elif _shows_hubs():
+		named = _hub_paths.filter(func(path: String) -> bool: return path in shown)
+		named += _landmarks(shown).filter(func(path: String) -> bool: return not path in named)
 	else:
 		named = _landmarks(shown)
 		var more := roundi(maxf(zoom / fit_zoom - 1, 0) * MORE_PER_ZOOM)
 		named += shown.filter(func(path: String) -> bool: return not path in named).slice(0, more)
 	for path: String in named:
 		# The main names may cover a circle where the map is busy, no other name.
-		var main := lit == "" and named.find(path) < LANDMARKS
+		var main := lit == "" and (named.find(path) < LANDMARKS or path in _hub_paths)
 		var room := taken if main else taken + circles
 		var tag := _draw_name(path, font, font_size, room, path == lit)
 		if tag != Rect2():
@@ -763,19 +789,15 @@ func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 	var at := screen(places[path])
 	var radius := _screen_radius(path)
 	var kind: String = data.kinds.get(path, "script")
-	var color := background.lerp(_circle_color(path), 0.3 if faded else 1.0)
+	var is_hub := _shows_hubs() and path in _hub_paths
+	# With Hubs, the scripts with few links step back.
+	var strength := 0.3 if faded else (0.5 if _shows_hubs() and not is_hub else 1.0)
+	var color := background.lerp(_circle_color(path), strength)
 	var gap := 1.5 * editor_scale()
-	_draw_shape(kind, at, radius + gap, background)
-	_draw_shape(kind, at, radius, color)
-	if _hubs.button_pressed and _links_of(path) >= 4 and not faded:
-		# What it uses, then what uses it, round it.
-		var share := float(data.uses(path).size()) / _links_of(path)
-		var around := radius + 2.5 * editor_scale()
-		var width := 1.5 * editor_scale()
-		var start := -PI / 2
-		canvas.draw_arc(at, around, start, start + TAU * share, 24, uses_color(), width, true)
-		canvas.draw_arc(at, around, start + TAU * share, start + TAU, 24, used_by_color(), width,
-				true)
+	MapLegend.draw_shape(canvas, kind, at, radius + gap, background)
+	MapLegend.draw_shape(canvas, kind, at, radius, color)
+	if is_hub and not faded:
+		_draw_hub_ring(path, at, radius + 3 * editor_scale())
 	if is_selected:
 		var ring := radius + 4 * editor_scale()
 		canvas.draw_arc(at, ring, 0, TAU, 32, Ui.text_color(), 2 * editor_scale(), true)
@@ -788,32 +810,19 @@ func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 		canvas.draw_circle(badge, size, problem)
 
 
-## A script's circle, a scene's rounded square, a resource's diamond, a
-## shader's triangle, an image's square, another file's hexagon.
-func _draw_shape(kind: String, at: Vector2, radius: float, color: Color) -> void:
-	match kind:
-		"script":
-			canvas.draw_circle(at, radius, color)
-		"scene":
-			var style := StyleBoxFlat.new()
-			style.bg_color = color
-			style.set_corner_radius_all(roundi(radius * 0.35))
-			canvas.draw_style_box(style, Rect2(at, Vector2.ZERO).grow(radius * 0.9))
-		"resource":
-			_draw_polygon(at, radius * 1.2, 4, 0.0, color)
-		"shader":
-			_draw_polygon(at, radius * 1.15, 3, -PI / 2, color)
-		"image":
-			canvas.draw_rect(Rect2(at, Vector2.ZERO).grow(radius * 0.8), color)
-		_:
-			_draw_polygon(at, radius, 6, 0.0, color)
-
-
-func _draw_polygon(at: Vector2, radius: float, sides: int, turn: float, color: Color) -> void:
-	var points := PackedVector2Array()
-	for side in sides:
-		points.append(at + Vector2.from_angle(turn + TAU * side / sides) * radius)
-	canvas.draw_colored_polygon(points, color)
+## What `path` uses, in blue, then what uses it, in green, round it from the
+## top, clockwise, a share of the ring each.
+func _draw_hub_ring(path: String, at: Vector2, around: float) -> void:
+	var width := 3 * editor_scale()
+	var share := float(data.uses(path).size()) / _links_of(path)
+	var space := 0.12 if share > 0 and share < 1 else 0.0
+	var start := -PI / 2
+	var middle := start + TAU * share
+	if share > 0:
+		canvas.draw_arc(at, around, start + space, middle - space, 32, uses_color(), width, true)
+	if share < 1:
+		canvas.draw_arc(at, around, middle + space, start + TAU - space, 32, used_by_color(),
+				width, true)
 
 
 ## The name of `path`, and the number of its problems, on a tag right
@@ -830,13 +839,11 @@ func _draw_name(
 	var width := minf(line.get_line_width(), NAME_WIDTH * scale)
 	line.width = width
 	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var total := data.problems_count(path)
-	var number := str(total) if total > 0 else ""
-	var number_width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var gap := 4 * scale
+	var parts := _name_numbers(path)
 	var size := Vector2(width, line.get_size().y)
-	if total > 0:
-		size.x += number_width + gap
+	for part: Array in parts:
+		size.x += gap + font.get_string_size(part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var at := screen(places[path])
 	var away := _screen_radius(path) + gap
 	var tag := Rect2()
@@ -859,11 +866,23 @@ func _draw_name(
 	var text_color := Ui.text_color() if lit else Color(Ui.text_color(), 0.85)
 	line.draw_outline(canvas.get_canvas_item(), tag.position, halo, background)
 	line.draw(canvas.get_canvas_item(), tag.position, text_color)
-	if total > 0:
-		var baseline := tag.position + Vector2(width + gap, font.get_ascent(font_size))
-		var color := problems_color(path, Ui.text_color())
-		canvas.draw_string_outline(
-			font, baseline, number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, halo, background
-		)
-		canvas.draw_string(font, baseline, number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	var baseline := tag.position + Vector2(width, font.get_ascent(font_size))
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	for part: Array in parts:
+		baseline.x += gap
+		canvas.draw_string_outline(font, baseline, part[0], left, -1, font_size, halo, background)
+		canvas.draw_string(font, baseline, part[0], left, -1, font_size, part[1])
+		baseline.x += font.get_string_size(part[0], left, -1, font_size).x
 	return tag.grow(2 * scale)
+
+
+## The numbers after the name of `path`, each with its colour: with Hubs,
+## what it uses and what uses it; else its problems.
+func _name_numbers(path: String) -> Array:
+	if _shows_hubs() and not data.is_file(path):
+		return [
+			[str(data.uses(path).size()), uses_color()],
+			[str(data.used_by(path).size()), used_by_color()],
+		]
+	var total := data.problems_count(path)
+	return [[str(total), problems_color(path, Ui.text_color())]] if total > 0 else []

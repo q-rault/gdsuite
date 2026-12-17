@@ -18,6 +18,7 @@ const Problem = preload("problem.gd")
 const GraphData = preload("graph_data.gd")
 const GraphView = preload("graph_view.gd")
 const ProjectMap = preload("project_map.gd")
+const MapLegend = preload("map_legend.gd")
 const ScriptColumns = preload("script_columns.gd")
 
 const MARGIN := 12.0
@@ -49,6 +50,7 @@ const IN_CYCLE := (
 
 var _data := GraphData.new()
 var _map: ProjectMap
+var _legend: MapLegend
 var _columns: ScriptColumns
 ## The view shown: the map, or the columns.
 var _view: GraphView
@@ -81,6 +83,10 @@ func _init() -> void:
 	_map.build_bar(_bar, _layout)
 	_map.search().text_submitted.connect(func(_text: String) -> void: _select(_map.found()))
 	_add_zoom_buttons()
+	_legend = MapLegend.new(_map)
+	_legend.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT, PRESET_MODE_MINSIZE, 6)
+	_legend.grow_vertical = GROW_DIRECTION_BEGIN
+	add_child(_legend)
 
 
 ## −, fit and + in the bottom right corner, for those without a wheel.
@@ -375,6 +381,7 @@ func _draw() -> void:
 	_view.draw(_lit(), _selected)
 	# Redrawn every frame while something moves.
 	set_process(_view == _map and _map.animating)
+	_legend.visible = _view == _map and _view.message == ""
 
 
 func _process(_delta: float) -> void:
