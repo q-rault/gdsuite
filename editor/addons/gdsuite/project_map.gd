@@ -46,6 +46,14 @@ const HELP := (
 	+ "a red one is part of a cycle. "
 )
 const SETTING := "graph_map_mode"
+## The widest a script's name is drawn: a longer one ends with "…".
+const NAME_WIDTH := 140.0
+## About one name for this much of the view, in pixels at 100%, besides
+## those of the script pointed at and its neighbours.
+const NAME_ROOM := 12000.0
+## The names of this many scripts, those with the most links and problems,
+## may cover other circles: they are where the map is busiest.
+const KEY_NAMES := 5
 
 var mode: Mode = Mode.FOLDERS
 ## The groups the map leaves out.
@@ -301,32 +309,58 @@ func draw(lit: String, selected: String) -> void:
 				var is_lit := from == lit or to == lit
 				if is_lit == (pass_index == 1) and places.has(to):
 					_draw_arrow(from, to, is_lit, lit)
+	# No name covers the bar or another name, and most cover no circle.
 	var taken: Array[Rect2] = [Rect2(Vector2.ZERO, _bar.size)]
-	var named := []
+	var circles: Array[Rect2] = []
 	for path: String in places:
 		var faded := is_faded(path, lit)
 		_draw_circle(path, faded, path == selected)
 		if not faded:
-			named.append(path)
+			circles.append(rect(path).grow(2 * editor_scale()))
 	for area: Dictionary in _areas:
 		_draw_area_name(area, font, font_size, taken)
 	if _alone_at != Vector2.INF:
 		_draw_label("Linked to no other", screen(_alone_at) - Vector2(0, 8 * editor_scale()),
 				Ui.faded(Ui.text_color()), font, font_size, taken)
+	_draw_names(lit, font, font_size, taken, circles)
+
+
+## The names that help most: always those of the script `lit` and of its
+## neighbours, and of those the search finds; then, as many as the view has
+## room for, those of the scripts with the most links and problems.
+func _draw_names(
+	lit: String, font: Font, font_size: int, taken: Array[Rect2], circles: Array[Rect2]
+) -> void:
+	var named := places.keys().filter(func(path: String) -> bool: return not is_faded(path, lit))
 	named.sort_custom(_names_first.bind(lit))
-	for path: String in named:
-		_draw_name(path, font, font_size, taken)
+	var room := canvas.size.x * canvas.size.y / (editor_scale() * editor_scale())
+	var budget := maxi(6, roundi(room / NAME_ROOM))
+	var searching := _search.text.strip_edges() != ""
+	for rank in named.size():
+		var path: String = named[rank]
+		var essential := path == lit or (lit != "" and not is_faded(path, lit)) or searching
+		if not essential and budget <= 0:
+			break
+		var avoid := taken if lit == "" and rank < KEY_NAMES else taken + circles
+		var tag := _draw_name(path, font, font_size, avoid, path == lit)
+		if tag != Rect2():
+			taken.append(tag)
+			if not essential:
+				budget -= 1
 
 
-## The names that matter most first: of the script `lit`, then of those
-## with the most problems, then the longest.
+## The names that matter most first: of the script `lit`, of its neighbours,
+## then of the scripts with the most links and problems.
 func _names_first(a: String, b: String, lit: String) -> bool:
-	if a == lit or b == lit:
+	if lit != "" and (a == lit or b == lit):
 		return a == lit
-	var problems := [data.problems_count(a), data.problems_count(b)]
-	if problems[0] != problems[1]:
-		return problems[0] > problems[1]
-	return data.lines_of(a) > data.lines_of(b)
+	return _weight(a) > _weight(b) if _weight(a) != _weight(b) else a < b
+
+
+## How much a script tells about the map: its links, its problems, its length.
+func _weight(path: String) -> float:
+	var links := data.uses(path).size() + data.used_by(path).size()
+	return links + 2 * data.problems_count(path) + data.lines_of(path) / 200.0
 
 
 func _draw_area(area: Dictionary) -> void:
@@ -423,29 +457,53 @@ func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 	canvas.draw_circle(at, radius, background.lerp(color, 0.25 if faded else 1.0))
 
 
-## The name of `path` and the number of its problems, right of its circle,
-## unless they would cover something of `taken`.
-func _draw_name(path: String, font: Font, font_size: int, taken: Array[Rect2]) -> void:
-	var text := path.get_file().trim_suffix(".gd")
+## The name of `path`, and the number of its problems, on a tag beside its
+## circle: right, left, under or over it, where it covers nothing of
+## `taken`. Without such room, only the name of the script `lit` is drawn.
+## Returns what the tag takes, or nothing.
+func _draw_name(
+	path: String, font: Font, font_size: int, taken: Array[Rect2], lit: bool
+) -> Rect2:
+	var scale := editor_scale()
+	var line := TextLine.new()
+	line.add_string(path.get_file().trim_suffix(".gd"), font, font_size)
+	var width := minf(line.get_line_width(), NAME_WIDTH * scale)
+	line.width = width
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var total := data.problems_count(path)
-	var number := " %d" % total if total > 0 else ""
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var number_size := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var gap := 5 * editor_scale()
-	var at := screen(places[path]) + Vector2(_screen_radius(path) + gap, -text_size.y / 2)
-	var area := Rect2(at, Vector2(text_size.x + number_size.x, text_size.y))
-	if taken.any(func(other: Rect2) -> bool: return other.intersects(area)):
-		return
-	taken.append(area)
-	at.y += font.get_ascent(font_size)
-	var outline := roundi(4 * editor_scale())
-	var background := canvas.get_theme_color("base_color", "Editor")
-	for part: Array in [
-		[text, Vector2.ZERO, Ui.text_color()],
-		[number, Vector2(text_size.x, 0), problems_color(path, Ui.text_color())],
+	var number := str(total) if total > 0 else ""
+	var number_width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pad := Vector2(5, 1) * scale
+	var size := Vector2(width, line.get_size().y) + pad * 2
+	if total > 0:
+		size.x += number_width + pad.x
+	var at := screen(places[path])
+	var away := _screen_radius(path) + 3 * scale
+	var tag := Rect2()
+	for corner: Vector2 in [
+		at + Vector2(away, -size.y / 2),
+		at + Vector2(-away - size.x, -size.y / 2),
+		at + Vector2(-size.x / 2, away),
+		at + Vector2(-size.x / 2, -away - size.y),
 	]:
-		var left := HORIZONTAL_ALIGNMENT_LEFT
-		canvas.draw_string_outline(
-			font, at + part[1], part[0], left, -1, font_size, outline, background
-		)
-		canvas.draw_string(font, at + part[1], part[0], left, -1, font_size, part[2])
+		var place := Rect2(corner, size)
+		var inside := Rect2(Vector2.ZERO, canvas.size).encloses(place)
+		if inside and not taken.any(func(other: Rect2) -> bool: return other.intersects(place)):
+			tag = place
+			break
+	if tag == Rect2():
+		if not lit:
+			return Rect2()
+		tag = Rect2(at + Vector2(away, -size.y / 2), size)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(canvas.get_theme_color("base_color", "Editor"), 0.9)
+	style.border_color = uses_color() if lit else Color(Ui.text_color(), 0.15)
+	style.set_border_width_all(roundi(scale))
+	style.set_corner_radius_all(roundi(4 * scale))
+	canvas.draw_style_box(style, tag)
+	line.draw(canvas.get_canvas_item(), tag.position + pad, Ui.text_color())
+	if total > 0:
+		var baseline := tag.position + pad + Vector2(width + pad.x, font.get_ascent(font_size))
+		var color := problems_color(path, Ui.text_color())
+		canvas.draw_string(font, baseline, number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	return tag
