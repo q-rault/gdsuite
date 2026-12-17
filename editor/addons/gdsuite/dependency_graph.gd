@@ -69,6 +69,7 @@ func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	clip_contents = true
 	focus_mode = FOCUS_CLICK
+	set_process(false)
 	resized.connect(_on_resized)
 	_bar = Ui.toolbar()
 	_bar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
@@ -157,9 +158,10 @@ func details() -> String:
 	if path == "":
 		var help := ProjectMap.HELP if _whole else (MAP_CURRENT_HELP if on_map else CURRENT_HELP)
 		return "[color=#%s]%s[/color]" % [dim, help + HELP]
-	var title := "%s  [color=#%s]%d lines" % [
-		Problem.script_link(path), dim, lines_of(path),
-	]
+	var size := "%d lines" % lines_of(path)
+	if _data.is_file(path):
+		size = _data.kinds[path]
+	var title := "%s  [color=#%s]%s" % [Problem.script_link(path), dim, size]
 	if on_map:
 		title += ", " + _map.groups_text(path)
 	title += "[/color]"
@@ -179,6 +181,15 @@ func details() -> String:
 	]
 	for part: Array in parts:
 		_add_part(lines, part[0], part[1], part[2], _link)
+	if on_map and _map.shows_files():
+		var holds: Array = _data.file_uses(path).map(
+			func(to: String) -> Array: return [to, path, to]
+		)
+		var held: Array = _data.file_used_by(path).map(
+			func(from: String) -> Array: return [from, from, path]
+		)
+		_add_part(lines, "Holds or uses", uses_color, holds, _file_link)
+		_add_part(lines, "Held or used by", used_color, held, _file_link)
 	if on_map and _map.shows_signals():
 		var signal_color := Ui.text_color()
 		var listens: Array = _data.listens_to(path).map(
@@ -234,6 +245,15 @@ func _link(path: String, from: String, to: String) -> String:
 	var line: int = _data.line.get([from, to], 1)
 	return "%s [color=#%s]%s, [url=at:%d:%s]line %d[/url][/color]" % [
 		_name_link(path), Ui.faded(Ui.text_color()).to_html(), how, line, from, line,
+	]
+
+
+## `path` by its name, then how and where the file `from` uses `to`.
+func _file_link(path: String, from: String, to: String) -> String:
+	var how: Array = _data.file_how.get([from, to], ["uses", 1])
+	return "%s [color=#%s]%s, [url=at:%d:%s]line %d[/url][/color]" % [
+		_name_link(path), Ui.faded(Ui.text_color()).to_html(),
+		ProjectMap.FILE_HOW.get(how[0], how[0]), how[1], from, how[1],
 	]
 
 
@@ -353,6 +373,12 @@ func _draw() -> void:
 		var dim := Ui.faded(Ui.text_color())
 		draw_string(font, at, _view.message, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.font_size(), dim)
 	_view.draw(_lit(), _selected)
+	# Redrawn every frame while something moves.
+	set_process(_view == _map and _map.animating)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
 
 
 ## The script whose links are shown: the one pointed at, else the one
@@ -470,6 +496,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if path == "":
 		return ""
 	var count: Dictionary = _data.counts.get(path, {})
+	if _data.is_file(path):
+		return "%s\n%s · holds or uses %d · held or used by %d" % [
+			path, _data.kinds[path], _data.file_uses(path).size(), _data.file_used_by(path).size(),
+		]
 	return "%s\n%d lines · uses %d · used by %d\n%d errors, %d warnings" % [
 		path, lines_of(path), uses(path).size(), used_by(path).size(), count.get("errors", 0),
 		count.get("warnings", 0),

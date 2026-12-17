@@ -101,11 +101,14 @@ means, the scripts it involves, and **What to do**, with the place to start:
 "line 122: a match with 16 branches". Click a line to go to it.
 
 **List | Graph** switches to a map of which script uses which. Each circle is a
-script: the longer the script, the larger the circle. Scripts linked to each
-other are drawn close together, and each group of scripts has a colour, and an
-area with its name around them. A red or yellow ring marks a script with errors
-or warnings, with their count after its name. Every link is a faint curve, so
-that the tangled parts of the project show; red ones are cycles. Dashed lines
+script: the longer the script, the larger the circle. The scenes, resources and
+other files linked to the scripts are on the same map: a rounded square is a
+scene, a diamond a resource, a triangle a shader, a square an image. Files
+linked to each other are drawn close together, and each group has a colour,
+and an area with its name in capitals around it. A red or yellow dot marks a
+file with errors or warnings, with their count after its name. Every link is a
+faint curve of the colour of the file that uses the other, fading towards it,
+so that the tangled parts of the project show; red ones are cycles. Dashed lines
 are signals: a script connecting to a signal that another script declares,
 brightest at the script with the signal. Scripts linked to no other are in a
 row under the map.
@@ -135,12 +138,15 @@ On the map:
 - Type in the search field to find a script by its name, or by its folder with
   a `/`: `ui/`. Press Enter to select it.
 - Click a group's name above the map to hide its scripts, or show them again.
-  **Signals** hides the dashed lines.
+  **Signals** hides the dashed lines, **Files** the scenes and other files.
+  With the files, a script used through a scene is linked to the scene, which
+  holds the script; without them, to the script itself.
 - Click a script to frame it with its neighbours. The details below list what
   it uses and what uses it, a line per folder, and how (`extends`, `preload`,
-  class name, autoload, scene), then the signals it listens to and the scripts
-  that listen to its own. Click a link's line number to go to the line that
-  makes it. Double-click a script to open it.
+  class name, autoload, scene), the files it holds or uses and those holding or
+  using it, then the signals it listens to and the scripts that listen to its
+  own. Click a link's line number to go to the line that
+  makes it. Double-click a script to open it, a scene to open it in its editor.
 
 With **Current**, the map frames the script you're editing among the scripts
 it is linked to, and follows you from script to script. **Show only its

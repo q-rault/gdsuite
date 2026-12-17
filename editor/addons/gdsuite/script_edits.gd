@@ -66,9 +66,16 @@ static func replace_text(code_edit: CodeEdit, text: String, saved: bool) -> void
 
 
 static func open(file: String, line := 1, column := 1) -> void:
-	var script := load(file) as Script
-	if script != null:
-		EditorInterface.edit_script(script, maxi(line, 1), maxi(column, 1) - 1)
+	# A scene opens in its editor, another resource in the inspector.
+	if file.get_extension() in ["tscn", "scn"]:
+		EditorInterface.open_scene_from_path(file)
+		return
+	var resource := load(file)
+	if resource is Script:
+		EditorInterface.edit_script(resource, maxi(line, 1), maxi(column, 1) - 1)
+	elif resource != null:
+		EditorInterface.select_file(file)
+		EditorInterface.edit_resource(resource)
 
 
 static func toast(message: String, warning := false) -> void:

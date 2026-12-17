@@ -20,9 +20,11 @@ const MODES := [
 ## The colours of the groups with the most scripts; the others share a grey.
 ## None is red or yellow: those are problems.
 const COLORS: Array[Color] = [
-	Color("7f8cff"), Color("3fb37f"), Color("c678dd"), Color("2fa9c4"), Color("e06c9f"),
-	Color("8fb339"), Color("b98a5e"), Color("5f93d8"),
+	Color("8c9eff"), Color("5fc79a"), Color("c99be6"), Color("56bfd6"), Color("ec8bb4"),
+	Color("a9c95b"), Color("cfa47c"), Color("7fa8e6"),
 ]
+## The signals' lines.
+const SIGNAL_COLOR := Color("ffbe5a")
 const OTHER_COLOR := Color("8a8f98")
 const OTHER := "other"
 ## The group gdsuite gives the scripts linked to no other (see `script_map.rs`).
@@ -42,11 +44,20 @@ const NO_DATA := "The graph shows once Health has run: press Check."
 const NONE_LINKED := "No script of the project uses another."
 const OLD_PROGRAM := "The map of the project needs a newer gdsuite program. Current still works."
 const HELP := (
-	"A circle is a script: its size is its length. Point at a script to see what it uses, in "
-	+ "blue, and what uses it, in green; red lines are cycles, dashed ones signals. "
+	"A circle is a script: its size is its length. A square is a scene, a diamond a resource, "
+	+ "a triangle a shader. Point at one to see what it uses, in blue, and what uses it, in "
+	+ "green; red lines are cycles, dashed ones signals. "
 )
 const SETTING := "graph_map_mode"
 const SIGNALS_SETTING := "graph_map_signals"
+const FILES_SETTING := "graph_map_files"
+## How a file uses another, as the details say it.
+const FILE_HOW := {
+	"script": "script of a node",
+	"instance": "instanced",
+	"uses": "uses it",
+	"load": "loads it",
+}
 ## The widest a script's name is drawn: a longer one ends with "…".
 const NAME_WIDTH := 140.0
 ## Without a script pointed at, the map names the main script of each group
@@ -58,6 +69,8 @@ const MORE_PER_ZOOM := 8
 const NEIGHBOURS_NAMED := 14
 
 var mode: Mode = Mode.FOLDERS
+## Whether the last drawing moves: the signals of the script pointed at.
+var animating := false
 ## The groups the map leaves out.
 var _hidden := {}
 ## The groups with a colour of their own, and "other" -> their colour.
@@ -71,6 +84,7 @@ var _alone_at := Vector2.INF
 var _bar: HFlowContainer
 var _search: LineEdit
 var _signals: Button
+var _files: Button
 var _changed: Callable
 
 
@@ -98,6 +112,21 @@ func build_bar(bar: HFlowContainer, changed: Callable) -> void:
 			canvas.queue_redraw()
 	)
 	_signals.button_pressed = settings.get_project_metadata("gdsuite", SIGNALS_SETTING, true)
+	_files = Ui.counted_toggle(
+		bar,
+		Ui.icon("PackedScene"),
+		"Files",
+		"Show the scenes, resources and other files linked to the scripts",
+		func() -> void:
+			settings.set_project_metadata("gdsuite", FILES_SETTING, _files.button_pressed)
+			_changed.call(false)
+	)
+	_files.button_pressed = settings.get_project_metadata("gdsuite", FILES_SETTING, true)
+
+
+## Whether the map shows the scenes, resources and other files.
+func shows_files() -> bool:
+	return _files != null and _files.button_pressed and not data.kinds.is_empty()
 
 
 ## Whether the map shows the signals between scripts.
@@ -155,9 +184,12 @@ func layout() -> void:
 	# Not with an older program, nor a project without signals between scripts.
 	_signals.visible = not data.signals.is_empty()
 	Ui.show_count(_signals.get_meta("count"), data.signals.size(), Ui.faded(Ui.text_color()))
+	_files.visible = not data.kinds.is_empty()
+	Ui.show_count(_files.get_meta("count"), data.kinds.size(), Ui.faded(Ui.text_color()))
 	var map: Dictionary = data.places[_grouping()]
+	var files := shows_files()
 	for path: String in map:
-		if not _hidden.has(_toggle_of(path)):
+		if not _hidden.has(_toggle_of(path)) and (files or not data.is_file(path)):
 			places[path] = map[path]
 	_place_areas()
 
@@ -306,15 +338,17 @@ func found() -> String:
 func is_faded(path: String, lit: String) -> bool:
 	if not is_found(path):
 		return true
-	if lit != "" and shows_signals() and _signal_partners(lit).has(path):
+	if lit == "" or path == lit:
 		return false
-	return super(path, lit)
+	return not neighbours(lit).has(path)
 
 
-## The scripts linked to `path`, and those it shares signals with when the
-## map shows them.
+## The scripts and files linked to `path`, those it shares signals with, as
+## far as the map shows them.
 func neighbours(path: String) -> Array:
 	var linked := data.uses(path) + data.used_by(path)
+	if shows_files():
+		linked += data.file_uses(path) + data.file_used_by(path)
 	return linked + _signal_partners(path) if shows_signals() else linked
 
 
@@ -342,6 +376,7 @@ func draw(lit: String, selected: String) -> void:
 	var font_size := Ui.font_size()
 	for area: Dictionary in _areas:
 		_draw_area(area)
+	animating = false
 	_draw_links(lit)
 	if shows_signals():
 		_draw_signals(lit)
@@ -430,10 +465,13 @@ func _draw_area_name(area: Dictionary, font: Font, font_size: int, taken: Array[
 		top = at if at.y < top.y else top
 		left = minf(left, at.x)
 		right = maxf(right, at.x)
-	var width := font.get_string_size(area.name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	# In capitals, bold and smaller, of the group's colour: not a script's name.
+	var text := (area.name as String).to_upper()
+	var bold := canvas.get_theme_font("bold", "EditorFonts")
+	var size := roundi(font_size * 0.8)
+	var width := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var at := Vector2((left + right - width) / 2, top.y - 4 * editor_scale())
-	var color := (area.color as Color).lerp(Ui.text_color(), 0.3)
-	_draw_label(area.name, at, color, font, font_size, taken)
+	_draw_label(text, at, area.color, bold if bold != null else font, size, taken)
 
 
 ## `text` with its baseline's left at `at`, unless it would cover something
@@ -454,32 +492,33 @@ func _draw_label(
 	return true
 
 
-## Every link, faint, to show how tangled the project is; those of the
-## script `lit` in colour, brighter towards the script used. No arrowheads:
-## the colours and the curves tell the way.
+## Every link, faint, to show how tangled the project is: each of its
+## source's colour, fading towards the script or file it uses. Those of the
+## script `lit` are in blue and green, brighter towards the one used. No
+## arrowheads: the colours tell the way.
 func _draw_links(lit: String) -> void:
 	var faint := PackedVector2Array()
-	var cycles := PackedVector2Array()
+	var faint_colors := PackedColorArray()
 	var lit_links := []
-	for from: String in places:
-		for to: String in data.uses(from):
-			if not places.has(to):
-				continue
-			if lit != "" and (from == lit or to == lit):
-				lit_links.append([from, to])
-				continue
-			var points := _link_curve(from, to, 6)
-			var into := cycles if data.cycle_edges.has([from, to]) else faint
-			for index in points.size() - 1:
-				into.append(points[index])
-				into.append(points[index + 1])
-	var quiet := 0.04 if lit != "" or _search.text != "" else 0.11
-	var width := 0.6 * editor_scale()
+	var quiet := 0.05 if lit != "" or _search.text != "" else 0.22
+	for link: Array in _links():
+		var from: String = link[0]
+		var to: String = link[1]
+		if lit != "" and (from == lit or to == lit):
+			lit_links.append(link)
+			continue
+		var points := _link_curve(from, to, 6)
+		var color := _circle_color(from)
+		var strength := quiet * (0.6 if data.is_file(from) or data.is_file(to) else 1.0)
+		if data.cycle_edges.has(link):
+			color = Problem.severity_color("error")
+			strength = 0.15 if lit != "" else 0.5
+		for index in points.size() - 1:
+			faint.append(points[index])
+			faint.append(points[index + 1])
+			faint_colors.append(Color(color, strength * (1.0 - 0.8 * index / (points.size() - 1))))
 	if not faint.is_empty():
-		canvas.draw_multiline(faint, Color(Ui.text_color(), quiet), width, true)
-	if not cycles.is_empty():
-		var red := Problem.severity_color("error")
-		canvas.draw_multiline(cycles, Color(red, 0.2 if lit != "" else 0.45), width * 1.5, true)
+		canvas.draw_multiline_colors(faint, faint_colors, 0.8 * editor_scale(), true)
 	for link: Array in lit_links:
 		var color := uses_color() if link[0] == lit else used_by_color()
 		if data.cycle_edges.has(link):
@@ -492,11 +531,30 @@ func _draw_links(lit: String) -> void:
 			canvas.draw_polyline_colors(points, colors, 1.5 * editor_scale(), true)
 
 
-## A dashed curve from each script with signals to each script connecting to
-## them, bright at the first and fading towards the second; brighter for the
-## script `lit`.
+## [from, to] of each link the map shows: between scripts, and with the
+## files when it shows them. A script used through a scene is then linked to
+## the scene, which holds the script: the link between the scripts goes.
+func _links() -> Array:
+	var links := []
+	var files := shows_files()
+	for from: String in places:
+		for to: String in data.uses(from):
+			if places.has(to) and not (files and data.how.get([from, to], "") == "scene"):
+				links.append([from, to])
+		if files:
+			for to: String in data.file_uses(from):
+				if places.has(to):
+					links.append([from, to])
+	return links
+
+
+## A dashed amber curve from each script with signals to each script
+## connecting to them, bright at the first and fading towards the second.
+## Those of the script `lit` are brighter, with dots running the way the
+## signal goes.
 func _draw_signals(lit: String) -> void:
 	var drawn := {}
+	var now := Time.get_ticks_msec() / 1000.0
 	for link: Array in data.signals:
 		var listener: String = link[0]
 		var speaker: String = link[1]
@@ -507,12 +565,21 @@ func _draw_signals(lit: String) -> void:
 		if lit != "" and not is_lit or is_faded(listener, lit) or is_faded(speaker, lit):
 			continue
 		var points := _link_curve(speaker, listener, 16)
-		var strength := 0.95 if is_lit else 0.5
+		if points.size() < 2:
+			continue
+		var strength := 0.95 if is_lit else 0.55
 		var width := (1.5 if is_lit else 1.0) * editor_scale()
 		# Every other step of the curve: a dash.
 		for index in range(0, points.size() - 1, 2):
-			var color := Color(Ui.text_color(), strength * (1.0 - 0.75 * index / points.size()))
+			var color := Color(SIGNAL_COLOR, strength * (1.0 - 0.75 * index / points.size()))
 			canvas.draw_line(points[index], points[index + 1], color, width, true)
+		if is_lit:
+			animating = true
+			for dot in 3:
+				var at := fmod(now * 0.5 + dot / 3.0, 1.0) * (points.size() - 1)
+				var next := mini(int(at) + 1, points.size() - 1)
+				var spot := points[int(at)].lerp(points[next], at - int(at))
+				canvas.draw_circle(spot, 2.5 * editor_scale(), SIGNAL_COLOR)
 
 
 ## The curve of a link from `from` to `to`, from edge to edge of their
@@ -543,18 +610,56 @@ func _circle_color(path: String) -> Color:
 	return _colors[_toggle_of(path)]
 
 
+## The shape of `path`, filled with its colour, apart from what it covers
+## by a ring of the background; a badge for its problems, and a ring around
+## it when it is selected.
 func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 	var background := canvas.get_theme_color("base_color", "Editor")
 	var at := screen(places[path])
 	var radius := _screen_radius(path)
-	var color := _circle_color(path)
-	var ring := background if mode == Mode.PROBLEMS else problems_color(path, background)
-	var width := 1.5 * editor_scale()
+	var kind: String = data.kinds.get(path, "script")
+	var color := background.lerp(_circle_color(path), 0.3 if faded else 1.0)
+	var gap := 1.5 * editor_scale()
+	_draw_shape(kind, at, radius + gap, background)
+	_draw_shape(kind, at, radius, color)
 	if is_selected:
-		ring = Ui.text_color()
-		width *= 2
-	canvas.draw_circle(at, radius + width, background.lerp(ring, 0.25 if faded else 1.0))
-	canvas.draw_circle(at, radius, background.lerp(color, 0.25 if faded else 1.0))
+		var ring := radius + 4 * editor_scale()
+		canvas.draw_arc(at, ring, 0, TAU, 32, Ui.text_color(), 2 * editor_scale(), true)
+	var worst := data.worst_problem(path)
+	if worst != "" and mode != Mode.PROBLEMS:
+		var badge := at + Vector2(radius, -radius) * 0.72
+		var size := maxf(2.5 * editor_scale(), radius * 0.32)
+		var problem := background.lerp(Problem.severity_color(worst), 0.3 if faded else 1.0)
+		canvas.draw_circle(badge, size + gap * 0.8, background)
+		canvas.draw_circle(badge, size, problem)
+
+
+## A script's circle, a scene's rounded square, a resource's diamond, a
+## shader's triangle, an image's square, another file's hexagon.
+func _draw_shape(kind: String, at: Vector2, radius: float, color: Color) -> void:
+	match kind:
+		"script":
+			canvas.draw_circle(at, radius, color)
+		"scene":
+			var style := StyleBoxFlat.new()
+			style.bg_color = color
+			style.set_corner_radius_all(roundi(radius * 0.35))
+			canvas.draw_style_box(style, Rect2(at, Vector2.ZERO).grow(radius * 0.9))
+		"resource":
+			_draw_polygon(at, radius * 1.2, 4, 0.0, color)
+		"shader":
+			_draw_polygon(at, radius * 1.15, 3, -PI / 2, color)
+		"image":
+			canvas.draw_rect(Rect2(at, Vector2.ZERO).grow(radius * 0.8), color)
+		_:
+			_draw_polygon(at, radius, 6, 0.0, color)
+
+
+func _draw_polygon(at: Vector2, radius: float, sides: int, turn: float, color: Color) -> void:
+	var points := PackedVector2Array()
+	for side in sides:
+		points.append(at + Vector2.from_angle(turn + TAU * side / sides) * radius)
+	canvas.draw_colored_polygon(points, color)
 
 
 ## The name of `path`, and the number of its problems, on a tag right
@@ -574,12 +679,12 @@ func _draw_name(
 	var total := data.problems_count(path)
 	var number := str(total) if total > 0 else ""
 	var number_width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var pad := Vector2(5, 1) * scale
-	var size := Vector2(width, line.get_size().y) + pad * 2
+	var gap := 4 * scale
+	var size := Vector2(width, line.get_size().y)
 	if total > 0:
-		size.x += number_width + pad.x
+		size.x += number_width + gap
 	var at := screen(places[path])
-	var away := _screen_radius(path) + 2 * scale
+	var away := _screen_radius(path) + gap
 	var tag := Rect2()
 	for corner: Vector2 in [
 		at + Vector2(away, -size.y / 2),
@@ -594,15 +699,17 @@ func _draw_name(
 		if not lit:
 			return Rect2()
 		tag = Rect2(at + Vector2(away, -size.y / 2), size)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(canvas.get_theme_color("base_color", "Editor"), 0.9)
-	style.border_color = uses_color() if lit else Color(_circle_color(path), 0.7)
-	style.set_border_width_all(roundi(scale))
-	style.set_corner_radius_all(roundi(4 * scale))
-	canvas.draw_style_box(style, tag)
-	line.draw(canvas.get_canvas_item(), tag.position + pad, Ui.text_color())
+	# A halo of the background, so that the name reads over the links.
+	var background := canvas.get_theme_color("base_color", "Editor")
+	var halo := roundi(4 * scale)
+	var text_color := Ui.text_color() if lit else Color(Ui.text_color(), 0.85)
+	line.draw_outline(canvas.get_canvas_item(), tag.position, halo, background)
+	line.draw(canvas.get_canvas_item(), tag.position, text_color)
 	if total > 0:
-		var baseline := tag.position + pad + Vector2(width + pad.x, font.get_ascent(font_size))
+		var baseline := tag.position + Vector2(width + gap, font.get_ascent(font_size))
 		var color := problems_color(path, Ui.text_color())
+		canvas.draw_string_outline(
+			font, baseline, number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, halo, background
+		)
 		canvas.draw_string(font, baseline, number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
-	return tag
+	return tag.grow(2 * scale)

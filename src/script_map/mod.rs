@@ -5,6 +5,7 @@
 //! A script has two groups: its folder, and the scripts it is most linked to
 //! (gdhealth's communities). The map has a layout for each.
 
+pub mod files;
 mod layout;
 mod quadtree;
 

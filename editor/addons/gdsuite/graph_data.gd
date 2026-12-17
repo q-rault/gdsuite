@@ -20,12 +20,21 @@ var places := { "folder": {}, "cluster": {} }
 var counts := {}
 ## [from, to, line, signal]: `from` connects, at `line`, to `signal` of `to`.
 var signals := []
+## The scenes, resources and other files on the map -> their kind: "scene",
+## "resource", "image", "shader", "audio", "font" or "file".
+var kinds := {}
+## [from, to] -> how a file uses another: "script", "instance", "uses" or
+## "load"; and the line.
+var file_how := {}
 
 ## "res://a.gd" -> [the scripts it uses], and -> [those that use it].
 var _uses := {}
 var _used_by := {}
 ## Every script of the project -> its number of lines.
 var _lines := {}
+## Each file or script -> the files it uses, and -> those that use it.
+var _file_uses := {}
+var _file_used_by := {}
 
 
 ## Reads `graph`.
@@ -34,6 +43,8 @@ func load_graph(graph: Dictionary) -> void:
 		table.clear()
 	radius.clear()
 	signals.clear()
+	for table: Dictionary in [kinds, file_how, _file_uses, _file_used_by]:
+		table.clear()
 	for grouping: String in places:
 		places[grouping].clear()
 	for script: Dictionary in graph.get("scripts", []):
@@ -46,6 +57,24 @@ func load_graph(graph: Dictionary) -> void:
 			radius[path] = float(script.radius)
 			places.folder[path] = Vector2(script.place[0], script.place[1])
 			places.cluster[path] = Vector2(script.cluster_place[0], script.cluster_place[1])
+	for file: Dictionary in graph.get("files", []):
+		var path := "res://" + str(file.path)
+		kinds[path] = str(file.kind)
+		folder[path] = str(file.folder)
+		cluster[path] = str(file.cluster)
+		radius[path] = float(file.radius)
+		places.folder[path] = Vector2(file.place[0], file.place[1])
+		places.cluster[path] = Vector2(file.cluster_place[0], file.cluster_place[1])
+	for link: Array in graph.get("file_links", []):
+		var from := "res://" + str(link[0])
+		var to := "res://" + str(link[1])
+		file_how[[from, to]] = [str(link[3]), int(link[2])]
+		if not _file_uses.has(from):
+			_file_uses[from] = []
+		if not _file_used_by.has(to):
+			_file_used_by[to] = []
+		_file_uses[from].append(to)
+		_file_used_by[to].append(from)
 	for edge: Array in graph.get("edges", []):
 		var from := "res://" + str(edge[0])
 		var to := "res://" + str(edge[1])
@@ -102,8 +131,28 @@ func has_links() -> bool:
 	return not _uses.is_empty()
 
 
+## Whether `path` is linked to a script or file: where gdsuite placed it.
 func is_linked(path: String) -> bool:
-	return _uses.has(path) or _used_by.has(path)
+	return _uses.has(path) or _used_by.has(path) or has_file_links(path)
+
+
+func has_file_links(path: String) -> bool:
+	return _file_uses.has(path) or _file_used_by.has(path)
+
+
+## Whether `path` is a scene, resource or other file, not a script.
+func is_file(path: String) -> bool:
+	return kinds.has(path)
+
+
+## The files `path` uses, and those using it: scenes holding a script, the
+## scripts a scene holds...
+func file_uses(path: String) -> Array:
+	return _file_uses.get(path, [])
+
+
+func file_used_by(path: String) -> Array:
+	return _file_used_by.get(path, [])
 
 
 ## The signals `path` connects to, and those of `path` others connect to:

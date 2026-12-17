@@ -77,6 +77,21 @@ struct Graph {
     /// `[from, to, line, signal]`: `from` connects to `signal` of `to`.
     /// Only with the gdhealth built into gdsuite.
     signals: Vec<(String, String, usize, String)>,
+    /// The scenes, resources and other files linked to the scripts, on the
+    /// same map, and their links (see `script_map::files`).
+    files: Vec<MapFile>,
+    file_links: Vec<(String, String, usize, &'static str)>,
+}
+
+#[derive(Debug, Serialize)]
+struct MapFile {
+    path: String,
+    kind: &'static str,
+    folder: String,
+    cluster: String,
+    radius: f64,
+    place: (f64, f64),
+    cluster_place: (f64, f64),
 }
 
 #[derive(Debug, Serialize)]
@@ -197,7 +212,9 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
     } else {
         analyze_with(gdhealth, root)?
     };
-    Ok(quick_report(report, graph))
+    let scripts: Vec<String> = graph.files.iter().map(|file| file.path.clone()).collect();
+    let files = script_map::files::project_files(root, &scripts);
+    Ok(quick_report(report, graph, files))
 }
 
 /// gdhealth built into gdsuite: one analysis, without starting a program.
@@ -252,7 +269,20 @@ fn analyze_with(gdhealth: &Path, root: &Path) -> Result<(Report, GraphReport)> {
     Ok((report, graph))
 }
 
-fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
+/// The radius of a file's shape on the map, at 100%.
+fn file_radius(kind: &str) -> f64 {
+    match kind {
+        "scene" => 5.5,
+        "resource" => 4.5,
+        _ => 4.0,
+    }
+}
+
+fn quick_report(
+    report: Report,
+    graph: GraphReport,
+    files: script_map::files::ProjectFiles,
+) -> QuickReport {
     let findings = findings(report);
     let errors = findings.iter().filter(|f| f.severity == "error").count();
     let summary = format!(
@@ -273,13 +303,19 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
     let signals = (graph.signals.into_iter())
         .map(|link| (link.from, link.to, link.line, link.signal))
         .collect();
-    let paths: Vec<String> = graph.files.iter().map(|file| file.path.clone()).collect();
+    // The scripts, then the other files: one map for all.
+    let script_count = graph.files.len();
+    let paths: Vec<String> = (graph.files.iter().map(|file| file.path.clone()))
+        .chain(files.files.iter().map(|(path, _)| path.clone()))
+        .collect();
     let index: HashMap<&str, usize> = (paths.iter().enumerate())
         .map(|(i, path)| (path.as_str(), i))
         .collect();
-    let links: Vec<(usize, usize)> = edges
-        .iter()
-        .filter_map(|(from, to, ..)| Some((*index.get(from.as_str())?, *index.get(to.as_str())?)))
+    let script_links = edges.iter().map(|(from, to, ..)| (from, to));
+    let file_links = files.links.iter().map(|(from, to, ..)| (from, to));
+    let links: Vec<(usize, usize)> = script_links
+        .chain(file_links)
+        .filter_map(|(from, to)| Some((*index.get(from.as_str())?, *index.get(to.as_str())?)))
         .collect();
     let mut linked = vec![false; paths.len()];
     for &(from, to) in &links {
@@ -289,13 +325,37 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
     let community: HashMap<&str, usize> = (graph.file_communities.iter())
         .map(|item| (item.id.as_str(), item.community_id))
         .collect();
-    let communities: Vec<Option<usize>> = (paths.iter())
+    let mut communities: Vec<Option<usize>> = (paths.iter())
         .map(|path| community.get(path.as_str()).copied())
         .collect();
+    // A file is in the community of most of the files it is linked to: the
+    // scripts first, then the scenes holding them.
+    for _ in 0..2 {
+        let mut votes: Vec<HashMap<usize, usize>> = vec![HashMap::new(); paths.len()];
+        for &(from, to) in &links {
+            for (file, other) in [(from, to), (to, from)] {
+                if file >= script_count
+                    && communities[file].is_none()
+                    && let Some(id) = communities[other]
+                {
+                    *votes[file].entry(id).or_default() += 1;
+                }
+            }
+        }
+        for (file, votes) in votes.into_iter().enumerate() {
+            let most = votes
+                .into_iter()
+                .max_by_key(|&(id, count)| (count, std::cmp::Reverse(id)));
+            if let Some((id, _)) = most {
+                communities[file] = Some(id);
+            }
+        }
+    }
     let folders = script_map::folders(&paths);
     let clusters = script_map::clusters(&communities, &folders, &linked);
     let radii: Vec<f64> = (graph.files.iter())
         .map(|file| script_map::radius(file.line_count))
+        .chain(files.files.iter().map(|(_, kind)| file_radius(kind)))
         .collect();
     let numbers = |names: &[String]| -> Vec<usize> {
         let mut number: HashMap<&str, usize> = HashMap::new();
@@ -308,11 +368,25 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
     };
     let places = script_map::places(&numbers(&folders), &radii, &links);
     let cluster_places = script_map::places(&numbers(&clusters), &radii, &links);
-    let map = folders
+    let mut map = folders
         .into_iter()
         .zip(clusters)
         .zip(radii)
         .zip(places.into_iter().zip(cluster_places));
+    let script_places: Vec<_> = map.by_ref().take(script_count).collect();
+    let map_files = (files.files.into_iter().zip(map))
+        .map(
+            |((path, kind), (((folder, cluster), radius), (place, cluster_place)))| MapFile {
+                path,
+                kind,
+                folder,
+                cluster,
+                radius,
+                place,
+                cluster_place,
+            },
+        )
+        .collect();
     QuickReport {
         status: "ok",
         success: true,
@@ -322,7 +396,7 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
             scripts: graph
                 .files
                 .into_iter()
-                .zip(map)
+                .zip(script_places)
                 .map(
                     |(file, (((folder, cluster), radius), (place, cluster_place)))| Script {
                         path: file.path,
@@ -339,6 +413,8 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
             edges,
             cycles: graph.cycles.into_iter().filter(|c| c.len() > 1).collect(),
             signals,
+            files: map_files,
+            file_links: files.links,
         },
     }
 }
