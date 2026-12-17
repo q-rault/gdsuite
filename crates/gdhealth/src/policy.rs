@@ -4,7 +4,8 @@ use crate::error::{GdHealthError, Result};
 use crate::graph::build_graph;
 use crate::metrics::compute_metrics_of;
 use crate::model::{
-    FileMetric, FunctionMetric, GraphReport, OutputMetadata, PolicyFinding, PolicyReport,
+    DependencyEdge, DependencyKind, FileMetric, FunctionMetric, GraphReport, OutputMetadata,
+    PolicyFinding, PolicyReport, ProjectFile,
 };
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use std::collections::BTreeMap;
@@ -279,32 +280,38 @@ fn evaluate_cycles(allow_cycles: &[String], graph: &GraphReport) -> Result<Vec<P
         if is_allowlisted_cycle(cycle, &allowlist) {
             continue;
         }
-
-        // A loop through `extends` and `preload` can stop a script from
-        // loading. One that needs a type or a call to close costs nothing
-        // when the scripts load, in Godot 4.
-        let severity = if loops_when_loading(cycle, graph) {
-            Severity::Warning
+        // Godot 4 loads scripts that use each other, even through extends
+        // and preload, so a loop is about design: none of them can be
+        // changed or tested alone. Two loops are bugs. Scripts that extend
+        // each other don't compile, which the compile check reports. And a
+        // loop of preloads through two scenes or resources gives one of
+        // them empty, without an error.
+        if inherits_in_a_loop(cycle, graph) {
+            continue;
+        }
+        let empty = preloads_resources_in_a_loop(cycle, graph);
+        let severity = if empty {
+            Severity::Critical
         } else {
-            Severity::Info
+            Severity::Warning
         };
 
         findings.push(PolicyFinding {
             rule_id: "cycle_detected".to_string(),
             severity: severity.to_string(),
             message: format!(
-                "dependency cycle: {} use each other{}",
+                "dependency cycle: {} {}",
                 cycle.join(", "),
-                if severity == Severity::Info {
-                    ", by type or call only"
+                if empty {
+                    "preload each other's scenes or resources, and one of them loads empty"
                 } else {
-                    ", through extends or preload"
+                    "use each other"
                 }
             ),
             file: cycle.first().cloned(),
             line: None,
             related_files: cycle.clone(),
-            hints: crate::advice::cycle(severity == Severity::Warning),
+            hints: crate::advice::cycle(empty),
             suggested_fix: None,
             ..Default::default()
         });
@@ -313,27 +320,61 @@ fn evaluate_cycles(allow_cycles: &[String], graph: &GraphReport) -> Result<Vec<P
     Ok(findings)
 }
 
-/// Whether the scripts of `cycle` still loop through the uses that load a
-/// script with its user alone.
-fn loops_when_loading(cycle: &[String], graph: &GraphReport) -> bool {
+/// The edges between the scripts of `cycle` that `keep` keeps, and those
+/// scripts.
+fn within(
+    cycle: &[String],
+    graph: &GraphReport,
+    keep: impl Fn(&DependencyKind) -> bool,
+) -> (Vec<ProjectFile>, Vec<DependencyEdge>) {
     let members: std::collections::BTreeSet<&str> = cycle.iter().map(String::as_str).collect();
-    let files: Vec<_> = graph
+    let files = graph
         .files
         .iter()
         .filter(|file| members.contains(file.path.as_str()))
         .cloned()
         .collect();
-    let edges: Vec<_> = graph
+    let edges = graph
         .edges
         .iter()
         .filter(|edge| {
-            crate::graph::loads_with_script(&edge.kind)
+            keep(&edge.kind)
                 && members.contains(edge.from.as_str())
                 && members.contains(edge.to.as_str())
         })
         .cloned()
         .collect();
-    !crate::graph::find_cycles(&files, &edges).is_empty()
+    (files, edges)
+}
+
+/// Whether the scripts of `cycle` are all in a loop of `extends`: Godot's
+/// compiler refuses it ("Cyclic inheritance").
+fn inherits_in_a_loop(cycle: &[String], graph: &GraphReport) -> bool {
+    let (files, edges) = within(cycle, graph, |kind| *kind == DependencyKind::Extends);
+    crate::graph::find_cycles(&files, &edges)
+        .iter()
+        .any(|inner| inner.len() == cycle.len())
+}
+
+/// Whether the scripts of `cycle` loop through what loads with them
+/// (`extends`, `preload`) by way of two scenes or resources they preload or
+/// more: Godot, loading one again before it is done, gives it empty.
+fn preloads_resources_in_a_loop(cycle: &[String], graph: &GraphReport) -> bool {
+    let (files, edges) = within(cycle, graph, crate::graph::loads_with_script);
+    crate::graph::find_cycles(&files, &edges)
+        .iter()
+        .any(|inner| {
+            let preloaded: std::collections::BTreeSet<&str> = edges
+                .iter()
+                .filter(|edge| {
+                    edge.kind == DependencyKind::PreloadScene
+                        && inner.contains(&edge.from)
+                        && inner.contains(&edge.to)
+                })
+                .map(|edge| edge.to.as_str())
+                .collect();
+            preloaded.len() >= 2
+        })
 }
 
 fn compile_allowlist(patterns: &[String]) -> Result<Option<GlobSet>> {
@@ -589,5 +630,124 @@ mod tests {
         assert!(enforce_fail_on(&findings, Some("warning")).is_err());
         assert!(enforce_fail_on(&findings, Some("info")).is_err());
         assert!(enforce_fail_on(&findings, None).is_ok());
+    }
+
+    /// The cycle findings of a project made of `files`, as (severity,
+    /// message).
+    fn cycles_of(name: &str, files: &[(&str, &str)]) -> Vec<(String, String)> {
+        let root =
+            std::env::temp_dir().join(format!("gdhealth-cycles-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("fixture folder");
+        for (path, text) in files {
+            std::fs::write(root.join(path), text).expect("write fixture");
+        }
+        let options = crate::cli::CommandOptions {
+            root: root.clone(),
+            format: crate::cli::OutputFormat::Json,
+            output: None,
+            include_tests: false,
+            fail_on: None,
+            no_git: true,
+            compare: None,
+        };
+        let graph = crate::graph::build_graph(&Config::default(), &options).expect("graph");
+        let found = super::evaluate_cycles(&[], &graph)
+            .expect("cycles")
+            .into_iter()
+            .map(|finding| (finding.severity, finding.message))
+            .collect();
+        let _ = std::fs::remove_dir_all(&root);
+        found
+    }
+
+    fn scene(script: &str) -> String {
+        format!(
+            "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://{script}\" id=\"1\"]\n"
+        )
+    }
+
+    #[test]
+    fn a_cycle_is_a_warning_and_critical_only_when_a_resource_loads_empty() {
+        // Godot 4 loads scripts that preload each other: design only.
+        let found = cycles_of(
+            "preload",
+            &[
+                (
+                    "a.gd",
+                    "extends RefCounted\nconst B = preload(\"res://b.gd\")\n",
+                ),
+                (
+                    "b.gd",
+                    "extends RefCounted\nconst A = preload(\"res://a.gd\")\n",
+                ),
+            ],
+        );
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "warning");
+        assert!(found[0].1.ends_with("a.gd, b.gd use each other"));
+
+        // A scene each, preloaded in a loop: Godot gives one of them empty.
+        let (a, b) = (scene("a.gd"), scene("b.gd"));
+        let found = cycles_of(
+            "scenes",
+            &[
+                (
+                    "a.gd",
+                    "extends Node\nconst SB = preload(\"res://b.tscn\")\n",
+                ),
+                (
+                    "b.gd",
+                    "extends Node\nconst SA = preload(\"res://a.tscn\")\n",
+                ),
+                ("a.tscn", &a),
+                ("b.tscn", &b),
+            ],
+        );
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "critical");
+        assert!(found[0].1.contains("one of them loads empty"));
+
+        // One scene in the loop loads fine.
+        let found = cycles_of(
+            "one-scene",
+            &[
+                (
+                    "a.gd",
+                    "extends Node\nconst SB = preload(\"res://b.tscn\")\n",
+                ),
+                ("b.gd", "extends Node\nconst A = preload(\"res://a.gd\")\n"),
+                ("b.tscn", &b),
+            ],
+        );
+        assert_eq!(found[0].0, "warning");
+
+        // Scenes loaded with load(), when the code runs: fine too.
+        let found = cycles_of(
+            "load",
+            &[
+                (
+                    "a.gd",
+                    "extends Node\nfunc f():\n\treturn load(\"res://b.tscn\")\n",
+                ),
+                (
+                    "b.gd",
+                    "extends Node\nfunc f():\n\treturn load(\"res://a.tscn\")\n",
+                ),
+                ("a.tscn", &a),
+                ("b.tscn", &b),
+            ],
+        );
+        assert!(found.iter().all(|(severity, _)| severity == "warning"));
+
+        // Scripts that extend each other: the compile check's error.
+        let found = cycles_of(
+            "extends",
+            &[
+                ("a.gd", "extends \"res://b.gd\"\n"),
+                ("b.gd", "extends \"res://a.gd\"\n"),
+            ],
+        );
+        assert!(found.is_empty());
     }
 }

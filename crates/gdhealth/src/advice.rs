@@ -122,11 +122,11 @@ pub fn file_length() -> Vec<Hint> {
 
 /// A cycle that only types or calls close: allowed, but the scripts change
 /// together.
-pub fn cycle(load_time: bool) -> Vec<Hint> {
-    let text = if load_time {
-        "These scripts extend or preload each other in a loop, which can stop one of them from loading. Use load() where it is needed instead of preload, or move what they share to a script both use."
+pub fn cycle(loads_empty: bool) -> Vec<Hint> {
+    let text = if loads_empty {
+        "These scripts preload scenes or resources that preload each other back: Godot, loading one of them again before it is done, gives it empty, without an error. Use load() where it is needed instead of preload, or move what they share to a script both use."
     } else {
-        "Godot 4 allows this loop, but none of these scripts can be changed or tested alone. Let one of them emit a signal the other connects to, or move what they share to a script both use."
+        "Godot loads this loop, but none of these scripts can be changed or tested alone. Let one of them emit a signal the other connects to, or move what they share to a script both use."
     };
     vec![hint(None, text.to_string())]
 }

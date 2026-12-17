@@ -205,7 +205,7 @@ fn how(kind: &str) -> &'static str {
         "Load" => "load",
         "ClassName" => "class",
         "Autoload" => "autoload",
-        "Scene" => "scene",
+        "Scene" | "PreloadScene" => "scene",
         "Folder" => "folder",
         _ => "path",
     }
@@ -475,7 +475,7 @@ fn convert(finding: Finding) -> Option<HealthFinding> {
     Some(HealthFinding {
         line: finding.line.unwrap_or(1),
         column: 1,
-        // gdhealth's info, such as a cycle Godot 4 loads fine, is no warning.
+        // gdhealth's info, such as a script that could be split, is no warning.
         severity: match finding.severity.as_str() {
             "critical" => "error",
             "info" => "info",

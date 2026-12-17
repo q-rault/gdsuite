@@ -118,8 +118,8 @@ findings, but doesn't fail the check because of them, unless you ask it to.
 health_fail_on = "critical"   # or "warning"; "never" is the default
 ```
 
-`"warning"` counts warnings and critical findings, not infos: a cycle Godot 4
-loads fine, for example, is only something to look at.
+`"warning"` counts warnings and critical findings, not infos: a script whose
+functions could be split in two, for example, is only something to look at.
 
 Only what a change adds fails it: a finding counts when it is new since the
 project's main branch, or worse than there, so a project with old findings
