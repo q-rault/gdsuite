@@ -24,8 +24,7 @@ filled in.
 | Problems | In the script editor → Mark what nothing uses | On | A dotted underline on a function, variable or signal nothing in the project uses |
 | Problems | In the script editor → Typing in the status bar | On | "N % typed" next to the line and column; a click adds every type GDSuite can infer |
 | Problems | In the script editor → Fixes in the right-click menu | On | Fix, Ignore on This Line and Turn Off for the lint problem on the caret's line |
-| Problems | In the script editor → Rename Symbol | On | Right-click → Rename Symbol… (Alt+F2): renames a function, variable, signal or class across the project, with a preview, and stops when a use is unsure |
-| Problems | In the script editor → Find Usages | On | Right-click → Find Usages (Shift+Alt+F12): every place that uses the name, and the ones that may |
+| Problems | In the script editor → Rename Symbol | On | Right-click → Rename Symbol: renames a function, variable, signal or class across the project, in the Symbols dock, where you untick the files or places to leave |
 | Problems | Running the project → Warn on errors before running | Off | Running the project while the check lists errors shows how many first |
 | Problems | Running the project → Don't run with errors | Off | Running the project while the check lists errors doesn't start it |
 | Tests | Tests → On save | Off | Saving runs the tests it can affect ([how](/editor/tests#run-the-affected-tests-on-save)) |
@@ -59,7 +58,7 @@ test_on_save = true
 | `check_on_save` | Check → On save |
 | `test_on_save` | Tests → On save |
 | `tests` | `false` hides the Tests dock and its icon in the top bar |
-| `underline`, `hover`, `compile_in_code`, `unused`, `typing_in_status_bar`, `quick_fixes`, `rename`, `find_usages` | In the script editor |
+| `underline`, `hover`, `compile_in_code`, `unused`, `typing_in_status_bar`, `quick_fixes`, `rename` | In the script editor |
 | `warn_before_play`, `stop_play_on_errors` | Running the project |
 
 A step that [`[check] steps`](/reference/gdsuite-toml) leaves out is off in
@@ -70,3 +69,5 @@ in `[editor]` still wins. See [Turn a feature off](/configure#turn-a-feature-off
 The keys of GDSuite 0.7 and earlier still work: `format_on_save` for
 `autofix`, `lint_on_save` for `check_on_save`, `run_tests_on_save` for
 `test_on_save`.
+
+`find_usages` does nothing any more: Rename Symbol lists the same places.

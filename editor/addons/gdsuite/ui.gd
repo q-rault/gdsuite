@@ -241,12 +241,14 @@ static func register_shortcut(name: String, keycode: Key, shift: bool) -> Shortc
 	var settings := EditorInterface.get_editor_settings()
 	if settings.has_shortcut(name):
 		return settings.get_shortcut(name)
-	var key := InputEventKey.new()
-	key.keycode = keycode
-	key.shift_pressed = shift
-	key.alt_pressed = true
 	var shortcut := Shortcut.new()
-	shortcut.events = [key]
+	# KEY_NONE: none at first, for the user to bind.
+	if keycode != KEY_NONE:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.shift_pressed = shift
+		key.alt_pressed = true
+		shortcut.events = [key]
 	# Listed in Editor Settings > Shortcuts, to rebind.
 	settings.add_shortcut(name, shortcut)
 	return shortcut

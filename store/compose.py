@@ -65,18 +65,24 @@ SHOTS = [
     ),
     (
         "5-health",
-        "See which scripts depend on which",
-        "And which have grown too big or too tangled",
+        "A map of your whole project",
+        "Scripts, scenes and resources, their links, signals and cycles",
         "graph",
     ),
     (
-        "6-terminal",
+        "6-code",
+        "Rename symbols and add types",
+        "Right in Godot's script editor: tick the files and places to change",
+        "code",
+    ),
+    (
+        "7-terminal",
         "The same check in a terminal and in CI",
         "One gdsuite.toml for the editor, the command line and GitHub Actions",
         "terminal",
     ),
     (
-        "7-setup",
+        "8-setup",
         "One click to set up",
         "GDSuite downloads its program and checks it against the addon's SHA-256",
         "setup",
@@ -198,6 +204,25 @@ def terminal_shot(raw: Path) -> Image.Image:
     return shot
 
 
+def code_shot(raw: Path, image: Image.Image) -> None:
+    """The right-click menu of the script editor beside the Symbols dock
+    as it renames, each place ticked or not."""
+    draw = ImageDraw.Draw(image)
+    gap = 80
+    top = CAPTION_H + 50
+    menu = Image.open(raw / "types.png").convert("RGB")
+    rename = Image.open(raw / "rename_dock.png").convert("RGB")
+    # The menu a little narrower than the window, both as high as they can.
+    left_w = round((W - 2 * MARGIN - gap) * 0.32)
+    boxes = [
+        (MARGIN, top, MARGIN + left_w, H - MARGIN),
+        (MARGIN + left_w + gap, top, W - MARGIN, H - MARGIN),
+    ]
+    for shot, box, label in zip([menu, rename], boxes, ["Right-click", "Rename Symbol"]):
+        draw.text(((box[0] + box[2]) / 2, top - 22), label, font=font("Medium", 32), fill=FAINT, anchor="mm")
+        paste(image, shot, box, most=1.6)
+
+
 def setup_shot(raw: Path, image: Image.Image) -> None:
     """The window over the editor, which is dimmed behind it."""
     editor = raw_image(raw, "setup").filter(ImageFilter.GaussianBlur(3))
@@ -276,6 +301,8 @@ def main() -> None:
             format_shot(raw, image)
         elif kind == "setup":
             setup_shot(raw, image)
+        elif kind == "code":
+            code_shot(raw, image)
         elif kind == "terminal":
             paste(image, terminal_shot(raw), AREA, most=1.0)
         elif kind == "welcome":

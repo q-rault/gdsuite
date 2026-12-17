@@ -50,10 +50,9 @@ const COMMAND_PREVIOUS_PROBLEM := "gdsuite/previous_problem"
 const SHORTCUT_NEXT_PROBLEM := "gdsuite/next_problem"
 const SHORTCUT_PREVIOUS_PROBLEM := "gdsuite/previous_problem"
 const COMMAND_RENAME := "gdsuite/rename_symbol"
-const COMMAND_USAGES := "gdsuite/find_usages"
 const COMMAND_UPGRADE := "gdsuite/godot_upgrade"
 const SHORTCUT_RENAME := "gdsuite/rename_symbol"
-const SHORTCUT_USAGES := "gdsuite/find_usages"
+const SHORTCUT_ADD_TYPES := "gdsuite/add_every_type"
 const COMMANDS := [
 	COMMAND_FORMAT,
 	COMMAND_CHECK,
@@ -66,7 +65,6 @@ const COMMANDS := [
 	COMMAND_NEXT_PROBLEM,
 	COMMAND_PREVIOUS_PROBLEM,
 	COMMAND_RENAME,
-	COMMAND_USAGES,
 	COMMAND_UPGRADE,
 ]
 
@@ -122,7 +120,6 @@ var _underlines := Underlines.new()
 var _code_info: CodeInfo
 var _places: PlacesDialog
 var _rename_shortcut: Shortcut
-var _usages_shortcut: Shortcut
 ## CodeEdit instance id -> the problems the script editor shows in it.
 var _code_problems := {}
 
@@ -179,11 +176,12 @@ func _enter_tree() -> void:
 	_refactor = Refactor.new()
 	_refactor.run_now = _runner.run_now
 	_refactor.written = _on_renamed
+	_refactor.add_dock = add_dock
+	_refactor.remove_dock = remove_dock
 	add_child(_refactor)
 	_code_menu = CodeMenu.new()
 	_code_menu.problems_for = _dock.store.problems_for
 	_code_menu.rename_requested.connect(_refactor.rename)
-	_code_menu.usages_requested.connect(_refactor.find_usages)
 	_code_menu.problem_action.connect(_on_problem_action)
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _code_menu)
 	_hover = Hover.new()
@@ -236,9 +234,10 @@ func _enter_tree() -> void:
 	# Not F8, as in VS Code: Godot stops the running project with it.
 	_next_shortcut = Ui.register_shortcut(SHORTCUT_NEXT_PROBLEM, KEY_F8, false)
 	_previous_shortcut = Ui.register_shortcut(SHORTCUT_PREVIOUS_PROBLEM, KEY_F8, true)
-	# Alt+F2: F2 is Godot's own Rename Symbol from 4.8.
-	_rename_shortcut = Ui.register_shortcut(SHORTCUT_RENAME, KEY_F2, false)
-	_usages_shortcut = Ui.register_shortcut(SHORTCUT_USAGES, KEY_F12, true)
+	# None at first: the user binds them, and the right-click menu shows them.
+	_rename_shortcut = Ui.register_shortcut(SHORTCUT_RENAME, KEY_NONE, false)
+	_code_menu.bind_shortcut(_rename_shortcut)
+	_types_menu.bind_shortcut(Ui.register_shortcut(SHORTCUT_ADD_TYPES, KEY_NONE, false))
 	var palette := EditorInterface.get_command_palette()
 	var format_keys := _format_shortcut.get_as_text()
 	var format := _checker.format_current_script
@@ -257,12 +256,7 @@ func _enter_tree() -> void:
 	var previous_keys := _previous_shortcut.get_as_text()
 	palette.add_command("Previous Problem", COMMAND_PREVIOUS_PROBLEM, previous, previous_keys)
 	var rename := func() -> void: _on_code_command(_refactor.rename)
-	var usages := func() -> void: _on_code_command(_refactor.find_usages)
-	palette.add_command(
-		CodeMenu.rename_label().trim_suffix("…"), COMMAND_RENAME, rename,
-		_rename_shortcut.get_as_text()
-	)
-	palette.add_command("Find Usages", COMMAND_USAGES, usages, _usages_shortcut.get_as_text())
+	palette.add_command("Rename Symbol", COMMAND_RENAME, rename, _keys(_rename_shortcut))
 	palette.add_command("What Breaks in a Later Godot", COMMAND_UPGRADE, _show_upgrade)
 
 	_discover_timer = Timer.new()
@@ -343,6 +337,7 @@ func _exit_tree() -> void:
 	remove_context_menu_plugin(_types_menu)
 	remove_context_menu_plugin(_code_menu)
 	_underlines.release()
+	_refactor.undock()
 	_places.queue_free()
 	remove_control_from_container(CONTAINER_TOOLBAR, _check_button)
 	remove_control_from_container(CONTAINER_TOOLBAR, _tests_button)
@@ -369,15 +364,13 @@ func _shortcut_input(event: InputEvent) -> void:
 	elif _previous_shortcut.matches_event(event):
 		_step_problem(-1)
 		get_viewport().set_input_as_handled()
-	elif in_scripts and _rename_shortcut.matches_event(event) and Settings.value(Settings.RENAME):
-		_on_code_command(_refactor.rename)
+	elif in_scripts and CodeMenu.run_shortcut(event):
 		get_viewport().set_input_as_handled()
-	elif (
-		in_scripts and _usages_shortcut.matches_event(event)
-		and Settings.value(Settings.FIND_USAGES)
-	):
-		_on_code_command(_refactor.find_usages)
-		get_viewport().set_input_as_handled()
+
+
+## A shortcut's keys, for the command palette, or nothing when none is bound.
+static func _keys(shortcut: Shortcut) -> String:
+	return "" if shortcut.events.is_empty() else shortcut.get_as_text()
 
 
 ## Opens the problem after (1) or before (-1) the caret, in the order of the
@@ -879,7 +872,7 @@ func _open_config() -> void:
 # --- Script editor ------------------------------------------------------------
 
 
-## Runs `action` (Rename, Find Usages) on the name at the caret of the
+## Runs `action` (Rename Symbol) on the name at the caret of the
 ## script being edited.
 func _on_code_command(action: Callable) -> void:
 	var code_edit := ScriptEdits.current_code_edit()

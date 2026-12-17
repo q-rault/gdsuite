@@ -548,7 +548,6 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 12] = [
             "check_on_save",
             "test_on_save",
             "rename",
-            "find_usages",
             "quick_fixes",
             "hover",
             "underline",
@@ -561,6 +560,8 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 12] = [
             "format_on_save",
             "lint_on_save",
             "run_tests_on_save",
+            // No longer read: the editor addon has no Find Usages any more.
+            "find_usages",
         ]),
     ),
     ("fmt", None),

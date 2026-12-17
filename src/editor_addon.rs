@@ -100,6 +100,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("places_dialog.gd"),
     addon_file!("places_dialog.gd.uid"),
     addon_file!("refactor.gd"),
+    addon_file!("symbol_panel.gd"),
+    addon_file!("symbol_panel.gd.uid"),
     addon_file!("refactor.gd.uid"),
     addon_file!("underlines.gd"),
     addon_file!("underlines.gd.uid"),

@@ -25,7 +25,6 @@ const PROGRAM := "gdsuite/program"
 const DOWNLOAD := "gdsuite/always_download_project_version"
 ## In the script editor.
 const RENAME := "gdsuite/code/rename"
-const FIND_USAGES := "gdsuite/code/find_usages"
 const QUICK_FIXES := "gdsuite/code/quick_fixes"
 const HOVER := "gdsuite/code/hover"
 const UNDERLINE := "gdsuite/code/underline"
@@ -50,7 +49,6 @@ const DEFAULTS := {
 	PROGRAM: "",
 	DOWNLOAD: false,
 	RENAME: true,
-	FIND_USAGES: true,
 	QUICK_FIXES: true,
 	HOVER: true,
 	UNDERLINE: true,
@@ -71,7 +69,6 @@ const PROJECT_KEYS := {
 	CHECK_ON_SAVE: "check_on_save",
 	TEST_ON_SAVE: "test_on_save",
 	RENAME: "rename",
-	FIND_USAGES: "find_usages",
 	QUICK_FIXES: "quick_fixes",
 	HOVER: "hover",
 	UNDERLINE: "underline",
@@ -95,7 +92,6 @@ const LABELS := {
 	TOP_BAR_TESTS: "Test all in the top bar",
 	DOWNLOAD: "Always download the project's version",
 	RENAME: "Rename Symbol",
-	FIND_USAGES: "Find Usages",
 	QUICK_FIXES: "Fixes in the right-click menu",
 	HOVER: "Problems when hovering",
 	UNDERLINE: "Problems in the code",
@@ -129,9 +125,9 @@ const TOOLTIPS := {
 	),
 	RENAME: (
 		"Rename Symbol in the script editor's right-click menu: renames a variable, constant,"
-		+ " function or signal everywhere it is used, or nothing when the analysis has a doubt"
+		+ " function or signal everywhere it is used, in the Symbols dock, the doubtful places"
+		+ " unticked"
 	),
-	FIND_USAGES: "Find Usages in the script editor's right-click menu",
 	QUICK_FIXES: "Fix, Ignore and Turn off for the problems of the line, in the right-click menu",
 	HOVER: "Hovering a problem shows it, in Godot's tooltip when there is one",
 	UNDERLINE: "Underlines what each problem is about in the script editor; hover it to read it",
@@ -179,7 +175,7 @@ const PROBLEMS_MENU := [
 	["Show", [TOP_BAR_CHECK]],
 	["In the script editor", [
 		UNDERLINE, HOVER, COMPILE_IN_CODE, UNUSED,
-		TYPING_STATUS, QUICK_FIXES, RENAME, FIND_USAGES,
+		TYPING_STATUS, QUICK_FIXES, RENAME,
 	]],
 	["Running the project", [WARN_BEFORE_PLAY, BLOCK_PLAY]],
 	["gdsuite program", [DOWNLOAD]],

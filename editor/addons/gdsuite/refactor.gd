@@ -1,12 +1,14 @@
 @tool
 extends Node
-## Rename Symbol and Find Usages in the script editor, from the name at the
-## caret, by `gdsuite rename` and `gdsuite references`. A rename lists the
-## places first, and writes nothing when the analysis has a doubt. Scripts
+## Rename Symbol in the script editor, from the name at the
+## caret, by `gdsuite references`, in a dock at the bottom (`symbol_panel.gd`)
+## laid out as Godot's own Rename Symbol. A rename changes the places ticked,
+## and starts with those the analysis can't tell about unticked. Scripts
 ## open in the editor change there, in one undo step each; the others on disk.
 
 const ScriptEdits = preload("script_edits.gd")
-const PlacesDialog = preload("places_dialog.gd")
+const SymbolPanel = preload("symbol_panel.gd")
+const CodeMenu = preload("code_menu.gd")
 ## The editor's text, for gdsuite to read.
 const SOURCE_FILE := "user://gdsuite_references_source.gd"
 
@@ -14,154 +16,98 @@ const SOURCE_FILE := "user://gdsuite_references_source.gd"
 var run_now: Callable
 ## Told the paths of the scripts a rename wrote, so a check follows.
 var written: Callable
+## Adds and removes the dock: the plugin's add_dock and remove_dock.
+var add_dock: Callable
+var remove_dock: Callable
 
-var _places: PlacesDialog
-var _rename: ConfirmationDialog
-var _name_edit: LineEdit
-var _rename_list: Tree
-var _rename_note: Label
-## Waits for the typing to pause before listing the places.
-var _preview_timer: Timer
-## What the rename dialog is about: {script, line, column, old_name, edits}.
+var _panel: SymbolPanel
+var _host: EditorDock
+## What the dock lists: {script, at}, to list it again.
 var _pending := {}
 
 
 func _ready() -> void:
-	_places = PlacesDialog.new()
-	EditorInterface.get_base_control().add_child(_places)
-	_rename = ConfirmationDialog.new()
-	_rename.title = "Rename Symbol"
-	_rename.ok_button_text = "Rename"
-	_rename.min_size = Vector2i(640, 380) * EditorInterface.get_editor_scale()
-	var box := VBoxContainer.new()
-	_rename.add_child(box)
-	_name_edit = LineEdit.new()
-	_preview_timer = Timer.new()
-	_preview_timer.one_shot = true
-	_preview_timer.wait_time = 0.35
-	_preview_timer.timeout.connect(_preview)
-	add_child(_preview_timer)
-	_name_edit.text_changed.connect(func(_text: String) -> void:
-		_rename.get_ok_button().disabled = true
-		_preview_timer.start())
-	_name_edit.text_submitted.connect(func(_text: String) -> void: _confirm())
-	box.add_child(_name_edit)
-	_rename_note = Label.new()
-	_rename_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_rename_note)
-	_rename_list = Tree.new()
-	_rename_list.columns = 2
-	_rename_list.hide_root = true
-	_rename_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_rename_list.set_column_expand(0, false)
-	_rename_list.set_column_custom_minimum_width(0, 240 * EditorInterface.get_editor_scale())
-	box.add_child(_rename_list)
-	_rename.confirmed.connect(_apply)
-	EditorInterface.get_base_control().add_child(_rename)
+	_panel = SymbolPanel.new()
+	_panel.name_changed.connect(_check_name)
+	_panel.rename_confirmed.connect(_apply)
+	_panel.refresh_requested.connect(func() -> void: _list(null))
 
 
-func _exit_tree() -> void:
-	for dialog: Node in [_places, _rename]:
-		if is_instance_valid(dialog):
-			dialog.queue_free()
+## Takes the dock out of the editor.
+func undock() -> void:
+	if _host != null:
+		remove_dock.call(_host)
+		_host.queue_free()
+		_host = null
+	elif is_instance_valid(_panel):
+		_panel.queue_free()
 
 
-## The places of the name at the caret, listed.
-func find_usages(code_edit: CodeEdit) -> void:
-	var script := ScriptEdits.current_path()
-	var at := _caret(code_edit)
-	var result := _run(code_edit, ["references", script, at, "--report", "json"], true)
-	var json: Variant = result.get("json")
-	if not json is Dictionary:
-		ScriptEdits.toast("Find Usages: " + _reason(result), true)
-		return
-	var places: Array = []
-	for place: Dictionary in json.get("places", []):
-		places.append({
-			"file": place.file, "line": place.line, "column": place.column, "text": place.code,
-		})
-	for maybe: Dictionary in json.get("maybe", []):
-		places.append({
-			"file": maybe.file, "line": maybe.line, "maybe": true,
-			"text": "maybe: " + str(maybe.reason),
-		})
-	var count: int = json.get("places", []).size()
-	var summary := '"%s": %d place%s.' % [json.name, count, "" if count == 1 else "s"]
-	if not json.get("maybe", []).is_empty():
-		summary += " Greyed: places that may use it, where the analysis can't tell."
-	_places.show_places("Usages of %s" % json.name, summary, places)
-
-
-## Asks for the new name of the name at the caret.
+## Lists the places of the name at the caret, to rename those ticked.
 func rename(code_edit: CodeEdit) -> void:
-	var script := ScriptEdits.current_path()
-	var name := code_edit.get_word_under_caret()
-	if name == "":
+	if code_edit.get_word_under_caret() == "":
 		return
-	_pending = { "script": script, "at": _caret(code_edit), "old_name": name, "edits": [] }
-	_name_edit.text = name
-	_name_edit.select_all()
-	_rename_note.text = ""
-	_rename_list.clear()
-	_rename.get_ok_button().disabled = true
-	_rename.popup_centered()
-	_name_edit.grab_focus.call_deferred()
-
-
-## Lists the places the new name would go: a dry run, after saving the open
-## scripts (gdsuite reads them from disk).
-func _preview() -> void:
-	var new_name := _name_edit.text.strip_edges()
-	_rename_list.clear()
-	_pending.edits = []
-	_rename.get_ok_button().disabled = true
-	if new_name == "" or new_name == _pending.old_name:
-		_rename_note.text = ""
-		return
+	# gdsuite reads the other scripts from disk.
 	_save_open_scripts()
-	var args := ["rename", _pending.script, _pending.at, new_name, "--dry-run", "--report", "json"]
-	var result: Dictionary = run_now.call(PackedStringArray(args), true)
+	_pending = { "script": ScriptEdits.current_path(), "at": _caret(code_edit) }
+	_list(code_edit)
+
+
+## Asks gdsuite for the places of the name `_pending` points at, with the
+## editor's text when `code_edit` is given, and shows them in the dock.
+func _list(code_edit: CodeEdit) -> void:
+	if _pending.is_empty():
+		return
+	var args := ["references", _pending.script, _pending.at, "--report", "json"]
+	var result := _run(code_edit, args, code_edit != null)
 	var json: Variant = result.get("json")
 	if not json is Dictionary:
-		_rename_note.text = _reason(result)
+		ScriptEdits.toast("Rename Symbol: %s" % _reason(result), true)
 		return
-	_pending.edits = json.get("edits", [])
-	var scripts := {}
-	var root := _rename_list.create_item()
-	for edit: Dictionary in _pending.edits:
-		scripts[edit.file] = true
-		var item := _rename_list.create_item(root)
-		item.set_text(0, "%s:%d" % [edit.file, int(edit.line)])
-		item.set_text(1, _line_of("res://" + str(edit.file), int(edit.line)).strip_edges())
-	_rename_note.text = (
-		"%d place%s in %d script%s. Scripts open in the editor change there (Ctrl+Z undoes"
-		+ " it); the others on disk."
-	) % [
-		_pending.edits.size(), "" if _pending.edits.size() == 1 else "s",
-		scripts.size(), "" if scripts.size() == 1 else "s",
+	_show_dock()
+	_panel.show_places(str(json.name), json.get("places", []), json.get("maybe", []))
+
+
+func _show_dock() -> void:
+	if _host == null:
+		_host = EditorDock.new()
+		_host.title = "Symbols"
+		_host.layout_key = "gdsuite_symbols"
+		_host.dock_icon = CodeMenu.mark_icon()
+		_host.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+		_host.available_layouts = (
+			EditorDock.DOCK_LAYOUT_HORIZONTAL | EditorDock.DOCK_LAYOUT_FLOATING
+		)
+		_host.add_child(_panel)
+		add_dock.call(_host)
+	_host.make_visible()
+
+
+## Whether the new name can be given: a dry run, after which the dock says
+## why not. A doubt is no reason: the dock lists those places unticked.
+func _check_name(new_name: String) -> void:
+	if new_name == "" or _pending.is_empty():
+		return
+	var args := [
+		"rename", _pending.script, _pending.at, new_name, "--dry-run", "--report", "json",
 	]
-	_rename.get_ok_button().disabled = _pending.edits.is_empty()
+	var result: Dictionary = run_now.call(PackedStringArray(args), true)
+	if result.get("json") is Dictionary:
+		_panel.set_name_check("")
+		return
+	var reason := _reason(result)
+	_panel.set_name_check("" if "may use the name" in reason else reason.get_slice("\n", 0))
 
 
-func _confirm() -> void:
-	if not _preview_timer.is_stopped():
-		_preview_timer.stop()
-		_preview()
-	if not _rename.get_ok_button().disabled:
-		_apply()
-		_rename.hide()
-
-
-## Writes the new name at each place listed.
-func _apply() -> void:
-	var new_name := _name_edit.text.strip_edges()
+## Writes the new name at each place ticked.
+func _apply(new_name: String, places: Array) -> void:
 	var by_file := {}
-	for edit: Dictionary in _pending.get("edits", []):
+	for edit: Dictionary in places:
 		var file := "res://" + str(edit.file)
 		if not by_file.has(file):
 			by_file[file] = []
 		by_file[file].append(edit)
-	var old_name: String = _pending.old_name
+	var old_name := _panel.old_name()
 	var changed := PackedStringArray()
 	for file: String in by_file:
 		# Last first, so the columns of the others stay right.
@@ -202,6 +148,7 @@ func _apply() -> void:
 	ScriptEdits.toast("renamed %s to %s in %d script%s" % [
 		old_name, new_name, changed.size(), "" if changed.size() == 1 else "s",
 	])
+	_panel.clear()
 
 
 ## `text` with `old_name`, at `column`, replaced by `new_name`.
@@ -225,14 +172,6 @@ static func _save(path: String, code_edit: CodeEdit) -> void:
 	script.source_code = code_edit.text
 	ResourceSaver.save(script)
 	code_edit.tag_saved_version()
-
-
-static func _line_of(file: String, line: int) -> String:
-	var code_edit := ScriptEdits.code_edit_for(file)
-	if code_edit != null and line - 1 < code_edit.get_line_count():
-		return code_edit.get_line(line - 1)
-	var lines := FileAccess.get_file_as_string(file).split("\n")
-	return lines[line - 1] if line - 1 < lines.size() else ""
 
 
 ## LINE:COLUMN of the caret's name, from 1, at its first character.

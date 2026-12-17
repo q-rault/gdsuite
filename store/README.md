@@ -75,8 +75,12 @@ footer, or the Godot Contributors Chat), something like:
 >   fix for many of them;
 > - formatting: scripts laid out the same way every time, on save or with
 >   Shift+Alt+F, without changing what the code does;
-> - code health: scripts that have grown too big or too tangled, and a graph
->   of which script uses which.
+> - code health: scripts that have grown too big or too tangled, and a map
+>   of the project: each script, scene and resource near those it is
+>   linked to, its signals, its cycles, and groups you can choose.
+>
+> In the script editor: problems underlined where they are, Rename Symbol
+> across the project, and the types written for you with a right-click.
 >
 > Test: write small scripts that play a piece of your game and check the
 > result, then run them from the Tests dock: all of them, one script or one
@@ -154,9 +158,13 @@ workflow again after a change to the docks.
      to do.
   3. `screenshot-3-tests.png`: the Tests dock with a failing test and why.
   4. `screenshot-4-format.png`: a script before and after formatting.
-  5. `screenshot-5-health.png`: the dependency graph, with a cycle.
-  6. `screenshot-6-terminal.png`: `gdsuite check --fix` in a terminal.
-  7. `screenshot-7-setup.png`: the first-launch window and its Download.
+  5. `screenshot-5-health.png`: the map of the project, a script selected
+     with its links and its cycle.
+  6. `screenshot-6-code.png`: the script editor's right-click menu (Add the
+     Type, Add Every Type, Rename Symbol, under GDSuite's title)
+     and the Symbols dock renaming a signal, one place unticked.
+  7. `screenshot-7-terminal.png`: `gdsuite check --fix` in a terminal.
+  8. `screenshot-8-setup.png`: the first-launch window and its Download.
 - **Featured image**: optional; the thumbnail works.
 - **Video** (optional, YouTube): a minute of Check, fixing a problem, and
   running the tests.

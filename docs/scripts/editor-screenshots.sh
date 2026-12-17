@@ -75,8 +75,9 @@ sed -i.bak 's|^enabled=PackedStringArray(.*)$|enabled=PackedStringArray("res://a
 # under xvfb.
 # shellcheck disable=SC2086
 SHOTS_DIR="$work/shots" GODOT_EXE="$godot" "$godot" ${GODOT_EDITOR_ARGS:-} -e --path "$example"
-for name in welcome.png welcome.json problems.png tests.png overview.png overview.json code.png code.json; do
-  cp "$work/shots/$name" "$shots/editor-$name"
+for name in welcome.png welcome.json problems.png tests.png overview.png overview.json code.png code.json \
+  graph_dock.png graph_legend.png rename_dock.png types.png; do
+  cp "$work/shots/$name" "$shots/editor-${name//_/-}"
 done
 echo "saved $shots/editor-*"
 # KEEP_RAW: a folder to keep the editor's screenshots in, before cropping.

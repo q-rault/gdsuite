@@ -1,7 +1,7 @@
 @tool
 extends AcceptDialog
 ## A list of places in the project, each a file, a line and what it says
-## there: the usages of a name, the scripts that use a script, what moving
+## there: the scripts that use a script, what moving
 ## to a later Godot breaks. Double-click a place to open it.
 
 const ScriptEdits = preload("script_edits.gd")

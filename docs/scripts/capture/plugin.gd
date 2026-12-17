@@ -98,13 +98,75 @@ func _run() -> void:
 		"typed": _in_image(typed) if typed != null else Rect2(),
 	})
 	hover.call("_hide")
+
+	# Rename Symbol on Player's signal health_changed, as typed, in the
+	# Symbols dock: each place by file, ticked, and the last one unticked to
+	# leave it. Names are written in two, or this script would be one of
+	# their places.
+	bottom_docks.show()
+	var refactor: Node = suite.get("_refactor")
+	EditorInterface.edit_script(load("res://player/player.gd"), 5)
+	await _wait(1.5)
+	code = _code_edit()
+	code.set_caret_line(4)
+	code.set_caret_column(code.get_line(4).find("health" + "_changed") + 2)
+	refactor.call("rename", code)
+	await _wait(1.0)
+	var panel: Control = refactor.get("_panel")
+	var new_name: LineEdit = panel.get("_new_name")
+	new_name.text = "health" + "_updated"
+	new_name.text_changed.emit(new_name.text)
+	await _wait(1.5)
+	var places: Dictionary = panel.get("_places")
+	var last: TreeItem = places.keys().back()
+	last.set_checked(0, false)
+	last.get_parent().set_indeterminate(0, true)
+	panel.call("_update_apply")
+	var symbols: Rect2 = _in_image(refactor.get("_host"))
+	await _wait(0.5)
+	await _shot("rename.png")
+	_save_marks("rename.json", { "dock": symbols })
+	await _shot("rename_dock.png", Rect2i(symbols))
+	panel.call("clear")
+	bottom_docks.hide()
+
+	# The right-click menu on a declaration without a type: chest.gd, as
+	# written in a hurry.
+	var chest: Script = load("res://pickups/chest.gd")
+	EditorInterface.edit_script(chest, 7)
+	await _wait(1.5)
+	code = _code_edit()
+	code.set_caret_line(6)
+	var health_at := code.get_rect_at_line_column(6, 6)
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.position = Vector2(health_at.position) + Vector2(4, health_at.size.y / 2.0)
+	# Godot places the caret and the menu from the global position.
+	right.global_position = code.get_global_transform() * right.position
+	right.pressed = true
+	code.gui_input.emit(right)
+	right = right.duplicate()
+	right.pressed = false
+	code.gui_input.emit(right)
+	await _wait(1.5)
+	var menu := _open_menu()
+	if menu.has_area():
+		# From the code's left edge, a few lines above the declaration, to
+		# the menu's bottom right corner.
+		var line_top := code.get_global_transform_with_canvas() * Vector2(0, health_at.position.y)
+		var top_left := Vector2(_in_image(code).position.x, line_top.y - 120)
+		var corner := menu.end + Vector2(24, 24)
+		await _shot("types.png", Rect2i(Rect2(top_left, corner - top_left)))
+	else:
+		print("capture: no menu for the types")
+	_close_menus()
 	bottom_docks.show()
 
 	# For the Asset Store. Formatting: chest.gd, written in a hurry, then
 	# formatted, without the bottom docks.
 	var bottom: Control = suite.get("_dock_host").get_parent()
 	bottom.hide()
-	EditorInterface.edit_script(load("res://pickups/chest.gd"), 1)
+	EditorInterface.edit_script(chest, 1)
 	await _wait(2.0)
 	await _shot("format_before.png")
 	_save_marks("format_before.json", { "code": _text_rect(_code_edit()) })
@@ -114,18 +176,36 @@ func _run() -> void:
 	_save_marks("format_after.json", { "code": _text_rect(_code_edit()) })
 	bottom.show()
 
-	# Code health: which script uses which, hud.gd selected.
+	# Code health: the map of the project, hud.gd selected, with its links
+	# and its cycle; then the legend of the map, open.
 	suite.call("_show_dock")
 	EditorInterface.edit_script(load("res://game_state.gd"), 1)
 	var problems: Control = suite.get("_dock")
 	var graph_button: Button = problems.get("_graph_button")
 	graph_button.button_pressed = true
 	graph_button.pressed.emit()
+	# Taller, for the map and its legend.
+	_grow_bottom(suite.get("_dock_host"), 720)
 	await _wait(3.0)
-	problems.get("_graph").call("_select", "res://ui/hud.gd")
-	await _wait(1.0)
+	var graph: Control = problems.get("_graph")
+	graph.call("_select", "res://ui/hud.gd")
+	await _wait(1.5)
+	# The example is small: closer, so that its names read.
+	graph.call("_zoom_at", graph.size / 2, 1.6)
+	await _wait(0.5)
+	var dock: Rect2 = _in_image(suite.get("_dock_host"))
 	await _shot("graph.png")
-	_save_marks("graph.json", { "dock": _in_image(suite.get("_dock_host")) })
+	_save_marks("graph.json", { "dock": dock })
+	await _shot("graph_dock.png", Rect2i(dock))
+	graph.call("_select", "")
+	var legend: Button = graph.get("_legend").get("_button")
+	legend.button_pressed = true
+	legend.pressed.emit()
+	await _wait(1.0)
+	await _shot("graph_legend.png", Rect2i(dock))
+	legend.button_pressed = false
+	legend.pressed.emit()
+	_grow_bottom(suite.get("_dock_host"))
 
 	# The first launch: the window that offers to download the program.
 	var setup: Node = suite.get("_setup")
@@ -149,10 +229,12 @@ func _wait(seconds: float) -> void:
 
 
 func _shot(name: String, region: Rect2i = Rect2i()) -> void:
+	# The editor draws only when something changes: ask for a frame.
+	EditorInterface.get_base_control().queue_redraw()
 	await RenderingServer.frame_post_draw
 	var image := EditorInterface.get_base_control().get_viewport().get_texture().get_image()
 	if region.has_area():
-		image = image.get_region(region)
+		image = image.get_region(region.intersection(Rect2i(Vector2i.ZERO, image.get_size())))
 	image.save_png(_out.path_join(name))
 	print("capture: saved ", name)
 
@@ -234,9 +316,25 @@ func _gutter() -> Rect2:
 
 
 ## Makes the bottom docks taller, to show more of their lists.
-func _grow_bottom(host: Control) -> void:
+func _grow_bottom(host: Control, height: float = 470) -> void:
 	var panel: Control = host.get_parent()
-	panel.custom_minimum_size.y = 470
+	panel.custom_minimum_size.y = height
+
+
+## Where the popup menu open in the editor is, or nothing.
+func _open_menu() -> Rect2:
+	var base := EditorInterface.get_base_control()
+	for menu: Node in base.find_children("*", "PopupMenu", true, false):
+		var popup := menu as PopupMenu
+		if popup.visible:
+			return Rect2(popup.position, popup.size)
+	return Rect2()
+
+
+func _close_menus() -> void:
+	var base := EditorInterface.get_base_control()
+	for menu: Node in base.find_children("*", "PopupMenu", true, false):
+		(menu as PopupMenu).hide()
 
 
 ## The middle column of the editor: the script and the bottom docks.
