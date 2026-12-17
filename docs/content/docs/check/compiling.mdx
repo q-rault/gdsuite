@@ -156,11 +156,10 @@ command line, the check and the editor alike:
 ```toml
 [compile]
 strict = true               # also report unsafe-access (below)
-warnings_as_errors = true   # warnings are errors, here and in the editor
 ```
 
-To have warnings fail the check but stay warnings in the editor, set
-`compile_fail_on = "warning"` in `[check]` instead.
+To have Godot's warnings fail the check and `gdsuite compile`, set
+`compile_fail_on = "warning"` in [`[check]`](/check#what-fails-the-check).
 
 ## Typed code gets more out of it
 

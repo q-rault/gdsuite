@@ -6,14 +6,15 @@ In `gdsuite.toml`, for the command line, the check and the editor alike:
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `warnings_as_errors` | `false` | Godot's warnings are errors, which fail `gdsuite compile` and the check. `[check] compile_fail_on = "warning"` fails the check on them, but keeps them warnings |
 | `strict` | `false` | Also report methods and properties that don't exist on your own classes (`unsafe-access`) |
 
 ```toml
 [compile]
-warnings_as_errors = true
 strict = true
 ```
+
+Whether Godot's warnings fail the check and `gdsuite compile` is
+[`[check] compile_fail_on`](/check#what-fails-the-check).
 
 ### Godot's own settings
 

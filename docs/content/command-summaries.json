@@ -42,7 +42,7 @@
     "steps": "Compile scripts and shaders, load scenes and check resource paths.",
     "writes": "No build or export. Godot may refresh its cache and create .uid files.",
     "godot": "Required by default.",
-    "config": ["compile.strict", "compile.warnings_as_errors", "project.godot_exe"],
+    "config": ["compile.strict", "check.compile_fail_on", "project.godot_exe"],
     "flags": {
       "--fast": "Check scripts without starting Godot.",
       "--hybrid": "Use Godot only for shaders and scripts the analyzer cannot fully check.",

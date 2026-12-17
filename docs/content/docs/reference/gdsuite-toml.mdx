@@ -26,7 +26,6 @@ file is organized.
 | `[check] fail_on` | `"error"` | What [fails the check](/check#what-fails-the-check): `"error"`, `"warning"` (warnings and unformatted scripts too), or `"never"`. `--fail-on` overrides it |
 | `[check] fmt_fail_on`, `lint_fail_on`, `compile_fail_on`, `health_fail_on` | `fail_on` | The same, for one step |
 | `[check] health_compare` | None | Only [code health findings](/check/code-health#fail-the-check-on-findings) new or worse since this revision, such as `"origin/main"`, can fail the check |
-| `[compile] warnings_as_errors` | `false` | Godot's warnings fail [`gdsuite compile`](/check/compiling#change-whats-reported), as errors do. In the check, it stands for `compile_fail_on = "warning"` |
 | `[compile] strict` | `false` | Also report methods and properties that don't exist on your own classes (`unsafe-access`) |
 | `[editor] autofix` | Each person's choice | A check in the [Godot editor](/editor/settings#the-same-choice-for-the-whole-team), on request or on save, fixes what can be fixed first, for everyone |
 | `[editor] check_format`, `check_lint`, `check_compile`, `check_health` | Each person's choice, off for a step `[check] steps` leaves out | Whether the editor's **Check** covers that tool, for everyone |

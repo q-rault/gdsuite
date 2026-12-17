@@ -48,9 +48,18 @@ fn check_fails_on_files_gdtidy_would_reformat() {
     fixture.seed_installed_toolchain();
     fixture.write_flag("fmt-fail.flag");
 
+    // An unformatted script is a warning: listed, but not failing by default.
     fixture
         .cmd()
         .arg("check")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Formatting check passed, with 2 scripts to format",
+        ));
+    fixture
+        .cmd()
+        .args(["check", "--fail-on", "warning"])
         .assert()
         .failure()
         .stdout(predicate::str::contains(
@@ -111,7 +120,7 @@ fn lint_forwards_args_to_gdtidy() {
 }
 
 #[test]
-fn lint_prints_findings_and_fails() {
+fn lint_prints_findings_and_fails_on_warnings_when_asked() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_installed_toolchain();
@@ -121,11 +130,18 @@ fn lint_prints_findings_and_fails() {
         .cmd()
         .arg("lint")
         .assert()
-        .failure()
-        .code(12)
+        .success()
         .stdout(predicate::str::contains(
             "test/sample.gd:3:6: warning[function-name]: Function name",
         ));
+    let config = fixture.root.join("gdsuite.toml");
+    let text = fs::read_to_string(&config).unwrap();
+    fs::write(
+        &config,
+        text.replace("[check]\n", "[check]\nfail_on = \"warning\"\n"),
+    )
+    .unwrap();
+    fixture.cmd().arg("lint").assert().failure().code(12);
 }
 
 #[test]
@@ -174,8 +190,8 @@ fn lint_report_json_wraps_native_output() {
         .cmd()
         .args(["lint", "--report", "json"])
         .assert()
-        .failure()
-        .code(12)
+        .success()
+        .stdout(predicate::str::contains("\"status\": \"ok\""))
         .stdout(predicate::str::contains("\"findings\""))
         .stdout(predicate::str::contains("\"file\": \"test/sample.gd\""))
         .stdout(predicate::str::contains("\"rule\": \"function-name\""));
@@ -352,7 +368,7 @@ fn health_quick_prints_findings_and_the_graph() {
     assert_eq!(
         report["findings"],
         serde_json::json!([{
-            "file": "a.gd", "line": 7, "column": 1, "severity": "error",
+            "file": "a.gd", "line": 7, "column": 1, "severity": "warning",
             "message": "_run() has cyclomatic estimate 24", "rule": "cyclomatic", "fixable": false,
         }])
     );
@@ -406,18 +422,19 @@ fn check_reports_health_findings_and_fails_on_them_when_asked() {
             "_run() has cyclomatic estimate 24",
         ));
 
-    with("health_fail_on = \"critical\"");
+    // Past its critical limit, a measure is a warning: no bug.
+    with("health_fail_on = \"warning\"");
     fixture
         .cmd()
         .arg("check")
         .assert()
         .failure()
         .code(12)
-        .stdout(predicate::str::contains("a.gd:7:1: error[cyclomatic]"));
+        .stdout(predicate::str::contains("a.gd:7:1: warning[cyclomatic]"));
 
     // Compared with the main branch, where it already was, it passes.
     with(
-        "health_fail_on = \"critical\"
+        "health_fail_on = \"warning\"
 health_compare = \"main\"",
     );
     fixture.cmd().arg("check").assert().success();
@@ -431,7 +448,7 @@ health_compare = \"main\"",
     fs::create_dir_all(&bundle).unwrap();
     fs::write(bundle.join("summary.txt"), "an earlier summary").unwrap();
     with(
-        "health_fail_on = \"critical\"
+        "health_fail_on = \"warning\"
 health_compare = \"nope\"",
     );
     fixture
@@ -499,7 +516,10 @@ fn check_runs_configured_steps_in_order_and_stops_on_failure() {
         .code(12)
         .stdout(predicate::str::contains("Found 1 error."));
 
-    assert_eq!(fixture.read_log("gdcompile-args.txt"), "--no-warnings .");
+    assert_eq!(
+        fixture.read_log("gdcompile-args.txt"),
+        "--format json --no-warnings ."
+    );
     assert_eq!(fixture.read_log("step-order.txt"), "fmt\nlint\ncompile");
     assert!(!fixture.root.join("logs/gdtest-args.txt").exists());
     assert!(!fixture.root.join("logs/gdhealth-args.txt").exists());
@@ -510,12 +530,12 @@ fn check_suggests_lint_fix_only_for_fixable_findings() {
     let fixture = Fixture::new();
     fixture.seed_project();
     fixture.seed_installed_toolchain();
-    // The mocked finding is not fixable.
+    // The mocked finding is not fixable, and a warning.
     fixture.write_flag("lint-fail.flag");
 
     fixture
         .cmd()
-        .arg("check")
+        .args(["check", "--fail-on", "warning"])
         .assert()
         .failure()
         .code(12)
@@ -902,6 +922,14 @@ if "%1"=="--version" (
 echo %*> "%CD%\logs\gdcompile-args.txt"
 echo %GODOT_EXE%> "%CD%\logs\gdcompile-godot.txt"
 >> "%CD%\logs\step-order.txt" echo compile
+if "%1"=="--format" (
+  if exist "%CD%\mock-state\compile-fail.flag" (
+    echo {"ok": false, "files_checked": 1, "errors": 1, "warnings": 0, "diagnostics": [{"file": "test/sample.gd", "line": 41, "severity": "error", "rule": "gdscript", "message": "type error"}]}
+    exit /b 1
+  )
+  echo {"ok": true, "files_checked": 1, "errors": 0, "warnings": 0, "diagnostics": []}
+  exit /b 0
+)
 if exist "%CD%\mock-state\compile-fail.flag" (
   echo test/sample.gd:41: error[gdscript]: type error
   echo gdcompile: 1 error^(s^), 0 warning^(s^) ^(1 scripts^)
@@ -1451,7 +1479,7 @@ fn lint_input_lints_the_text_as_the_script_it_names() {
         .arg(&buffer)
         .args(["--as", "res://ui/hud.gd"])
         .assert()
-        .failure()
+        .success()
         .stdout(predicate::str::contains("\"file\": \"ui/hud.gd\""))
         .stdout(predicate::str::contains("\"rule\": \"function-name\""));
     assert_eq!(

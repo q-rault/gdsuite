@@ -1429,13 +1429,17 @@ fn lint(context: &ProjectContext, args: LintArgs) -> Result<()> {
         _ => process::run(&toolchain.gdtidy, &lint_args(args.args), &context.root),
     }
     .map_err(|error| command_error(EXIT_TOOLCHAIN_ERROR, error.to_string()))?;
-    let report = JsonLintReport::from_output(&output);
-    print_lint_report(&report, &report_mode)?;
+    let mut report = JsonLintReport::from_output(&output);
     // As in `gdsuite check`: warnings fail only with `fail_on = "warning"`.
     let fail_on = config.fail_on(&CheckStep::Lint, None);
     let failed =
         report.findings.is_empty() || report.findings.iter().any(|f| fail_on.fails(&f.severity));
-    if !report.success && failed {
+    if !report.success && !failed {
+        report.status = "ok";
+        report.success = true;
+    }
+    print_lint_report(&report, &report_mode)?;
+    if !report.success {
         // The summary is already printed with the report.
         return Err(command_error(
             EXIT_VALIDATION_ERROR,
@@ -1591,7 +1595,7 @@ fn compile(context: &ProjectContext, args: ForwardReportArgs) -> Result<()> {
     let toolchain = load_toolchain_or_error(context)?;
     let config = load_runtime_config(context)?;
     let mut targets = default_or_dot(args.args);
-    let mut flags = config.compile.flags(&targets);
+    let mut flags = config.compile_flags(&targets);
     flags.append(&mut targets);
     if args.report.as_deref() == Some("json") {
         // The same shape as `lint --report json`, so editors read both alike.
@@ -2959,8 +2963,7 @@ fn run_compile_step(
     // What fails is the check's to say, so warnings stay warnings.
     args.extend(
         config
-            .compile
-            .flags(&[])
+            .compile_flags(&[])
             .into_iter()
             .filter(|flag| flag != "--warnings-as-errors"),
     );
