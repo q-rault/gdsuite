@@ -21,13 +21,13 @@ homepage = "https://github.com/q-rault/gdsuite"
 authors = ["Quentin Rault"]
 
 [workspace.dependencies]
-gdsyntax = { path = "crates/gdsyntax", version = "0.3.0" }
-gdanalyzer = { path = "crates/gdanalyzer", version = "0.12.1" }
-gdhealth = { path = "crates/gdhealth", version = "=0.4.8" }
-gdcompile = { path = "crates/gdcompile", version = "=0.8.1" }
-gdtest = { path = "crates/gdtest", version = "=0.4.2" }
-gdtest-analysis = { path = "crates/gdtest-analysis", version = "=0.4.1" }
-gdtidy = { path = "crates/gdtidy", version = "=0.5.2" }
+gdsyntax = { path = "crates/gdsyntax", version = "0.3.1" }
+gdanalyzer = { path = "crates/gdanalyzer", version = "0.12.2" }
+gdhealth = { path = "crates/gdhealth", version = "=0.5.0" }
+gdcompile = { path = "crates/gdcompile", version = "=0.8.2" }
+gdtest = { path = "crates/gdtest", version = "=0.4.3" }
+gdtest-analysis = { path = "crates/gdtest-analysis", version = "=0.4.2" }
+gdtidy = { path = "crates/gdtidy", version = "=0.5.3" }
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"

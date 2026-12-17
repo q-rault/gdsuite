@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "gdanalyzer"
-version = "0.12.1"
+version = "0.12.2"
 dependencies = [
  "gdsyntax",
  "serde_json",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "gdcompile"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -375,7 +375,7 @@ dependencies = [
 
 [[package]]
 name = "gdhealth"
-version = "0.4.8"
+version = "0.5.0"
 dependencies = [
  "clap",
  "gdanalyzer",
@@ -422,14 +422,14 @@ dependencies = [
 
 [[package]]
 name = "gdsyntax"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rowan",
 ]
 
 [[package]]
 name = "gdtest"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "gdtest-analysis"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "gdsyntax",
@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "gdtidy"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "anyhow",
  "assert_cmd",
