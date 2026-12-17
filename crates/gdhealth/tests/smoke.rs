@@ -544,6 +544,10 @@ func _on_health_changed(_current: int):
 "#,
             ),
             ("other.gd", "extends RefCounted\n"),
+            (
+                "hud.gd",
+                "extends RefCounted\nfunc watch(player):\n    player.health_changed.connect(print)\n",
+            ),
         ],
     );
 
@@ -571,12 +575,19 @@ func _on_health_changed(_current: int):
     // `other.health_changed` is the player's too, the one script declaring
     // it; `button.pressed` is the engine's.
     assert_eq!(player["signal_emit_count"].as_u64(), Some(3));
-    assert_eq!(player["signal_connection_count"].as_u64(), Some(3));
+    assert_eq!(player["signal_connection_count"].as_u64(), Some(4));
     assert_eq!(
         player["unresolved_signal_reference_count"].as_u64(),
         Some(1)
     );
-    assert_eq!(metrics["signal_flow"]["files"][0]["file"], "other.gd");
+    assert_eq!(metrics["signal_flow"]["files"][1]["file"], "other.gd");
+    // The HUD listens to the player: one connection between two scripts.
+    assert_eq!(
+        metrics["signal_flow"]["connections"],
+        serde_json::json!([
+            {"from": "hud.gd", "to": "player.gd", "signal": "health_changed", "line": 3}
+        ])
+    );
     assert_eq!(
         metrics["signal_flow"]["unresolved_references"]
             .as_array()

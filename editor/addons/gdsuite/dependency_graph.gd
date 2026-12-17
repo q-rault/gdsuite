@@ -145,9 +145,26 @@ func details() -> String:
 			lines.append("[color=#%s]%s[/color] %s" % [
 				(part[2] as Color).to_html(), part[0], ", ".join(part[1]),
 			])
+	if _whole and _map.shows_signals():
+		for part: Array in [
+			["Listens to", _data.listens_to(_selected), 1],
+			["Heard by", _data.heard_by(_selected), 0],
+		]:
+			var links: Array = part[1].map(_signal_link.bind(part[2]))
+			if not links.is_empty():
+				lines.append("%s %s" % [part[0], ", ".join(links)])
 	if _data.in_cycle(_selected):
 		lines.append("[color=#%s]%s[/color]" % [dim, IN_CYCLE])
 	return "\n".join(lines)
+
+
+## The script at `end` of a signal `link`, then the signal and where it is
+## connected: a link to each.
+func _signal_link(link: Array, end: int) -> String:
+	return "%s [color=#%s](%s, [url=at:%d:%s]line %d[/url])[/color]" % [
+		Problem.script_link(link[end]), Ui.faded(Ui.text_color()).to_html(), link[3], link[2],
+		link[0], link[2],
+	]
 
 
 ## `path`, then how and where `from` uses `to`: a link to each.
@@ -184,11 +201,9 @@ func _fit() -> void:
 	var editor_scale := EditorInterface.get_editor_scale()
 	var top := _view.top_room()
 	var room := size - Vector2.ONE * 2 * MARGIN * editor_scale - Vector2(0, top)
-	var zoom := minf(room.x / bounds.size.x, room.y / bounds.size.y)
-	_set_view(
-		clampf(zoom, MIN_ZOOM, editor_scale),
-		(size + Vector2(0, top)) / 2 - bounds.get_center() * clampf(zoom, MIN_ZOOM, editor_scale)
-	)
+	var zoom := clampf(minf(room.x / bounds.size.x, room.y / bounds.size.y), MIN_ZOOM, editor_scale)
+	_set_view(zoom, (size + Vector2(0, top)) / 2 - bounds.get_center() * zoom)
+	_view.fit_zoom = zoom
 
 
 func _set_view(zoom: float, offset: Vector2) -> void:
@@ -230,6 +245,7 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 		elif _view.script_at(motion.position) != _hovered:
 			_hovered = _view.script_at(motion.position)
+			mouse_default_cursor_shape = CURSOR_POINTING_HAND if _hovered != "" else CURSOR_ARROW
 			queue_redraw()
 		return
 	var key := event as InputEventKey

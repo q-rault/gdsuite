@@ -18,6 +18,8 @@ var radius := {}
 var places := { "folder": {}, "cluster": {} }
 ## path -> {errors, warnings}: the problems listed for each script.
 var counts := {}
+## [from, to, line, signal]: `from` connects, at `line`, to `signal` of `to`.
+var signals := []
 
 ## "res://a.gd" -> [the scripts it uses], and -> [those that use it].
 var _uses := {}
@@ -31,6 +33,7 @@ func load_graph(graph: Dictionary) -> void:
 	for table: Dictionary in [_uses, _used_by, _lines, cycle_edges, how, line, folder, cluster]:
 		table.clear()
 	radius.clear()
+	signals.clear()
 	for grouping: String in places:
 		places[grouping].clear()
 	for script: Dictionary in graph.get("scripts", []):
@@ -55,6 +58,9 @@ func load_graph(graph: Dictionary) -> void:
 			_used_by[to] = []
 		_uses[from].append(to)
 		_used_by[to].append(from)
+	for link: Array in graph.get("signals", []):
+		var ends := ["res://" + str(link[0]), "res://" + str(link[1])]
+		signals.append(ends + [int(link[2]), str(link[3])])
 	for cycle: Array in graph.get("cycles", []):
 		var members := {}
 		for path: Variant in cycle:
@@ -98,6 +104,16 @@ func has_links() -> bool:
 
 func is_linked(path: String) -> bool:
 	return _uses.has(path) or _used_by.has(path)
+
+
+## The signals `path` connects to, and those of `path` others connect to:
+## [from, to, line, signal] each.
+func listens_to(path: String) -> Array:
+	return signals.filter(func(link: Array) -> bool: return link[0] == path)
+
+
+func heard_by(path: String) -> Array:
+	return signals.filter(func(link: Array) -> bool: return link[1] == path)
 
 
 func lines_of(path: String) -> int:

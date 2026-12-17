@@ -74,6 +74,9 @@ struct Graph {
     /// `path`.
     edges: Vec<(String, String, usize, &'static str)>,
     cycles: Vec<Vec<String>>,
+    /// `[from, to, line, signal]`: `from` connects to `signal` of `to`.
+    /// Only with the gdhealth built into gdsuite.
+    signals: Vec<(String, String, usize, String)>,
 }
 
 #[derive(Debug, Serialize)]
@@ -137,6 +140,17 @@ struct GraphReport {
     /// the rest.
     #[serde(default)]
     file_communities: Vec<Community>,
+    /// Not in gdhealth's graph: from its metrics, when there are some.
+    #[serde(skip)]
+    signals: Vec<SignalConnection>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SignalConnection {
+    from: String,
+    to: String,
+    signal: String,
+    line: usize,
 }
 
 #[derive(Debug, Deserialize)]
@@ -200,8 +214,12 @@ fn analyze_here(root: &Path) -> Result<(Report, GraphReport)> {
     // Read as gdhealth's JSON is, from the same fields.
     let report = serde_json::from_value(serde_json::to_value(&artifacts.health)?)
         .context("failed to read gdhealth's report")?;
-    let graph = serde_json::from_value(serde_json::to_value(&artifacts.graph)?)
+    let mut graph: GraphReport = serde_json::from_value(serde_json::to_value(&artifacts.graph)?)
         .context("failed to read gdhealth's graph")?;
+    graph.signals = serde_json::from_value(serde_json::to_value(
+        &artifacts.metrics.signal_flow.connections,
+    )?)
+    .context("failed to read gdhealth's signals")?;
     Ok((report, graph))
 }
 
@@ -252,6 +270,9 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
         .collect();
     let mut edges: Vec<_> = edges.into_iter().collect();
     edges.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+    let signals = (graph.signals.into_iter())
+        .map(|link| (link.from, link.to, link.line, link.signal))
+        .collect();
     let paths: Vec<String> = graph.files.iter().map(|file| file.path.clone()).collect();
     let index: HashMap<&str, usize> = (paths.iter().enumerate())
         .map(|(i, path)| (path.as_str(), i))
@@ -317,6 +338,7 @@ fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
                 .collect(),
             edges,
             cycles: graph.cycles.into_iter().filter(|c| c.len() > 1).collect(),
+            signals,
         },
     }
 }
@@ -439,8 +461,14 @@ mod tests {
             fs::write(path, text).unwrap();
         };
         write("project.godot", "config_version=5\n");
-        write("player/player.gd", "class_name Player\nextends Node\n");
-        write("player/hud.gd", "extends Node\nvar player: Player\n");
+        write(
+            "player/player.gd",
+            "class_name Player\nextends Node\nsignal died\n",
+        );
+        write(
+            "player/hud.gd",
+            "extends Node\nvar player: Player\nfunc _ready():\n    player.died.connect(hide)\n",
+        );
         write("enemies/slime.gd", "extends Node\nvar target: Player\n");
         write("alone.gd", "extends Node\n");
 
@@ -467,6 +495,11 @@ mod tests {
             scripts
                 .iter()
                 .all(|script| script["cluster_place"].is_array())
+        );
+        // The HUD listens to the player's signal.
+        assert_eq!(
+            report["graph"]["signals"],
+            serde_json::json!([["player/hud.gd", "player/player.gd", 4, "died"]])
         );
     }
 

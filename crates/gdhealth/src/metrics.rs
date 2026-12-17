@@ -7,8 +7,9 @@ use crate::duplication;
 use crate::error::{GdHealthError, Result};
 use crate::graph::build_graph;
 use crate::isolate::isolate;
+use crate::model::UnresolvedSignalReference;
 use crate::model::{FileMetric, FunctionMetric, MetricsReport, OutputMetadata};
-use crate::model::{SignalFileFlow, SignalFlowReport, SignalOperation, UnresolvedSignalReference};
+use crate::model::{SignalConnection, SignalFileFlow, SignalFlowReport, SignalOperation};
 use crate::parser::signal_flow::analyze_signal_flow_tree;
 use crate::parser::structure::{self, FunctionKind};
 use std::collections::BTreeMap;
@@ -137,7 +138,7 @@ pub fn compute_metrics(config: &Config, options: &CommandOptions) -> Result<Metr
         });
     }
 
-    credit_signals_to_declarers(
+    let signal_connections = credit_signals_to_declarers(
         &mut file_metrics,
         &mut signal_files,
         &mut unresolved_signal_references,
@@ -197,6 +198,7 @@ pub fn compute_metrics(config: &Config, options: &CommandOptions) -> Result<Metr
             available: true,
             files: signal_files,
             unresolved_references: unresolved_signal_references,
+            connections: signal_connections,
         },
         duplication: duplication_report,
     })
@@ -206,12 +208,13 @@ pub fn compute_metrics(config: &Config, options: &CommandOptions) -> Result<Metr
 /// one script alone declares a signal of that name, the connection (or emit)
 /// is that script's, and is no longer unresolved. What stays unresolved is
 /// mostly the engine's signals, `pressed` or `timeout`, or a name that more
-/// than one script declares.
+/// than one script declares. Returns the connections so credited to another
+/// script, in order.
 fn credit_signals_to_declarers(
     file_metrics: &mut [FileMetric],
     signal_files: &mut [SignalFileFlow],
     unresolved: &mut Vec<UnresolvedSignalReference>,
-) {
+) -> Vec<SignalConnection> {
     let mut declarers = BTreeMap::<&str, Vec<usize>>::new();
     for (index, flow) in signal_files.iter().enumerate() {
         for signal in &flow.declarations {
@@ -220,6 +223,7 @@ fn credit_signals_to_declarers(
     }
     let mut credits = Vec::new();
     let mut kept = Vec::new();
+    let mut connections = Vec::new();
     for reference in unresolved.drain(..) {
         let declarer = reference
             .signal
@@ -228,11 +232,24 @@ fn credit_signals_to_declarers(
             .filter(|files| files.len() == 1)
             .map(|files| files[0]);
         match declarer {
-            Some(index) => credits.push((index, reference.file.clone(), reference.operation)),
+            Some(index) => {
+                let to = &signal_files[index].file;
+                if reference.operation == SignalOperation::Connect && *to != reference.file {
+                    connections.push(SignalConnection {
+                        from: reference.file.clone(),
+                        to: to.clone(),
+                        signal: reference.signal.clone().unwrap_or_default(),
+                        line: reference.line,
+                    });
+                }
+                credits.push((index, reference.file.clone(), reference.operation));
+            }
             None => kept.push(reference),
         }
     }
     *unresolved = kept;
+    connections.sort();
+    connections.dedup();
     for (index, from, operation) in credits {
         let flow = &mut signal_files[index];
         match operation {
@@ -250,6 +267,7 @@ fn credit_signals_to_declarers(
             metric.unresolved_signal_reference_count -= 1;
         }
     }
+    connections
 }
 
 fn read_file(root: &Path, path: &str) -> Result<String> {

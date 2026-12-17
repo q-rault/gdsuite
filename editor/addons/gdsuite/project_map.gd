@@ -4,7 +4,7 @@ extends "graph_view.gd"
 ## is long, near those it is linked to and the others of its group. A group
 ## is a folder, or the scripts most linked to each other; each has a colour
 ## and an area around its scripts. Those linked to no other are in rows
-## under the map. Red arrows are part of a cycle.
+## under the map. Red lines are part of a cycle; dashed lines are signals.
 
 enum Mode {
 	FOLDERS,
@@ -42,18 +42,20 @@ const NO_DATA := "The graph shows once Health has run: press Check."
 const NONE_LINKED := "No script of the project uses another."
 const OLD_PROGRAM := "The map of the project needs a newer gdsuite program. Current still works."
 const HELP := (
-	"A circle is a script: its size is its length. An arrow goes from a script to one it uses; "
-	+ "a red one is part of a cycle. "
+	"A circle is a script: its size is its length. Point at a script to see what it uses, in "
+	+ "blue, and what uses it, in green; red lines are cycles, dashed ones signals. "
 )
 const SETTING := "graph_map_mode"
+const SIGNALS_SETTING := "graph_map_signals"
 ## The widest a script's name is drawn: a longer one ends with "…".
 const NAME_WIDTH := 140.0
-## About one name for this much of the view, in pixels at 100%, besides
-## those of the script pointed at and its neighbours.
-const NAME_ROOM := 12000.0
-## The names of this many scripts, those with the most links and problems,
-## may cover other circles: they are where the map is busiest.
-const KEY_NAMES := 5
+## Without a script pointed at, the map names the main script of each group
+## and the scripts with errors, at most this many; zoomed in, a few more.
+const LANDMARKS := 10
+const ERRORS_NAMED := 3
+const MORE_PER_ZOOM := 8
+## The most neighbours of the script pointed at the map names.
+const NEIGHBOURS_NAMED := 14
 
 var mode: Mode = Mode.FOLDERS
 ## The groups the map leaves out.
@@ -68,6 +70,7 @@ var _areas := []
 var _alone_at := Vector2.INF
 var _bar: HFlowContainer
 var _search: LineEdit
+var _signals: Button
 var _changed: Callable
 
 
@@ -85,6 +88,21 @@ func build_bar(bar: HFlowContainer, changed: Callable) -> void:
 	_search.custom_minimum_size.x = 160 * editor_scale()
 	_search.text_changed.connect(func(_text: String) -> void: canvas.queue_redraw())
 	bar.add_child(_search)
+	_signals = Ui.counted_toggle(
+		bar,
+		Ui.icon("Signals"),
+		"Signals",
+		"Show which script connects to the signals of which, as dashed lines",
+		func() -> void:
+			settings.set_project_metadata("gdsuite", SIGNALS_SETTING, _signals.button_pressed)
+			canvas.queue_redraw()
+	)
+	_signals.button_pressed = settings.get_project_metadata("gdsuite", SIGNALS_SETTING, true)
+
+
+## Whether the map shows the signals between scripts.
+func shows_signals() -> bool:
+	return _signals != null and _signals.button_pressed and not data.signals.is_empty()
 
 
 func search() -> LineEdit:
@@ -134,6 +152,9 @@ func layout() -> void:
 		message = NO_DATA
 	elif not data.has_map():
 		message = NONE_LINKED if not data.has_links() else OLD_PROGRAM
+	# Not with an older program, nor a project without signals between scripts.
+	_signals.visible = not data.signals.is_empty()
+	Ui.show_count(_signals.get_meta("count"), data.signals.size(), Ui.faded(Ui.text_color()))
 	var map: Dictionary = data.places[_grouping()]
 	for path: String in map:
 		if not _hidden.has(_toggle_of(path)):
@@ -283,7 +304,18 @@ func found() -> String:
 
 
 func is_faded(path: String, lit: String) -> bool:
-	return not is_found(path) or super(path, lit)
+	if not is_found(path):
+		return true
+	if lit != "" and shows_signals() and _signal_partners(lit).has(path):
+		return false
+	return super(path, lit)
+
+
+## The scripts whose signals `path` connects to, and those connecting to its.
+func _signal_partners(path: String) -> Array:
+	return data.listens_to(path).map(func(link: Array) -> String: return link[1]) + (
+		data.heard_by(path).map(func(link: Array) -> String: return link[0])
+	)
 
 
 ## The groups of `path`, as the details say them.
@@ -303,12 +335,17 @@ func draw(lit: String, selected: String) -> void:
 	var font_size := Ui.font_size()
 	for area: Dictionary in _areas:
 		_draw_area(area)
+	# Only the cycles, and the links of the script pointed at: all the links
+	# at once tell nothing.
 	for pass_index in 2:
 		for from: String in places:
 			for to: String in data.uses(from):
-				var is_lit := from == lit or to == lit
-				if is_lit == (pass_index == 1) and places.has(to):
+				var is_lit := lit != "" and (from == lit or to == lit)
+				var shown := is_lit or data.cycle_edges.has([from, to])
+				if shown and is_lit == (pass_index == 1) and places.has(to):
 					_draw_arrow(from, to, is_lit, lit)
+	if shows_signals():
+		_draw_signals(lit)
 	# No name covers the bar or another name, and most cover no circle.
 	var taken: Array[Rect2] = [Rect2(Vector2.ZERO, _bar.size)]
 	var circles: Array[Rect2] = []
@@ -325,36 +362,48 @@ func draw(lit: String, selected: String) -> void:
 	_draw_names(lit, font, font_size, taken, circles)
 
 
-## The names that help most: always those of the script `lit` and of its
-## neighbours, and of those the search finds; then, as many as the view has
-## room for, those of the scripts with the most links and problems.
+## The names that help, and no more: those of the script `lit` and of its
+## main neighbours, or of the scripts the search finds; else the main script
+## of each group and those with errors, and a few more zoomed in.
 func _draw_names(
 	lit: String, font: Font, font_size: int, taken: Array[Rect2], circles: Array[Rect2]
 ) -> void:
-	var named := places.keys().filter(func(path: String) -> bool: return not is_faded(path, lit))
-	named.sort_custom(_names_first.bind(lit))
-	var room := canvas.size.x * canvas.size.y / (editor_scale() * editor_scale())
-	var budget := maxi(6, roundi(room / NAME_ROOM))
-	var searching := _search.text.strip_edges() != ""
-	for rank in named.size():
-		var path: String = named[rank]
-		var essential := path == lit or (lit != "" and not is_faded(path, lit)) or searching
-		if not essential and budget <= 0:
-			break
-		var avoid := taken if lit == "" and rank < KEY_NAMES else taken + circles
-		var tag := _draw_name(path, font, font_size, avoid, path == lit)
+	var shown := places.keys().filter(func(path: String) -> bool: return not is_faded(path, lit))
+	shown.sort_custom(func(a: String, b: String) -> bool: return _weight(a) > _weight(b))
+	var named := []
+	if lit != "":
+		named = [lit] + shown.filter(func(path: String) -> bool: return path != lit)
+		named.resize(mini(named.size(), NEIGHBOURS_NAMED + 1))
+	elif _search.text.strip_edges() != "":
+		named = shown.slice(0, NEIGHBOURS_NAMED)
+	else:
+		named = _landmarks(shown)
+		var more := roundi(maxf(zoom / fit_zoom - 1, 0) * MORE_PER_ZOOM)
+		named += shown.filter(func(path: String) -> bool: return not path in named).slice(0, more)
+	for path: String in named:
+		# The main names may cover a circle where the map is busy, no other name.
+		var main := lit == "" and named.find(path) < LANDMARKS
+		var room := taken if main else taken + circles
+		var tag := _draw_name(path, font, font_size, room, path == lit)
 		if tag != Rect2():
 			taken.append(tag)
-			if not essential:
-				budget -= 1
 
 
-## The names that matter most first: of the script `lit`, of its neighbours,
-## then of the scripts with the most links and problems.
-func _names_first(a: String, b: String, lit: String) -> bool:
-	if lit != "" and (a == lit or b == lit):
-		return a == lit
-	return _weight(a) > _weight(b) if _weight(a) != _weight(b) else a < b
+## The main script of each group, the one with the most links, then the
+## scripts with the most errors, from `shown`, the heaviest first.
+func _landmarks(shown: Array) -> Array:
+	var landmarks := []
+	var groups := {}
+	for path: String in shown:
+		if not groups.has(_group(path)) and data.is_linked(path):
+			groups[_group(path)] = true
+			landmarks.append(path)
+	var with_errors := shown.filter(
+		func(path: String) -> bool:
+			return data.worst_problem(path) == "error" and not path in landmarks
+	)
+	landmarks.resize(mini(landmarks.size(), LANDMARKS - ERRORS_NAMED))
+	return landmarks + with_errors.slice(0, ERRORS_NAMED)
 
 
 ## How much a script tells about the map: its links, its problems, its length.
@@ -416,20 +465,43 @@ func _draw_arrow(from: String, to: String, is_lit: bool, lit: String) -> void:
 	end -= direction * _screen_radius(to)
 	if direction.dot(end - start) <= 0:
 		return
-	var color := Ui.text_color()
-	color.a = 0.15
-	var width := 1.0
+	if not is_lit:
+		# A cycle, quietly: what is in one shows when pointed at.
+		var faint := Color(Problem.severity_color("error"), 0.45 if lit == "" else 0.15)
+		canvas.draw_line(start, end, faint, editor_scale(), true)
+		return
+	var color := uses_color() if from == lit else used_by_color()
 	if data.cycle_edges.has([from, to]):
 		color = Problem.severity_color("error")
-		width = 2.0
-	elif is_lit:
-		color = uses_color() if from == lit else used_by_color()
-	if is_lit:
-		width = 2.0
-	elif lit != "" or _search.text != "":
-		color.a *= 0.3
-	canvas.draw_line(start, end, color, width * editor_scale(), true)
+	canvas.draw_line(start, end, color, 1.5 * editor_scale(), true)
 	draw_head(end, direction, color)
+
+
+## A dashed line from each script with signals to each script connecting to
+## them; bright for the script `lit`, faint otherwise.
+func _draw_signals(lit: String) -> void:
+	var drawn := {}
+	for link: Array in data.signals:
+		var listener: String = link[0]
+		var speaker: String = link[1]
+		if drawn.has([listener, speaker]) or not places.has(listener) or not places.has(speaker):
+			continue
+		drawn[[listener, speaker]] = true
+		var is_lit := lit != "" and (listener == lit or speaker == lit)
+		if lit != "" and not is_lit or is_faded(listener, lit) or is_faded(speaker, lit):
+			continue
+		var start := screen(places[speaker])
+		var end := screen(places[listener])
+		var direction := start.direction_to(end)
+		start += direction * _screen_radius(speaker)
+		end -= direction * _screen_radius(listener)
+		if direction.dot(end - start) <= 0:
+			continue
+		var color := Color(Ui.text_color(), 0.9 if is_lit else 0.35)
+		var width := (1.5 if is_lit else 1.0) * editor_scale()
+		canvas.draw_dashed_line(start, end, color, width, 4 * editor_scale(), true, true)
+		if is_lit:
+			draw_head(end, direction, color)
 
 
 func uses_color() -> Color:
@@ -440,15 +512,19 @@ func used_by_color() -> Color:
 	return Ui.success_color()
 
 
+## The colour of the circle of `path`: its group's, or its problems'.
+func _circle_color(path: String) -> Color:
+	if mode == Mode.PROBLEMS:
+		return problems_color(path, Ui.faded(Ui.text_color()))
+	return _colors[_toggle_of(path)]
+
+
 func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 	var background := canvas.get_theme_color("base_color", "Editor")
 	var at := screen(places[path])
 	var radius := _screen_radius(path)
-	var color: Color = _colors[_toggle_of(path)]
-	var ring := problems_color(path, background)
-	if mode == Mode.PROBLEMS:
-		color = problems_color(path, Ui.faded(Ui.text_color()))
-		ring = background
+	var color := _circle_color(path)
+	var ring := background if mode == Mode.PROBLEMS else problems_color(path, background)
 	var width := 1.5 * editor_scale()
 	if is_selected:
 		ring = Ui.text_color()
@@ -457,9 +533,10 @@ func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
 	canvas.draw_circle(at, radius, background.lerp(color, 0.25 if faded else 1.0))
 
 
-## The name of `path`, and the number of its problems, on a tag beside its
-## circle: right, left, under or over it, where it covers nothing of
-## `taken`. Without such room, only the name of the script `lit` is drawn.
+## The name of `path`, and the number of its problems, on a tag right
+## against its circle, right or left of it, where it covers nothing of
+## `taken`. Its edge has the circle's colour. Without such room, only the
+## name of the script `lit` is drawn.
 ## Returns what the tag takes, or nothing.
 func _draw_name(
 	path: String, font: Font, font_size: int, taken: Array[Rect2], lit: bool
@@ -478,13 +555,11 @@ func _draw_name(
 	if total > 0:
 		size.x += number_width + pad.x
 	var at := screen(places[path])
-	var away := _screen_radius(path) + 3 * scale
+	var away := _screen_radius(path) + 2 * scale
 	var tag := Rect2()
 	for corner: Vector2 in [
 		at + Vector2(away, -size.y / 2),
 		at + Vector2(-away - size.x, -size.y / 2),
-		at + Vector2(-size.x / 2, away),
-		at + Vector2(-size.x / 2, -away - size.y),
 	]:
 		var place := Rect2(corner, size)
 		var inside := Rect2(Vector2.ZERO, canvas.size).encloses(place)
@@ -497,7 +572,7 @@ func _draw_name(
 		tag = Rect2(at + Vector2(away, -size.y / 2), size)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(canvas.get_theme_color("base_color", "Editor"), 0.9)
-	style.border_color = uses_color() if lit else Color(Ui.text_color(), 0.15)
+	style.border_color = uses_color() if lit else Color(_circle_color(path), 0.7)
 	style.set_border_width_all(roundi(scale))
 	style.set_corner_radius_all(roundi(4 * scale))
 	canvas.draw_style_box(style, tag)

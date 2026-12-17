@@ -366,6 +366,7 @@ fn health_quick_prints_findings_and_the_graph() {
             }],
             "edges": [["a.gd", "b.gd", 2, "class"]],
             "cycles": [],
+            "signals": [],
         })
     );
     assert!(!fixture.root.join("reports").exists());

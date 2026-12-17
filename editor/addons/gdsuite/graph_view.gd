@@ -18,6 +18,8 @@ var places := {}
 var message := ""
 var zoom := 1.0
 var offset := Vector2.ZERO
+## The zoom that shows all of the layout.
+var fit_zoom := 1.0
 
 
 func _init(graph_data: GraphData, on: Control) -> void:

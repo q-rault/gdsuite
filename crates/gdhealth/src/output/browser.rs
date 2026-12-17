@@ -1449,6 +1449,7 @@ mod tests {
                 available: true,
                 files: Vec::new(),
                 unresolved_references: Vec::new(),
+                connections: Vec::new(),
             },
             duplication: crate::model::DuplicationReport {
                 available: true,
