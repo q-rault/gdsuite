@@ -101,16 +101,32 @@ means, the scripts it involves, and **What to do**, with the place to start:
 "line 122: a match with 16 branches". Click a line to go to it.
 
 **List | Graph** switches to a map of which script uses which. Each circle is a
-script: the longer the script, the larger the circle, with one colour per
-folder. Scripts linked to each other are drawn close together. A red or yellow
-ring marks a script with errors or warnings, with their count after its name,
-and red arrows mark cycles.
+script: the longer the script, the larger the circle. Scripts linked to each
+other are drawn close together, and each group of scripts has a colour, and an
+area with its name around them. A red or yellow ring marks a script with errors
+or warnings, with their count after its name, and red arrows mark cycles.
+Scripts linked to no other are in a row under the map.
+
+Three buttons choose the groups:
+
+- **Folders**: a group per folder. A folder holding most of the project is
+  split into its subfolders, so that `gameplay/` shows as `actors`, `combat`,
+  `core`…
+- **Links**: the scripts linked to each other more than to the rest, whatever
+  their folder. A group is named after the folder most of its scripts are in,
+  or the two it has most scripts in: `net + replay`. A group that mixes
+  folders is code that doesn't follow them.
+- **Problems**: the folders' map, each script coloured by its problems: red
+  with errors, yellow with warnings.
+
+On the map:
 
 - Scroll to zoom, drag to move, double-click empty space to see it all. Names
-  appear where there is room: zoom in to read more of them.
+  appear where there is room, those with the most problems first: zoom in to
+  read more of them.
 - Type in the search field to find a script by its name, or by its folder with
   a `/`: `ui/`. Press Enter to select it.
-- Click a folder's name to hide its scripts, or show them again.
+- Click a group's name above the map to hide its scripts, or show them again.
 - Click a script to see what it uses, in blue, and what uses it, in green, and
   how (`extends`, `preload`, class name, autoload, scene). Click a link's line
   number to go to the line that makes it. Double-click a script to open it.

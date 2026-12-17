@@ -50,6 +50,12 @@ impl Config {
         Self::load_from(Path::new("."), explicit_path)
     }
 
+    /// Load the settings of the project in `dir`, as `load` does from the
+    /// current folder without `--config`.
+    pub fn load_in(dir: &Path) -> Result<Self> {
+        Self::load_from(dir, None)
+    }
+
     fn load_from(dir: &Path, explicit_path: Option<&Path>) -> Result<Self> {
         if let Some(path) = explicit_path {
             let path = dir.join(path);

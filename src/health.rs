@@ -81,11 +81,14 @@ struct Script {
     path: String,
     group: Option<String>,
     lines: usize,
-    /// Its folder on the editor's map, and its place there: none for a
-    /// script without a link.
+    /// Its groups on the editor's map: its folder, and the scripts it is
+    /// most linked to.
     folder: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    place: Option<(f64, f64)>,
+    cluster: String,
+    /// Its circle's radius there, and its place in the map of each group.
+    radius: f64,
+    place: (f64, f64),
+    cluster_place: (f64, f64),
 }
 
 // gdhealth's reports; only the fields gdsuite uses.
@@ -130,6 +133,16 @@ struct GraphReport {
     files: Vec<GraphFile>,
     edges: Vec<GraphEdge>,
     cycles: Vec<Vec<String>>,
+    /// Each script's community: those linked to each other more than to
+    /// the rest.
+    #[serde(default)]
+    file_communities: Vec<Community>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Community {
+    id: String,
+    community_id: usize,
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,6 +178,35 @@ fn how(kind: &str) -> &'static str {
 /// Runs gdhealth without Git history, which takes most of its time and no
 /// finding needs, and without writing the project's report.
 pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
+    let (report, graph) = if process::bundled_tool_name(gdhealth) == Some("gdhealth") {
+        analyze_here(root)?
+    } else {
+        analyze_with(gdhealth, root)?
+    };
+    Ok(quick_report(report, graph))
+}
+
+/// gdhealth built into gdsuite: one analysis, without starting a program.
+fn analyze_here(root: &Path) -> Result<(Report, GraphReport)> {
+    use clap::Parser as _;
+    use gdhealth::cli::{Cli, Command};
+    let root_text = root.to_string_lossy();
+    let cli = Cli::try_parse_from(["gdhealth", "health", "--no-git", "--root", &root_text])?;
+    let Command::Health(options) = cli.command else {
+        unreachable!("parsed as `health`");
+    };
+    let config = gdhealth::config::Config::load_in(root)?;
+    let artifacts = gdhealth::health::build_health_artifacts(&config, &options)?;
+    // Read as gdhealth's JSON is, from the same fields.
+    let report = serde_json::from_value(serde_json::to_value(&artifacts.health)?)
+        .context("failed to read gdhealth's report")?;
+    let graph = serde_json::from_value(serde_json::to_value(&artifacts.graph)?)
+        .context("failed to read gdhealth's graph")?;
+    Ok((report, graph))
+}
+
+/// Another gdhealth: its report and its graph, from two runs.
+fn analyze_with(gdhealth: &Path, root: &Path) -> Result<(Report, GraphReport)> {
     let run = |args: &[&str]| -> Result<String> {
         let args = args.iter().map(ToString::to_string).collect::<Vec<_>>();
         let output = process::run(gdhealth, &args, root)?;
@@ -189,7 +231,10 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
         serde_json::from_str(&report?).context("failed to read gdhealth's report")?;
     let graph: GraphReport = serde_json::from_str(&run(&["graph", "--format", "json"])?)
         .context("failed to read gdhealth's graph")?;
+    Ok((report, graph))
+}
 
+fn quick_report(report: Report, graph: GraphReport) -> QuickReport {
     let findings = findings(report);
     let errors = findings.iter().filter(|f| f.severity == "error").count();
     let summary = format!(
@@ -215,9 +260,39 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
         .iter()
         .filter_map(|(from, to, ..)| Some((*index.get(from.as_str())?, *index.get(to.as_str())?)))
         .collect();
+    let mut linked = vec![false; paths.len()];
+    for &(from, to) in &links {
+        linked[from] = true;
+        linked[to] = true;
+    }
+    let community: HashMap<&str, usize> = (graph.file_communities.iter())
+        .map(|item| (item.id.as_str(), item.community_id))
+        .collect();
+    let communities: Vec<Option<usize>> = (paths.iter())
+        .map(|path| community.get(path.as_str()).copied())
+        .collect();
     let folders = script_map::folders(&paths);
-    let places = script_map::places(&folders, &links);
-    Ok(QuickReport {
+    let clusters = script_map::clusters(&communities, &folders, &linked);
+    let radii: Vec<f64> = (graph.files.iter())
+        .map(|file| script_map::radius(file.line_count))
+        .collect();
+    let numbers = |names: &[String]| -> Vec<usize> {
+        let mut number: HashMap<&str, usize> = HashMap::new();
+        (names.iter())
+            .map(|name| {
+                let next = number.len();
+                *number.entry(name.as_str()).or_insert(next)
+            })
+            .collect()
+    };
+    let places = script_map::places(&numbers(&folders), &radii, &links);
+    let cluster_places = script_map::places(&numbers(&clusters), &radii, &links);
+    let map = folders
+        .into_iter()
+        .zip(clusters)
+        .zip(radii)
+        .zip(places.into_iter().zip(cluster_places));
+    QuickReport {
         status: "ok",
         success: true,
         summary,
@@ -226,19 +301,24 @@ pub fn quick(gdhealth: &Path, root: &Path) -> Result<QuickReport> {
             scripts: graph
                 .files
                 .into_iter()
-                .zip(folders.into_iter().zip(places))
-                .map(|(file, (folder, place))| Script {
-                    path: file.path,
-                    group: file.group,
-                    lines: file.line_count,
-                    folder,
-                    place,
-                })
+                .zip(map)
+                .map(
+                    |(file, (((folder, cluster), radius), (place, cluster_place)))| Script {
+                        path: file.path,
+                        group: file.group,
+                        lines: file.line_count,
+                        folder,
+                        cluster,
+                        radius: (radius * 10.0).round() / 10.0,
+                        place,
+                        cluster_place,
+                    },
+                )
                 .collect(),
             edges,
             cycles: graph.cycles.into_iter().filter(|c| c.len() > 1).collect(),
         },
-    })
+    }
 }
 
 /// The findings of the `health.json` gdhealth wrote at `path`; none when it
@@ -348,6 +428,46 @@ mod tests {
 
     fn read(json: &str) -> Vec<HealthFinding> {
         findings(serde_json::from_str(json).unwrap())
+    }
+
+    #[test]
+    fn the_built_in_gdhealth_gives_the_map_in_one_analysis() {
+        let project = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = project.path().join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        write("project.godot", "config_version=5\n");
+        write("player/player.gd", "class_name Player\nextends Node\n");
+        write("player/hud.gd", "extends Node\nvar player: Player\n");
+        write("enemies/slime.gd", "extends Node\nvar target: Player\n");
+        write("alone.gd", "extends Node\n");
+
+        let gdhealth = process::bundled_tool_path("gdhealth");
+        let report = serde_json::to_value(quick(&gdhealth, project.path()).unwrap()).unwrap();
+        let scripts = report["graph"]["scripts"].as_array().unwrap();
+        let script = |path: &str| {
+            scripts
+                .iter()
+                .find(|script| script["path"] == path)
+                .unwrap_or_else(|| panic!("{path} in {scripts:?}"))
+        };
+        assert_eq!(script("player/hud.gd")["folder"], "player");
+        assert_eq!(script("enemies/slime.gd")["folder"], "enemies");
+        assert_eq!(script("alone.gd")["cluster"], script_map::UNLINKED);
+        assert_ne!(script("player/hud.gd")["cluster"], script_map::UNLINKED);
+        // Every script has a place in each map, and none shares one.
+        let places: BTreeSet<String> = scripts
+            .iter()
+            .map(|script| script["place"].to_string())
+            .collect();
+        assert_eq!(places.len(), 4, "{scripts:?}");
+        assert!(
+            scripts
+                .iter()
+                .all(|script| script["cluster_place"].is_array())
+        );
     }
 
     #[test]

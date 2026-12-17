@@ -1,0 +1,451 @@
+@tool
+extends "graph_view.gd"
+## The whole project as a map: a circle per script, as large as the script
+## is long, near those it is linked to and the others of its group. A group
+## is a folder, or the scripts most linked to each other; each has a colour
+## and an area around its scripts. Those linked to no other are in rows
+## under the map. Red arrows are part of a cycle.
+
+enum Mode {
+	FOLDERS,
+	LINKS,
+	PROBLEMS,
+}
+## How the map groups and colours the scripts: [text, icon, tooltip].
+const MODES := [
+	["Folders", "Folder", "Group the scripts by folder"],
+	["Links", "GraphEdit", "Group the scripts most linked to each other, whatever their folder"],
+	["Problems", "StatusWarning", "Colour the scripts by their problems, grouped by folder"],
+]
+## The colours of the groups with the most scripts; the others share a grey.
+## None is red or yellow: those are problems.
+const COLORS: Array[Color] = [
+	Color("7f8cff"), Color("3fb37f"), Color("c678dd"), Color("2fa9c4"), Color("e06c9f"),
+	Color("8fb339"), Color("b98a5e"), Color("5f93d8"),
+]
+const OTHER_COLOR := Color("8a8f98")
+const OTHER := "other"
+## The group gdsuite gives the scripts linked to no other (see `script_map.rs`).
+const UNLINKED := "no links"
+## The smallest a circle is drawn, in pixels at 100%.
+const MIN_RADIUS := 3.0
+## A group of fewer scripts has no area drawn around it.
+const AREA_SCRIPTS := 3
+## The room between a group's circles and the edge of its area.
+const AREA_PAD := 10.0
+## A group spread wider than this many times the room its scripts need has
+## no area: it would only cover the others.
+const AREA_SPREAD := 3.0
+## The room a script needs on the map: about its links' length squared.
+const SCRIPT_ROOM := 3600.0
+const NO_DATA := "The graph shows once Health has run: press Check."
+const NONE_LINKED := "No script of the project uses another."
+const OLD_PROGRAM := "The map of the project needs a newer gdsuite program. Current still works."
+const HELP := (
+	"A circle is a script: its size is its length. An arrow goes from a script to one it uses; "
+	+ "a red one is part of a cycle. "
+)
+const SETTING := "graph_map_mode"
+
+var mode: Mode = Mode.FOLDERS
+## The groups the map leaves out.
+var _hidden := {}
+## The groups with a colour of their own, and "other" -> their colour.
+var _colors := {}
+## group -> its toggle.
+var _toggles := {}
+## [{name, color, points}]: the area around each group, before zoom.
+var _areas := []
+## Where the rows of the scripts without links start, before zoom.
+var _alone_at := Vector2.INF
+var _bar: HFlowContainer
+var _search: LineEdit
+var _changed: Callable
+
+
+## Adds the map's controls to `bar`; `changed` is called with whether to fit
+## the map in view when they change it.
+func build_bar(bar: HFlowContainer, changed: Callable) -> void:
+	_bar = bar
+	_changed = changed
+	var settings := EditorInterface.get_editor_settings()
+	mode = settings.get_project_metadata("gdsuite", SETTING, Mode.FOLDERS) as Mode
+	Ui.switch(bar, MODES, mode, _on_mode)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Find a script"
+	_search.clear_button_enabled = true
+	_search.custom_minimum_size.x = 160 * editor_scale()
+	_search.text_changed.connect(func(_text: String) -> void: canvas.queue_redraw())
+	bar.add_child(_search)
+
+
+func search() -> LineEdit:
+	return _search
+
+
+func _on_mode(chosen: int) -> void:
+	mode = chosen as Mode
+	EditorInterface.get_editor_settings().set_project_metadata("gdsuite", SETTING, mode)
+	_hidden.clear()
+	_colors.clear()
+	_changed.call(true)
+
+
+## The groups the map is laid out by: folders, or communities.
+func _grouping() -> String:
+	return "cluster" if mode == Mode.LINKS else "folder"
+
+
+func _group(path: String) -> String:
+	return data.get(_grouping()).get(path, "")
+
+
+## The toggle `path` belongs to.
+func _toggle_of(path: String) -> String:
+	var group := _group(path)
+	return group if _colors.has(group) else OTHER
+
+
+## How the map names a group: a folder by its last part; a group of
+## linked scripts has a name of its own.
+func _name(group: String) -> String:
+	if mode == Mode.LINKS:
+		return group
+	return "res://" if group == "" else group.get_file()
+
+
+# --- Layout ------------------------------------------------------------------
+
+
+## Every script of the groups shown, where gdsuite placed it.
+func layout() -> void:
+	places.clear()
+	message = ""
+	_show_groups()
+	if data.is_empty():
+		message = NO_DATA
+	elif not data.has_map():
+		message = NONE_LINKED if not data.has_links() else OLD_PROGRAM
+	var map: Dictionary = data.places[_grouping()]
+	for path: String in map:
+		if not _hidden.has(_toggle_of(path)):
+			places[path] = map[path]
+	_place_areas()
+
+
+## Makes `path` shown, when its group was hidden.
+func show_script(path: String) -> void:
+	if _toggles.has(_toggle_of(path)) and _hidden.has(_toggle_of(path)):
+		(_toggles[_toggle_of(path)] as Button).button_pressed = true
+
+
+## A toggle per group, those with the most scripts first.
+func _show_groups() -> void:
+	var counts := {}
+	for path: String in data.places[_grouping()]:
+		counts[_group(path)] = counts.get(_group(path), 0) + 1
+	var groups := counts.keys()
+	groups.sort_custom(
+		func(a: String, b: String) -> bool:
+			return counts[a] > counts[b] if counts[a] != counts[b] else a < b
+	)
+	var colors := {}
+	for group: String in groups:
+		# One group over the limit is shown as well as "other" would be.
+		if group == UNLINKED:
+			continue
+		if colors.size() < COLORS.size():
+			colors[group] = COLORS[colors.size()]
+		else:
+			colors[OTHER] = OTHER_COLOR
+	if counts.has(UNLINKED):
+		colors[UNLINKED] = OTHER_COLOR
+	if colors == _colors:
+		return
+	_colors = colors
+	for group: String in _toggles:
+		_toggles[group].queue_free()
+	_toggles.clear()
+	for group: String in colors:
+		var tooltip := "Show the scripts of " + (group if group != "" else "res://")
+		if group == OTHER:
+			tooltip = "Show the scripts of the smaller groups"
+		var dot := _dot_icon(colors[group])
+		var toggle := Ui.counted_toggle(_bar, dot, _name(group), tooltip, _on_toggled)
+		toggle.button_pressed = not _hidden.has(group)
+		_toggles[group] = toggle
+
+
+## A dot of `color`, at the editor's 16 pixels.
+static func _dot_icon(color: Color) -> Texture2D:
+	return Ui.svg_icon(
+		'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+		+ '<circle cx="8" cy="8" r="5" fill="#%s"/></svg>' % color.to_html(false)
+	)
+
+
+func _on_toggled() -> void:
+	for group: String in _toggles:
+		if _toggles[group].button_pressed:
+			_hidden.erase(group)
+		else:
+			_hidden[group] = true
+	_changed.call(false)
+
+
+## The area around each group of `AREA_SCRIPTS` linked scripts or more, and
+## where the rows of those without links start.
+func _place_areas() -> void:
+	_areas.clear()
+	_alone_at = Vector2.INF
+	var members := {}
+	for path: String in places:
+		if not data.is_linked(path):
+			_alone_at = _alone_at.min(places[path] - Vector2.ONE * data.radius.get(path, 0.0))
+			continue
+		if not members.has(_group(path)):
+			members[_group(path)] = PackedVector2Array()
+		var radius: float = data.radius.get(path, 0.0) + AREA_PAD
+		for step in 12:
+			var at: Vector2 = places[path] + Vector2.from_angle(step * TAU / 12) * radius
+			members[_group(path)].append(at)
+	for group: String in members:
+		var points: PackedVector2Array = members[group]
+		var scripts := points.size() / 12
+		if scripts < AREA_SCRIPTS:
+			continue
+		var area := Geometry2D.convex_hull(points)
+		if _surface(area) > scripts * SCRIPT_ROOM * AREA_SPREAD:
+			continue
+		var color: Color = _colors.get(group, OTHER_COLOR)
+		_areas.append({ "name": _name(group), "color": color, "points": area })
+
+
+## The surface of the polygon `points`.
+static func _surface(points: PackedVector2Array) -> float:
+	var twice := 0.0
+	for i in points.size():
+		twice += points[i].cross(points[(i + 1) % points.size()])
+	return absf(twice) / 2
+
+
+func bounds() -> Rect2:
+	var all := Rect2(places.values()[0], Vector2.ZERO)
+	for path: String in places:
+		all = all.merge(Rect2(places[path], Vector2.ZERO).grow(data.radius.get(path, 0.0)))
+	for area: Dictionary in _areas:
+		for point: Vector2 in area.points:
+			all = all.expand(point)
+	# Room for a name right of a circle, and for a group's above its area.
+	return all.grow_side(SIDE_RIGHT, 80).grow_side(SIDE_TOP, 20)
+
+
+func top_room() -> float:
+	return _bar.size.y
+
+
+func rect(path: String) -> Rect2:
+	return Rect2(screen(places[path]), Vector2.ZERO).grow(_screen_radius(path))
+
+
+func _screen_radius(path: String) -> float:
+	return maxf(data.radius.get(path, 0.0) * zoom, MIN_RADIUS * editor_scale())
+
+
+# --- Search ------------------------------------------------------------------
+
+
+## Whether the search finds `path`, by its name, or its folder too with a "/".
+func is_found(path: String) -> bool:
+	var text := _search.text.strip_edges()
+	return text == "" or (path if "/" in text else path.get_file()).containsn(text)
+
+
+## The script the search finds, or "": the one with the shortest name, so
+## that "player" is player.gd rather than player_base.gd.
+func found() -> String:
+	var all := places.keys().filter(is_found)
+	if _search.text == "" or all.is_empty():
+		return ""
+	all.sort_custom(
+		func(a: String, b: String) -> bool: return a.get_file().length() < b.get_file().length()
+	)
+	_search.clear()
+	return all[0]
+
+
+func is_faded(path: String, lit: String) -> bool:
+	return not is_found(path) or super(path, lit)
+
+
+## The groups of `path`, as the details say them.
+func groups_text(path: String) -> String:
+	var folder: String = data.folder.get(path, "")
+	var text := "folder " + (folder if folder != "" else "res://")
+	if data.cluster.get(path, UNLINKED) != UNLINKED:
+		text += ", group " + data.cluster[path]
+	return text
+
+
+# --- Drawing -----------------------------------------------------------------
+
+
+func draw(lit: String, selected: String) -> void:
+	var font := canvas.get_theme_default_font()
+	var font_size := Ui.font_size()
+	for area: Dictionary in _areas:
+		_draw_area(area)
+	for pass_index in 2:
+		for from: String in places:
+			for to: String in data.uses(from):
+				var is_lit := from == lit or to == lit
+				if is_lit == (pass_index == 1) and places.has(to):
+					_draw_arrow(from, to, is_lit, lit)
+	var taken: Array[Rect2] = [Rect2(Vector2.ZERO, _bar.size)]
+	var named := []
+	for path: String in places:
+		var faded := is_faded(path, lit)
+		_draw_circle(path, faded, path == selected)
+		if not faded:
+			named.append(path)
+	for area: Dictionary in _areas:
+		_draw_area_name(area, font, font_size, taken)
+	if _alone_at != Vector2.INF:
+		_draw_label("Linked to no other", screen(_alone_at) - Vector2(0, 8 * editor_scale()),
+				Ui.faded(Ui.text_color()), font, font_size, taken)
+	named.sort_custom(_names_first.bind(lit))
+	for path: String in named:
+		_draw_name(path, font, font_size, taken)
+
+
+## The names that matter most first: of the script `lit`, then of those
+## with the most problems, then the longest.
+func _names_first(a: String, b: String, lit: String) -> bool:
+	if a == lit or b == lit:
+		return a == lit
+	var problems := [data.problems_count(a), data.problems_count(b)]
+	if problems[0] != problems[1]:
+		return problems[0] > problems[1]
+	return data.lines_of(a) > data.lines_of(b)
+
+
+func _draw_area(area: Dictionary) -> void:
+	var points := PackedVector2Array()
+	for point: Vector2 in area.points:
+		points.append(screen(point))
+	var color: Color = area.color
+	canvas.draw_colored_polygon(points, Color(color, 0.07))
+	canvas.draw_polyline(points, Color(color, 0.35), 1.0, true)
+
+
+## The group's name over its area, in its colour.
+func _draw_area_name(area: Dictionary, font: Font, font_size: int, taken: Array[Rect2]) -> void:
+	var top := Vector2.INF
+	var left := INF
+	var right := -INF
+	for point: Vector2 in area.points:
+		var at := screen(point)
+		top = at if at.y < top.y else top
+		left = minf(left, at.x)
+		right = maxf(right, at.x)
+	var width := font.get_string_size(area.name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var at := Vector2((left + right - width) / 2, top.y - 4 * editor_scale())
+	var color := (area.color as Color).lerp(Ui.text_color(), 0.3)
+	_draw_label(area.name, at, color, font, font_size, taken)
+
+
+## `text` with its baseline's left at `at`, unless it would cover something
+## of `taken`.
+func _draw_label(
+	text: String, at: Vector2, color: Color, font: Font, font_size: int, taken: Array[Rect2]
+) -> bool:
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var area := Rect2(at - Vector2(0, font.get_ascent(font_size)), text_size)
+	if taken.any(func(other: Rect2) -> bool: return other.intersects(area)):
+		return false
+	taken.append(area)
+	var outline := roundi(4 * editor_scale())
+	var background := canvas.get_theme_color("base_color", "Editor")
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	canvas.draw_string_outline(font, at, text, left, -1, font_size, outline, background)
+	canvas.draw_string(font, at, text, left, -1, font_size, color)
+	return true
+
+
+## A straight arrow between two circles. Those of the script `lit` say which
+## way they go by their colour.
+func _draw_arrow(from: String, to: String, is_lit: bool, lit: String) -> void:
+	var start := screen(places[from])
+	var end := screen(places[to])
+	var direction := start.direction_to(end)
+	start += direction * _screen_radius(from)
+	end -= direction * _screen_radius(to)
+	if direction.dot(end - start) <= 0:
+		return
+	var color := Ui.text_color()
+	color.a = 0.15
+	var width := 1.0
+	if data.cycle_edges.has([from, to]):
+		color = Problem.severity_color("error")
+		width = 2.0
+	elif is_lit:
+		color = uses_color() if from == lit else used_by_color()
+	if is_lit:
+		width = 2.0
+	elif lit != "" or _search.text != "":
+		color.a *= 0.3
+	canvas.draw_line(start, end, color, width * editor_scale(), true)
+	draw_head(end, direction, color)
+
+
+func uses_color() -> Color:
+	return canvas.get_theme_color("accent_color", "Editor")
+
+
+func used_by_color() -> Color:
+	return Ui.success_color()
+
+
+func _draw_circle(path: String, faded: bool, is_selected: bool) -> void:
+	var background := canvas.get_theme_color("base_color", "Editor")
+	var at := screen(places[path])
+	var radius := _screen_radius(path)
+	var color: Color = _colors[_toggle_of(path)]
+	var ring := problems_color(path, background)
+	if mode == Mode.PROBLEMS:
+		color = problems_color(path, Ui.faded(Ui.text_color()))
+		ring = background
+	var width := 1.5 * editor_scale()
+	if is_selected:
+		ring = Ui.text_color()
+		width *= 2
+	canvas.draw_circle(at, radius + width, background.lerp(ring, 0.25 if faded else 1.0))
+	canvas.draw_circle(at, radius, background.lerp(color, 0.25 if faded else 1.0))
+
+
+## The name of `path` and the number of its problems, right of its circle,
+## unless they would cover something of `taken`.
+func _draw_name(path: String, font: Font, font_size: int, taken: Array[Rect2]) -> void:
+	var text := path.get_file().trim_suffix(".gd")
+	var total := data.problems_count(path)
+	var number := " %d" % total if total > 0 else ""
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var number_size := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var gap := 5 * editor_scale()
+	var at := screen(places[path]) + Vector2(_screen_radius(path) + gap, -text_size.y / 2)
+	var area := Rect2(at, Vector2(text_size.x + number_size.x, text_size.y))
+	if taken.any(func(other: Rect2) -> bool: return other.intersects(area)):
+		return
+	taken.append(area)
+	at.y += font.get_ascent(font_size)
+	var outline := roundi(4 * editor_scale())
+	var background := canvas.get_theme_color("base_color", "Editor")
+	for part: Array in [
+		[text, Vector2.ZERO, Ui.text_color()],
+		[number, Vector2(text_size.x, 0), problems_color(path, Ui.text_color())],
+	]:
+		var left := HORIZONTAL_ALIGNMENT_LEFT
+		canvas.draw_string_outline(
+			font, at + part[1], part[0], left, -1, font_size, outline, background
+		)
+		canvas.draw_string(font, at + part[1], part[0], left, -1, font_size, part[2])

@@ -146,10 +146,21 @@ fn every_check_step_is_in_the_check_page() {
 /// The string literals of gdsuite's source, as patterns: `{...}` stands for
 /// any text.
 fn message_templates() -> Vec<Vec<String>> {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut folders = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut files = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
     let mut templates = Vec::new();
-    for entry in fs::read_dir(src).unwrap() {
-        let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+    for file in files {
+        let text = fs::read_to_string(file).unwrap();
         let mut chars = text.chars().peekable();
         while let Some(c) = chars.next() {
             if c != '"' {
