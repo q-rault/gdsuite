@@ -2,10 +2,12 @@
 extends Control
 ## The project's scripts and which uses which, from code health: the Graph
 ## view of the Problems dock. It shows the whole project as a map
-## (`project_map.gd`), or one script between its neighbours
-## (`script_columns.gd`), and moves and zooms them.
+## (`project_map.gd`), or the script edited among its neighbours on the same
+## map, and moves and zooms them. Without the map (an older program),
+## Current shows the script between its neighbours (`script_columns.gd`).
 ##
-## Wheel: zoom. Drag: move. Click: select. Double-click: open.
+## Wheel or pinch: zoom. Drag or two fingers: move. Click: select and frame.
+## Double-click: open.
 
 ## A script was selected; "" for none.
 signal script_selected(path: String)
@@ -20,12 +22,15 @@ const ScriptColumns = preload("script_columns.gd")
 
 const MARGIN := 12.0
 const MIN_ZOOM := 0.2
-const MAX_ZOOM := 2.0
+const MAX_ZOOM := 3.0
+## How long the view takes to frame a script, in seconds.
+const MOVE_TIME := 0.35
 const HELP := (
 	"Click a script to see what it is linked to, double-click to open it. Wheel: zoom. "
 	+ "Drag: move."
 )
 const CURRENT_HELP := "An arrow goes from a script to one it uses; a red one is part of a cycle. "
+const MAP_CURRENT_HELP := "The script you're editing, among the scripts it is linked to. "
 ## How a script uses another, as the details say it, as the health report does.
 const HOW := {
 	"extends": "extends it",
@@ -55,6 +60,8 @@ var _dragging := false
 var _fit_pending := true
 ## Over the map: its groups, the search, and the groups to show.
 var _bar: HFlowContainer
+## The view's move to a script, while it lasts.
+var _move: Tween
 
 
 func _init() -> void:
@@ -72,6 +79,24 @@ func _init() -> void:
 	_view = _map
 	_map.build_bar(_bar, _layout)
 	_map.search().text_submitted.connect(func(_text: String) -> void: _select(_map.found()))
+	_add_zoom_buttons()
+
+
+## −, fit and + in the bottom right corner, for those without a wheel.
+func _add_zoom_buttons() -> void:
+	var buttons := HBoxContainer.new()
+	buttons.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 6)
+	buttons.grow_horizontal = GROW_DIRECTION_BEGIN
+	buttons.grow_vertical = GROW_DIRECTION_BEGIN
+	add_child(buttons)
+	var middle := func() -> Vector2: return size / 2
+	Ui.button(buttons, "ZoomLess", "", "Zoom out", func() -> void: _zoom_at(middle.call(), 1 / 1.4))
+	Ui.button(buttons, "DistractionFree", "", "Show it all", _show_all)
+	Ui.button(buttons, "ZoomMore", "", "Zoom in", func() -> void: _zoom_at(middle.call(), 1.4))
+
+
+func _show_all() -> void:
+	_frame([], true)
 
 
 ## Shows `graph`, as `gdsuite health --quick --report json` gives it.
@@ -91,14 +116,20 @@ func set_scope(whole: bool, script: String) -> void:
 	var focus := "" if whole else script
 	if whole == _whole and focus == _columns.focus:
 		return
+	# On the map, the view moves from what it showed to what it shows.
+	var smooth := _fit_view_ready() and _data.has_map()
 	_whole = whole
 	_columns.focus = focus
-	_layout(true)
+	_layout(not smooth)
+	if smooth and whole:
+		_frame([], true)
+	elif smooth:
+		_frame_script(focus)
 
 
 func select(path: String) -> void:
 	_selected = path
-	if _whole and path != "":
+	if _view == _map and path != "":
 		_map.show_script(path)
 	queue_redraw()
 
@@ -116,73 +147,108 @@ func lines_of(path: String) -> int:
 	return _data.lines_of(path)
 
 
-## The selected script, what it uses and what uses it, as BBCode.
+## The selected script, what it uses and what uses it, as BBCode: a line
+## per folder, with each script by its name.
 func details() -> String:
 	var dim := Ui.faded(Ui.text_color()).to_html()
-	if _selected == "":
-		var help := ProjectMap.HELP if _whole else CURRENT_HELP
+	var on_map := _view == _map
+	# In Current, the script edited until another is selected.
+	var path := _selected if _selected != "" or _whole or not on_map else _columns.focus
+	if path == "":
+		var help := ProjectMap.HELP if _whole else (MAP_CURRENT_HELP if on_map else CURRENT_HELP)
 		return "[color=#%s]%s[/color]" % [dim, help + HELP]
 	var title := "%s  [color=#%s]%d lines" % [
-		Problem.script_link(_selected), dim, lines_of(_selected),
+		Problem.script_link(path), dim, lines_of(path),
 	]
-	if _whole:
-		title += ", " + _map.groups_text(_selected)
+	if on_map:
+		title += ", " + _map.groups_text(path)
 	title += "[/color]"
 	if _whole:
-		title += "  [url=links:%s]Show only its links[/url]" % _selected
+		title += "  [url=links:%s]Show only its links[/url]" % path
 	var lines := PackedStringArray([title])
-	# On the map, each way has the colour of its arrows.
-	var uses_color := _map.uses_color() if _whole else Ui.text_color()
-	var used_color := _map.used_by_color() if _whole else Ui.text_color()
-	var uses_links: Array = uses(_selected).map(
-		func(to: String) -> String: return _link(to, _selected, to)
-	)
-	var used_links: Array = used_by(_selected).map(
-		func(from: String) -> String: return _link(from, from, _selected)
-	)
-	for part: Array in [["Uses", uses_links, uses_color], ["Used by", used_links, used_color]]:
-		if not part[1].is_empty():
-			lines.append("[color=#%s]%s[/color] %s" % [
-				(part[2] as Color).to_html(), part[0], ", ".join(part[1]),
-			])
-	if _whole and _map.shows_signals():
-		for part: Array in [
-			["Listens to", _data.listens_to(_selected), 1],
-			["Heard by", _data.heard_by(_selected), 0],
-		]:
-			var links: Array = part[1].map(_signal_link.bind(part[2]))
-			if not links.is_empty():
-				lines.append("%s %s" % [part[0], ", ".join(links)])
-	if _data.in_cycle(_selected):
+	# On the map, each way has the colour of its links.
+	var uses_color := _map.uses_color() if on_map else Ui.text_color()
+	var used_color := _map.used_by_color() if on_map else Ui.text_color()
+	var parts := [
+		["Uses", uses_color, uses(path).map(
+			func(to: String) -> Array: return [to, path, to]
+		)],
+		["Used by", used_color, used_by(path).map(
+			func(from: String) -> Array: return [from, from, path]
+		)],
+	]
+	for part: Array in parts:
+		_add_part(lines, part[0], part[1], part[2], _link)
+	if on_map and _map.shows_signals():
+		var signal_color := Ui.text_color()
+		var listens: Array = _data.listens_to(path).map(
+			func(link: Array) -> Array: return [link[1], link]
+		)
+		var heard: Array = _data.heard_by(path).map(
+			func(link: Array) -> Array: return [link[0], link]
+		)
+		_add_part(lines, "Listens to the signals of", signal_color, listens, _signal_link)
+		_add_part(lines, "Its signals are heard by", signal_color, heard, _signal_link)
+	if _data.in_cycle(path):
 		lines.append("[color=#%s]%s[/color]" % [dim, IN_CYCLE])
 	return "\n".join(lines)
 
 
-## The script at `end` of a signal `link`, then the signal and where it is
-## connected: a link to each.
-func _signal_link(link: Array, end: int) -> String:
-	return "%s [color=#%s](%s, [url=at:%d:%s]line %d[/url])[/color]" % [
-		Problem.script_link(link[end]), Ui.faded(Ui.text_color()).to_html(), link[3], link[2],
-		link[0], link[2],
+## A title of `color` with their number, then the `items` a line per folder:
+## each item starts with its script's path, and `link` makes its text.
+func _add_part(
+	lines: PackedStringArray, title: String, color: Color, items: Array, link: Callable
+) -> void:
+	if items.is_empty():
+		return
+	lines.append("[color=#%s]%s[/color] [color=#%s]%d[/color]" % [
+		color.to_html(), title, Ui.faded(Ui.text_color()).to_html(), items.size(),
+	])
+	var folders := {}
+	for item: Array in items:
+		var folder: String = (item[0] as String).trim_prefix("res://").get_base_dir()
+		if not folders.has(folder):
+			folders[folder] = []
+		folders[folder].append(link.callv(item))
+	var names := folders.keys()
+	names.sort()
+	for folder: String in names:
+		var shown := Problem.escape(folder if folder != "" else "res:/")
+		lines.append("[indent][color=#%s]%s/[/color]  %s[/indent]" % [
+			Ui.faded(Ui.text_color()).to_html(), shown, "  ·  ".join(folders[folder]),
+		])
+
+
+## The script at the other end of a signal `link` than `path`, by its name,
+## then the signal and where it is connected.
+func _signal_link(path: String, link: Array) -> String:
+	return "%s [color=#%s]%s, [url=at:%d:%s]line %d[/url][/color]" % [
+		_name_link(path), Ui.faded(Ui.text_color()).to_html(), link[3], link[2], link[0],
+		link[2],
 	]
 
 
-## `path`, then how and where `from` uses `to`: a link to each.
+## `path` by its name, then how and where `from` uses `to`.
 func _link(path: String, from: String, to: String) -> String:
 	var how: String = HOW.get(_data.how.get([from, to], ""), "uses it")
 	var line: int = _data.line.get([from, to], 1)
-	return "%s [color=#%s](%s, [url=at:%d:%s]line %d[/url])[/color]" % [
-		Problem.script_link(path), Ui.faded(Ui.text_color()).to_html(), how, line, from, line,
+	return "%s [color=#%s]%s, [url=at:%d:%s]line %d[/url][/color]" % [
+		_name_link(path), Ui.faded(Ui.text_color()).to_html(), how, line, from, line,
 	]
+
+
+## A link that opens `path`, named by its file.
+static func _name_link(path: String) -> String:
+	return "[url=open:%s]%s[/url]" % [path, Problem.escape(path.get_file())]
 
 
 # --- Layout ------------------------------------------------------------------
 
 
 func _layout(fit: bool) -> void:
-	_view = _map if _whole else _columns
-	_bar.visible = _whole and _data.has_map()
-	if _whole:
+	_view = _map if _whole or _data.has_map() else _columns
+	_bar.visible = _view == _map and _data.has_map()
+	if _view == _map:
 		_map.layout()
 	else:
 		_columns.layout(_columns.focus)
@@ -192,18 +258,73 @@ func _layout(fit: bool) -> void:
 	queue_redraw()
 
 
-## Shows all of the layout, no larger than its natural size.
+## Shows all of the layout, no larger than its natural size; on the map in
+## Current, the script edited and its neighbours.
 func _fit() -> void:
 	_fit_pending = false
-	if _view.places.is_empty() or size.x <= 0 or size.y <= 0:
+	if not _fit_view_ready():
+		return
+	_view.fit_zoom = _zoom_for(_view.bounds())
+	if _view == _map and not _whole and _columns.focus != "":
+		_frame_script(_columns.focus, false)
+	else:
+		_frame([], false)
+
+
+func _fit_view_ready() -> bool:
+	return not _view.places.is_empty() and size.x > 0 and size.y > 0
+
+
+## The zoom that shows all of `bounds`, before zoom, no larger than its
+## natural size.
+func _zoom_for(bounds: Rect2) -> float:
+	var editor_scale := EditorInterface.get_editor_scale()
+	var room := size - Vector2.ONE * 2 * MARGIN * editor_scale - Vector2(0, _view.top_room())
+	var zoom := minf(room.x / maxf(bounds.size.x, 1), room.y / maxf(bounds.size.y, 1))
+	return clampf(zoom, MIN_ZOOM, editor_scale * 1.5)
+
+
+## Shows `path` and the scripts linked to it, moving there in `MOVE_TIME`
+## when `smooth`.
+func _frame_script(path: String, smooth := true) -> void:
+	if not _view.places.has(path):
+		return
+	_frame([path] + _map.neighbours(path), smooth)
+
+
+## Shows the scripts `paths`, or all of them when it is empty.
+func _frame(paths: Array, smooth: bool) -> void:
+	if not _fit_view_ready():
 		return
 	var bounds := _view.bounds()
-	var editor_scale := EditorInterface.get_editor_scale()
-	var top := _view.top_room()
-	var room := size - Vector2.ONE * 2 * MARGIN * editor_scale - Vector2(0, top)
-	var zoom := clampf(minf(room.x / bounds.size.x, room.y / bounds.size.y), MIN_ZOOM, editor_scale)
-	_set_view(zoom, (size + Vector2(0, top)) / 2 - bounds.get_center() * zoom)
-	_view.fit_zoom = zoom
+	if not paths.is_empty():
+		bounds = Rect2(_view.places[paths[0]], Vector2.ZERO)
+		for path: String in paths:
+			if _view.places.has(path):
+				var radius: float = _data.radius.get(path, 0.0)
+				bounds = bounds.merge(Rect2(_view.places[path] - Vector2.ONE * radius,
+						Vector2.ONE * radius * 2))
+	var zoom := clampf(_zoom_for(bounds), MIN_ZOOM, MAX_ZOOM * EditorInterface.get_editor_scale())
+	if paths.is_empty():
+		zoom = minf(zoom, EditorInterface.get_editor_scale())
+	var middle := (size + Vector2(0, _view.top_room())) / 2
+	var center := bounds.get_center()
+	if _move != null:
+		_move.kill()
+	if not smooth:
+		_set_view(zoom, middle - center * zoom)
+		queue_redraw()
+		return
+	var from_zoom := _view.zoom
+	var from_center := (middle - _view.offset) / _view.zoom
+	_move = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_move.tween_method(
+		func(t: float) -> void:
+			var now := from_zoom * pow(zoom / from_zoom, t)
+			_set_view(now, middle - from_center.lerp(center, t) * now)
+			queue_redraw(),
+		0.0, 1.0, MOVE_TIME
+	)
 
 
 func _set_view(zoom: float, offset: Vector2) -> void:
@@ -231,7 +352,16 @@ func _draw() -> void:
 			at.y = MARGIN * 2 * EditorInterface.get_editor_scale()
 		var dim := Ui.faded(Ui.text_color())
 		draw_string(font, at, _view.message, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.font_size(), dim)
-	_view.draw(_hovered if _hovered != "" else _selected, _selected)
+	_view.draw(_lit(), _selected)
+
+
+## The script whose links are shown: the one pointed at, else the one
+## selected, else in Current the one edited.
+func _lit() -> String:
+	for path: String in [_hovered, _selected]:
+		if path != "":
+			return path
+	return _columns.focus if not _whole and _view == _map else ""
 
 
 # --- Mouse -------------------------------------------------------------------
@@ -241,6 +371,7 @@ func _gui_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion != null:
 		if _dragging:
+			_stop_moving()
 			_set_view(_view.zoom, _view.offset + motion.relative)
 			queue_redraw()
 		elif _view.script_at(motion.position) != _hovered:
@@ -251,6 +382,9 @@ func _gui_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
 		_select("")
+		accept_event()
+		return
+	if _on_gesture(event):
 		accept_event()
 		return
 	var click := event as InputEventMouseButton
@@ -277,9 +411,10 @@ func _on_left_button(click: InputEventMouseButton) -> void:
 		_select(path)
 		if click.double_click:
 			script_opened.emit(path)
+		elif _view == _map:
+			_frame_script(path)
 	elif click.double_click:
-		_fit()
-		queue_redraw()
+		_frame([], true)
 	else:
 		_select("")
 		_dragging = true
@@ -292,7 +427,33 @@ func _select(path: String) -> void:
 	script_selected.emit(path)
 
 
+## A trackpad's pinch zooms and its two fingers move the view; with Ctrl or
+## Cmd, they zoom.
+func _on_gesture(event: InputEvent) -> bool:
+	var pinch := event as InputEventMagnifyGesture
+	if pinch != null:
+		_zoom_at(pinch.position, pinch.factor)
+		return true
+	var pan := event as InputEventPanGesture
+	if pan == null:
+		return false
+	if pan.ctrl_pressed or pan.meta_pressed:
+		_zoom_at(pan.position, 1.0 - pan.delta.y * 0.05)
+	else:
+		_stop_moving()
+		_set_view(_view.zoom, _view.offset - pan.delta * 12 * EditorInterface.get_editor_scale())
+		queue_redraw()
+	return true
+
+
+func _stop_moving() -> void:
+	if _move != null:
+		_move.kill()
+		_move = null
+
+
 func _zoom_at(at: Vector2, factor: float) -> void:
+	_stop_moving()
 	var zoom := clampf(_view.zoom * factor, MIN_ZOOM, MAX_ZOOM * EditorInterface.get_editor_scale())
 	_set_view(zoom, at - (at - _view.offset) * zoom / _view.zoom)
 	queue_redraw()

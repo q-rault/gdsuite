@@ -8,6 +8,8 @@ extends RefCounted
 const Ui = preload("ui.gd")
 const Problem = preload("problem.gd")
 const GraphData = preload("graph_data.gd")
+## How far a link bends, for its length.
+const CURVE_BEND := 0.15
 
 var data: GraphData
 ## The control they draw on.
@@ -72,6 +74,17 @@ func draw_head(end: Vector2, direction: Vector2, color: Color) -> void:
 	var back := end - direction * head
 	var side := direction.orthogonal() * head / 2
 	canvas.draw_colored_polygon(PackedVector2Array([end, back + side, back - side]), color)
+
+
+## A gentle curve from `start` to `end`, bending to the left as it goes:
+## from `a` to `b` and from `b` to `a` are two curves, not one line.
+static func curve(start: Vector2, end: Vector2, steps: int) -> PackedVector2Array:
+	var control := (start + end) / 2 - (end - start).orthogonal() * CURVE_BEND
+	var points := PackedVector2Array()
+	for step in steps + 1:
+		var t := float(step) / steps
+		points.append(start.lerp(control, t).lerp(control.lerp(end, t), t))
+	return points
 
 
 static func editor_scale() -> float:

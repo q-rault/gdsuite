@@ -311,6 +311,13 @@ func is_faded(path: String, lit: String) -> bool:
 	return super(path, lit)
 
 
+## The scripts linked to `path`, and those it shares signals with when the
+## map shows them.
+func neighbours(path: String) -> Array:
+	var linked := data.uses(path) + data.used_by(path)
+	return linked + _signal_partners(path) if shows_signals() else linked
+
+
 ## The scripts whose signals `path` connects to, and those connecting to its.
 func _signal_partners(path: String) -> Array:
 	return data.listens_to(path).map(func(link: Array) -> String: return link[1]) + (
@@ -335,15 +342,7 @@ func draw(lit: String, selected: String) -> void:
 	var font_size := Ui.font_size()
 	for area: Dictionary in _areas:
 		_draw_area(area)
-	# Only the cycles, and the links of the script pointed at: all the links
-	# at once tell nothing.
-	for pass_index in 2:
-		for from: String in places:
-			for to: String in data.uses(from):
-				var is_lit := lit != "" and (from == lit or to == lit)
-				var shown := is_lit or data.cycle_edges.has([from, to])
-				if shown and is_lit == (pass_index == 1) and places.has(to):
-					_draw_arrow(from, to, is_lit, lit)
+	_draw_links(lit)
 	if shows_signals():
 		_draw_signals(lit)
 	# No name covers the bar or another name, and most cover no circle.
@@ -455,30 +454,47 @@ func _draw_label(
 	return true
 
 
-## A straight arrow between two circles. Those of the script `lit` say which
-## way they go by their colour.
-func _draw_arrow(from: String, to: String, is_lit: bool, lit: String) -> void:
-	var start := screen(places[from])
-	var end := screen(places[to])
-	var direction := start.direction_to(end)
-	start += direction * _screen_radius(from)
-	end -= direction * _screen_radius(to)
-	if direction.dot(end - start) <= 0:
-		return
-	if not is_lit:
-		# A cycle, quietly: what is in one shows when pointed at.
-		var faint := Color(Problem.severity_color("error"), 0.45 if lit == "" else 0.15)
-		canvas.draw_line(start, end, faint, editor_scale(), true)
-		return
-	var color := uses_color() if from == lit else used_by_color()
-	if data.cycle_edges.has([from, to]):
-		color = Problem.severity_color("error")
-	canvas.draw_line(start, end, color, 1.5 * editor_scale(), true)
-	draw_head(end, direction, color)
+## Every link, faint, to show how tangled the project is; those of the
+## script `lit` in colour, brighter towards the script used. No arrowheads:
+## the colours and the curves tell the way.
+func _draw_links(lit: String) -> void:
+	var faint := PackedVector2Array()
+	var cycles := PackedVector2Array()
+	var lit_links := []
+	for from: String in places:
+		for to: String in data.uses(from):
+			if not places.has(to):
+				continue
+			if lit != "" and (from == lit or to == lit):
+				lit_links.append([from, to])
+				continue
+			var points := _link_curve(from, to, 6)
+			var into := cycles if data.cycle_edges.has([from, to]) else faint
+			for index in points.size() - 1:
+				into.append(points[index])
+				into.append(points[index + 1])
+	var quiet := 0.04 if lit != "" or _search.text != "" else 0.11
+	var width := 0.6 * editor_scale()
+	if not faint.is_empty():
+		canvas.draw_multiline(faint, Color(Ui.text_color(), quiet), width, true)
+	if not cycles.is_empty():
+		var red := Problem.severity_color("error")
+		canvas.draw_multiline(cycles, Color(red, 0.2 if lit != "" else 0.45), width * 1.5, true)
+	for link: Array in lit_links:
+		var color := uses_color() if link[0] == lit else used_by_color()
+		if data.cycle_edges.has(link):
+			color = Problem.severity_color("error")
+		var points := _link_curve(link[0], link[1], 12)
+		var colors := PackedColorArray()
+		for index in points.size():
+			colors.append(Color(color, lerpf(0.25, 1.0, float(index) / maxi(points.size() - 1, 1))))
+		if points.size() > 1:
+			canvas.draw_polyline_colors(points, colors, 1.5 * editor_scale(), true)
 
 
-## A dashed line from each script with signals to each script connecting to
-## them; bright for the script `lit`, faint otherwise.
+## A dashed curve from each script with signals to each script connecting to
+## them, bright at the first and fading towards the second; brighter for the
+## script `lit`.
 func _draw_signals(lit: String) -> void:
 	var drawn := {}
 	for link: Array in data.signals:
@@ -490,18 +506,26 @@ func _draw_signals(lit: String) -> void:
 		var is_lit := lit != "" and (listener == lit or speaker == lit)
 		if lit != "" and not is_lit or is_faded(listener, lit) or is_faded(speaker, lit):
 			continue
-		var start := screen(places[speaker])
-		var end := screen(places[listener])
-		var direction := start.direction_to(end)
-		start += direction * _screen_radius(speaker)
-		end -= direction * _screen_radius(listener)
-		if direction.dot(end - start) <= 0:
-			continue
-		var color := Color(Ui.text_color(), 0.9 if is_lit else 0.35)
+		var points := _link_curve(speaker, listener, 16)
+		var strength := 0.95 if is_lit else 0.5
 		var width := (1.5 if is_lit else 1.0) * editor_scale()
-		canvas.draw_dashed_line(start, end, color, width, 4 * editor_scale(), true, true)
-		if is_lit:
-			draw_head(end, direction, color)
+		# Every other step of the curve: a dash.
+		for index in range(0, points.size() - 1, 2):
+			var color := Color(Ui.text_color(), strength * (1.0 - 0.75 * index / points.size()))
+			canvas.draw_line(points[index], points[index + 1], color, width, true)
+
+
+## The curve of a link from `from` to `to`, from edge to edge of their
+## circles; empty when they overlap.
+func _link_curve(from: String, to: String, steps: int) -> PackedVector2Array:
+	var start := screen(places[from])
+	var end := screen(places[to])
+	var direction := start.direction_to(end)
+	start += direction * _screen_radius(from)
+	end -= direction * _screen_radius(to)
+	if direction.dot(end - start) <= 0:
+		return PackedVector2Array()
+	return curve(start, end, steps)
 
 
 func uses_color() -> Color:

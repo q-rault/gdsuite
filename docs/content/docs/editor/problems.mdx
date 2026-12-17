@@ -104,9 +104,11 @@ means, the scripts it involves, and **What to do**, with the place to start:
 script: the longer the script, the larger the circle. Scripts linked to each
 other are drawn close together, and each group of scripts has a colour, and an
 area with its name around them. A red or yellow ring marks a script with errors
-or warnings, with their count after its name, and faint red lines mark cycles.
-Dashed lines are signals: a script connecting to a signal that another script
-declares. Scripts linked to no other are in a row under the map.
+or warnings, with their count after its name. Every link is a faint curve, so
+that the tangled parts of the project show; red ones are cycles. Dashed lines
+are signals: a script connecting to a signal that another script declares,
+brightest at the script with the signal. Scripts linked to no other are in a
+row under the map.
 
 Three buttons choose the groups:
 
@@ -122,25 +124,27 @@ Three buttons choose the groups:
 
 On the map:
 
-- Scroll to zoom, drag to move, double-click empty space to see it all. The
+- Scroll or pinch to zoom, drag or swipe with two fingers to move, or use the
+  **−**, **⛶** and **+** buttons in the corner. Double-click empty space to see
+  it all. The
   map names the main script of each group and the scripts with errors, each
   name right beside its circle with an edge of the circle's colour. Zoom in to
   read more names.
-- Point at a script to see its links and its neighbours' names: arrows to
-  what it uses, in blue, from what uses it, in green, and dashed ones for its
-  signals.
+- Point at a script to see its links and its neighbours' names: what it uses
+  in blue, what uses it in green, each link brighter towards the script used.
 - Type in the search field to find a script by its name, or by its folder with
   a `/`: `ui/`. Press Enter to select it.
 - Click a group's name above the map to hide its scripts, or show them again.
   **Signals** hides the dashed lines.
-- Click a script to see what it uses, in blue, and what uses it, in green, and
-  how (`extends`, `preload`, class name, autoload, scene), the signals it
-  listens to and the scripts that listen to its own. Click a link's line
-  number to go to the line that makes it. Double-click a script to open it.
+- Click a script to frame it with its neighbours. The details below list what
+  it uses and what uses it, a line per folder, and how (`extends`, `preload`,
+  class name, autoload, scene), then the signals it listens to and the scripts
+  that listen to its own. Click a link's line number to go to the line that
+  makes it. Double-click a script to open it.
 
-With **Current**, the graph shows only the script you're editing, with what
-uses it on one side and what it uses on the other. **Show only its links**, in
-the details of a selected script, does the same for that script.
+With **Current**, the map frames the script you're editing among the scripts
+it is linked to, and follows you from script to script. **Show only its
+links**, in the details of a selected script, does the same for that script.
 
 - A health problem's **Show in the graph** selects its script there.
 
