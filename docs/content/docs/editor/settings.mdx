@@ -21,6 +21,7 @@ filled in.
 | Problems | In the script editor → Problems in the code | On | A wavy line under the code a problem is about; dotted for what nothing uses. Nothing goes in the margin, which keeps its room for the code |
 | Problems | In the script editor → Problems when hovering | On | Hovering a problem's code shows it, inside Godot's own tooltip when Godot opens one there |
 | Problems | In the script editor → Compile problems in the code | Off | gdcompile's warnings in the script editor too. Godot shows the same errors already, so only warnings are added |
+| Problems | In the script editor → Underline Godot's errors | Off | Godot's errors in the open script get a red wavy underline as you type, like GDSuite's problems, instead of Godot's red line and the error under the code. The × under the code still lists them. Needs Problems in the code |
 | Problems | In the script editor → Mark what nothing uses | On | A dotted underline on a function, variable or signal nothing in the project uses |
 | Problems | In the script editor → Typing in the status bar | On | "N % typed" next to the line and column; a click adds every type GDSuite can infer |
 | Problems | In the script editor → Fixes in the right-click menu | On | Fix, Ignore on This Line and Turn Off for the lint problem on the caret's line |
@@ -58,7 +59,7 @@ test_on_save = true
 | `check_on_save` | Check → On save |
 | `test_on_save` | Tests → On save |
 | `tests` | `false` hides the Tests dock and its icon in the top bar |
-| `underline`, `hover`, `compile_in_code`, `unused`, `typing_in_status_bar`, `quick_fixes`, `rename` | In the script editor |
+| `underline`, `hover`, `compile_in_code`, `underline_godot_errors`, `unused`, `typing_in_status_bar`, `quick_fixes`, `rename` | In the script editor |
 | `warn_before_play`, `stop_play_on_errors` | Running the project |
 
 A step that [`[check] steps`](/reference/gdsuite-toml) leaves out is off in

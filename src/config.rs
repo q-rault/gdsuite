@@ -612,6 +612,7 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 12] = [
             "hover",
             "underline",
             "compile_in_code",
+            "underline_godot_errors",
             "unused",
             "typing_in_status_bar",
             "warn_before_play",

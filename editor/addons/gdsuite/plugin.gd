@@ -25,6 +25,7 @@ const CodeMenu = preload("code_menu.gd")
 const Refactor = preload("refactor.gd")
 const Hover = preload("hover.gd")
 const Underlines = preload("underlines.gd")
+const GodotErrors = preload("godot_errors.gd")
 const CodeInfo = preload("code_info.gd")
 const PlacesDialog = preload("places_dialog.gd")
 const MapGroups = preload("map_groups.gd")
@@ -117,6 +118,7 @@ var _code_menu: CodeMenu
 var _refactor: Refactor
 var _hover: Hover
 var _underlines := Underlines.new()
+var _godot_errors := GodotErrors.new()
 var _code_info: CodeInfo
 var _places: PlacesDialog
 var _rename_shortcut: Shortcut
@@ -185,6 +187,9 @@ func _enter_tree() -> void:
 	_code_menu.rename_requested.connect(_refactor.rename)
 	_code_menu.problem_action.connect(_on_problem_action)
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _code_menu)
+	_godot_errors.changed = func(code_edit: CodeEdit) -> void:
+		if code_edit == ScriptEdits.current_code_edit():
+			_show_markers()
 	_hover = Hover.new()
 	_hover.problems_of = func(code_edit: CodeEdit) -> Array:
 		return _code_problems.get(code_edit.get_instance_id(), [])
@@ -338,6 +343,7 @@ func _exit_tree() -> void:
 	remove_context_menu_plugin(_types_menu)
 	remove_context_menu_plugin(_code_menu)
 	_underlines.release()
+	_godot_errors.release()
 	_refactor.undock()
 	_places.queue_free()
 	remove_control_from_container(CONTAINER_TOOLBAR, _check_button)
@@ -613,10 +619,13 @@ func _show_markers() -> void:
 	if code_edit == null:
 		return
 	_hover.enabled = Settings.value(Settings.HOVER)
+	var underline: bool = Settings.value(Settings.UNDERLINE)
+	_godot_errors.enabled = underline and Settings.value(Settings.GODOT_ERRORS)
 	var problems := _problems_in_code(path)
+	problems.append_array(_godot_errors.problems(code_edit, path))
 	_code_problems[code_edit.get_instance_id()] = problems
 	# Underlined, nothing in the margin: it keeps its room for the code.
-	if Settings.value(Settings.UNDERLINE):
+	if underline:
 		_underlines.show(code_edit, problems)
 	else:
 		_underlines.clear(code_edit)
@@ -639,6 +648,7 @@ func _on_script_changed(_script: Script) -> void:
 		_connected_code_edits[code_edit.get_instance_id()] = [on_click, on_edit]
 	if code_edit != null:
 		_hover.watch(code_edit)
+		_godot_errors.watch(code_edit)
 	_show_markers()
 	_show_test_marks()
 	_code_info.script_changed()

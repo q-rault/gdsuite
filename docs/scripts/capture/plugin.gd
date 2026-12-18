@@ -32,20 +32,24 @@ func _run() -> void:
 	_grow_bottom(suite.get("_dock_host"))
 
 	# The project as it opens: the check found a problem of each kind, and
-	# the tests ran, one failing. coin.gd is open at its error.
-	var coin: Script = load("res://pickups/coin.gd")
-	EditorInterface.edit_script(coin, 10)
+	# the tests ran, one failing. level.gd is open at a lint problem, which
+	# GDSuite underlines and Godot alone doesn't show.
+	var level: Script = load("res://levels/level.gd")
+	EditorInterface.edit_script(level, 21)
 	await _wait(15.0)
 	suite.call("_run_tests_and_show", PackedStringArray())
 	await _wait(15.0)
 	suite.call("_show_dock")
-	EditorInterface.edit_script(coin, 10)
+	EditorInterface.edit_script(level, 21)
 	await _wait(1.5)
+	var welcome_code := _code_edit()
+	var else_line := 20
+	var else_at := welcome_code.get_line(else_line).find("else")
 	await _shot("welcome.png")
 	_save_marks("welcome.json", {
 		"check": _in_image(suite.get("_check_button")),
 		"tests": _in_image(suite.get("_tests_button")),
-		"error": _margin(10),
+		"underline": _code_span(welcome_code, else_line, else_at, else_at + 4),
 		"problems": _in_image(suite.get("_dock_host")),
 	})
 
@@ -289,14 +293,6 @@ func _code_span(code: CodeEdit, line: int, from: int, to: int) -> Rect2:
 
 func _code_edit() -> CodeEdit:
 	return EditorInterface.get_script_editor().get_current_editor().get_base_editor()
-
-
-## The margin of the open script at `line` (1-based): line numbers and marks.
-func _margin(line: int) -> Rect2:
-	var code_edit := _code_edit()
-	var rect := code_edit.get_rect_at_line_column(line - 1, 0)
-	var margin := Rect2(Vector2(0, rect.position.y), Vector2(rect.position.x, rect.size.y))
-	return code_edit.get_global_transform_with_canvas() * margin
 
 
 ## The margin of the open script along its visible test functions, where

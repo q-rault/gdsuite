@@ -93,6 +93,8 @@ const FILES: &[(&str, &str)] = &[
     addon_file!("code_info.gd.uid"),
     addon_file!("code_menu.gd"),
     addon_file!("code_menu.gd.uid"),
+    addon_file!("godot_errors.gd"),
+    addon_file!("godot_errors.gd.uid"),
     addon_file!("godot_warnings.gd"),
     addon_file!("godot_warnings.gd.uid"),
     addon_file!("hover.gd"),

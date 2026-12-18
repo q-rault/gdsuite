@@ -15,7 +15,8 @@ Windows, macOS and Linux. Until 1.0, settings and behaviour may still change
 between minor versions: see the
 [releases](https://github.com/q-rault/gdsuite/releases) before updating, and
 [open an issue](https://github.com/q-rault/gdsuite/issues) when something
-breaks.
+breaks. GDSuite rewrites scripts when it formats, fixes or renames: keep your
+project in version control, such as Git, so you can see and undo each change.
 </Callout>
 
 **[Try it on an example game →](/first-steps)**, about 10 minutes, nothing to
@@ -24,10 +25,10 @@ or go straight to [installation](/install).
 
 <AnnotatedShot
   name="welcome"
-  alt="The Godot editor on the example game, just opened: coin.gd shows Godot’s error on line 10, and the Problems dock below lists a problem of each kind — a script to format, an unknown function, an unused variable, an else after return, a function nested too deep, and two scripts that use each other. The Check and Tests buttons are at the right of the top bar."
+  alt="The Godot editor on the example game, just opened: level.gd has a wavy underline under an else after return, a problem Godot alone doesn’t show, and the Problems dock below lists a problem of each kind — a script to format, an unknown function, an unused variable, an else after return, a function nested too deep, and two scripts that use each other. The Check and Tests buttons are at the right of the top bar."
   notes={[
     { mark: ['check', 'tests'], label: 'Check and Tests, in the top bar', at: 'below' },
-    { mark: 'error', label: 'Godot’s error in the open script', at: 'left' },
+    { mark: 'underline', label: 'A problem underlined in the open script', at: 'left' },
     { mark: 'problems', label: 'Every problem of the project, opened or not', at: 'left' },
   ]}
 />

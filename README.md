@@ -5,7 +5,8 @@
 > change between minor versions: see the
 > [releases](https://github.com/q-rault/gdsuite/releases) before updating, and
 > [open an issue](https://github.com/q-rault/gdsuite/issues) when something
-> breaks.
+> breaks. GDSuite rewrites scripts when it formats, fixes or renames: keep your
+> project in version control, such as Git, so you can see and undo each change.
 
 GDSuite keeps a Godot project tidy, correct and easy to change: it formats and
 lints GDScript, compile-checks the project with Godot, runs your tests, and
