@@ -59,26 +59,40 @@ Check and test your Godot game: Godot's errors and warnings, lint, formatting, t
 **Detailed description** (Markdown)
 
 ```markdown
-GDSuite checks and tests your Godot project, from the editor, a terminal or CI.
+**Check and test your Godot project, from the editor, a terminal or CI.**
 
-Beta: GDSuite works on real projects and is tested on Godot 4.6 to 4.8, on Windows, macOS and Linux. Until 1.0, settings and behaviour may still change between minor versions. Report what breaks on GitHub.
+**Beta:** tested on real projects, on Godot 4.6 to 4.8, on Windows, macOS and Linux. Until 1.0, settings and behaviour may still change between minor versions. Use version control, and report what breaks on GitHub.
 
-Check: one click checks the whole project, every script and scene, also the ones you haven't opened. The Problems dock lists everything with its line and what to do:
+### Check
 
-- Godot's own errors and warnings, as the editor reports them;
-- lint: code that works but is likely a mistake or hard to read, with a fix for many of them;
-- formatting: scripts laid out the same way every time, on save or with Shift+Alt+F, without changing what the code does;
-- code health: scripts that have grown too big or too tangled, and a map of the project: each script, scene and resource near those it is linked to, its signals, its cycles, and groups you can choose.
+One click checks the whole project, every script and scene, also the ones you haven't opened. The **Problems** dock lists each problem with its line and what to do:
 
-In the script editor: problems underlined where they are, Rename Symbol across the project, and the types written for you with a right-click.
+- **Godot's errors and warnings**, as the editor reports them
+- **Lint**: code that works but is likely a mistake or hard to read, with a fix for many of them
+- **Formatting**: scripts laid out the same way every time, on save or with Shift+Alt+F, without changing what the code does
+- **Code health**: scripts that have grown too big or too tangled, and a map of how scripts, scenes and resources are linked
 
-Test: write small scripts that play a piece of your game and check the result, then run them from the Tests dock: all of them, one script or one test. A ✓ or ✗ appears next to each test in the script editor, and a failing test says what it expected and what it got.
+### In the script editor
 
-The same check runs in a terminal and in CI with the `gdsuite` program, from the same `gdsuite.toml`, so green in the editor means green in CI. A GitHub Action shows the problems on pull requests.
+- Problems underlined where they are
+- **Rename Symbol** across the project
+- Types written for you with a right-click
 
-On first enable, GDSuite asks to download its program from its GitHub releases, and checks the download against the SHA-256 that ships with the addon. If you installed `gdsuite` already (with cargo or from GitHub), choose "Choose the gdsuite program…" instead.
+### Test
 
-Documentation: https://q-rault.github.io/gdsuite
+- Write small scripts that play a piece of your game and check the result
+- Run them from the **Tests** dock: all of them, one script or one test
+- A ✓ or ✗ next to each test in the script editor, and a failing test says what it expected and what it got
+
+### In CI
+
+The same `gdsuite` program runs in a terminal and in CI, from the same `gdsuite.toml`: green in the editor means green in CI. A GitHub Action shows the problems on pull requests.
+
+### Install
+
+On first enable, GDSuite asks to download its program from its GitHub releases, and checks the download against the SHA-256 that ships with the addon. Nothing is downloaded without your click. If you installed `gdsuite` already (with cargo or from GitHub), choose **Choose the gdsuite program…** instead.
+
+**Documentation:** https://q-rault.github.io/gdsuite
 ```
 
 **Tags**: `testing`, `linter`, `formatter`, `code-quality`, `ci`, `editor`,
