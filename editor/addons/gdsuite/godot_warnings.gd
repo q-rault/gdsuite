@@ -1,10 +1,10 @@
 @tool
-## Whether Godot marks its own GDScript warnings in the code: its tint of the
-## line, and from Godot 4.8 its underline. Hiding them only makes those
-## colours transparent in Editor Settings, for you: Godot still finds the
-## warnings and lists them under the code, the project's warning settings are
-## untouched, and gdsuite compile reports the same warnings. Turned back on,
-## the colours you had come back.
+## Godot's own marks of its GDScript warnings in the code: its tint of the
+## line, and from Godot 4.8 its underline. Hidden while "Compile problems in
+## the code" underlines the same warnings, by making those colours
+## transparent in Editor Settings: Godot still finds the warnings and lists
+## them under the code, and the project's warning settings are untouched.
+## Shown again, the colours you had come back.
 
 ## The Editor Settings that draw Godot's warnings in the code.
 const COLOR_SETTINGS := [
@@ -13,6 +13,14 @@ const COLOR_SETTINGS := [
 ]
 ## Where the colours are kept while hidden.
 const KEPT := "gdsuite/code/godot_warning_colors"
+
+
+## Hides Godot's marks of its warnings, or shows again those this hid.
+static func follow(hide: bool) -> void:
+	if hide and shown():
+		set_shown(false)
+	elif not hide and EditorInterface.get_editor_settings().has_setting(KEPT):
+		set_shown(true)
 
 
 static func shown() -> bool:

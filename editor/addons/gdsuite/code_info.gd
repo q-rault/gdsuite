@@ -61,10 +61,10 @@ func refresh() -> void:
 		_show_status()
 
 
-## The problems the script editor shows for the script at `path`. Godot marks
-## its own errors and warnings in the code already: the compile check's only
-## show with "Compile problems in the code" on, and then only the warnings,
-## for Godot's own warnings in the code can be turned off and its errors not.
+## The problems the script editor shows for the script at `path`. The compile
+## check's only show with "Compile problems in the code" on, and then only
+## the warnings: the errors are Godot's own, read as you type
+## (godot_errors.gd).
 func problems_in_code(store: RefCounted, path: String) -> Array:
 	var compile_warnings: bool = Settings.value(Settings.COMPILE_IN_CODE)
 	# A script that is not formatted has no line to mark.

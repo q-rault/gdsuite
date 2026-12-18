@@ -29,8 +29,6 @@ const QUICK_FIXES := "gdsuite/code/quick_fixes"
 const HOVER := "gdsuite/code/hover"
 const UNDERLINE := "gdsuite/code/underline"
 const COMPILE_IN_CODE := "gdsuite/code/compile_problems"
-## Godot's errors underlined, instead of its red line and error under the code.
-const GODOT_ERRORS := "gdsuite/code/underline_godot_errors"
 const UNUSED := "gdsuite/code/unused"
 const TYPING_STATUS := "gdsuite/code/typing_in_status_bar"
 ## Before the project runs (F5).
@@ -55,7 +53,6 @@ const DEFAULTS := {
 	HOVER: true,
 	UNDERLINE: true,
 	COMPILE_IN_CODE: false,
-	GODOT_ERRORS: false,
 	UNUSED: true,
 	TYPING_STATUS: true,
 	WARN_BEFORE_PLAY: false,
@@ -76,7 +73,6 @@ const PROJECT_KEYS := {
 	HOVER: "hover",
 	UNDERLINE: "underline",
 	COMPILE_IN_CODE: "compile_in_code",
-	GODOT_ERRORS: "underline_godot_errors",
 	UNUSED: "unused",
 	TYPING_STATUS: "typing_in_status_bar",
 	WARN_BEFORE_PLAY: "warn_before_play",
@@ -100,7 +96,6 @@ const LABELS := {
 	HOVER: "Problems when hovering",
 	UNDERLINE: "Problems in the code",
 	COMPILE_IN_CODE: "Compile problems in the code",
-	GODOT_ERRORS: "Underline Godot's errors",
 	UNUSED: "Mark what nothing uses",
 	TYPING_STATUS: "Typing in the status bar",
 	WARN_BEFORE_PLAY: "Warn on errors before running",
@@ -137,13 +132,9 @@ const TOOLTIPS := {
 	HOVER: "Hovering a problem shows it, in Godot's tooltip when there is one",
 	UNDERLINE: "Underlines what each problem is about in the script editor; hover it to read it",
 	COMPILE_IN_CODE: (
-		"Also marks Godot's compile warnings in the code. Godot marks them already: turn this on"
-		+ " when Godot's own warnings in the code are off (Problems dock's ⚙ menu)"
-	),
-	GODOT_ERRORS: (
-		"Godot's errors in the open script, as you type, get a red wavy underline like GDSuite's"
-		+ " problems, instead of Godot's red line and the error under the code. The × under the"
-		+ ' code still lists them. Needs "Problems in the code"'
+		"Godot's errors and warnings underlined in the code like the other problems, in place of"
+		+ " Godot's tinted lines and the error under the code: errors as you type, warnings once"
+		+ ' checked. Godot still lists them under the code. Needs "Problems in the code"'
 	),
 	UNUSED: "Marks the functions, signals and constants nothing in the project names",
 	TYPING_STATUS: "How much of the script is typed, in the script editor's status bar",
@@ -184,7 +175,7 @@ const PROBLEMS_MENU := [
 	]],
 	["Show", [TOP_BAR_CHECK]],
 	["In the script editor", [
-		UNDERLINE, HOVER, COMPILE_IN_CODE, GODOT_ERRORS, UNUSED,
+		UNDERLINE, HOVER, COMPILE_IN_CODE, UNUSED,
 		TYPING_STATUS, QUICK_FIXES, RENAME,
 	]],
 	["Running the project", [WARN_BEFORE_PLAY, BLOCK_PLAY]],

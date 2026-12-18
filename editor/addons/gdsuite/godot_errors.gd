@@ -1,17 +1,23 @@
 @tool
 extends RefCounted
-## Godot's errors in the open script as GDSuite's red underline, when the
-## setting asks for it: Godot's red line and its error under the code are
-## hidden, and each error it finds, as you type, is underlined instead. The
-## × button under the code still lists them. Godot finds them as before;
-## only how they are shown changes. Turned off, Godot's own marks come back.
+## Godot's marks in the code, replaced by GDSuite's underlines when "Compile
+## problems in the code" is on: Godot's red line and its error under the
+## code are hidden, and each error it finds, as you type, is underlined
+## instead; Godot's tint of its warnings is hidden too (godot_warnings.gd),
+## as the check's compile warnings are underlined. The × and ⚠ buttons under
+## the code still list them. Godot finds them as before; only how they are
+## shown changes. Turned off, Godot's own marks come back.
 ##
 ## Godot gives a plugin no list of its errors: they are read from its
 ## script editor, the list of the × button and the error under the code. If
 ## a Godot version lays them out otherwise, nothing is hidden.
 
 const Problem = preload("problem.gd")
+const GodotWarnings = preload("godot_warnings.gd")
 
+## What Godot's script editor sends when it marks the errors again: after
+## checking the script, and after Editor Settings change its colours.
+const REMARKED := ["validate_script", "load_theme_settings"]
 ## The colour Godot gives a line with an error.
 const MARK_COLOR := "text_editor/theme/highlighting/mark_color"
 ## Godot's error under the code: "Error at (10, 9): …", in the editor's
@@ -22,13 +28,13 @@ static var _quoted_name := _regex('"([A-Za-z_][A-Za-z_0-9]*)(\\(\\))?"')
 ## A row of the × button's list: "Line 10: …", in the editor's language.
 static var _row := _regex("^\\D*(\\d+)[^:：]*[:：]\\s*(.*)$")
 
-## Whether Godot's errors are shown as underlines: with GDSuite's own, or
-## nothing would show them.
+## Whether Godot's errors and warnings are shown as underlines: only with
+## GDSuite's own, or nothing would show them.
 var enabled := false
 ## Called with a CodeEdit when Godot has checked it again.
 var changed := Callable()
 ## CodeEdit instance id -> [the CodeTextEditor, the Callable on its
-## validate_script].
+## REMARKED signals].
 var _watched := {}
 ## CodeEdit instance ids whose errors are shown as underlines.
 var _hidden := {}
@@ -50,13 +56,16 @@ func watch(code_edit: CodeEdit) -> void:
 		return
 	# Deferred: Godot marks the errors when it gets the same signal.
 	var on_validate := func() -> void: _validated.call_deferred(code_edit)
-	editor.connect("validate_script", on_validate)
+	for name: String in REMARKED:
+		if editor.has_signal(name):
+			editor.connect(name, on_validate)
 	_watched[id] = [editor, on_validate]
 
 
 ## Godot's errors in `code_edit`, as problems to underline: none when the
 ## setting is off. Hides Godot's own marks of them, or shows them again.
 func problems(code_edit: CodeEdit, path: String) -> Array:
+	GodotWarnings.follow(enabled)
 	if not is_instance_valid(code_edit):
 		return []
 	var parts := _parts(code_edit)
@@ -75,14 +84,16 @@ func release() -> void:
 	for id: int in _watched:
 		var code_edit := instance_from_id(id) as CodeEdit
 		var editor: Object = _watched[id][0]
-		if is_instance_valid(editor) and editor.is_connected("validate_script", _watched[id][1]):
-			editor.disconnect("validate_script", _watched[id][1])
+		for name: String in REMARKED:
+			if is_instance_valid(editor) and editor.is_connected(name, _watched[id][1]):
+				editor.disconnect(name, _watched[id][1])
 		if is_instance_valid(code_edit):
 			var parts := _parts(code_edit)
 			if not parts.is_empty():
 				_show_godots(code_edit, parts)
 	_watched.clear()
 	_hidden.clear()
+	GodotWarnings.follow(false)
 
 
 func _validated(code_edit: CodeEdit) -> void:

@@ -185,7 +185,6 @@ func _ready() -> void:
 	_check_button.icon = Ui.svg_icon(Ui.CHECK_ICON)
 
 	var settings := SettingsMenu.new(SETTINGS, _add_to_settings)
-	settings.godot_warnings_item = true
 	settings.setting_toggled.connect(func(key: String) -> void: setting_toggled.emit(key))
 	settings.open_config_requested.connect(func() -> void: open_config_requested.emit())
 	settings.get_popup().id_pressed.connect(_on_settings_menu)

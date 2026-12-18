@@ -187,9 +187,7 @@ func _enter_tree() -> void:
 	_code_menu.rename_requested.connect(_refactor.rename)
 	_code_menu.problem_action.connect(_on_problem_action)
 	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE, _code_menu)
-	_godot_errors.changed = func(code_edit: CodeEdit) -> void:
-		if code_edit == ScriptEdits.current_code_edit():
-			_show_markers()
+	_godot_errors.changed = _show_markers.unbind(1)
 	_hover = Hover.new()
 	_hover.problems_of = func(code_edit: CodeEdit) -> Array:
 		return _code_problems.get(code_edit.get_instance_id(), [])
@@ -620,7 +618,7 @@ func _show_markers() -> void:
 		return
 	_hover.enabled = Settings.value(Settings.HOVER)
 	var underline: bool = Settings.value(Settings.UNDERLINE)
-	_godot_errors.enabled = underline and Settings.value(Settings.GODOT_ERRORS)
+	_godot_errors.enabled = underline and Settings.value(Settings.COMPILE_IN_CODE)
 	var problems := _problems_in_code(path)
 	problems.append_array(_godot_errors.problems(code_edit, path))
 	_code_problems[code_edit.get_instance_id()] = problems
