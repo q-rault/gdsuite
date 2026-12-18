@@ -615,15 +615,8 @@ const KNOWN_SECTIONS: [(&str, Option<&[&str]>); 12] = [
             "format_on_save",
             "lint_on_save",
             "run_tests_on_save",
-            "warn_before_play",
-            "stop_play_on_errors",
-            // No longer read: the editor addon has no Find Usages any more,
-            // and the rest are always there.
+            // No longer read: the editor addon has no Find Usages any more.
             "find_usages",
-            "rename",
-            "quick_fixes",
-            "hover",
-            "typing_in_status_bar",
         ]),
     ),
     ("fmt", None),

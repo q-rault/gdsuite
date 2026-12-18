@@ -35,6 +35,8 @@ func _init(sections: Array, extra := Callable()) -> void:
 	icon = Ui.icon("Tools")
 	tooltip_text = "GDSuite settings"
 	about_to_popup.connect(_fill)
+	# After Godot has placed it below the button.
+	about_to_popup.connect(_fit_popup.call_deferred)
 	get_popup().id_pressed.connect(_on_pressed)
 
 
@@ -107,6 +109,33 @@ func _on_pressed(id: int) -> void:
 		var key: String = _keys[id]
 		Settings.set_personal(key, not bool(Settings.value(key)))
 		setting_toggled.emit(key)
+
+
+## Opens the menu, which Godot just opened below the button, above it
+## instead when there is more room there, as high as fits: a long menu then
+## scrolls rather than being cut off by the window's or screen's edge.
+func _fit_popup() -> void:
+	var button := self
+	var popup := get_popup()
+	if not popup.visible:
+		return
+	var area: Rect2
+	var at: Rect2
+	if popup.is_embedded():
+		area = button.get_viewport().get_visible_rect()
+		at = button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)
+	else:
+		area = Rect2(DisplayServer.screen_get_usable_rect(popup.current_screen))
+		at = Rect2(button.get_screen_position(), button.get_global_rect().size)
+	var full := popup.get_contents_minimum_size().y
+	var below := area.end.y - at.end.y
+	var above := at.position.y - area.position.y
+	if full <= below or below >= above:
+		return
+	var height := int(minf(full, above))
+	popup.max_size.y = height
+	popup.size.y = height
+	popup.position.y = int(at.position.y - height)
 
 
 ## The new issue's address, with this addon's, Godot's and the system's

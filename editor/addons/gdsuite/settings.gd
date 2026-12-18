@@ -139,11 +139,9 @@ const DROPPED_SETTINGS := [
 	"gdsuite/code/rename",
 	"gdsuite/code/typing_in_status_bar",
 	"gdsuite/code/underline_godot_errors",
+	"gdsuite/run/warn_on_errors",
+	"gdsuite/run/stop_on_errors",
 ]
-## The two settings RUN_ON_ERRORS replaces, before gdsuite 0.23: warn, stop.
-const OLD_RUN_SETTINGS := ["gdsuite/run/warn_on_errors", "gdsuite/run/stop_on_errors"]
-## Their keys of [editor]: warn, stop.
-const OLD_RUN_KEYS := ["warn_before_play", "stop_play_on_errors"]
 const OLD_PROJECT_KEYS := {
 	AUTOFIX: ["format_on_save"],
 	CHECK_ON_SAVE: ["lint_on_save"],
@@ -189,7 +187,6 @@ static func register() -> void:
 	var settings := EditorInterface.get_editor_settings()
 	for key: String in OLD_SETTINGS:
 		_replace_old(settings, key)
-	_replace_old_run(settings)
 	for old: String in DROPPED_SETTINGS:
 		if settings.has_setting(old):
 			settings.erase(old)
@@ -219,18 +216,6 @@ static func _replace_old(settings: EditorSettings, key: String) -> void:
 			on = on or DEFAULTS[key]
 	if found and not settings.has_setting(key):
 		settings.set_setting(key, on)
-
-
-## Gives RUN_ON_ERRORS the choice of the two settings it replaces, and
-## removes them.
-static func _replace_old_run(settings: EditorSettings) -> void:
-	var on := []
-	for old: String in OLD_RUN_SETTINGS:
-		on.append(settings.has_setting(old) and bool(settings.get_setting(old)))
-		if settings.has_setting(old):
-			settings.erase(old)
-	if (on[0] or on[1]) and not settings.has_setting(RUN_ON_ERRORS):
-		settings.set_setting(RUN_ON_ERRORS, STOP if on[1] else WARN)
 
 
 static func get_personal(key: String) -> Variant:
@@ -267,26 +252,8 @@ static func _project_value(key: String) -> Variant:
 		var names: Array = CHECK_STEPS[key]
 		if not names.any(func(name: String) -> bool: return name in check_steps):
 			return false
-	return _old_project_value(key)
-
-
-## The value the older [editor] keys of `key` give, or null.
-static func _old_project_value(key: String) -> Variant:
-	if key == RUN_ON_ERRORS:
-		return _old_run_value()
 	var old: Array = OLD_PROJECT_KEYS.get(key, [])
 	old = old.filter(func(name: String) -> bool: return project_values.has(name))
 	if old.is_empty():
 		return null
 	return old.any(func(name: String) -> bool: return bool(project_values[name]))
-
-
-## RUN_ON_ERRORS from the [editor] keys it replaces, or null.
-static func _old_run_value() -> Variant:
-	var warn := OLD_RUN_KEYS[0] as String
-	var stop := OLD_RUN_KEYS[1] as String
-	if not (project_values.has(warn) or project_values.has(stop)):
-		return null
-	if bool(project_values.get(stop, false)):
-		return STOP
-	return WARN if bool(project_values.get(warn, false)) else RUN
