@@ -26,22 +26,13 @@ submission (below).
 Post on the store's feedback channel (the "Feedback" link in the store's
 footer, or the Godot Contributors Chat), something like:
 
-> Hello! I'd like to publish GDSuite, an editor addon that checks and tests
-> Godot projects: formatting, lint, compile errors, tests and code health
-> (source: https://github.com/q-rault/gdsuite, MIT). The addon itself is
-> GDScript only, but it runs a command-line program written in Rust, which
-> the guidelines don't allow in the zip.
->
-> So on first enable, when the program isn't installed, the addon shows a
-> window: "GDSuite needs to download its program to check, format and test
-> your scripts." with "Download", "Choose the gdsuite program…" and "Not
-> now". On Download, it fetches the archive of the matching GitHub release,
-> checks its SHA-256 against a manifest shipped inside the addon (so a given
-> addon version always installs the same binary), and keeps it in the
-> editor's data folder. Nothing is downloaded without that click, and the
-> addon works offline with a program the user installed themselves.
->
-> Is that acceptable for the store? If not, what would you prefer?
+```text
+Hello! I'd like to publish GDSuite, an editor addon that checks and tests Godot projects: formatting, lint, compile errors, tests and code health (source: https://github.com/q-rault/gdsuite, MIT). The addon itself is GDScript only, but it runs a command-line program written in Rust, which the guidelines don't allow in the zip.
+
+So on first enable, when the program isn't installed, the addon shows a window: "GDSuite needs to download its program to check, format and test your scripts." with "Download", "Choose the gdsuite program…" and "Not now". On Download, it fetches the archive of the matching GitHub release, checks its SHA-256 against a manifest shipped inside the addon (so a given addon version always installs the same binary), and keeps it in the editor's data folder. Nothing is downloaded without that click, and the addon works offline with a program the user installed themselves.
+
+Is that acceptable for the store? If not, what would you prefer?
+```
 
 ## Creating the listing (Upload Asset)
 
@@ -56,51 +47,39 @@ footer, or the Godot Contributors Chat), something like:
 
 ## Settings tab
 
+Copy each block with its copy button and paste it as is: one paragraph per
+line, nothing to remove.
+
 **Asset Summary**
 
-> Check and test your Godot game: Godot's errors and warnings, lint,
-> formatting, tests and code health, in the editor or in CI.
+```text
+Check and test your Godot game: Godot's errors and warnings, lint, formatting, tests and code health, in the editor or in CI.
+```
 
-**Detailed description**
+**Detailed description** (Markdown)
 
-> GDSuite checks and tests your Godot project, from the editor, a terminal
-> or CI.
->
-> Beta: GDSuite works on real projects and is tested on Godot 4.6 to 4.8,
-> on Windows, macOS and Linux. Until 1.0, settings and behaviour may still
-> change between minor versions. Report what breaks on GitHub.
->
-> Check: one click checks the whole project, every script and scene, also
-> the ones you haven't opened. The Problems dock lists everything with its
-> line and what to do:
->
-> - Godot's own errors and warnings, as the editor reports them;
-> - lint: code that works but is likely a mistake or hard to read, with a
->   fix for many of them;
-> - formatting: scripts laid out the same way every time, on save or with
->   Shift+Alt+F, without changing what the code does;
-> - code health: scripts that have grown too big or too tangled, and a map
->   of the project: each script, scene and resource near those it is
->   linked to, its signals, its cycles, and groups you can choose.
->
-> In the script editor: problems underlined where they are, Rename Symbol
-> across the project, and the types written for you with a right-click.
->
-> Test: write small scripts that play a piece of your game and check the
-> result, then run them from the Tests dock: all of them, one script or one
-> test. A ✓ or ✗ appears next to each test in the script editor, and a
-> failing test says what it expected and what it got.
->
-> The same check runs in a terminal and in CI with the `gdsuite` program,
-> from the same `gdsuite.toml`, so green in the editor means green in CI.
-> A GitHub Action shows the problems on pull requests.
->
-> On first enable, GDSuite asks to download its program from its GitHub
-> releases, and checks the download against the SHA-256 that ships with the
-> addon. If you installed `gdsuite` already (with cargo or from GitHub),
-> choose "Choose the gdsuite program…" instead.
->
-> Documentation: https://q-rault.github.io/gdsuite
+```markdown
+GDSuite checks and tests your Godot project, from the editor, a terminal or CI.
+
+Beta: GDSuite works on real projects and is tested on Godot 4.6 to 4.8, on Windows, macOS and Linux. Until 1.0, settings and behaviour may still change between minor versions. Report what breaks on GitHub.
+
+Check: one click checks the whole project, every script and scene, also the ones you haven't opened. The Problems dock lists everything with its line and what to do:
+
+- Godot's own errors and warnings, as the editor reports them;
+- lint: code that works but is likely a mistake or hard to read, with a fix for many of them;
+- formatting: scripts laid out the same way every time, on save or with Shift+Alt+F, without changing what the code does;
+- code health: scripts that have grown too big or too tangled, and a map of the project: each script, scene and resource near those it is linked to, its signals, its cycles, and groups you can choose.
+
+In the script editor: problems underlined where they are, Rename Symbol across the project, and the types written for you with a right-click.
+
+Test: write small scripts that play a piece of your game and check the result, then run them from the Tests dock: all of them, one script or one test. A ✓ or ✗ appears next to each test in the script editor, and a failing test says what it expected and what it got.
+
+The same check runs in a terminal and in CI with the `gdsuite` program, from the same `gdsuite.toml`, so green in the editor means green in CI. A GitHub Action shows the problems on pull requests.
+
+On first enable, GDSuite asks to download its program from its GitHub releases, and checks the download against the SHA-256 that ships with the addon. If you installed `gdsuite` already (with cargo or from GitHub), choose "Choose the gdsuite program…" instead.
+
+Documentation: https://q-rault.github.io/gdsuite
+```
 
 **Tags**: `testing`, `linter`, `formatter`, `code-quality`, `ci`, `editor`,
 `tools`. Not the asset's name, and not a singular and plural of one tag.
@@ -117,10 +96,9 @@ license, `addons/gdsuite/LICENSE-lucide` (ISC).
 **AI usage disclosure** (mandatory when AI helped build the asset). The
 field keeps about 255 characters, and cuts the rest:
 
-> Much of the code, tests and docs were written with Claude (Anthropic),
-> under the author's design, review and testing. The screenshots are real
-> captures; no image or icon is AI-made. The addon uses no AI and sends
-> nothing to one.
+```text
+Much of the code, tests and docs were written with Claude (Anthropic), under the author's design, review and testing. The screenshots are real captures; no image or icon is AI-made. The addon uses no AI and sends nothing to one.
+```
 
 Adjust "much of the code" to what is true.
 
