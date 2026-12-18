@@ -155,7 +155,7 @@ func _saved(path: String) -> void:
 ## The script at `path` was edited in `code_edit`: once the typing stops,
 ## lints the text as it is, saved or not.
 func text_edited(path: String, code_edit: CodeEdit) -> void:
-	if not Settings.value(Settings.LINT_AS_YOU_TYPE) or path.get_extension() != "gd":
+	if path.get_extension() != "gd":
 		return
 	if not Problem.is_checked(Problem.SOURCE_LINT):
 		return

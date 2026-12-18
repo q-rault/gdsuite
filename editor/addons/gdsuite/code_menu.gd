@@ -10,7 +10,6 @@ signal problem_action(action: String, problem: Dictionary)
 const Problem = preload("problem.gd")
 const Ui = preload("ui.gd")
 const ScriptEdits = preload("script_edits.gd")
-const Settings = preload("settings.gd")
 
 ## The title of GDSuite's part of the menu.
 const SECTION := "GDSuite"
@@ -31,9 +30,7 @@ var _rename_shortcut: Shortcut
 ## Shortcuts) and the menu shows beside it.
 func bind_shortcut(rename: Shortcut) -> void:
 	_rename_shortcut = rename
-	bind(self, rename, func(target: Variant) -> void:
-		if Settings.value(Settings.RENAME):
-			rename_requested.emit(code_edit_of(target)))
+	bind(self, rename, func(target: Variant) -> void: rename_requested.emit(code_edit_of(target)))
 
 
 ## Gives `plugin`'s menu the shortcut, which does `action`.
@@ -114,10 +111,10 @@ func _popup_menu(paths: PackedStringArray) -> void:
 	if code_edit == null or not script.ends_with(".gd"):
 		return
 	var on_name := code_edit.get_word_under_caret() != ""
-	if on_name and Settings.value(Settings.RENAME):
+	if on_name:
 		start_section(self, code_edit)
 		_add_item("Rename Symbol", _rename_shortcut, rename_requested.emit.bind(code_edit))
-	if Settings.value(Settings.QUICK_FIXES) and problems_for.is_valid():
+	if problems_for.is_valid():
 		_add_fixes(code_edit, script)
 
 

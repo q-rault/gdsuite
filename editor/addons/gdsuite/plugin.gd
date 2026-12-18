@@ -616,8 +616,8 @@ func _show_markers() -> void:
 	var code_edit := ScriptEdits.current_code_edit()
 	if code_edit == null:
 		return
-	_hover.enabled = Settings.value(Settings.HOVER)
 	var underline: bool = Settings.value(Settings.UNDERLINE)
+	_hover.enabled = underline
 	_godot_errors.enabled = underline and Settings.value(Settings.COMPILE_IN_CODE)
 	var problems := _problems_in_code(path)
 	problems.append_array(_godot_errors.problems(code_edit, path))
@@ -842,7 +842,7 @@ func _on_first_test_created(path: String) -> void:
 
 func _on_setting_toggled(key: String) -> void:
 	_show_settings()
-	if key in [Settings.UNUSED, Settings.TYPING_STATUS]:
+	if key == Settings.UNUSED:
 		_code_info.refresh()
 	# What was turned on has nothing to show yet.
 	var source: Variant = Problem.SETTINGS.find_key(key)

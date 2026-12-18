@@ -13,8 +13,6 @@ const CHECK_COMPILE := "gdsuite/check/compile"
 const CHECK_HEALTH := "gdsuite/check/health"
 ## What saving a file does.
 const CHECK_ON_SAVE := "gdsuite/on_save/check"
-## Whether the script being edited is linted as it is typed, before a save.
-const LINT_AS_YOU_TYPE := "gdsuite/check/lint_as_you_type"
 const TEST_ON_SAVE := "gdsuite/on_save/test"
 ## The quick buttons of the editor's top bar.
 const TOP_BAR_CHECK := "gdsuite/top_bar/check"
@@ -23,17 +21,16 @@ const PROGRAM := "gdsuite/program"
 ## Whether the addon downloads the gdsuite version a project uses without
 ## asking. Off: the Problems dock offers to download it.
 const DOWNLOAD := "gdsuite/always_download_project_version"
-## In the script editor.
-const RENAME := "gdsuite/code/rename"
-const QUICK_FIXES := "gdsuite/code/quick_fixes"
-const HOVER := "gdsuite/code/hover"
+## In the script editor: problems underlined, and shown on hover.
 const UNDERLINE := "gdsuite/code/underline"
 const COMPILE_IN_CODE := "gdsuite/code/compile_problems"
 const UNUSED := "gdsuite/code/unused"
-const TYPING_STATUS := "gdsuite/code/typing_in_status_bar"
-## Before the project runs (F5).
-const WARN_BEFORE_PLAY := "gdsuite/run/warn_on_errors"
-const BLOCK_PLAY := "gdsuite/run/stop_on_errors"
+## What running the project (F5) does with errors in the Problems dock: one
+## of RUN, WARN and STOP.
+const RUN_ON_ERRORS := "gdsuite/run/on_errors"
+const RUN := "run"
+const WARN := "warn"
+const STOP := "stop"
 
 const DEFAULTS := {
 	AUTOFIX: true,
@@ -42,21 +39,15 @@ const DEFAULTS := {
 	CHECK_COMPILE: true,
 	CHECK_HEALTH: true,
 	CHECK_ON_SAVE: true,
-	LINT_AS_YOU_TYPE: true,
 	TEST_ON_SAVE: false,
 	TOP_BAR_CHECK: true,
 	TOP_BAR_TESTS: true,
 	PROGRAM: "",
 	DOWNLOAD: false,
-	RENAME: true,
-	QUICK_FIXES: true,
-	HOVER: true,
 	UNDERLINE: true,
 	COMPILE_IN_CODE: false,
 	UNUSED: true,
-	TYPING_STATUS: true,
-	WARN_BEFORE_PLAY: false,
-	BLOCK_PLAY: false,
+	RUN_ON_ERRORS: RUN,
 }
 
 ## Editor setting -> key of gdsuite.toml's [editor] section.
@@ -68,15 +59,10 @@ const PROJECT_KEYS := {
 	CHECK_HEALTH: "check_health",
 	CHECK_ON_SAVE: "check_on_save",
 	TEST_ON_SAVE: "test_on_save",
-	RENAME: "rename",
-	QUICK_FIXES: "quick_fixes",
-	HOVER: "hover",
 	UNDERLINE: "underline",
 	COMPILE_IN_CODE: "compile_in_code",
 	UNUSED: "unused",
-	TYPING_STATUS: "typing_in_status_bar",
-	WARN_BEFORE_PLAY: "warn_before_play",
-	BLOCK_PLAY: "stop_play_on_errors",
+	RUN_ON_ERRORS: "run_on_errors",
 }
 
 const LABELS := {
@@ -86,20 +72,19 @@ const LABELS := {
 	CHECK_COMPILE: "Compile",
 	CHECK_HEALTH: "Health",
 	CHECK_ON_SAVE: "On save",
-	LINT_AS_YOU_TYPE: "Lint as you type",
 	TEST_ON_SAVE: "On save",
 	TOP_BAR_CHECK: "Check in the top bar",
 	TOP_BAR_TESTS: "Test all in the top bar",
 	DOWNLOAD: "Always download the project's version",
-	RENAME: "Rename Symbol",
-	QUICK_FIXES: "Fixes in the right-click menu",
-	HOVER: "Problems when hovering",
 	UNDERLINE: "Problems in the code",
 	COMPILE_IN_CODE: "Compile problems in the code",
 	UNUSED: "Mark what nothing uses",
-	TYPING_STATUS: "Typing in the status bar",
-	WARN_BEFORE_PLAY: "Warn on errors before running",
-	BLOCK_PLAY: "Don't run with errors",
+}
+
+## Settings with a choice among values: setting -> [[value, label], ...],
+## shown as one radio item each.
+const CHOICES := {
+	RUN_ON_ERRORS: [[RUN, "Run anyway"], [WARN, "Warn, then run"], [STOP, "Don't run"]],
 }
 
 const TOOLTIPS := {
@@ -115,7 +100,6 @@ const TOOLTIPS := {
 		"Saving a script checks it again, fixing it first with Autofix on, and the project a"
 		+ " moment later"
 	),
-	LINT_AS_YOU_TYPE: "The script being edited is linted as you type, before it is saved",
 	TEST_ON_SAVE: "Saving a script, a scene or a resource runs the tests it can affect",
 	TOP_BAR_CHECK: "The Check icon in the editor's top bar, which shows where the project stands",
 	TOP_BAR_TESTS: "The flask in the editor's top bar, which shows where the tests stand",
@@ -123,23 +107,17 @@ const TOOLTIPS := {
 		"When the project uses another version of gdsuite than this computer has, download it"
 		+ " without asking"
 	),
-	RENAME: (
-		"Rename Symbol in the script editor's right-click menu: renames a variable, constant,"
-		+ " function or signal everywhere it is used, in the Symbols dock, the doubtful places"
-		+ " unticked"
+	UNDERLINE: (
+		"Underlines what each problem is about in the script editor; hovering it shows the"
+		+ " problem, in Godot's tooltip when there is one"
 	),
-	QUICK_FIXES: "Fix, Ignore and Turn off for the problems of the line, in the right-click menu",
-	HOVER: "Hovering a problem shows it, in Godot's tooltip when there is one",
-	UNDERLINE: "Underlines what each problem is about in the script editor; hover it to read it",
 	COMPILE_IN_CODE: (
 		"Godot's errors and warnings underlined in the code like the other problems, in place of"
 		+ " Godot's tinted lines and the error under the code: errors as you type, warnings once"
 		+ ' checked. Godot still lists them under the code. Needs "Problems in the code"'
 	),
 	UNUSED: "Marks the functions, signals and constants nothing in the project names",
-	TYPING_STATUS: "How much of the script is typed, in the script editor's status bar",
-	WARN_BEFORE_PLAY: "Running the project (F5) with errors in the Problems dock says so",
-	BLOCK_PLAY: "Running the project (F5) with errors in the Problems dock doesn't start it",
+	RUN_ON_ERRORS: "What running the project (F5) does while the Problems dock lists errors",
 }
 
 ## What these settings were before gdsuite 0.8: setting -> its old settings,
@@ -150,8 +128,22 @@ const OLD_SETTINGS := {
 	CHECK_ON_SAVE: ["gdsuite/on_save/lint"],
 	TEST_ON_SAVE: ["gdsuite/on_save/run_tests"],
 }
-## Old settings Autofix replaces, which say nothing about Check: removed.
-const DROPPED_SETTINGS := ["gdsuite/on_save/format", "gdsuite/on_save/autofix"]
+## Settings no longer used, removed: those Autofix replaces, which say
+## nothing about Check, and those of what is now always there.
+const DROPPED_SETTINGS := [
+	"gdsuite/on_save/format",
+	"gdsuite/on_save/autofix",
+	"gdsuite/check/lint_as_you_type",
+	"gdsuite/code/hover",
+	"gdsuite/code/quick_fixes",
+	"gdsuite/code/rename",
+	"gdsuite/code/typing_in_status_bar",
+	"gdsuite/code/underline_godot_errors",
+]
+## The two settings RUN_ON_ERRORS replaces, before gdsuite 0.23: warn, stop.
+const OLD_RUN_SETTINGS := ["gdsuite/run/warn_on_errors", "gdsuite/run/stop_on_errors"]
+## Their keys of [editor]: warn, stop.
+const OLD_RUN_KEYS := ["warn_before_play", "stop_play_on_errors"]
 const OLD_PROJECT_KEYS := {
 	AUTOFIX: ["format_on_save"],
 	CHECK_ON_SAVE: ["lint_on_save"],
@@ -169,16 +161,15 @@ const CHECK_STEPS := {
 
 ## The Problems dock's ⚙ menu: titles and settings.
 const PROBLEMS_MENU := [
-	["Check", [AUTOFIX, CHECK_ON_SAVE, LINT_AS_YOU_TYPE]],
+	["Check", [AUTOFIX, CHECK_ON_SAVE]],
 	["A check covers", [
 		CHECK_FORMAT, CHECK_LINT, CHECK_COMPILE, CHECK_HEALTH,
 	]],
 	["Show", [TOP_BAR_CHECK]],
 	["In the script editor", [
-		UNDERLINE, HOVER, COMPILE_IN_CODE, UNUSED,
-		TYPING_STATUS, QUICK_FIXES, RENAME,
+		UNDERLINE, COMPILE_IN_CODE, UNUSED,
 	]],
-	["Running the project", [WARN_BEFORE_PLAY, BLOCK_PLAY]],
+	["Running the project with errors", [RUN_ON_ERRORS]],
 	["gdsuite program", [DOWNLOAD]],
 ]
 
@@ -198,6 +189,7 @@ static func register() -> void:
 	var settings := EditorInterface.get_editor_settings()
 	for key: String in OLD_SETTINGS:
 		_replace_old(settings, key)
+	_replace_old_run(settings)
 	for old: String in DROPPED_SETTINGS:
 		if settings.has_setting(old):
 			settings.erase(old)
@@ -227,6 +219,18 @@ static func _replace_old(settings: EditorSettings, key: String) -> void:
 			on = on or DEFAULTS[key]
 	if found and not settings.has_setting(key):
 		settings.set_setting(key, on)
+
+
+## Gives RUN_ON_ERRORS the choice of the two settings it replaces, and
+## removes them.
+static func _replace_old_run(settings: EditorSettings) -> void:
+	var on := []
+	for old: String in OLD_RUN_SETTINGS:
+		on.append(settings.has_setting(old) and bool(settings.get_setting(old)))
+		if settings.has_setting(old):
+			settings.erase(old)
+	if (on[0] or on[1]) and not settings.has_setting(RUN_ON_ERRORS):
+		settings.set_setting(RUN_ON_ERRORS, STOP if on[1] else WARN)
 
 
 static func get_personal(key: String) -> Variant:
@@ -263,8 +267,26 @@ static func _project_value(key: String) -> Variant:
 		var names: Array = CHECK_STEPS[key]
 		if not names.any(func(name: String) -> bool: return name in check_steps):
 			return false
+	return _old_project_value(key)
+
+
+## The value the older [editor] keys of `key` give, or null.
+static func _old_project_value(key: String) -> Variant:
+	if key == RUN_ON_ERRORS:
+		return _old_run_value()
 	var old: Array = OLD_PROJECT_KEYS.get(key, [])
 	old = old.filter(func(name: String) -> bool: return project_values.has(name))
 	if old.is_empty():
 		return null
 	return old.any(func(name: String) -> bool: return bool(project_values[name]))
+
+
+## RUN_ON_ERRORS from the [editor] keys it replaces, or null.
+static func _old_run_value() -> Variant:
+	var warn := OLD_RUN_KEYS[0] as String
+	var stop := OLD_RUN_KEYS[1] as String
+	if not (project_values.has(warn) or project_values.has(stop)):
+		return null
+	if bool(project_values.get(stop, false)):
+		return STOP
+	return WARN if bool(project_values.get(warn, false)) else RUN

@@ -54,11 +54,7 @@ func refresh() -> void:
 	elif not _unused.is_empty():
 		_unused.clear()
 		changed.emit()
-	if Settings.value(Settings.TYPING_STATUS):
-		runner.run(PackedStringArray(["typing", "--report", "json"]), _on_typing)
-	else:
-		_typing.clear()
-		_show_status()
+	runner.run(PackedStringArray(["typing", "--report", "json"]), _on_typing)
 
 
 ## The problems the script editor shows for the script at `path`. The compile
@@ -83,16 +79,15 @@ func problems_in_code(store: RefCounted, path: String) -> Array:
 ## Whether the project may run (F5 and the like): with errors in the
 ## Problems dock, says so, or says why it doesn't run, as the settings ask.
 func may_run(store: RefCounted) -> bool:
-	var warn: bool = Settings.value(Settings.WARN_BEFORE_PLAY)
-	var block: bool = Settings.value(Settings.BLOCK_PLAY)
-	if not (warn or block):
+	var choice := str(Settings.value(Settings.RUN_ON_ERRORS))
+	if choice not in [Settings.WARN, Settings.STOP]:
 		return true
 	var errors: int = store.counts()["errors"]
 	if errors == 0:
 		return true
 	var what := "%d error%s in the Problems dock" % [errors, "" if errors == 1 else "s"]
-	if block:
-		var why := 'Not running: %s. Fix them, or turn off "Don\'t run with errors".' % what
+	if choice == Settings.STOP:
+		var why := 'Not running: %s. Fix them, or choose "Run anyway" in its ⚙ menu.' % what
 		ScriptEdits.toast(why, true)
 		return false
 	ScriptEdits.toast("Running with %s." % what, true)
@@ -156,8 +151,7 @@ func _show_status() -> void:
 	var button := _button_for(code_edit)
 	if button == null:
 		return
-	var off: bool = not Settings.value(Settings.TYPING_STATUS)
-	if off or not info is Dictionary or int(info.declarations) == 0:
+	if not info is Dictionary or int(info.declarations) == 0:
 		button.visible = false
 		return
 	var percent := 100.0 * int(info.typed) / int(info.declarations)

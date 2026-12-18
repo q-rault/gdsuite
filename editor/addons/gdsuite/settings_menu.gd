@@ -24,6 +24,7 @@ static var check_for_updates := Callable()
 var _sections: Array
 ## Adds the dock's own items to the menu, after its settings.
 var _extra: Callable
+## Item id -> its setting, or [setting, value] for one of a choice's values.
 var _keys: Array = []
 
 
@@ -44,6 +45,9 @@ func _fill() -> void:
 	for section: Array in _sections:
 		popup.add_separator(section[0])
 		for key: String in section[1]:
+			if Settings.CHOICES.has(key):
+				_add_choice(popup, key)
+				continue
 			var label: String = Settings.LABELS[key]
 			var by_project := Settings.is_set_by_project(key)
 			if by_project:
@@ -73,6 +77,22 @@ func _fill() -> void:
 	)
 
 
+## A radio item for each value of the choice `key`.
+func _add_choice(popup: PopupMenu, key: String) -> void:
+	var by_project := Settings.is_set_by_project(key)
+	for choice: Array in Settings.CHOICES[key]:
+		var label: String = choice[1]
+		if by_project:
+			label += " (set by this project)"
+		var id := _keys.size()
+		_keys.append([key, choice[0]])
+		popup.add_radio_check_item(label, id)
+		var index := popup.get_item_index(id)
+		popup.set_item_checked(index, str(Settings.value(key)) == choice[0])
+		popup.set_item_disabled(index, by_project)
+		popup.set_item_tooltip(index, Settings.TOOLTIPS[key])
+
+
 func _on_pressed(id: int) -> void:
 	if id == ID_CONFIG:
 		open_config_requested.emit()
@@ -80,6 +100,9 @@ func _on_pressed(id: int) -> void:
 		OS.shell_open(report_url())
 	elif id == ID_UPDATES:
 		check_for_updates.call()
+	elif id < _keys.size() and _keys[id] is Array:
+		Settings.set_personal(_keys[id][0], _keys[id][1])
+		setting_toggled.emit(_keys[id][0])
 	elif id < _keys.size():
 		var key: String = _keys[id]
 		Settings.set_personal(key, not bool(Settings.value(key)))
