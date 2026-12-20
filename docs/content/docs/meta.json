@@ -2,6 +2,7 @@
   "title": "GDSuite Docs",
   "pages": [
     "index",
+    "why-gdsuite",
     "---Get started---",
     "first-steps",
     "install",

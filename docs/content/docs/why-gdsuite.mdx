@@ -1,0 +1,45 @@
+---
+title: Why GDSuite exists
+description: "Why GDSuite started with one workflow for Godot and which projects shaped its tools."
+---
+
+GDSuite started with a goal of one workflow for formatting, linting,
+compile checks, tests and code health in Godot. Today that means one install
+and one settings file for the editor, command line and CI.
+[How the tools fit together](/under-the-hood)
+
+## What inspired it
+
+Vite+ was the main inspiration. It brings existing JavaScript tools into
+one workflow. Ruff was a smaller influence for combining linting and
+formatting in Python. [Vite+](https://viteplus.dev/) [Ruff](https://docs.astral.sh/ruff/)
+
+- **Formatting and linting.** GDSuite started with gdtoolkit and moved to
+  gdtidy when the toolchain came together in Rust. GDQuest's GDScript
+  Formatter helped shape how gdtidy handles comments that silence lint rules.
+  [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit)
+  [GDQuest's GDScript Formatter](https://github.com/GDQuest/GDScript-formatter/blob/main/CHANGELOG.md)
+- **Code health.** Emerge inspired gdhealth's code and dependency metrics.
+  [Emerge](https://github.com/glato/emerge)
+  [Code health in GDSuite](/check/code-health)
+- **Testing.** Gdtest mirrors GUT's assertions and test hooks where possible.
+  It also supports some gdUnit4 tests through `GdTestCompatGdUnit`.
+  [GUT](https://github.com/bitwes/Gut)
+  [gdUnit4](https://github.com/MikeSchulze/gdUnit4)
+  [Coming from GUT](/existing-project/from-gut)
+  [Coming from gdUnit4](/existing-project/from-gdunit4)
+
+## How GDSuite reads GDScript
+
+- **gdsyntax** helps GDSuite's tools read scripts the way Godot does. It
+  uses Rowan, a Rust library for representing source code without losing
+  comments or whitespace, so the formatter can keep track of both.
+  [Rowan](https://github.com/rust-analyzer/rowan)
+  [gdsyntax parser design](https://github.com/q-rault/gdsuite/blob/main/crates/gdsyntax/rfcs/0001-gdsyntax-parser.md)
+- **gdanalyzer** follows Godot's type checker so you can see familiar errors
+  and warnings as you type without starting Godot. It borrows an approach
+  from rust-analyzer that lets it reuse gdsyntax and link back to the code
+  for features like hover and rename.
+  [rust-analyzer](https://rust-analyzer.github.io/)
+  [gdanalyzer design](https://github.com/q-rault/gdsuite/blob/main/crates/gdanalyzer/docs/design.md)
+  [How close to Godot](/how-close)
