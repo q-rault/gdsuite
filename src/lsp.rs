@@ -21,20 +21,21 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use gdanalyzer::{inferred, project::Project};
+use gdanalyzer::{inferred, navigation, project::Project};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, Response};
 use lsp_types::{
     CodeAction, CodeActionKind, CodeActionOrCommand, CodeActionParams,
-    CodeActionProviderCapability, CodeLens, CodeLensOptions, CodeLensParams, Command, Diagnostic,
-    DiagnosticSeverity, DidChangeTextDocumentParams, DidCloseTextDocumentParams,
+    CodeActionProviderCapability, CodeLens, CodeLensOptions, CodeLensParams, Command,
+    CompletionItem, CompletionItemKind, CompletionOptions, CompletionParams, CompletionTextEdit,
+    Diagnostic, DiagnosticSeverity, DidChangeTextDocumentParams, DidCloseTextDocumentParams,
     DidOpenTextDocumentParams, DidSaveTextDocumentParams, DocumentFormattingParams,
-    ExecuteCommandOptions, ExecuteCommandParams, Hover, HoverContents, HoverParams,
-    HoverProviderCapability, InlayHint, InlayHintKind, InlayHintLabel, InlayHintParams, Location,
-    MarkupContent, MarkupKind, MessageType, NumberOrString, OneOf, Position, PrepareRenameResponse,
-    PublishDiagnosticsParams, Range, ReferenceParams, RenameOptions, RenameParams, SaveOptions,
-    ServerCapabilities, ServerInfo, ShowMessageParams, TextDocumentPositionParams,
-    TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions,
-    TextDocumentSyncSaveOptions, TextEdit, Url, WorkspaceEdit,
+    ExecuteCommandOptions, ExecuteCommandParams, GotoDefinitionParams, Hover, HoverContents,
+    HoverParams, HoverProviderCapability, InlayHint, InlayHintKind, InlayHintLabel,
+    InlayHintParams, Location, MarkupContent, MarkupKind, MessageType, NumberOrString, OneOf,
+    Position, PrepareRenameResponse, PublishDiagnosticsParams, Range, ReferenceParams,
+    RenameOptions, RenameParams, SaveOptions, ServerCapabilities, ServerInfo, ShowMessageParams,
+    TextDocumentPositionParams, TextDocumentSyncCapability, TextDocumentSyncKind,
+    TextDocumentSyncOptions, TextDocumentSyncSaveOptions, TextEdit, Url, WorkspaceEdit,
     notification::{self, Notification as _},
     request::{self, Request as _},
 };
@@ -75,6 +76,11 @@ pub fn serve(tools: Tools) -> Result<()> {
         document_formatting_provider: Some(OneOf::Left(true)),
         code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
         inlay_hint_provider: Some(OneOf::Left(true)),
+        completion_provider: Some(CompletionOptions {
+            trigger_characters: Some(vec![".".into()]),
+            ..Default::default()
+        }),
+        definition_provider: Some(OneOf::Left(true)),
         references_provider: Some(OneOf::Left(true)),
         rename_provider: Some(OneOf::Right(RenameOptions {
             prepare_provider: Some(true),
@@ -157,6 +163,14 @@ impl Server<'_> {
     fn request(&mut self, request: Request) -> Result<Value> {
         let Request { method, params, .. } = request;
         Ok(match method.as_str() {
+            request::Completion::METHOD => {
+                let params: CompletionParams = serde_json::from_value(params)?;
+                serde_json::to_value(self.completion(&params.text_document_position))?
+            }
+            request::GotoDefinition::METHOD => {
+                let params: GotoDefinitionParams = serde_json::from_value(params)?;
+                serde_json::to_value(self.definition(&params.text_document_position_params))?
+            }
             request::HoverRequest::METHOD => {
                 let params: HoverParams = serde_json::from_value(params)?;
                 serde_json::to_value(self.hover(&params))?
@@ -488,6 +502,93 @@ impl Server<'_> {
         })
     }
 
+    fn editor_query(
+        &self,
+        params: &TextDocumentPositionParams,
+    ) -> Option<(&Document, Option<&Project>, usize)> {
+        let document = self.documents.get(&params.text_document.uri)?;
+        let project = document
+            .root
+            .as_ref()
+            .and_then(|root| self.projects.get(root));
+        let offset = crate::renaming::offset_at(
+            &document.text,
+            params.position.line as usize,
+            params.position.character as usize,
+            crate::renaming::utf16,
+        )?;
+        Some((document, project, offset))
+    }
+
+    fn completion(&self, params: &TextDocumentPositionParams) -> Option<Vec<CompletionItem>> {
+        let (document, project, offset) = self.editor_query(params)?;
+        let standalone = Project::new();
+        let found = navigation::complete(
+            project.unwrap_or(&standalone),
+            &document.res,
+            &document.text,
+            offset,
+        )?;
+        let range = editor_range(&document.text, found.replace);
+        Some(
+            found
+                .items
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    use navigation::CompletionKind::*;
+                    let kind = match item.kind {
+                        Local => CompletionItemKind::VARIABLE,
+                        Member => CompletionItemKind::FIELD,
+                        Method => CompletionItemKind::METHOD,
+                        Signal => CompletionItemKind::EVENT,
+                        Constant => CompletionItemKind::CONSTANT,
+                        Class => CompletionItemKind::CLASS,
+                        Function => CompletionItemKind::FUNCTION,
+                        Keyword => CompletionItemKind::KEYWORD,
+                    };
+                    let detail = item.arguments.map(|mut args| {
+                        if item.variadic {
+                            args.push("…".into());
+                        }
+                        format!("{}({})", item.name, args.join(", "))
+                    });
+                    CompletionItem {
+                        text_edit: Some(CompletionTextEdit::Edit(TextEdit::new(
+                            range,
+                            item.name.clone(),
+                        ))),
+                        label: item.name,
+                        kind: Some(kind),
+                        detail,
+                        sort_text: Some(format!("{index:08}")),
+                        ..Default::default()
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    fn definition(&self, params: &TextDocumentPositionParams) -> Option<Location> {
+        let (document, project, offset) = self.editor_query(params)?;
+        let standalone = Project::new();
+        let project = project.unwrap_or(&standalone);
+        let found = navigation::definition(project, &document.res, &document.text, offset)?;
+        if found.path == document.res {
+            return Some(Location::new(
+                params.text_document.uri.clone(),
+                editor_range(&document.text, found.range),
+            ));
+        }
+        let file = document
+            .root
+            .as_ref()?
+            .join(found.path.strip_prefix("res://")?);
+        let uri = Url::from_file_path(file).ok()?;
+        let text = project.source(&found.path)?;
+        Some(Location::new(uri, editor_range(&text, found.range)))
+    }
+
     /// The name under the cursor, when there is one to rename.
     fn prepare_rename(&self, params: &TextDocumentPositionParams) -> Option<PrepareRenameResponse> {
         let document = self.documents.get(&params.text_document.uri)?;
@@ -762,6 +863,14 @@ impl Server<'_> {
     }
 }
 
+fn editor_range(text: &str, bytes: std::ops::Range<usize>) -> Range {
+    let at = |byte| {
+        let (line, column) = crate::renaming::position_of(text, byte, crate::renaming::utf16);
+        Position::new(line as u32, column as u32)
+    };
+    Range::new(at(bytes.start), at(bytes.end))
+}
+
 /// The project root of a script (the closest folder above with a
 /// `project.godot`) and its `res://` path there.
 fn locate(uri: &Url) -> (Option<PathBuf>, String) {
@@ -909,6 +1018,76 @@ fn lint_diagnostics(json: &str, text: &str) -> Result<Vec<Diagnostic>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completion_and_definition_use_open_buffers_and_utf16() {
+        let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        std::fs::write(dir.path().join("project.godot"), "config_version=5\n").unwrap();
+        let uri = |name| Url::from_file_path(dir.path().join(name)).unwrap();
+        let (connection, _client) = Connection::memory();
+        let mut server = Server {
+            connection: &connection,
+            tools: Tools {
+                gdtidy: Box::new(|_| anyhow::bail!("no gdtidy")),
+                run_tests: Box::new(|_, _| Ok((true, String::new()))),
+            },
+            documents: HashMap::new(),
+            projects: HashMap::new(),
+        };
+        let target = uri("target.gd");
+        let main = uri("main.gd");
+        server.open(target.clone(), "class_name Target\nvar health = 1\n".into());
+        server.open(
+            main.clone(),
+            "func f(t: Target):\n\tprint(\"😀\", t.hea)\n".into(),
+        );
+        let reply = server
+            .request(Request::new(
+                1.into(),
+                "textDocument/completion".into(),
+                serde_json::json!({
+                    "textDocument": {"uri": main},
+                    "position": {"line": 1, "character": 17},
+                }),
+            ))
+            .unwrap();
+        assert_eq!(reply[0]["label"], "health", "{reply}");
+        assert_eq!(
+            reply[0]["textEdit"],
+            serde_json::json!({
+                "range": {
+                    "start": {"line": 1, "character": 15},
+                    "end": {"line": 1, "character": 18},
+                },
+                "newText": "health",
+            })
+        );
+        server.change(
+            &main,
+            "func f(t: Target):\n\tprint(\"😀\", t.health)\n".into(),
+        );
+        server.change(&target, "class_name Target\n\nvar health = 2\n".into());
+        let reply = server
+            .request(Request::new(
+                2.into(),
+                "textDocument/definition".into(),
+                serde_json::json!({
+                    "textDocument": {"uri": main},
+                    "position": {"line": 1, "character": 17},
+                }),
+            ))
+            .unwrap();
+        assert_eq!(
+            reply,
+            serde_json::json!({
+                "uri": target,
+                "range": {
+                    "start": {"line": 2, "character": 4},
+                    "end": {"line": 2, "character": 10},
+                },
+            })
+        );
+    }
 
     #[test]
     fn test_scripts_are_gdtests() {

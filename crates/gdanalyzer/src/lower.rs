@@ -66,6 +66,15 @@ pub fn parse(source: &str, script_path: &str) -> ParsedScript {
 /// assert_eq!(element.kind(), gdsyntax::SyntaxKind::BINARY_EXPR);
 /// ```
 pub fn lower(syntax: &SyntaxTree, script_path: &str) -> ParsedScript {
+    lower_with_recovery(syntax, script_path, false)
+}
+
+/// Keep recoverable expressions and suite trivia for editor queries.
+pub(crate) fn lower_with_recovery(
+    syntax: &SyntaxTree,
+    script_path: &str,
+    editor_query: bool,
+) -> ParsedScript {
     let source = syntax.source();
     let mut p = ParsedScript::new(script_path);
     let syntax_errors: Vec<(u32, ParserError)> = syntax
@@ -129,6 +138,7 @@ pub fn lower(syntax: &SyntaxTree, script_path: &str) -> ParsedScript {
     // About one of Godot's nodes for every three syntax elements.
     p.tree.nodes.reserve(flat.len() / 3);
     let mut l = Lowerer {
+        editor_query,
         p: &mut p,
         f: &flat,
         eof,
@@ -211,6 +221,7 @@ struct Lowerer<'a> {
     pending_annotations: Vec<NodeId>,
     current_class: Option<NodeId>,
     current_function: Option<NodeId>,
+    editor_query: bool,
     current_suite: Option<NodeId>,
     current_lambda: Option<NodeId>,
     /// How far Godot's parser would be: the end of the last construct
@@ -542,7 +553,10 @@ impl Lowerer<'_> {
     /// `expression` in a statement or declaration a syntax error breaks:
     /// unknown.
     fn wrap_if(&mut self, broken: bool, expression: NodeId) -> NodeId {
-        if !broken || matches!(self.p.tree[expression].kind, Kind::Error { .. }) {
+        if self.editor_query
+            || !broken
+            || matches!(self.p.tree[expression].kind, Kind::Error { .. })
+        {
             return expression;
         }
         let error = self.add(Kind::Error {
@@ -1595,7 +1609,11 @@ impl Lowerer<'_> {
             }
         }
         self.set_ext(suite, start, end);
-        self.p.tree[suite].span = bounds.span;
+        self.p.tree[suite].span = if self.editor_query {
+            node.text_range()
+        } else {
+            bounds.span
+        };
         for child in node.children() {
             let statement = self.statement(&child);
             self.reached(child.text_range().end());
@@ -2222,7 +2240,7 @@ impl Lowerer<'_> {
     // ---- Expressions ----
 
     fn expression(&mut self, node: &CNode) -> NodeId {
-        if node.is_broken() || !well_formed(node) {
+        if (node.is_broken() && !self.editor_query) || !well_formed(node) {
             return self.error_expression(node);
         }
         let first_token = || {
@@ -2509,10 +2527,11 @@ impl Lowerer<'_> {
                     .filter(is_code)
                     .last()
                     .unwrap();
-                let id = self.identifier(&name);
+                let id =
+                    (!self.editor_query || name.kind() != PERIOD).then(|| self.identifier(&name));
                 self.p.tree[attribute].kind = Kind::Subscript {
                     base: Some(base),
-                    index: Some(id),
+                    index: id,
                     is_attribute: true,
                 };
                 self.set_ext(attribute, s, end);
@@ -2520,7 +2539,7 @@ impl Lowerer<'_> {
                 // A member of `self` past the first syntax error may be in
                 // another class than meant.
                 let on_self = matches!(self.p.tree[base].kind, Kind::SelfNode { .. });
-                if self.is_lost(id, on_self) {
+                if id.is_some_and(|id| self.is_lost(id, on_self)) {
                     return self.wrap_if(true, attribute);
                 }
                 attribute

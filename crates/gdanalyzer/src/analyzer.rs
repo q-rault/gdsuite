@@ -120,7 +120,7 @@ const MATH_UTILITIES: [&str; 78] = [
 
 /// GDScript's own utility functions (`GDScriptUtilityFunctions`) and their
 /// return types, plus `preload` and `assert` (`get_public_functions`).
-const GDSCRIPT_FUNCTIONS: &[(&str, &str)] = &[
+pub(crate) const GDSCRIPT_FUNCTIONS: &[(&str, &str)] = &[
     ("convert", "Variant"),
     ("type_exists", "bool"),
     ("char", "String"),
@@ -934,6 +934,21 @@ impl<'a> Analyzer<'a> {
         }
     }
 
+    /// Record global names separately from the references used by rename.
+    fn record_project_name(&mut self, at: NodeId, name: &str, autoload: bool) {
+        if let Some(path) = self.project.and_then(|project| {
+            if autoload {
+                project.singleton_path(name)
+            } else {
+                project.class_path(name)
+            }
+        }) {
+            self.p
+                .project_name_refs
+                .push((at, path.to_string(), autoload));
+        }
+    }
+
     /// The meta type of a global class (`make_global_class_meta_type`).
     fn global_class_meta_type(&mut self, name: &str) -> DataType {
         match self.project.and_then(|p| p.class_path(name)) {
@@ -1143,12 +1158,14 @@ impl<'a> Analyzer<'a> {
             index = 1;
             let name = self.name(id);
             if self.is_global_class(&name) {
+                self.record_project_name(id, &name, false);
                 base = self.global_class_meta_type(&name);
                 if let Some(path) = self.project.and_then(|p| p.class_path(&name)) {
                     let path = path.to_string();
                     self.warn_missing_tool(class, &path);
                 }
             } else if self.is_autoload(&name) {
+                self.record_project_name(id, &name, true);
                 let singleton = self.project.and_then(|p| p.singleton_path(&name));
                 base = match singleton.map(str::to_string) {
                     Some(path) if path.ends_with(".gd") => self.script_head_type(&path),
@@ -3426,8 +3443,10 @@ impl<'a> Analyzer<'a> {
         } else if name == "Object" || self.e.class_exists(&name) {
             DataType::native(&name, TypeSource::AnnotatedExplicit)
         } else if self.is_global_class(&name) {
+            self.record_project_name(first, &name, false);
             self.global_class_meta_type(&name)
         } else if self.is_autoload(&name) {
+            self.record_project_name(first, &name, true);
             match self.singleton_script(&name) {
                 Some(path) => self.script_head_type(&path),
                 None => return DataType::unknown(),
@@ -5728,11 +5747,13 @@ impl<'a> Analyzer<'a> {
             return;
         }
         if self.is_global_class(&name) {
+            self.record_project_name(id, &name, false);
             let t = self.global_class_meta_type(&name);
             self.set_dt(id, t);
             return;
         }
         if self.is_autoload(&name) {
+            self.record_project_name(id, &name, true);
             // At least a Node in Godot; typed here only when it is a script.
             let t = match self.singleton_script(&name) {
                 Some(path) => {

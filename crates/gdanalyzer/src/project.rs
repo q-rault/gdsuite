@@ -332,25 +332,44 @@ impl Project {
         script.apply_pending_warnings();
         let parsed = script.errors.is_empty();
         if parsed {
-            let previous = self
-                .cache
-                .borrow_mut()
-                .insert(path.to_string(), Slot::InProgress);
-            self.analyzing.borrow_mut().push(path.to_string());
-            crate::analyzer::Analyzer::with_project(&mut script, self).analyze();
-            self.analyzing.borrow_mut().pop();
-            script.apply_pending_warnings();
-            let mut cache = self.cache.borrow_mut();
-            match previous {
-                Some(slot) => {
-                    cache.insert(path.to_string(), slot);
-                }
-                None => {
-                    cache.remove(path);
-                }
-            }
+            self.analyze_uncached(&mut script, path);
         }
         (script, parsed)
+    }
+
+    pub(crate) fn analyze_for_editor(
+        &self,
+        syntax: &gdsyntax::SyntaxTree,
+        path: &str,
+    ) -> ParsedScript {
+        let mut script = crate::lower::lower_with_recovery(syntax, path, true);
+        script.follow_godot(self.godot_version);
+        self.analyze_uncached(&mut script, path);
+        script
+    }
+
+    fn analyze_uncached(&self, script: &mut ParsedScript, path: &str) {
+        let previous = self
+            .cache
+            .borrow_mut()
+            .insert(path.to_string(), Slot::InProgress);
+        self.analyzing.borrow_mut().push(path.to_string());
+        crate::analyzer::Analyzer::with_project(script, self).analyze();
+        self.analyzing.borrow_mut().pop();
+        script.apply_pending_warnings();
+        let mut cache = self.cache.borrow_mut();
+        match previous {
+            Some(slot) => {
+                cache.insert(path.to_string(), slot);
+            }
+            None => {
+                cache.remove(path);
+            }
+        }
+    }
+
+    pub(crate) fn singleton_names(&self) -> impl Iterator<Item = &str> {
+        self.singletons.iter().map(String::as_str)
     }
 
     /// [`crate::check_like_godot_tests`] for a script of this project: what

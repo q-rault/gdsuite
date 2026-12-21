@@ -100,7 +100,7 @@ impl std::fmt::Display for RenameError {
 impl std::error::Error for RenameError {}
 
 /// What a name declares.
-enum Symbol {
+pub(crate) enum Symbol {
     /// A local variable, constant, parameter, loop variable or match bind
     /// of the script: its declaration.
     Local(NodeId),
@@ -199,7 +199,7 @@ fn check_name(name: &str) -> Result<(), RenameError> {
 
 /// The innermost identifier whose text holds `offset` (its end included,
 /// as an editor's caret right after a name is on it).
-fn identifier_at(script: &ParsedScript, offset: usize) -> Option<NodeId> {
+pub(crate) fn identifier_at(script: &ParsedScript, offset: usize) -> Option<NodeId> {
     let offset = u32::try_from(offset).ok()?;
     script
         .tree
@@ -223,7 +223,7 @@ fn name_of(script: &ParsedScript, id: NodeId) -> Option<String> {
 }
 
 /// The node naming a declaration.
-fn declaration_name(script: &ParsedScript, declaration: NodeId) -> Option<NodeId> {
+pub(crate) fn declaration_name(script: &ParsedScript, declaration: NodeId) -> Option<NodeId> {
     match &script.tree[declaration].kind {
         Kind::Variable { a, .. } | Kind::Constant(a) | Kind::Parameter(a) => Some(a.identifier),
         Kind::Function(f) => f.identifier,
@@ -268,7 +268,7 @@ fn member_kind(script: &ParsedScript, declaration: NodeId) -> Option<MemberKind>
     })
 }
 
-fn symbol_at(script: &ParsedScript, at: NodeId) -> Result<Symbol, RenameError> {
+pub(crate) fn symbol_at(script: &ParsedScript, at: NodeId) -> Result<Symbol, RenameError> {
     if let Some(declaration) = declared_by(script, at) {
         return Ok(if is_member(script, declaration) {
             Symbol::Member(script.script_path.clone(), declaration)

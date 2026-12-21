@@ -144,6 +144,7 @@ pub struct ParsedScript {
     pub tree: Tree,
     /// The names resolved to members of script classes, in analysis order.
     pub member_refs: Vec<MemberRef>,
+    pub(crate) project_name_refs: Vec<(NodeId, String, bool)>,
     pub errors: Vec<ParserError>,
     pub warnings: Vec<Warning>,
     pending_warnings: Vec<Warning>,
@@ -188,6 +189,7 @@ impl ParsedScript {
         ParsedScript {
             tree: Tree::default(),
             member_refs: Vec::new(),
+            project_name_refs: Vec::new(),
             errors: Vec::new(),
             warnings: Vec::new(),
             pending_warnings: Vec::new(),

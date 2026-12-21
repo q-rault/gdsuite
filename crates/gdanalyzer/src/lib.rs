@@ -51,6 +51,7 @@ pub mod coverage;
 pub mod engine;
 pub mod inferred;
 pub mod lower;
+pub mod navigation;
 pub mod project;
 pub mod rename;
 pub mod rules;
