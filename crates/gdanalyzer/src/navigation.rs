@@ -246,7 +246,10 @@ fn add_in_scope(
         .then_some(line.len() as i32 + 1);
     let enclosing = |node: &crate::ast::Node| {
         node.span.contains(at)
-            || (offset == source.len() && at == node.span.end() && !node.span.is_empty())
+            || (offset == source.len()
+                && prefix.is_empty()
+                && at == node.span.end()
+                && !node.span.is_empty())
     };
     let mut suite = script
         .tree
@@ -671,6 +674,13 @@ mod tests {
         );
         let found = completion(&project, "func f(hello):\n\tvar there = 1\n\t|");
         assert!(names(&found).contains(&"there"));
+        // At the end of a buffer without a final line break, a block that
+        // closed before the typed word does not hold it.
+        let source =
+            "func f():\n\tif true:\n\t\tvar speed_inner = 3\n\tvar speed_outer = 4\n\tspeed_|";
+        assert_eq!(names(&completion(&project, source)), ["speed_outer"]);
+        let source = "func f():\n\tif true:\n\t\tvar speed_inner = 3\n\tspeed_|";
+        assert!(!names(&completion(&project, source)).contains(&"speed_inner"));
     }
 
     #[test]
