@@ -1327,3 +1327,36 @@ fn math_functions_check_their_constant_arguments() {
         );
     }
 }
+
+#[test]
+fn attribute_usage_counts_for_members_of_nested_classes() {
+    let source = "extends Node
+var _tracked := 1
+signal observed
+
+class Inner:
+\tvar _tracked := 2
+\tvar _unused := 3
+\tsignal observed
+
+func use_members(target):
+\tprint(target._tracked)
+\temit_signal(\"observed\")
+";
+    let p = project(&[("res://main.gd", source)]);
+    let script = p.analyzed("res://main.gd").unwrap();
+    assert!(script.errors.is_empty(), "{:?}", script.errors);
+    let unused: Vec<_> = script
+        .warnings
+        .iter()
+        .filter(|warning| {
+            matches!(
+                warning.code,
+                "UNUSED_PRIVATE_CLASS_VARIABLE" | "UNUSED_SIGNAL"
+            )
+        })
+        .flat_map(|warning| &warning.symbols)
+        .map(String::as_str)
+        .collect();
+    assert_eq!(unused, ["_unused"]);
+}

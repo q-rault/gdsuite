@@ -65,17 +65,23 @@ requests after five warm-up requests. The timer covers the full call to
 buffer. Project loading, editor rendering and LSP transport are outside
 the timed region.
 
-One run on an Apple M1 with 16 GB of RAM, macOS 26.5 and Rust 1.100.0
-gave the following times in milliseconds. The project script was the
-GUT test base class from the local Godot corpus, with the cursor after
-`callable = callable.`.
+A paired run on an Apple M1 with 16 GB of RAM, macOS 26.5 and Rust
+1.100.0 compared commit `ce34f1e` with the analyzer that indexes class
+nodes once per analysis. The project script was the GUT test base class
+from the local Godot corpus, with the cursor after `callable = callable.`.
+Times are in milliseconds.
 
-| Script | Lines | Query | Median | p95 | Max |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Generated | 1,000 | `light.` | 3.14 | 4.45 | 4.95 |
-| Generated | 1,000 | `global_pos` | 3.13 | 3.65 | 4.50 |
-| Generated | 5,000 | `light.` | 28.31 | 37.96 | 59.33 |
-| Generated | 5,000 | `global_pos` | 27.55 | 29.67 | 46.71 |
-| Generated | 10,000 | `light.` | 110.76 | 375.93 | 442.20 |
-| Generated | 10,000 | `global_pos` | 119.14 | 357.05 | 387.25 |
-| GUT `test.gd` | 2,922 | `callable.` | 11.44 | 14.89 | 20.50 |
+| Script | Lines | Query | Median before | Median after | p95 before | p95 after |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Generated | 1,000 | `light.` | 2.79 | 2.13 | 2.87 | 2.14 |
+| Generated | 1,000 | `global_pos` | 2.91 | 2.23 | 3.48 | 2.24 |
+| Generated | 5,000 | `light.` | 24.99 | 10.41 | 25.59 | 10.51 |
+| Generated | 5,000 | `global_pos` | 24.88 | 10.38 | 25.08 | 10.44 |
+| Generated | 10,000 | `light.` | 80.70 | 21.62 | 83.98 | 21.73 |
+| Generated | 10,000 | `global_pos` | 80.60 | 21.62 | 81.34 | 22.02 |
+| GUT `test.gd` | 2,922 | `callable.` | 9.05 | 6.05 | 9.11 | 6.14 |
+
+Usage counting used to scan the entire lowered tree for every attribute
+or signal access. The analyzer now collects the class nodes in one pass
+and uses their existing member indexes at each access. Each completion
+request still analyzes its current buffer.

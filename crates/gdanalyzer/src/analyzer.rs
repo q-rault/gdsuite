@@ -318,6 +318,8 @@ pub struct Analyzer<'a> {
     external_failed: HashSet<(String, String)>,
     resolved: HashSet<NodeId>,
     owner_class: HashMap<NodeId, NodeId>,
+    /// Classes in the lowered tree, including classes kept by parser recovery.
+    class_nodes: Vec<NodeId>,
     /// Constant expressions whose value the port doesn't hold, only the
     /// type (`Color.RED`): constant for checks, never folded.
     opaque_constants: HashSet<NodeId>,
@@ -656,6 +658,7 @@ impl<'a> Analyzer<'a> {
             external_failed: HashSet::new(),
             resolved: HashSet::new(),
             owner_class: HashMap::new(),
+            class_nodes: Vec::new(),
             opaque_constants: HashSet::new(),
             inheritance_failed: false,
             undeclared: HashSet::new(),
@@ -692,6 +695,15 @@ impl<'a> Analyzer<'a> {
         if self.counts_usages() {
             self.forget_parser_usages();
         }
+        self.class_nodes = self
+            .p
+            .tree
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| matches!(node.kind, Kind::Class(_)))
+            .map(|(index, _)| NodeId(index as u32))
+            .collect();
         self.collect_owners(head);
         self.resolve_class_inheritance_recursive(head);
         if self.inheritance_failed {
@@ -8260,15 +8272,11 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    /// The port doesn't type script objects yet, so an attribute named like
-    /// a member counts as a use of that member, as in Godot.
+    /// An attribute named like a member counts as a use of that member.
     fn count_member_usage(&mut self, name: &str) {
-        for i in 0..self.p.tree.nodes.len() {
-            let id = NodeId(i as u32);
-            if let Kind::Class(c) = &self.p.tree[id].kind
-                && let Some(m) = c.get_member(name).cloned()
-            {
-                match &mut self.p.tree[m.node].kind {
+        for &class in &self.class_nodes {
+            if let Some(node) = self.p.tree.class(class).get_member(name).map(|m| m.node) {
+                match &mut self.p.tree[node].kind {
                     Kind::Variable { a, .. } => a.usages += 1,
                     Kind::Signal { usages, .. } => *usages += 1,
                     _ => {}
