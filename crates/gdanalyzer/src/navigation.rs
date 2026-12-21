@@ -86,6 +86,9 @@ pub fn complete(project: &Project, path: &str, source: &str, offset: usize) -> O
     {
         if let Some(datatype) = receiver_type(&script, dot, start) {
             add_members(project, &script, engine, datatype, false, &mut items);
+        } else if let Some(base) = super_base(&script, &syntax, dot) {
+            add_members(project, &script, engine, base, true, &mut items);
+            items.retain(|item| item.kind == CompletionKind::Method);
         }
     } else {
         add_in_scope(project, &script, engine, source, start..offset, &mut items);
@@ -138,6 +141,51 @@ fn receiver_type(script: &ParsedScript, dot: usize, start: usize) -> Option<&Dat
         };
         matches.then(|| &script.tree[base].datatype)
     })
+}
+
+/// A named `super` call is a call node, not an attribute node.
+fn super_base<'a>(
+    script: &'a ParsedScript,
+    syntax: &gdsyntax::SyntaxTree,
+    dot: usize,
+) -> Option<&'a DataType> {
+    let at = TextSize::try_from(dot).ok()?;
+    let period = syntax
+        .root()
+        .token_at_offset(at)
+        .find(|token| token.kind() == PERIOD)?;
+    let call = period.parent().filter(|node| node.kind() == CALL)?;
+    if !call
+        .children_with_tokens()
+        .any(|element| element.kind() == SUPER_KW)
+    {
+        return None;
+    }
+    let inside_function = script
+        .tree
+        .nodes
+        .iter()
+        .any(|node| matches!(node.kind, Kind::Function(_)) && node.span.contains(at));
+    if !inside_function {
+        return None;
+    }
+    let class = enclosing_class(script, |node| node.span.contains(at))?;
+    Some(&script.tree.class(class).base_type)
+}
+
+fn enclosing_class(
+    script: &ParsedScript,
+    inside: impl Fn(&crate::ast::Node) -> bool,
+) -> Option<NodeId> {
+    script
+        .tree
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| matches!(node.kind, Kind::Class(_)) && inside(node))
+        .min_by_key(|(_, node)| node.span.len())
+        .map(|(i, _)| NodeId(i as u32))
+        .or(script.head)
 }
 
 fn item(name: &str, kind: CompletionKind) -> CompletionItem {
@@ -228,15 +276,7 @@ fn add_in_scope(
         }
         suite = scope.parent_block;
     }
-    let mut class = script
-        .tree
-        .nodes
-        .iter()
-        .enumerate()
-        .filter(|(_, node)| matches!(node.kind, Kind::Class(_)) && enclosing(node))
-        .min_by_key(|(_, node)| node.span.len())
-        .map(|(i, _)| NodeId(i as u32))
-        .or(script.head);
+    let mut class = enclosing_class(script, enclosing);
     while let Some(id) = class {
         let datatype = &script.tree[id].datatype;
         if datatype.is_set() {
@@ -500,16 +540,17 @@ pub fn definition(
         let Kind::Call {
             callee: None,
             function_name,
-            is_super: false,
+            is_super,
             ..
         } = &node.kind
         else {
             return false;
         };
         let start = usize::from(node.span.start());
+        let name = if *is_super { "super" } else { function_name };
         start <= offset
-            && offset <= start + function_name.len()
-            && source.get(start..start + function_name.len()) == Some(function_name)
+            && offset <= start + name.len()
+            && source.get(start..start + name.len()) == Some(name)
     })?;
     member_definition(project, &script, &reference.script, reference.declaration)
 }
@@ -692,6 +733,36 @@ mod tests {
             found.items[0].arguments.as_deref(),
             Some(["amount".to_string()].as_slice())
         );
+    }
+
+    #[test]
+    fn completes_only_parent_methods_on_super_calls() {
+        let project = scripts();
+        for code in ["super.|", "super.hi|"] {
+            let buffer = format!("extends Child\nfunc here():\n\t{code}");
+            let found = completion(&project, &buffer);
+            assert!(names(&found).contains(&"hit"), "{code}: {found:?}");
+            assert!(
+                found
+                    .items
+                    .iter()
+                    .all(|item| item.kind == CompletionKind::Method)
+            );
+            assert!(!names(&found).contains(&"here"));
+        }
+    }
+
+    #[test]
+    fn defines_explicit_and_implicit_super_calls() {
+        let project = scripts();
+        let source =
+            "extends Child\nfunc hit(amount: int):\n\tsuper(amount)\n\tsuper.hit(amount)\n";
+        for query in ["super(amount)", "hit(amount)"] {
+            let at = source.find(query).unwrap();
+            let found = definition(&project, MAIN, source, at).unwrap();
+            assert_eq!(found.path, "res://base.gd");
+            assert_eq!(&project.source(&found.path).unwrap()[found.range], "hit");
+        }
     }
 
     #[test]

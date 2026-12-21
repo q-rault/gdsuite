@@ -24,11 +24,13 @@ ranges have an exclusive end.
   item's name and kind. Replace `replace` with that name on acceptance.
   Method arguments are names for GDScript methods and types for the
   engine API. Check `variadic` when deciding where to place the cursor
-  if the editor inserts parentheses.
+  if the editor inserts parentheses. After `super.`, completion offers
+  the methods of the base class.
 - `definition` returns the declaration's `path` and `range`. Use the
   current buffer for that path if it is open, otherwise use
   `Project::source`. A global autoload opens its script or scene at byte
-  zero.
+  zero. A `super()` or `super.method()` call can link to the parent
+  method when it is declared in a project script.
 - The LSP exposes the same queries as `textDocument/completion` and
   `textDocument/definition`, with UTF-16 positions. A period triggers
   member completion.
