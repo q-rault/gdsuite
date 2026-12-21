@@ -45,8 +45,17 @@ impl Repo {
     }
 
     fn git_output(&self, args: &[&str]) -> Output {
+        // The installed hook searches PATH before its installer path.
+        let executable = assert_cmd::cargo::cargo_bin("gdsuite");
+        let system_paths = std::env::var_os("PATH").unwrap_or_default();
+        let test_path = std::env::join_paths(
+            std::iter::once(executable.parent().unwrap().to_path_buf())
+                .chain(std::env::split_paths(&system_paths)),
+        )
+        .unwrap();
         std::process::Command::new("git")
             .args(args)
+            .env("PATH", test_path)
             .current_dir(&self.root)
             .output()
             .unwrap()
