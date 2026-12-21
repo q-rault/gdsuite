@@ -39,3 +39,43 @@ Member completion needs a type the analyzer can resolve. A buffer with
 syntax errors can still yield results from its recovered tree. Recovery can
 lose parts of the surrounding code. Built-in and engine names have no
 definition in the project.
+
+## Measuring completion latency
+
+Run the benchmark from the repository root with an optimized build.
+
+```sh
+cargo run --release --locked -p gdanalyzer --example completion_latency
+```
+
+By default it generates scripts of 1,000, 5,000 and 10,000 lines with
+typed helper functions. It measures completion at `light.` and at the
+unqualified prefix `global_pos` near the end. To measure a project
+script, pass its project root, its `res://` path and the text immediately
+before the cursor. The benchmark uses the last occurrence of that text.
+
+```sh
+cargo run --release --locked -p gdanalyzer --example completion_latency -- \
+  "$PROJECT_ROOT" res://addons/gut/test.gd "callable = callable."
+```
+
+Each case reports the median, 95th percentile and maximum of 50
+requests after five warm-up requests. The timer covers the full call to
+`navigation::complete`, including parsing and analyzing the current
+buffer. Project loading, editor rendering and LSP transport are outside
+the timed region.
+
+One run on an Apple M1 with 16 GB of RAM, macOS 26.5 and Rust 1.100.0
+gave the following times in milliseconds. The project script was the
+GUT test base class from the local Godot corpus, with the cursor after
+`callable = callable.`.
+
+| Script | Lines | Query | Median | p95 | Max |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Generated | 1,000 | `light.` | 3.14 | 4.45 | 4.95 |
+| Generated | 1,000 | `global_pos` | 3.13 | 3.65 | 4.50 |
+| Generated | 5,000 | `light.` | 28.31 | 37.96 | 59.33 |
+| Generated | 5,000 | `global_pos` | 27.55 | 29.67 | 46.71 |
+| Generated | 10,000 | `light.` | 110.76 | 375.93 | 442.20 |
+| Generated | 10,000 | `global_pos` | 119.14 | 357.05 | 387.25 |
+| GUT `test.gd` | 2,922 | `callable.` | 11.44 | 14.89 | 20.50 |
