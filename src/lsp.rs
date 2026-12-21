@@ -1087,6 +1087,22 @@ mod tests {
                 },
             })
         );
+        server.change(&main, "func f(node: Node):\n\tnode.add_ch\n".into());
+        let reply = server
+            .request(Request::new(
+                3.into(),
+                "textDocument/completion".into(),
+                serde_json::json!({
+                    "textDocument": {"uri": main},
+                    "position": {"line": 1, "character": 12},
+                }),
+            ))
+            .unwrap();
+        assert_eq!(reply[0]["label"], "add_child");
+        assert_eq!(
+            reply[0]["detail"],
+            "add_child(node, force_readable_name, internal)"
+        );
     }
 
     #[test]

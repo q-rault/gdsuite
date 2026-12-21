@@ -29,7 +29,7 @@ pub enum CompletionKind {
 pub struct CompletionItem {
     pub name: String,
     pub kind: CompletionKind,
-    /// Parameter names for scripts, or parameter types from the engine API.
+    /// Parameter names from the script or engine API when available.
     /// An empty list means no fixed parameters. See also `variadic`.
     pub arguments: Option<Vec<String>>,
     pub variadic: bool,
@@ -218,7 +218,8 @@ fn add_methods(
     for (name, method) in methods {
         if !static_only || method.is_static {
             items.push(CompletionItem {
-                arguments: Some(method.args.clone()),
+                arguments: (method.arg_names.len() == method.args.len())
+                    .then(|| method.arg_names.clone()),
                 variadic: method.is_vararg,
                 ..item(name, kind)
             });
@@ -622,6 +623,35 @@ mod tests {
         assert!(names.contains(&"RotationEditMode"), "{names:?}");
         assert!(!names.contains(&"global_position"));
         assert!(!names.contains(&"look_at"));
+    }
+
+    #[test]
+    fn completes_engine_parameter_names_for_every_version() {
+        use crate::engine::GodotVersion;
+
+        for version in [GodotVersion::V4_6, GodotVersion::V4_7, GodotVersion::V4_8] {
+            let mut project = Project::new();
+            project.set_godot_version(version);
+            for (expression, name, args) in [
+                (
+                    "node.add_ch|",
+                    "add_child",
+                    &["node", "force_readable_name", "internal"][..],
+                ),
+                ("vector.ler|", "lerp", &["to", "weight"][..]),
+                ("is_instance_val|", "is_instance_valid", &["instance"][..]),
+                ("vector.norma|", "normalized", &[][..]),
+            ] {
+                let source = format!("func f(node: Node, vector: Vector3):\n\t{expression}");
+                let result = completion(&project, &source);
+                let found = result.items.iter().find(|item| item.name == name).unwrap();
+                assert_eq!(
+                    found.arguments.as_ref().unwrap(),
+                    args,
+                    "{version:?} {name}"
+                );
+            }
+        }
     }
 
     #[test]

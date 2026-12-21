@@ -15,6 +15,8 @@ pub struct Method {
     /// The arguments' types ("int", "Node", "enum::Node.ProcessMode",
     /// "typedarray::Node", "Variant"...).
     pub args: Vec<String>,
+    /// Parameter names in the same order as `args`.
+    pub arg_names: Vec<String>,
     /// How many of the last arguments have a default value.
     pub defaults: usize,
     pub is_vararg: bool,
@@ -142,13 +144,17 @@ fn load(data: &str) -> Engine {
         let v: Value = serde_json::from_str(data).expect("engine data");
         let s = |v: &Value| v.as_str().unwrap_or("").to_string();
         let method = |v: &Value, has_static: bool| -> Method {
-            // [ret, static, args, defaults, vararg, flag] or, for utility
-            // functions, [ret, args, vararg].
+            // [ret, static, args, defaults, vararg, flag, arg_names] or,
+            // for utility functions, [ret, args, vararg, arg_names].
             let (args, rest) = if has_static { (&v[2], 3) } else { (&v[1], 2) };
             Method {
                 ret: s(&v[0]),
                 is_static: has_static && v[1].as_bool().unwrap_or(false),
                 args: args
+                    .as_array()
+                    .map(|a| a.iter().map(s).collect())
+                    .unwrap_or_default(),
+                arg_names: v[if has_static { 6 } else { 3 }]
                     .as_array()
                     .map(|a| a.iter().map(s).collect())
                     .unwrap_or_default(),
@@ -257,6 +263,7 @@ fn load(data: &str) -> Engine {
                     ret: "void".to_string(),
                     is_static: false,
                     args: Vec::new(),
+                    arg_names: Vec::new(),
                     defaults: 0,
                     is_vararg: false,
                     flag: false,

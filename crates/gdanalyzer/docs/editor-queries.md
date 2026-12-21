@@ -22,9 +22,9 @@ ranges have an exclusive end.
 - `complete` returns the typed `prefix`, a `replace` range covering the
   whole word, and the matching `items` in scope order. Display each
   item's name and kind. Replace `replace` with that name on acceptance.
-  Method arguments are names for GDScript methods and types for the
-  engine API. Check `variadic` when deciding where to place the cursor
-  if the editor inserts parentheses. After `super.`, completion offers
+  Method arguments are parameter names from GDScript or the engine API.
+  Check `variadic` when deciding where to place the cursor if the editor
+  inserts parentheses. After `super.`, completion offers
   the methods of the base class.
 - `definition` returns the declaration's `path` and `range`. Use the
   current buffer for that path if it is open, otherwise use
