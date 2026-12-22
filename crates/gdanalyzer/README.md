@@ -51,6 +51,10 @@ never an error Godot would not report.
   name could still mean it (an access on a value of unknown type, the name
   in a string or a scene). Checked on lol-clone: 345 members renamed, and
   Godot reports the same errors as before.
+- **Renaming a node** (`rename::node`) finds the paths to it in the scripts:
+  `$Enemy/Body`, `%Enemy`, `get_node("Enemy")`, `^"Enemy"`. Each one is
+  followed from the nodes that have the script, in every scene. A path the
+  scenes can't settle is reported as a doubt and left alone.
 
 [docs/design.md](docs/design.md) explains why it is built this way, and how
 the lowering matches Godot.

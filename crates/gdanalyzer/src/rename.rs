@@ -6,7 +6,7 @@
 //! a member declared again in a subclass), nothing is renamed: the doubts
 //! are returned instead. In scenes and resources, the saved properties and
 //! connections of nodes whose script has the member are renamed with it
-//! ([`crate::scene`]).
+//! ([`crate::scene`]). [`node`] renames a node of a scene in the scripts.
 //!
 //! ```
 //! use gdanalyzer::{project::Project, rename};
@@ -21,7 +21,10 @@
 //! assert_eq!(places, [("res://enemy.gd", 4), ("res://game.gd", 5)]);
 //! ```
 
+pub mod node;
+
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 
 use crate::ast::{IdentifierSource, Kind, MemberKind, NodeId};
 use crate::project::{Project, resolve_path};
@@ -385,6 +388,15 @@ fn rename_local(
 /// The scripts a script's class extends, from the script itself up, and
 /// the engine class at the top (`None` when a base can't be followed).
 fn chain(project: &Project, path: &str) -> (Vec<String>, Option<String>) {
+    chain_of(project, path, |path| project.analyzed(path))
+}
+
+/// [`chain`], with the scripts `load` gives.
+fn chain_of(
+    project: &Project,
+    path: &str,
+    load: impl Fn(&str) -> Option<Rc<ParsedScript>>,
+) -> (Vec<String>, Option<String>) {
     let mut scripts = Vec::new();
     let mut current = path.to_string();
     for _ in 0..64 {
@@ -392,7 +404,7 @@ fn chain(project: &Project, path: &str) -> (Vec<String>, Option<String>) {
             return (scripts, None);
         }
         scripts.push(current.clone());
-        let Some(script) = project.analyzed(&current) else {
+        let Some(script) = load(&current) else {
             return (scripts, None);
         };
         let Some(head) = script.head else {
@@ -563,8 +575,8 @@ fn in_scenes(
         }),
     };
     let quoted = format!("\"{old_name}\"");
-    for (res, file) in index.files() {
-        let Ok(text) = std::fs::read_to_string(file) else {
+    for (res, _) in index.files() {
+        let Some(text) = project.source(res) else {
             continue;
         };
         if !text.contains(old_name) {

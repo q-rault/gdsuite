@@ -40,6 +40,30 @@ syntax errors can still yield results from its recovered tree. Recovery can
 lose parts of the surrounding code. Built-in and engine names have no
 definition in the project.
 
+## Renaming a node
+
+An editor that renames a node in a scene can ask what to change in the
+scripts:
+
+```rust
+pub fn rename_node(
+    project: &Project, scene: &str, node: &str, new_name: &str,
+) -> Result<NodeRenamed, RenameError>;
+```
+
+The function is in `gdanalyzer::rename::node`. The project must have the
+scene as it was before the rename. For an unsaved scene, give its text with
+`Project::add_text`, and that of unsaved scripts with
+`Project::add_script`.
+
+- `edits` are bytes of the scripts to replace. `apply_paths` applies those
+  of one script. An unquoted path gets quotes when the new name needs them.
+- `doubts` are places that may name the node, left as they are: a path from
+  a node the files don't tell, the name in a string, a path that leads to
+  another node in another scene, and the paths in other scenes that use the
+  renamed one.
+- Scene files get no edits. The editor changes the renamed scene itself.
+
 ## Measuring completion latency
 
 Run the benchmark from the repository root with an optimized build.

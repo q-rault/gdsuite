@@ -41,6 +41,8 @@ pub struct Project {
     /// Sources given in memory, by `res://` path; they take precedence over
     /// the files on disk.
     sources: HashMap<String, String>,
+    /// The same for scenes and resources.
+    texts: HashMap<String, String>,
     /// `class_name` → `res://` path (Godot's global classes).
     classes: HashMap<String, String>,
     /// Autoload name → `res://` path.
@@ -160,6 +162,18 @@ impl Project {
         self.cache.borrow_mut().clear();
     }
 
+    /// Adds (or replaces) the text of a scene or a resource given in memory,
+    /// at a `res://` path: one an editor has not saved yet.
+    pub fn add_text(&mut self, path: &str, text: &str) {
+        self.texts.insert(path.to_string(), text.to_string());
+        self.cache.borrow_mut().clear();
+    }
+
+    /// The `res://` paths of [`Project::add_text`].
+    pub(crate) fn text_paths(&self) -> impl Iterator<Item = &str> {
+        self.texts.keys().map(String::as_str)
+    }
+
     /// Adds an autoload enabled as a global: a global name for the scene or
     /// script at `path`.
     pub fn add_autoload(&mut self, name: &str, path: &str) {
@@ -210,9 +224,10 @@ impl Project {
         self.singletons.contains(name) && self.autoloads.contains_key(name)
     }
 
-    /// The source of a script, from memory or from disk.
+    /// The source of a script, or the text of a scene, from memory or from
+    /// disk.
     pub fn source(&self, path: &str) -> Option<String> {
-        if let Some(s) = self.sources.get(path) {
+        if let Some(s) = self.sources.get(path).or_else(|| self.texts.get(path)) {
             return Some(s.clone());
         }
         let rel = path.strip_prefix("res://")?;
@@ -222,6 +237,7 @@ impl Project {
     /// Whether a `res://` path names a script or file of the project.
     pub fn exists(&self, path: &str) -> bool {
         self.sources.contains_key(path)
+            || self.texts.contains_key(path)
             || path
                 .strip_prefix("res://")
                 .and_then(|rel| Some(self.root.as_ref()?.join(rel)))

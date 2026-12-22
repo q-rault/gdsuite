@@ -126,12 +126,19 @@ pub struct SceneIndex<'p> {
 }
 
 impl<'p> SceneIndex<'p> {
-    /// The scenes and resources of `project`: none for one in memory.
+    /// The scenes and resources of `project`, on disk and in memory.
     pub fn new(project: &'p Project) -> SceneIndex<'p> {
-        let files = project
+        let mut files = project
             .root()
             .map(|root| files(root, &["tscn", "tres"]))
             .unwrap_or_default();
+        for path in project.text_paths() {
+            if let Err(at) = files.binary_search_by(|(known, _)| known.as_str().cmp(path)) {
+                let relative = path.strip_prefix("res://").unwrap_or(path);
+                let file = project.root().unwrap_or(Path::new("")).join(relative);
+                files.insert(at, (path.to_string(), file));
+            }
+        }
         SceneIndex {
             project,
             files,
@@ -140,7 +147,8 @@ impl<'p> SceneIndex<'p> {
         }
     }
 
-    /// The files indexed: `res://` path and path on disk, sorted.
+    /// The files indexed: `res://` path and path on disk, sorted. One given
+    /// in memory may not be on disk.
     pub fn files(&self) -> &[(String, PathBuf)] {
         &self.files
     }
