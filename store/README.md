@@ -75,7 +75,7 @@ One click checks the whole project, every script and scene, also the ones you ha
 ### In the script editor
 
 - Problems underlined where they are
-- **Rename Symbol** across the project
+- **Rename Symbol** across the project (also enabled for Godot 4.6 & 4.7)
 - Types written for you with a right-click
 
 ### Test
