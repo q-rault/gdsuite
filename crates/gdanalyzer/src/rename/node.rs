@@ -1,4 +1,4 @@
-//! Renaming a node of a scene: the paths to it in the scripts, `$Enemy/Body`,
+//! Renaming a node of a scene, or moving it ([`move_node`]): the paths to it in the scripts, `$Enemy/Body`,
 //! `%Enemy`, `get_node("Enemy")` and `^"Enemy"`.
 //!
 //! A path is followed from every node that has the script, or a script that
@@ -17,7 +17,11 @@ use crate::scene::{Attached, SceneIndex};
 use crate::script::ParsedScript;
 use crate::variant::Variant;
 
-/// Bytes of a script to replace, to follow a node's new name.
+mod moved;
+
+pub use moved::move_node;
+
+/// Bytes of a script to replace, to follow a node's new name or place.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PathEdit {
     /// The `res://` path of the script.
@@ -31,7 +35,7 @@ pub struct PathEdit {
     pub text: String,
 }
 
-/// What a node's new name changes in the scripts.
+/// What a node's new name or place changes in the scripts.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NodeRenamed {
     /// By script and position, without overlaps.
@@ -70,41 +74,10 @@ pub fn rename_node(
         return Ok(NodeRenamed::default());
     }
     let renamed = (scene.to_string(), node.to_string());
-    let trees: Vec<Tree> = index
-        .files()
-        .iter()
-        .filter(|(path, _)| path.ends_with(".tscn"))
-        .map(|(path, _)| Tree::new(&index, path, &renamed))
-        .collect();
-
-    let mut doubts: BTreeSet<Doubt> = BTreeSet::new();
-    for tree in trees.iter().filter(|tree| tree.scene != scene) {
-        if let Some(target) = &tree.target {
-            in_other_scene(&index, tree, target, &mut doubts);
-        }
-    }
-
-    // The nodes that run each script: a base's code runs on the nodes of the
-    // scripts that extend it.
+    let trees = trees_of(&index, &renamed);
+    let mut doubts = in_other_scenes(&index, &trees, scene);
     let parsed = Parsed::new(project);
-    let mut places: HashMap<String, BTreeSet<(usize, &str)>> = HashMap::new();
-    let mut bases: HashMap<&str, Vec<String>> = HashMap::new();
-    for (at, tree) in trees.iter().enumerate() {
-        for (path, found) in &tree.nodes {
-            let Some(script) = found.script.as_deref().filter(|s| s.ends_with(".gd")) else {
-                continue;
-            };
-            let bases = bases
-                .entry(script)
-                .or_insert_with(|| chain_of(project, script, |path| parsed.get(path)).0);
-            for base in bases.iter() {
-                places
-                    .entry(base.clone())
-                    .or_default()
-                    .insert((at, path.as_str()));
-            }
-        }
-    }
+    let places = places_of(project, &trees, &parsed);
 
     let mut edits: BTreeSet<PathEdit> = BTreeSet::new();
     let none = BTreeSet::new();
@@ -143,6 +116,55 @@ pub fn apply_paths(source: &str, edits: &[PathEdit]) -> String {
         text.replace_range(edit.start..edit.end, &edit.text);
     }
     text
+}
+
+/// Every scene of the project, with where it has the node `target` of a scene.
+fn trees_of(index: &SceneIndex, target: &(String, String)) -> Vec<Tree> {
+    index
+        .files()
+        .iter()
+        .filter(|(path, _)| path.ends_with(".tscn"))
+        .map(|(path, _)| Tree::new(index, path, target))
+        .collect()
+}
+
+/// The nodes that run each script, with their scene's place in `trees`: a
+/// base's code runs on the nodes of the scripts that extend it.
+fn places_of<'t>(
+    project: &Project,
+    trees: &'t [Tree],
+    parsed: &Parsed,
+) -> HashMap<String, BTreeSet<(usize, &'t str)>> {
+    let mut places: HashMap<String, BTreeSet<(usize, &str)>> = HashMap::new();
+    let mut bases: HashMap<&str, Vec<String>> = HashMap::new();
+    for (at, tree) in trees.iter().enumerate() {
+        for (path, found) in &tree.nodes {
+            let Some(script) = found.script.as_deref().filter(|s| s.ends_with(".gd")) else {
+                continue;
+            };
+            let bases = bases
+                .entry(script)
+                .or_insert_with(|| chain_of(project, script, |path| parsed.get(path)).0);
+            for base in bases.iter() {
+                places
+                    .entry(base.clone())
+                    .or_default()
+                    .insert((at, path.as_str()));
+            }
+        }
+    }
+    places
+}
+
+/// The places in the scenes other than `scene` that name its node.
+fn in_other_scenes(index: &SceneIndex, trees: &[Tree], scene: &str) -> BTreeSet<Doubt> {
+    let mut doubts = BTreeSet::new();
+    for tree in trees.iter().filter(|tree| tree.scene != scene) {
+        if let Some(target) = &tree.target {
+            in_other_scene(index, tree, target, &mut doubts);
+        }
+    }
+    doubts
 }
 
 /// The changes a scene that uses the renamed one's makes to the node or the
@@ -248,6 +270,7 @@ impl Tree {
             targets: BTreeSet::new(),
         };
         tree.add(index, scene, ".", renamed, 0);
+        tree.add_missing();
         tree.target = tree.targets.first().cloned();
         tree
     }
@@ -292,6 +315,32 @@ impl Tree {
                 Attached::Removed | Attached::Other => entry.script = None,
                 Attached::Nothing => {}
             }
+        }
+    }
+
+    /// The nodes of imported models, which no scene file lists: those that
+    /// have a listed one under them.
+    fn add_missing(&mut self) {
+        let mut missing: BTreeMap<String, String> = BTreeMap::new();
+        for path in self.nodes.keys() {
+            let above = std::iter::successors(parent(path), |path| parent(path));
+            let unlisted: Vec<&str> = above
+                .take_while(|path| !self.nodes.contains_key(*path))
+                .collect();
+            let Some(model) = unlisted.last().and_then(|path| parent(path)) else {
+                continue;
+            };
+            for path in &unlisted {
+                missing.insert(path.to_string(), model.to_string());
+            }
+        }
+        for (path, owner) in missing {
+            let node = TreeNode {
+                owner,
+                unique: false,
+                script: None,
+            };
+            self.nodes.insert(path, node);
         }
     }
 
@@ -368,6 +417,110 @@ fn parts(path: &str) -> Vec<String> {
     path.split('/').map(str::to_string).collect()
 }
 
+/// The texts of a script that may be paths, with the expression that gives
+/// the node they start from.
+fn texts(script: &ParsedScript) -> Vec<(NodeId, &str, Use, Option<NodeId>)> {
+    // The literals that are the path of a call, with what they start from.
+    let mut called: HashMap<NodeId, (Use, Option<NodeId>)> = HashMap::new();
+    for node in &script.tree.nodes {
+        let Kind::Call {
+            callee,
+            arguments,
+            function_name,
+            ..
+        } = &node.kind
+        else {
+            continue;
+        };
+        let Some(&first) = arguments.first() else {
+            continue;
+        };
+        match function_name.as_str() {
+            "get_node"
+            | "get_node_or_null"
+            | "has_node"
+            | "get_node_and_resource"
+            | "has_node_and_resource" => {
+                let from = callee.and_then(|callee| match &script.tree[callee].kind {
+                    Kind::Subscript { base, .. } => *base,
+                    _ => None,
+                });
+                called.insert(first, (Use::Path, from));
+            }
+            "NodePath" => {
+                called.entry(first).or_insert((Use::NodePath, None));
+            }
+            _ => {}
+        }
+    }
+    let mut texts = vec![];
+    for (i, node) in script.tree.nodes.iter().enumerate() {
+        let id = NodeId(i as u32);
+        match &node.kind {
+            Kind::GetNode { full_path, .. } => {
+                texts.push((id, full_path.as_str(), Use::Path, None));
+            }
+            Kind::Literal {
+                value:
+                    value
+                    @ (Variant::String(text) | Variant::StringName(text) | Variant::NodePath(text)),
+            } => {
+                let loose = match value {
+                    Variant::NodePath(_) => Use::NodePath,
+                    _ => Use::Text,
+                };
+                let (kind, from) = called.get(&id).copied().unwrap_or((loose, None));
+                texts.push((id, text.as_str(), kind, from));
+            }
+            _ => {}
+        }
+    }
+    texts
+}
+
+/// The node an expression gives, for the node at `from` of `tree`.
+fn node_of(script: &ParsedScript, tree: &Tree, from: &str, expression: NodeId) -> Option<String> {
+    match &script.tree[expression].kind {
+        Kind::SelfNode { .. } => Some(from.to_string()),
+        Kind::GetNode { full_path, .. } => {
+            let parts = parts(full_path);
+            let found = tree.follow(from, &parts);
+            (found.len() == parts.len()).then(|| found.last().cloned())?
+        }
+        Kind::Identifier { name, .. } if name == "owner" => {
+            tree.nodes.get(from).map(|node| node.owner.clone())
+        }
+        Kind::Call {
+            callee,
+            arguments,
+            function_name,
+            ..
+        } => {
+            let from = match callee.map(|callee| &script.tree[callee].kind) {
+                Some(Kind::Subscript { base, .. }) => node_of(script, tree, from, (*base)?)?,
+                _ => from.to_string(),
+            };
+            match (function_name.as_str(), arguments.as_slice()) {
+                ("get_parent", []) => parent(&from).map(str::to_string),
+                ("get_node" | "get_node_or_null", [path]) => {
+                    let (Kind::Literal {
+                        value:
+                            Variant::String(path) | Variant::StringName(path) | Variant::NodePath(path),
+                    },) = (&script.tree[*path].kind,)
+                    else {
+                        return None;
+                    };
+                    let parts = parts(path);
+                    let found = tree.follow(&from, &parts);
+                    (found.len() == parts.len()).then(|| found.last().cloned())?
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 impl Search<'_> {
     fn doubt(&mut self, line: i32, reason: &str) {
         self.doubts.insert(Doubt {
@@ -379,103 +532,8 @@ impl Search<'_> {
 
     fn run(&mut self) {
         let script = self.script;
-        // The literals that are the path of a call, with what they start from.
-        let mut called: HashMap<NodeId, (Use, Option<NodeId>)> = HashMap::new();
-        for node in &script.tree.nodes {
-            let Kind::Call {
-                callee,
-                arguments,
-                function_name,
-                ..
-            } = &node.kind
-            else {
-                continue;
-            };
-            let Some(&first) = arguments.first() else {
-                continue;
-            };
-            match function_name.as_str() {
-                "get_node"
-                | "get_node_or_null"
-                | "has_node"
-                | "get_node_and_resource"
-                | "has_node_and_resource" => {
-                    let from = callee.and_then(|callee| match &script.tree[callee].kind {
-                        Kind::Subscript { base, .. } => *base,
-                        _ => None,
-                    });
-                    called.insert(first, (Use::Path, from));
-                }
-                "NodePath" => {
-                    called.entry(first).or_insert((Use::NodePath, None));
-                }
-                _ => {}
-            }
-        }
-        for (i, node) in script.tree.nodes.iter().enumerate() {
-            let id = NodeId(i as u32);
-            match &node.kind {
-                Kind::GetNode { full_path, .. } => self.path_at(id, full_path, Use::Path, None),
-                Kind::Literal {
-                    value:
-                        value @ (Variant::String(text)
-                        | Variant::StringName(text)
-                        | Variant::NodePath(text)),
-                } => {
-                    let loose = match value {
-                        Variant::NodePath(_) => Use::NodePath,
-                        _ => Use::Text,
-                    };
-                    let (kind, from) = called.get(&id).copied().unwrap_or((loose, None));
-                    self.path_at(id, text, kind, from);
-                }
-                _ => {}
-            }
-        }
-    }
-
-    /// The node an expression gives, for the node at `from` of `tree`.
-    fn node_of(&self, tree: &Tree, from: &str, expression: NodeId) -> Option<String> {
-        match &self.script.tree[expression].kind {
-            Kind::SelfNode { .. } => Some(from.to_string()),
-            Kind::GetNode { full_path, .. } => {
-                let parts = parts(full_path);
-                let found = tree.follow(from, &parts);
-                (found.len() == parts.len()).then(|| found.last().cloned())?
-            }
-            Kind::Identifier { name, .. } if name == "owner" => {
-                tree.nodes.get(from).map(|node| node.owner.clone())
-            }
-            Kind::Call {
-                callee,
-                arguments,
-                function_name,
-                ..
-            } => {
-                let from = match callee.map(|callee| &self.script.tree[callee].kind) {
-                    Some(Kind::Subscript { base, .. }) => self.node_of(tree, from, (*base)?)?,
-                    _ => from.to_string(),
-                };
-                match (function_name.as_str(), arguments.as_slice()) {
-                    ("get_parent", []) => parent(&from).map(str::to_string),
-                    ("get_node" | "get_node_or_null", [path]) => {
-                        let (Kind::Literal {
-                            value:
-                                Variant::String(path)
-                                | Variant::StringName(path)
-                                | Variant::NodePath(path),
-                        },) = (&self.script.tree[*path].kind,)
-                        else {
-                            return None;
-                        };
-                        let parts = parts(path);
-                        let found = tree.follow(&from, &parts);
-                        (found.len() == parts.len()).then(|| found.last().cloned())?
-                    }
-                    _ => None,
-                }
-            }
-            _ => None,
+        for (id, text, kind, from) in texts(script) {
+            self.path_at(id, text, kind, from);
         }
     }
 
@@ -503,7 +561,7 @@ impl Search<'_> {
             let tree = &self.trees[at];
             beside |= !tree.targets.is_empty();
             let from = match base {
-                Some(base) => self.node_of(tree, from, base),
+                Some(base) => node_of(self.script, tree, from, base),
                 None => Some(from.to_string()),
             };
             let Some(from) = from else { continue };
@@ -880,6 +938,16 @@ mod tests {
         let (texts, _) = renamed(&files, "res://level.tscn", "Boss", "Chief");
         assert_eq!(texts.len(), 1);
         assert!(texts["res://level.gd"].contains("$Chief/Body/Hat"));
+    }
+
+    #[test]
+    fn a_node_put_in_an_imported_model() {
+        let scene = "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://a.gd\" id=\"1\"]\n[ext_resource type=\"PackedScene\" path=\"res://robot.glb\" id=\"2\"]\n\n[node name=\"A\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\n\n[node name=\"Robot\" parent=\".\" instance=ExtResource(\"2\")]\n\n[node name=\"Gun\" type=\"Node3D\" parent=\"Robot/Skeleton/Arm\"]\n";
+        let script = "extends Node3D\n\n\nfunc f() -> void:\n\t$Robot/Skeleton/Arm/Gun.hide()\n";
+        let files = [("res://a.tscn", scene), ("res://a.gd", script)];
+        let (texts, doubts) = renamed(&files, "res://a.tscn", "Robot/Skeleton/Arm/Gun", "Bow");
+        assert_eq!(texts["res://a.gd"], script.replace("Gun", "Bow"));
+        assert_eq!(doubts, []);
     }
 
     #[test]

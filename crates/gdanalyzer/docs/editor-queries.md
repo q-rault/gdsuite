@@ -64,6 +64,28 @@ scene as it was before the rename. For an unsaved scene, give its text with
   renamed one.
 - Scene files get no edits. The editor changes the renamed scene itself.
 
+## Moving a node
+
+An editor that puts a node under another parent asks the same way, with the
+whole new path of the node:
+
+```rust
+pub fn move_node(
+    project: &Project, scene: &str, node: &str, new_path: &str,
+) -> Result<NodeRenamed, RenameError>;
+```
+
+Moving `Jump` to `Target/Jump` turns `$Jump` into `$Target/Jump`. The paths
+in the scripts of the moved node, and of the nodes under it, change too:
+`$"../Hit"` becomes `$"../../Hit"`. A unique name, `%Jump`, stays.
+
+- The project must have the scene as it was before the move, as for a rename.
+- `doubts` are those of a rename, and two more: a path that would have to
+  differ between the nodes that share the script, and the parent of the moved
+  node (`get_parent()`, `$".."`), which is another one now.
+- A child found by its place, `get_child(0)`, is not looked for.
+- Under the same parent, it is a rename.
+
 ## Measuring completion latency
 
 Run the benchmark from the repository root with an optimized build.

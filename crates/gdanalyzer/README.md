@@ -55,6 +55,8 @@ never an error Godot would not report.
   `$Enemy/Body`, `%Enemy`, `get_node("Enemy")`, `^"Enemy"`. Each one is
   followed from the nodes that have the script, in every scene. A path the
   scenes can't settle is reported as a doubt and left alone.
+- **Moving a node** (`rename::node::move_node`) writes these paths again when
+  the node goes under another parent, and those that start from it.
 
 [docs/design.md](docs/design.md) explains why it is built this way, and how
 the lowering matches Godot.
