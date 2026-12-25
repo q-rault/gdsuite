@@ -321,6 +321,18 @@ impl Workbench {
                                     verify::audio::verify(&entity, window, cx);
                                     return;
                                 }
+                                TestInput::Daylight => {
+                                    verify::daylight::verify(&entity, window, cx);
+                                    return;
+                                }
+                                TestInput::Handles => {
+                                    verify::handles::verify(&entity, window, cx);
+                                    return;
+                                }
+                                TestInput::Groups => {
+                                    verify::groups::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::Layers => {
                                     verify::layers::verify(&entity, window, cx);
                                     return;
@@ -627,6 +639,7 @@ impl Workbench {
             canvas_anchors: false,
             canvas_presets: false,
             snapping_shown: false,
+            daylight_shown: false,
             vertex_snap: None,
             canvas_pixels_verified: false,
             pixels: None,
@@ -635,6 +648,8 @@ impl Workbench {
             ramps: Default::default(),
             values: Default::default(),
             layers: Default::default(),
+            groups: Default::default(),
+            goal: None,
             cells: Default::default(),
             tile_sets: Default::default(),
             project: Default::default(),
@@ -645,6 +660,7 @@ impl Workbench {
             compare: Default::default(),
             batch: Default::default(),
             viewport_drag: None,
+            point_mode: Default::default(),
             gesture_id: 0,
             nodes: Arc::new(Vec::new()),
             selection: String::new(),

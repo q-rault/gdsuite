@@ -24,7 +24,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .bg(rgb(theme::get().panel))
+            .bg(rgb(theme::surface(true)))
             .child(self.pane_header(
                 Panel::Scene,
                 if selected.len() > 1 {
@@ -61,11 +61,11 @@ impl Workbench {
                                 .pl(px(12. + (row.depth as f32 * 13.).min(99.)))
                                 .pr_2()
                                 .border_l_2()
-                                .border_color(rgb(if focus { theme::get().accent } else { theme::get().panel }))
+                                .border_color(rgb(if focus { theme::get().accent } else { theme::surface(true) }))
                                 .bg(rgb(if active {
                                     theme::get().selected
                                 } else {
-                                    theme::get().panel
+                                    theme::surface(true)
                                 }))
                                 .hover(|style| {
                                     style.bg(rgb(if active {
@@ -115,6 +115,8 @@ impl Workbench {
                                 })
                                 .child(div().min_w_0().truncate().child(row.name.clone()))
                                 .children(row.inherited.then(|| div().text_size(px(10.)).text_color(rgb(theme::get().muted)).child("hérité")))
+                                .children(row.locked.then(|| theme::icon("Lock", theme::get().muted)))
+                                .children(row.grouped.then(|| theme::icon("Group", theme::get().muted)))
                                 .children((lost.contains(&path) || kinds.contains_key(&path)).then(|| {
                                     // How the node differs from the compared version, at the end of its row.
                                     let mark = |kind: crate::compare::Kind| div().text_color(rgb(kind.color())).child(kind.letter());
@@ -194,7 +196,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .bg(rgb(theme::get().panel))
+            .bg(rgb(theme::surface(true)))
             // Godot has the name of the dock on its tab.
             .children((!theme::godot()).then(|| self.pane_header(Panel::Scene, "", None, cx)))
             .child(self.godot_scene_tools(cx))
@@ -212,7 +214,7 @@ impl Workbench {
                             let (clicked, target, file_target, label) = (path.clone(), path.clone(), path.clone(), row.name.clone());
                             let left = margin.icon_at() - 4.;
                             // The end of the row belongs to its buttons.
-                            let buttons = 8. + 20. * [row.seen.is_some(), !row.script_path.is_empty(), !row.instance.is_empty()].into_iter().filter(|shown| *shown).count() as f32;
+                            let buttons = 8. + 20. * godot::row_button_count(row) as f32;
                             div()
                                 .id(("scene-row", place))
                                 .w_full()
@@ -304,7 +306,7 @@ impl Workbench {
                                         cx.notify();
                                     });
                                 })
-                                .child(godot::row_buttons(row, place, &entity))
+                                .child(godot::row_buttons(row, place, verify, &entity))
                         })
                         .collect::<Vec<_>>()
                 })

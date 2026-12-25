@@ -1,4 +1,4 @@
-//! The `presets` mode: the Zones, Duo, Documents and Autour de l’objet
+//! The `presets` mode: the Zones, Duo, Documents, Linear and Autour de l’objet
 //! interfaces, with real clicks. The areas change, split and close; the code
 //! opens beside the view; every text file has the same editor, with its path
 //! and the lines that stay in sight; the code follows the chosen node.
@@ -292,10 +292,39 @@ impl Interface<'_> {
                 self.with(|this| assert_eq!(this.layout.dock, Some(Dock::Tabs { panels: vec![Panel::Viewport], active: Panel::Viewport })));
                 self.press("interface:Zones");
                 self.shows(&[Panel::Viewport, Panel::Script]);
+                self.press("interface:Linear");
+                self.with(|this| assert_eq!(this.layout.look(), crate::commands::Look::of(ProfileId::Linear)));
+                self.key("cmd-,");
+                self.shows(&[Panel::Scene, Panel::Viewport, Panel::Inspector]);
+                self.hides(&[Panel::Files, Panel::Script]);
+                println!("PRESETS SWITCH PASS the seven interfaces from the window");
             }
             18 => {
-                println!("PRESETS SWITCH PASS the six interfaces from the window");
+                demo::clip("preset-linear");
+                self.pause(1800);
+                self.press("tab:Files");
+                self.pause(1200);
+                self.open_from_files("player/player.gd");
+                self.shows(&[Panel::Files, Panel::Script, Panel::Inspector]);
+                self.hides(&[Panel::Viewport]);
+                self.pause(1800);
+                demo::save_last("preset-linear-code.png");
+                self.press("document:game.tscn");
+                self.press("tab:Scene");
+                self.shows(&[Panel::Scene, Panel::Viewport]);
+                self.pause(1500);
+                demo::save_last("preset-linear.png");
+                demo::clip_end();
+                println!("PRESETS LINEAR PASS a sidebar, then one row of scenes and files");
                 demo::clip("preset-looks");
+                self.key("cmd-,");
+                self.pause(2500);
+                demo::save_last("look-menu.png");
+                // The parts are folded, and what is a preset is not saved again.
+                self.with(|this| this.test.points.clear());
+                self.draw();
+                self.with(|this| assert!(this.test.points.contains_key("interface:Duo") && !this.test.points.contains_key("style:Godot") && !this.test.points.contains_key("preset:save")));
+                self.press("look:parts");
                 self.pause(1500);
             }
             // Each part changes alone, from its own row.

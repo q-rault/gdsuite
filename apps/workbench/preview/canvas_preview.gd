@@ -222,7 +222,8 @@ func _has_cell(layer: TileMapLayer, point: Vector2) -> bool:
 
 func can_transform(item: CanvasItem) -> bool:
 	return item != null and (item == scene or item.owner == scene) and not inherited.has(str(scene.get_path_to(item))) \
-		and not (item == scene and inherited_root) and not (item is Control and item.get_parent() is Container)
+		and not (item == scene and inherited_root) and not (item is Control and item.get_parent() is Container) \
+		and not item.get_meta("_edit_lock_", false)
 
 ## The selected nodes a gesture moves. A node follows the selected parent it has.
 func _movable() -> Array[CanvasItem]:
@@ -448,6 +449,18 @@ func _offer(best: Array, point: Vector2, target: Vector2) -> void:
 		var distance := absf(point[axis] - target[axis])
 		if distance < 10.0 * pixel_scale / magnification and (best[axis] == null or distance < absf(point[axis] - best[axis])):
 			best[axis] = target[axis]
+
+## Where a handle of `item` goes on the canvas for this place of the pointer, with the magnet.
+func snap_handle(point: Vector2, keys: int, from: Vector2, item: CanvasItem) -> Vector2:
+	gesture = {"from": from, "items": [{"item": item}]}
+	var place := _snapped(viewport.canvas_transform.affine_inverse() * point, keys)
+	gesture = {}
+	queue_redraw()
+	return place
+
+func end_handle() -> void:
+	snap_lines = [null, null]
+	queue_redraw()
 
 func _is_moved(item: CanvasItem) -> bool:
 	for kept: Dictionary in gesture.items:

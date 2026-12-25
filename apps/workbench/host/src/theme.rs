@@ -76,6 +76,16 @@ pub fn godot_style() -> bool {
     style_id() == StyleId::Godot
 }
 
+/// Behind the rows of a panel: a sidebar may be on the window itself.
+pub fn surface(sidebar: bool) -> u32 {
+    if sidebar && style().flush { get().window } else { get().panel }
+}
+
+/// Behind its header and its tabs.
+pub fn head(sidebar: bool) -> u32 {
+    if sidebar && style().flush { get().window } else { get().chrome }
+}
+
 /// The corners of a field, and of a small button.
 pub fn small() -> gpui::Pixels {
     px(style().small)

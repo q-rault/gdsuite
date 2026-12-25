@@ -380,7 +380,7 @@ impl Workbench {
             .relative()
             .flex()
             .flex_col()
-            .bg(rgb(theme::get().panel))
+            .bg(rgb(theme::surface(true)))
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.files_clicked()))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                 this.open_files_menu(None, event.position);

@@ -362,6 +362,7 @@ impl Workbench {
 
     /// A switch is done: drop the tab being closed, if any.
     pub(super) fn finish_switch(&mut self) {
+        self.goal = None;
         if let Some(scene) = self.tabs.closing.take()
             && let Some(index) = (0..self.tabs.entries.len()).find(|&index| index != self.tabs.active && self.tab_scene(index) == scene)
         {

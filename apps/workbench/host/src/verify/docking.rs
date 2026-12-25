@@ -144,7 +144,9 @@ impl Interface<'_> {
                 self.press("space:layouts");
                 self.with(|this| assert!(!this.workspace_controls.open));
                 self.press("space:layouts");
-                let files = self.area(Panel::Files).center();
+                // The menu covers most of this small window, but not its left edge.
+                let files = self.area(Panel::Files);
+                let files = gpui::point(files.left() + gpui::px(40.), files.center().y);
                 crate::run_test_input(crate::TestInput::Click(files), self.window, self.cx);
                 self.draw();
                 self.with(|this| assert!(!this.workspace_controls.open && !dimmed::is_dimmed(&this.layer)));

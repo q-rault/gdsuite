@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|tileset|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-tileset|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|tileset|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-tileset|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -61,6 +61,9 @@ case "$mode" in
   magnet) target=magnet:ExtraFloor1 ;;
   perspective) target=perspective:ExtraFloor1 ;;
   layers) target=layers:Wall ;;
+  groups) target=groups:Box ;;
+  handles) target=handles:Body ;;
+  daylight) target=daylight:Box ;;
   calls) target=calls:Hero ;;
   project) target=project:ExtraFloor1 ;;
   start) target=start:Node2D ;;
@@ -97,6 +100,9 @@ case "$mode" in
   materials) scene=materials/demo.tscn ;;
   sliders) scene=sliders/demo.tscn ;;
   layers) scene=layers/demo.tscn ;;
+  groups) scene=groups/demo.tscn ;;
+  handles) scene=handles/space.tscn ;;
+  daylight) scene=daylight/dusk.tscn ;;
   cells) scene=cells/level.tscn ;;
   tileset) scene=tileset/first.tscn ;;
   compare) scene=compare/yard.tscn ;;
@@ -833,6 +839,124 @@ libraries/ = SubResource("AnimationLibrary_intro")
 """)
 PY_CALLS
 fi
+if [ "$mode" = daylight ]; then
+  mkdir -p "$tmp/project/daylight"
+  cat > "$tmp/project/daylight/dusk.tscn" <<'TSCN_DUSK'
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="Floor"]
+size = Vector3(10, 0.2, 10)
+
+[sub_resource type="BoxMesh" id="Box"]
+
+[node name="Dusk" type="Node3D" unique_id=1]
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=2]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6, 0)
+mesh = SubResource("Floor")
+
+[node name="Box" type="MeshInstance3D" parent="." unique_id=3]
+mesh = SubResource("Box")
+TSCN_DUSK
+fi
+if [ "$mode" = handles ]; then
+  mkdir -p "$tmp/project/handles"
+  cat > "$tmp/project/handles/space.tscn" <<'TSCN_SPACE'
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="Floor"]
+size = Vector3(10, 0.1, 6)
+
+[sub_resource type="BoxShape3D" id="Box"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="CapsuleShape3D" id="Pill"]
+
+[sub_resource type="Curve3D" id="Rail"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 4, 0, 2),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[node name="Space" type="Node3D" unique_id=1]
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=2]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, 0)
+mesh = SubResource("Floor")
+
+[node name="Body" type="StaticBody3D" parent="." unique_id=3]
+
+[node name="Box" type="CollisionShape3D" parent="Body" unique_id=4]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 0)
+shape = SubResource("Box")
+
+[node name="Pill" type="CollisionShape3D" parent="Body" unique_id=5]
+shape = SubResource("Pill")
+
+[node name="Wall" type="CollisionPolygon3D" parent="Body" unique_id=6]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -2)
+polygon = PackedVector2Array(-1, -1, 1, -1, 1, 1, -1, 1)
+
+[node name="Rail" type="Path3D" parent="." unique_id=7]
+curve = SubResource("Rail")
+TSCN_SPACE
+  cat > "$tmp/project/handles/flat.tscn" <<'TSCN_FLAT'
+[gd_scene format=3]
+
+[sub_resource type="RectangleShape2D" id="Box"]
+size = Vector2(80, 60)
+
+[node name="Flat" type="Node2D" unique_id=1]
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=2]
+
+[node name="Box" type="CollisionShape2D" parent="Body" unique_id=3]
+position = Vector2(60, 100)
+shape = SubResource("Box")
+
+[node name="Ray" type="RayCast2D" parent="Body" unique_id=4]
+position = Vector2(0, -60)
+
+[node name="Hull" type="CollisionPolygon2D" parent="Body" unique_id=5]
+position = Vector2(-140, 20)
+polygon = PackedVector2Array(0, 0, 120, 0, 120, 100, 0, 100)
+
+[node name="Shade" type="LightOccluder2D" parent="." unique_id=6]
+TSCN_FLAT
+fi
+if [ "$mode" = groups ]; then
+  mkdir -p "$tmp/project/groups"
+  cat > "$tmp/project/groups/lamp.tscn" <<'TSCN_LAMP'
+[gd_scene format=3]
+
+[node name="Lamp" type="Node3D" unique_id=1 groups=["lights"]]
+TSCN_LAMP
+  cat > "$tmp/project/groups/demo.tscn" <<'TSCN_GROUPS'
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://groups/lamp.tscn" id="1_lamp"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_box"]
+
+[node name="Demo" type="Node3D" unique_id=1]
+
+[node name="Box" type="MeshInstance3D" parent="." unique_id=2]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 0)
+mesh = SubResource("BoxMesh_box")
+
+[node name="Tower" type="Node3D" parent="." unique_id=3 groups=["walls"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)
+
+[node name="Wall" type="MeshInstance3D" parent="Tower" unique_id=4 groups=["walls"]]
+mesh = SubResource("BoxMesh_box")
+
+[node name="Lamp" parent="." unique_id=5 instance=ExtResource("1_lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3, 0)
+TSCN_GROUPS
+  cp "$tmp/project/groups/demo.tscn" "$tmp/groups-before.tscn"
+  cp "$tmp/project/project.godot" "$tmp/groups-before.godot"
+fi
 if [ "$mode" = layers ]; then
   mkdir -p "$tmp/project/layers"
   cat > "$tmp/project/layers/demo.tscn" <<'TSCN_LAYERS'
@@ -1320,7 +1444,7 @@ if [ "$mode" = profiles ] && [ -z "${WORKBENCH_DEMO_DIR:-}" ]; then
   mkdir -p "$WORKBENCH_DEMO_DIR"
 fi
 # These start in Godot's interface; the other tests start in the Workbench one.
-case "$mode" in profiles|interface|grid|magnet|perspective|layers|shader-editor|script-editor|canvas-edit|follow|file-places|placing|audio) export WORKBENCH_INTERFACE=godot ;; esac
+case "$mode" in profiles|interface|grid|magnet|perspective|layers|groups|handles|daylight|shader-editor|script-editor|canvas-edit|follow|file-places|placing|audio) export WORKBENCH_INTERFACE=godot ;; esac
 if [ "$mode" = start ]; then
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the test never lists nor shows the user's projects.
@@ -1873,6 +1997,39 @@ for start, end in (("sprint={", "\n}\n"), ("[autoload]", "\n\n[")):
         sys.exit(f"{part[0]}\n--- godot\n{part[1]}")
 print("PROJECT FILE PASS three lines replaced, the rest and the comment kept, in Godot's order")
 PY_PROJECT
+  exit 0
+fi
+if [ "$mode" = daylight ]; then
+  for step in SWITCH SETTINGS SCENE; do
+    grep -q "^DAYLIGHT $step PASS" "$log" || { echo "missing DAYLIGHT $step PASS"; exit 1; }
+  done
+  grep -q '^DAYLIGHT PASS$' "$log" || { echo "missing DAYLIGHT PASS"; exit 1; }
+  "$godot" --headless --path "$tmp/project" --log-file "$tmp/daylight.log" --script "$tests/reopen_daylight.gd" > "$tmp/daylight-output.log" 2>&1
+  cat "$tmp/daylight-output.log"
+  grep -q '^GODOT DAYLIGHT REOPEN PASS' "$tmp/daylight-output.log" || exit 1
+  diff "$tmp/project/daylight/dusk.tscn" "$tmp/project/daylight/godot.tscn" || { echo "Godot saves the scene differently"; exit 1; }
+  exit 0
+fi
+if [ "$mode" = handles ]; then
+  for step in BOX ROUND PATH WALL RECT POLYGON CREATE; do
+    grep -q "^HANDLES $step PASS" "$log" || { echo "missing HANDLES $step PASS"; exit 1; }
+  done
+  grep -q '^HANDLES PASS$' "$log" || { echo "missing HANDLES PASS"; exit 1; }
+  "$godot" --headless --path "$tmp/project" --log-file "$tmp/handles.log" --script "$tests/reopen_handles.gd" > "$tmp/handles-output.log" 2>&1
+  cat "$tmp/handles-output.log"
+  grep -q '^GODOT HANDLES REOPEN PASS' "$tmp/handles-output.log" || exit 1
+  for file in space flat; do
+    diff "$tmp/project/handles/$file.tscn" "$tmp/project/handles/$file-godot.tscn" || { echo "Godot saves $file.tscn differently"; exit 1; }
+  done
+  exit 0
+fi
+if [ "$mode" = groups ]; then
+  for step in LOCK CHILDREN ROW NEW PROJECT INHERITED HISTORY; do
+    grep -q "^GROUPS $step PASS" "$log" || { echo "missing GROUPS $step PASS"; exit 1; }
+  done
+  grep -q '^GROUPS PASS$' "$log" || { echo "missing GROUPS PASS"; exit 1; }
+  cmp "$tmp/groups-before.tscn" "$tmp/project/groups/demo.tscn" || { echo "the scene should not change"; exit 1; }
+  diff "$tmp/groups-before.godot" "$tmp/project/project.godot" || { echo "the settings should be back"; exit 1; }
   exit 0
 fi
 if [ "$mode" = layers ]; then

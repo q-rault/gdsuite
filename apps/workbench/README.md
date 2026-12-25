@@ -49,24 +49,27 @@ Un **préréglage** réunit quatre choix indépendants. N’importe quelle dispo
 
 | Mot | Ce qu’il décide | Choix |
 | --- | --- | --- |
-| **Disposition** | où sont les panneaux et comment on passe de l’un à l’autre | Godot, Workbench, Zones, Duo, Documents, Autour de l’objet |
+| **Disposition** | où sont les panneaux et comment on passe de l’un à l’autre | Godot, Workbench, Linear, Zones, Duo, Documents, Autour de l’objet |
 | **Style** | les formes : coins, espaces, hauteurs, boutons, onglets, champs | Workbench, Godot, Blender, Linear |
 | **Couleurs** | les couleurs, chacune en sombre et en clair | Workbench, Godot, Blender, Linear, Catppuccin |
 | **Raccourcis** | les touches | Godot, Blender |
 
 Le **mode** est à part : **Sombre**, **Clair** ou **Comme macOS**. Changer de préréglage ne le change pas. On part en sombre.
 
-Tout se choisit dans le menu des dispositions, dont le bouton est au bout de la barre de titre (**⌘,** dans l’interface Godot), ou dans le sous-menu **Apparence** du menu **Fenêtre** (**Éditeur** dans l’interface Godot). Le bouton **+** de la rangée **Préréglage** enregistre les choix en cours sous un nom ; la croix d’un préréglage personnel le supprime.
+Le menu dessine chaque préréglage : ses panneaux, avec son style et ses couleurs, en sombre ou en clair. Les quatre choix sont repliés sous **Personnaliser**.
+
+Tout se choisit dans le menu des dispositions, dont le bouton est au bout de la barre de titre (**⌘,** dans l’interface Godot), ou dans le sous-menu **Apparence** du menu **Fenêtre** (**Éditeur** dans l’interface Godot). Quand les choix en cours ne sont pas déjà un préréglage, **Enregistrer comme préréglage…** les garde sous un nom ; la croix d’un préréglage personnel le supprime.
 
 Dans le code, `host/src/colors.rs` contient les couleurs, `host/src/design.rs` les styles, et `Look` dans `host/src/commands.rs` un préréglage. Ajouter des couleurs ou un style, c’est ajouter une ligne de données. Un test refuse les couleurs dont le texte se lit mal.
 
-### Zones, Duo, Documents et Autour de l’objet
+### Zones, Duo, Documents, Linear et Autour de l’objet
 
-Quatre interfaces gardent la vue visible pendant qu’on écrit. On les choisit dans le menu **Fenêtre**, ou dans le menu des dispositions, rangée **Préréglage**, à côté de **Godot** et **Workbench**. **Zones** arrive avec le style et les couleurs de Blender, **Documents** avec le style et les couleurs Linear, les deux autres avec ceux de Workbench.
+Cinq interfaces gardent la vue visible pendant qu’on écrit. On les choisit dans le menu **Fenêtre**, ou dans le menu des dispositions, à côté de **Godot** et **Workbench**. **Zones** arrive avec le style et les couleurs de Blender, **Linear** avec les siens, les trois autres avec ceux de Workbench.
 
 - **Zones**, comme dans Blender : le nom en haut à gauche d’une zone ouvre la liste des éditeurs, puis **Diviser en colonnes**, **Diviser en rangées** et **Fermer la zone**. **Scène**, **Code**, **Animation** et **Débogage** sont des espaces prêts à l’emploi. Leurs changements sont gardés jusqu’à **Réinitialiser**.
 - **Duo** : **Vue**, **Duo** ou **Code**. L’arbre, les fichiers et l’inspecteur s’affichent avec les boutons du bord et restent quand on change d’espace.
 - **Documents** : scènes et fichiers partagent une rangée d’onglets. Le bouton au bout de la rangée met le code à côté de la vue.
+- **Linear** : l’arbre et les fichiers sont dans une barre latérale posée sur la fenêtre, sans cadre. À côté, les onglets de **Documents** et l’inspecteur sont sur des cartes.
 - **Autour de l’objet** : **Propriétés**, **Code**, **Signaux** et **Animations** du nœud choisi. Le code change avec la sélection.
 
 **⌘E** passe à l’espace suivant, même pendant qu’on écrit. Dans ces interfaces, tous les fichiers texte s’ouvrent dans le même éditeur. Le chemin au-dessus du texte ouvre la liste des fichiers voisins et celle des fonctions, sections ou nœuds. Les lignes qui entourent le code affiché restent en haut ; un clic y ramène. **Ouvrir comme texte**, au clic droit sur une scène ou une ressource, montre son fichier.
@@ -78,7 +81,7 @@ C’est l’interface de départ. Elle reprend les tailles, la police Inter, les
 - **en haut**, le nom de la scène, **2D**, **3D**, **Script** et **Jeu**, puis les boutons de lancement ;
 - **à gauche**, l’arbre de la scène avec son filtre, les flèches, les scripts et les yeux, puis les fichiers du projet en un seul arbre ;
 - **au centre**, les onglets des scènes, la vue et, dessous, **Sortie**, **Débogueur**, **Audio**, **Animation** et **Éditeur de shader**, un à la fois ;
-- **à droite**, l’inspecteur, rangé par classe et par groupe, avec son filtre et l’onglet **Signaux**.
+- **à droite**, l’inspecteur, rangé par classe et par groupe, avec son filtre et les onglets **Signaux** et **Groupes**. **Historique** est à côté des fichiers.
 
 Ce que GDSuite Workbench fait en plus reste là sans prendre de place. Le menu **Workbench** de la barre de menus ouvre **Comparaison**, **Nœuds du projet**, **Placer un cube, une lumière…**, les gestes au clavier, les tests et la mise en forme des scripts. Ces panneaux s’ouvrent sous la vue, comme ceux de Godot. Les panneaux se déplacent par leur onglet ou par le bouton **⋮**, et **⌘,** ouvre les dispositions.
 
@@ -89,7 +92,7 @@ Les raccourcis sont ceux de Godot sur macOS, lus dans son code source :
 | Scènes | **⌘S** enregistrer · **⌘O** ouvrir · **⌘N** nouvelle, vide jusqu’au choix de sa racine · **⌘W** fermer · **⇧⌘T** rouvrir · **⌃⇥** suivante |
 | Jeu | **⌘B** lancer le projet · **⌘R** lancer la scène · **⌘.** arrêter · **⌃⌘Y** pause · **F10**, **F11**, **⌥F11**, **F12** pas à pas |
 | Fenêtre | **⌃⌘1** à **⌃⌘4** 2D, 3D, Script, Jeu · **⌘J** panneau du bas · **⌃⌘B** et **⌥⌘B** côtés gauche et droit (ajoutés par Workbench) · **⇧⌘D** sans distraction · **⌃⌘F** plein écran · **⇧⌘P** palette · **⇧⌘,** réglages du projet |
-| Arbre | **⌘A** créer un nœud · **⌘D** dupliquer · **⌫** supprimer · **↩** renommer · **⌘F** filtrer · **⇧⌘C** copier le chemin · **H** montrer ou cacher |
+| Arbre | **⌘A** créer un nœud · **⌘D** dupliquer · **⌫** supprimer · **↩** renommer · **⌘F** filtrer · **⇧⌘C** copier le chemin · **H** montrer ou cacher · **⌘L** verrouiller · **⌘G** regrouper les enfants, avec **⇧** pour l’inverse |
 | Vue 3D | **W**, **E**, **R** outils · **T** axes locaux · **Y** magnétisme · **Page suivante** poser au sol · **B** maintenu accrocher un sommet · **F** cadrer · **O** origine · **#** grille · **⌘1**, **⌘2**, **⌘4** nombre de vues |
 | Vue 2D | **W**, **E**, **R** outils · **⇧S** magnétisme intelligent · **⇧G** grille · **#** montrer la grille · **F** cadrer |
 | Scripts | **⌘F** chercher · **⌥⌘F** remplacer · **⌘L** ligne · **⌃⌘J** fonction · **⇧⌘B** point d’arrêt · **⇧⌘F** et **⇧⌘R** dans les fichiers |

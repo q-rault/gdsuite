@@ -76,6 +76,9 @@ func _project_planes(axes: Basis, origin: Vector3, center: Vector2, length: floa
 		var edge_v := points[3] - points[0]
 		if absf(edge_u.cross(edge_v)) < 6.0 * maxf(edge_u.length(), edge_v.length()):
 			continue
+		# Too near the camera, the corners cross and cannot be filled.
+		if Geometry2D.triangulate_polygon(points).is_empty():
+			continue
 		plane_handles.append({"axis": index + 3, "pair": pair, "points": points, "origin": origin,
 			"u": u, "v": v, "normal": normal, "length": length})
 

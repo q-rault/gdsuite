@@ -1,5 +1,5 @@
 use super::{Workbench, button, theme};
-use crate::commands::{Command, ProfileId};
+use crate::commands::{Command, KeymapId, Look, ProfileId};
 use crate::dimmed::Cover;
 use crate::layout::{Axis, Dock, FOCUS, Half, Layout, Panel, Placement, STOCK, Side};
 use gpui::{
@@ -34,6 +34,8 @@ pub struct WorkspaceControls {
     /// view, and of the code beside it.
     pub(crate) documents: [(gpui::ScrollHandle, std::cell::Cell<Option<usize>>); 2],
     pub(super) name: Option<String>,
+    /// The parts of the look are shown under the presets.
+    parts: bool,
     /// The name typed is the one of a preset, not of a layout.
     naming_preset: bool,
     resized: bool,
@@ -646,8 +648,8 @@ impl Workbench {
                 .flex()
                 .items_center()
                 .gap_2()
-                .w(px(154.))
-                .h(px(26.))
+                .w_full()
+                .h(px(24.))
                 .px_2()
                 .rounded(crate::theme::medium())
                 .cursor_pointer()
@@ -669,14 +671,13 @@ impl Workbench {
                 .into_any_element()
         });
         let title = |text: &'static str| div().text_size(px(11.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(rgb(palette.muted)).child(text);
-        let line = || div().h(px(1.)).flex_none().bg(rgb(palette.border));
         Some(
             div()
                 .id("workspace-controls")
                 .absolute()
                 .top(px(if theme::godot() { 40. } else { super::TOOLBAR + 4. }))
                 .right(px(8.))
-                .w(px(500.))
+                .w(px(694.))
                 .max_h(window.viewport_size().height - px(super::TOOLBAR + 20.))
                 .occlude()
                 .rounded(crate::theme::medium())
@@ -693,18 +694,34 @@ impl Workbench {
                         .overflow_y_scroll()
                         .p_3()
                         .flex()
-                        .flex_col()
-                        .gap_2()
-                        .children((spaces.len() > 1).then(|| title("ESPACES")))
-                        .children((spaces.len() > 1).then(|| row().children(spaces)))
-                        .child(div().flex().items_center().justify_between().child(title("PANNEAUX")).child(actions))
-                        .children(naming(false))
-                        .child(row().gap_y_0().children(panels))
-                        .child(div().text_size(px(11.)).text_color(rgb(palette.muted)).child("Glissez un panneau vers un côté d’un autre, ou vers un bord de la fenêtre."))
-                        .child(line())
-                        .child(title("APPARENCE"))
-                        .children(self.look_rows(cx))
-                        .children(naming(true)),
+                        .gap_3()
+                        .child(
+                            div()
+                                .w(px(176.))
+                                .flex_none()
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .child(title("PANNEAUX"))
+                                .child(div().flex().flex_col().children(panels))
+                                .child(div().text_size(px(11.)).text_color(rgb(palette.muted)).child("Glissez un panneau vers un côté d’un autre, ou vers un bord de la fenêtre.")),
+                        )
+                        .child(div().w(px(1.)).flex_none().bg(rgb(palette.border)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .child(div().flex().items_center().justify_between().child(title("DISPOSITION")).child(actions))
+                                .children((spaces.len() > 1).then(|| row().children(spaces)))
+                                .children(naming(false))
+                                .child(div().h(px(1.)).flex_none().bg(rgb(palette.border)))
+                                .child(title("APPARENCE"))
+                                .children(self.look_rows(cx))
+                                .children(naming(true)),
+                        ),
                 ),
         )
     }
@@ -809,17 +826,18 @@ impl Workbench {
         })
     }
 
-    /// One row for the presets, then one for each of their parts: any layout
-    /// goes with any style, any colors and any shortcuts.
+    /// The presets as drawings, dark or light, then what each preset puts
+    /// together, folded: any layout goes with any style, any colors and any
+    /// shortcuts.
     fn look_rows(&self, cx: &mut Context<Self>) -> Vec<Div> {
+        let palette = theme::get();
         let line = |text: &'static str, choices: Div| {
             div().w_full().flex().gap_2().child(div().w(px(78.)).flex_none().pt(px(6.)).text_size(px(12.)).child(text)).child(choices.flex_1().min_w_0())
         };
         let look = self.layout.look();
-        let choice = |command: Command, point: String, label: &'static str, icon: Option<&'static str>, chosen: bool, cx: &mut Context<Self>| {
+        let choice = |command: Command, point: String, label: &'static str, chosen: bool, cx: &mut Context<Self>| {
             control("", chosen)
                 .gap(px(6.))
-                .children(icon.map(crate::godot::picture))
                 .child(label)
                 .id(SharedString::from(point.clone()))
                 .relative()
@@ -829,75 +847,125 @@ impl Workbench {
                     this.workspace_controls.open = true;
                 }))
         };
-        let saved: Vec<(String, bool)> = self.layout.presets().map(|(name, kept)| (name.to_owned(), *kept == look)).collect();
-        let presets = row()
-            .children(ProfileId::ALL.map(|id| choice(Command::Profile(id), format!("interface:{id:?}"), id.label(), Some(id.icon()), look.is(id), cx)))
-            .children(saved.into_iter().map(|(name, chosen)| {
-                let (used, removed) = (name.clone(), name.clone());
-                control("", chosen)
-                    .gap(px(6.))
-                    .child(crate::godot::picture("Favorites"))
-                    .child(name.clone())
-                    .id(SharedString::from(format!("preset-{name}")))
-                    .relative()
-                    .children(self.point_of(format!("preset:{name}"), cx))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.use_preset(&used, cx);
-                        this.workspace_controls.open = true;
-                    }))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("preset-close-{name}")))
-                            .relative()
-                            .children(self.point_of(format!("preset:close:{name}"), cx))
-                            .tooltip(theme::hint("Supprimer ce préréglage"))
-                            .child(theme::icon(crate::icons::CLOSE, theme::mark(chosen)).size(px(12.)))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                if let Err(error) = this.layout.delete_preset(&removed) {
-                                    this.status = format!("Impossible de supprimer le préréglage. {error}");
-                                }
-                                cx.notify();
-                            })),
-                    )
+        let card = |point: String, name: String, drawn: &Look, chosen: bool, close: Option<gpui::Stateful<Div>>, cx: &mut Context<Self>| {
+            div()
+                .id(SharedString::from(point.clone()))
+                .relative()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .cursor_pointer()
+                .text_size(px(12.))
+                .text_color(rgb(if chosen { palette.text } else { palette.muted }))
+                .hover(|style| style.text_color(rgb(palette.text)))
+                .children(self.point_of(point, cx))
+                .child(
+                    div()
+                        .rounded(theme::medium())
+                        .overflow_hidden()
+                        .border_2()
+                        .border_color(rgb(if chosen { palette.accent } else { palette.border }))
+                        .child(crate::sketch::window(drawn, self.layout.sketch(drawn).as_ref())),
+                )
+                .child(div().w(px(crate::sketch::SIZE.0)).flex().items_center().gap_1().px(px(2.)).child(div().flex_1().min_w_0().truncate().child(name)).children(close))
+        };
+        let saved: Vec<(String, Look)> = self.layout.presets().map(|(name, kept)| (name.to_owned(), kept.clone())).collect();
+        let known = ProfileId::ALL.iter().any(|id| look.is(*id)) || saved.iter().any(|(_, kept)| *kept == look);
+        let presets = div()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .gap_x(px(3.))
+            .gap_y_2()
+            .children(ProfileId::ALL.map(|id| {
+                card(format!("interface:{id:?}"), id.label().into(), &Look::of(id), look.is(id), None, cx).on_click(cx.listener(move |this, _, window, cx| {
+                    this.run_command(Command::Profile(id), window, cx);
+                    this.workspace_controls.open = true;
+                }))
             }))
+            .children(saved.into_iter().map(|(name, kept)| {
+                let (used, removed) = (name.clone(), name.clone());
+                let close = div()
+                    .id(SharedString::from(format!("preset-close-{name}")))
+                    .relative()
+                    .flex_none()
+                    .children(self.point_of(format!("preset:close:{name}"), cx))
+                    .tooltip(theme::hint("Supprimer ce préréglage"))
+                    .child(theme::icon(crate::icons::CLOSE, palette.muted).size(px(12.)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if let Err(error) = this.layout.delete_preset(&removed) {
+                            this.status = format!("Impossible de supprimer le préréglage. {error}");
+                        }
+                        cx.notify();
+                    }));
+                card(format!("preset:{name}"), name, &kept, kept == look, Some(close), cx).on_click(cx.listener(move |this, _, _, cx| {
+                    this.use_preset(&used, cx);
+                    this.workspace_controls.open = true;
+                }))
+            }));
+        let mode = theme::mode();
+        let open = self.workspace_controls.parts;
+        // Folded, it says what is chosen when no drawing does.
+        let keys = |id: KeymapId| if id == KeymapId::Godot { "Godot" } else { "Blender" };
+        let chosen = format!("{} · style {} · couleurs {} · touches {}", look.interface.label(), look.style.label(), look.colors.label(), keys(look.keymap));
+        let fold = div()
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_1()
             .child(
-                theme::icon_quiet("Add")
-                    .size(px(24.))
+                theme::quiet("")
+                    .gap_1()
+                    .px_1()
+                    .text_size(px(12.))
+                    .child(theme::fold_arrow(open))
+                    .child("Personnaliser")
+                    .id("look-parts")
+                    .relative()
+                    .children(self.point_of("look:parts".into(), cx))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.workspace_controls.parts = !this.workspace_controls.parts;
+                        cx.notify();
+                    })),
+            )
+            .child(div().flex_1().min_w_0().truncate().text_size(px(11.)).text_color(rgb(palette.muted)).children((!known && !open).then_some(chosen)))
+            // What is already a preset needs no other name.
+            .children((!known).then(|| {
+                control("Enregistrer comme préréglage…", false)
                     .id("save-preset")
                     .relative()
+                    .flex_none()
                     .children(self.point_of("preset:save".into(), cx))
-                    .tooltip(theme::hint("Enregistrer ces choix comme préréglage"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.workspace_controls.name = Some(String::new());
                         this.workspace_controls.naming_preset = true;
                         window.focus(&this.focus, cx);
                         cx.notify();
+                    }))
+            }));
+        let mut rows = vec![
+            presets,
+            line("Mode", row().children(theme::Mode::ALL.map(|id| choice(Command::Mode(id), format!("mode:{id:?}"), id.label(), mode == id, cx)))),
+            fold,
+        ];
+        if open {
+            rows.extend([
+                line("Disposition", row().children(ProfileId::ALL.map(|id| choice(Command::Arrange(id), format!("arrange:{id:?}"), id.label(), look.interface == id, cx)))),
+                line("Style", row().children(theme::StyleId::ALL.map(|id| choice(Command::Style(id), format!("style:{id:?}"), id.label(), look.style == id, cx)))),
+                line(
+                    "Couleurs",
+                    row().children(theme::ColorsId::ALL.map(|id| {
+                        let palette = id.palette(theme::dark());
+                        choice(Command::Colors(id), format!("colors:{id:?}"), id.label(), look.colors == id, cx).child(
+                            div().flex().children([palette.panel, palette.control, palette.accent].map(|color| div().size(px(10.)).bg(rgb(color)).border_1().border_color(rgb(palette.border)))),
+                        )
                     })),
-            );
-        let mode = theme::mode();
-        vec![
-            line("Préréglage", presets),
-            line("Disposition", row().children(ProfileId::ALL.map(|id| choice(Command::Arrange(id), format!("arrange:{id:?}"), id.label(), None, look.interface == id, cx)))),
-            line("Style", row().children(theme::StyleId::ALL.map(|id| choice(Command::Style(id), format!("style:{id:?}"), id.label(), None, look.style == id, cx)))),
-            line(
-                "Couleurs",
-                row().children(theme::ColorsId::ALL.map(|id| {
-                    let palette = id.palette(theme::dark());
-                    choice(Command::Colors(id), format!("colors:{id:?}"), id.label(), None, look.colors == id, cx).child(
-                        div().flex().children([palette.panel, palette.control, palette.accent].map(|color| div().size(px(10.)).bg(rgb(color)).border_1().border_color(rgb(palette.border)))),
-                    )
-                })),
-            ),
-            line("Mode", row().children(theme::Mode::ALL.map(|id| choice(Command::Mode(id), format!("mode:{id:?}"), id.label(), None, mode == id, cx)))),
-            line(
-                "Raccourcis",
-                row().children(
-                    [(crate::commands::KeymapId::Godot, "Godot"), (crate::commands::KeymapId::Workbench, "Blender")]
-                        .map(|(id, label)| choice(Command::Keymap(id), format!("keymap:{id:?}"), label, None, look.keymap == id, cx)),
                 ),
-            ),
-        ]
+                line("Raccourcis", row().children([KeymapId::Godot, KeymapId::Workbench].map(|id| choice(Command::Keymap(id), format!("keymap:{id:?}"), keys(id), look.keymap == id, cx)))),
+            ]);
+        }
+        rows
     }
 
     /// Whether the menu of this panel is open.
@@ -988,9 +1056,11 @@ impl Workbench {
         let interface = self.layout.interface();
         let zones = interface == ProfileId::Zones;
         // The tabs over it already have the name of the panel.
+        let tabbed = self.layout.dock.as_ref().is_some_and(|dock| dock.area(panel).len() > 1);
         let named = match interface {
             ProfileId::Documents => !panel.center(),
-            ProfileId::Object => !self.layout.dock.as_ref().is_some_and(|dock| dock.area(panel).len() > 1),
+            ProfileId::Linear => !panel.center() && !tabbed,
+            ProfileId::Object => !tabbed,
             _ => true,
         };
         let height = px(if interface.modern() || theme::style_id() != theme::StyleId::Workbench { theme::style().header } else { super::PANE_HEADER });
@@ -1003,7 +1073,7 @@ impl Workbench {
             .flex()
             .items_center()
             .map(|header| if interface.modern() { header.gap_1() } else { header.gap_2() })
-            .bg(rgb(theme::get().chrome))
+            .bg(rgb(theme::head(panel.sidebar())))
             .border_b_1()
             .border_color(rgb(theme::get().border))
             .children(zones.then(|| self.area_type(panel, cx)))
@@ -1306,6 +1376,8 @@ impl Workbench {
             Panel::Script => self.script_panel(false, cx),
             Panel::Shader => self.script_panel(true, cx),
             Panel::Audio => self.audio_panel(cx),
+            Panel::Groups => self.groups_panel(cx),
+            Panel::History => self.history_panel(cx),
             Panel::Project => self.project_panel(cx),
             Panel::Import => self.import_panel(cx),
             Panel::Export => self.export_panel(cx),
@@ -1315,6 +1387,7 @@ impl Workbench {
             Panel::Compare => self.compare_panel(cx),
             Panel::Nodes => self.batch_panel(cx),
         };
+        let documents = self.layout.interface().documents() && panels.iter().any(|panel| panel.center());
         let areas = Rc::clone(&self.workspace_controls.areas);
         div()
             .size_full()
@@ -1323,14 +1396,14 @@ impl Workbench {
             .flex()
             .flex_col()
             .rounded(px(theme::style().panel))
-            .when(theme::style().card, |panel| panel.border_1().border_color(rgb(theme::get().border)))
+            .when(theme::style().card && !(theme::style().flush && active.sidebar()), |panel| panel.border_1().border_color(rgb(theme::get().border)))
             .overflow_hidden()
             .children((theme::godot() && !active.bottom()).then(|| {
                 if panels.iter().any(|panel| panel.center()) { self.godot_scene_tabs(cx) } else { self.godot_dock_tabs(active, panels, cx) }
             }))
-            .children((self.layout.interface() == ProfileId::Documents && panels.iter().any(|panel| panel.center())).then(|| self.document_tabs(active, panels, cx)))
+            .children(documents.then(|| self.document_tabs(active, panels, cx)))
             .children((self.layout.interface() == ProfileId::Object && panels.len() > 1).then(|| self.object_tabs(active, panels, cx)))
-            .children((panels.len() > 1 && !theme::godot() && !(self.layout.interface() == ProfileId::Documents && panels.iter().any(|panel| panel.center())) && self.layout.interface() != ProfileId::Object).then(|| {
+            .children((panels.len() > 1 && !theme::godot() && !documents && self.layout.interface() != ProfileId::Object).then(|| {
                 div()
                     .id(active.label())
                     .flex()
@@ -1339,10 +1412,10 @@ impl Workbench {
                     .gap_1()
                     .h(px(32.))
                     .px_2()
-                    .bg(rgb(theme::get().chrome))
+                    .bg(rgb(theme::head(active.sidebar())))
                     .overflow_x_scroll()
                     .children(panels.iter().copied().map(|panel| {
-                        theme::workspace_tab(panel.label(), panel == active).on_mouse_down(
+                        theme::workspace_tab(panel.label(), panel == active).relative().children(self.point_of(format!("tab:{panel:?}"), cx)).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 this.update_layout(cx, |layout| layout.activate(panel));

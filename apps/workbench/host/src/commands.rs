@@ -125,6 +125,12 @@ pub enum Command {
     FullScreen,
     /// Shows or hides the selected node in the game.
     ToggleVisibility,
+    /// A click in the view leaves locked nodes alone.
+    LockNodes,
+    UnlockNodes,
+    /// A click on a child takes its parent.
+    GroupNodes,
+    UngroupNodes,
     CopyNodePath,
     FilterNodes,
     LocalSpace,
@@ -140,6 +146,9 @@ pub enum Command {
     ShowOrigin,
     /// The grid of the ground in the 3D views.
     ShowGrid,
+    PreviewSun,
+    PreviewEnvironment,
+    DaylightSettings,
     PlayAnimation,
     StopAnimation,
     ToggleBreakpoint,
@@ -195,12 +204,14 @@ pub enum ProfileId {
     Duo,
     /// Scenes and files are all tabs.
     Documents,
+    /// The tree and the files on the window itself, then one card of tabs.
+    Linear,
     /// What the selected node has: properties, code, signals, animations.
     Object,
 }
 
 impl ProfileId {
-    pub const ALL: [Self; 6] = [Self::Godot, Self::Workbench, Self::Zones, Self::Duo, Self::Documents, Self::Object];
+    pub const ALL: [Self; 7] = [Self::Godot, Self::Workbench, Self::Linear, Self::Zones, Self::Duo, Self::Documents, Self::Object];
 
     /// The name used by `WORKBENCH_INTERFACE`.
     pub fn parse(name: &str) -> Option<Self> {
@@ -212,20 +223,14 @@ impl ProfileId {
         !matches!(self, Self::Godot | Self::Workbench)
     }
 
+    /// Whether the scenes and the files are tabs of one row, over the view.
+    pub fn documents(self) -> bool {
+        matches!(self, Self::Documents | Self::Linear)
+    }
+
     /// Whether Fichiers shows its folders as a tree.
     pub fn tree(self) -> bool {
         self != Self::Workbench
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Self::Godot => "Godot",
-            Self::Workbench => "Tools",
-            Self::Zones => "Panels4",
-            Self::Duo => "Panels2Alt",
-            Self::Documents => "FileList",
-            Self::Object => "Object",
-        }
     }
 
     pub fn label(self) -> &'static str {
@@ -235,6 +240,7 @@ impl ProfileId {
             Self::Zones => "Zones",
             Self::Duo => "Duo",
             Self::Documents => "Documents",
+            Self::Linear => "Linear",
             Self::Object => "Autour de l’objet",
         }
     }
@@ -244,8 +250,8 @@ impl ProfileId {
         match self {
             Self::Godot => StyleId::Godot,
             Self::Zones => StyleId::Blender,
-            Self::Documents => StyleId::Linear,
-            Self::Workbench | Self::Duo | Self::Object => StyleId::Workbench,
+            Self::Linear => StyleId::Linear,
+            Self::Workbench | Self::Documents | Self::Duo | Self::Object => StyleId::Workbench,
         }
     }
 
@@ -256,7 +262,8 @@ impl ProfileId {
             // Zones opens with the view on the left and the code on the right.
             Self::Zones => (ColorsId::Blender, "Zones · Code", KeymapId::Workbench),
             Self::Duo => (ColorsId::Workbench, "Duo · Duo", KeymapId::Workbench),
-            Self::Documents => (ColorsId::Linear, "Documents", KeymapId::Workbench),
+            Self::Documents => (ColorsId::Workbench, "Documents", KeymapId::Workbench),
+            Self::Linear => (ColorsId::Linear, "Linear", KeymapId::Workbench),
             Self::Object => (ColorsId::Workbench, "Autour de l’objet", KeymapId::Workbench),
         }
     }
@@ -436,6 +443,10 @@ impl Command {
         Some(Self::Rename),
         Some(Self::Delete),
         Some(Self::ToggleVisibility),
+        Some(Self::LockNodes),
+        Some(Self::UnlockNodes),
+        Some(Self::GroupNodes),
+        Some(Self::UngroupNodes),
         Some(Self::CopyNodePath),
         Some(Self::FilterNodes),
         Some(Self::PlayAnimation),
@@ -472,6 +483,9 @@ impl Command {
         None,
         Some(Self::ShowOrigin),
         Some(Self::ShowGrid),
+        Some(Self::PreviewSun),
+        Some(Self::PreviewEnvironment),
+        Some(Self::DaylightSettings),
         None,
         Some(Self::RestartPreview),
         Some(Self::TogglePanel(Panel::Scene)),
@@ -491,6 +505,8 @@ impl Command {
         Some(Self::TogglePanel(Panel::Nodes)),
         Some(Self::TogglePanel(Panel::Shader)),
         Some(Self::TogglePanel(Panel::Audio)),
+        Some(Self::TogglePanel(Panel::Groups)),
+        Some(Self::TogglePanel(Panel::History)),
         None,
         Some(Self::View(ViewAxis::Top)),
         Some(Self::View(ViewAxis::Bottom)),
@@ -507,6 +523,7 @@ impl Command {
         None,
         Some(Self::Profile(ProfileId::Godot)),
         Some(Self::Profile(ProfileId::Workbench)),
+        Some(Self::Profile(ProfileId::Linear)),
         Some(Self::Profile(ProfileId::Zones)),
         Some(Self::Profile(ProfileId::Duo)),
         Some(Self::Profile(ProfileId::Documents)),
@@ -514,6 +531,7 @@ impl Command {
         None,
         Some(Self::Arrange(ProfileId::Godot)),
         Some(Self::Arrange(ProfileId::Workbench)),
+        Some(Self::Arrange(ProfileId::Linear)),
         Some(Self::Arrange(ProfileId::Zones)),
         Some(Self::Arrange(ProfileId::Duo)),
         Some(Self::Arrange(ProfileId::Documents)),
@@ -585,6 +603,10 @@ impl Command {
             Self::RightPanels => "Panneaux de droite".into(),
             Self::FullScreen => "Plein écran".into(),
             Self::ToggleVisibility => "Afficher ou masquer le nœud".into(),
+            Self::LockNodes => "Verrouiller les nœuds".into(),
+            Self::UnlockNodes => "Déverrouiller les nœuds".into(),
+            Self::GroupNodes => "Regrouper les enfants".into(),
+            Self::UngroupNodes => "Ne plus regrouper les enfants".into(),
             Self::CopyNodePath => "Copier le chemin du nœud".into(),
             Self::FilterNodes => "Filtrer les nœuds".into(),
             Self::LocalSpace => "Coordonnées locales".into(),
@@ -595,6 +617,9 @@ impl Command {
             Self::SnapToFloor => "Poser au sol".into(),
             Self::ShowOrigin => "Afficher l’origine".into(),
             Self::ShowGrid => "Afficher la grille".into(),
+            Self::PreviewSun => "Soleil d’aperçu".into(),
+            Self::PreviewEnvironment => "Environnement d’aperçu".into(),
+            Self::DaylightSettings => "Régler le soleil et l’environnement…".into(),
             Self::PlayAnimation => "Lire l’animation".into(),
             Self::StopAnimation => "Arrêter l’animation".into(),
             Self::Undo => "Annuler".into(),
@@ -693,8 +718,8 @@ impl Command {
             Self::CutNodes | Self::CopyNodes | Self::PasteNodes | Self::PasteBeside | Self::MoveNodeUp | Self::MoveNodeDown => MenuName::Edit,
             Self::NewScene | Self::OpenScene | Self::ReopenScene | Self::CloseScene | Self::NextScene | Self::PreviousScene => MenuName::Scene,
             Self::ProjectSettings | Self::Layouts | Self::DistractionFree | Self::BottomPanel | Self::LeftPanels | Self::RightPanels | Self::FullScreen => MenuName::Window,
-            Self::ShowView | Self::ShowScript | Self::ShowGame | Self::LocalSpace | Self::Snap | Self::SmartSnap | Self::GridSnap | Self::SnapSettings | Self::SnapToFloor | Self::ShowOrigin | Self::ShowGrid => MenuName::View,
-            Self::ToggleVisibility | Self::CopyNodePath | Self::FilterNodes | Self::PlayAnimation | Self::StopAnimation => MenuName::Edit,
+            Self::ShowView | Self::ShowScript | Self::ShowGame | Self::LocalSpace | Self::Snap | Self::SmartSnap | Self::GridSnap | Self::SnapSettings | Self::SnapToFloor | Self::ShowOrigin | Self::ShowGrid | Self::PreviewSun | Self::PreviewEnvironment | Self::DaylightSettings => MenuName::View,
+            Self::LockNodes | Self::UnlockNodes | Self::GroupNodes | Self::UngroupNodes | Self::ToggleVisibility | Self::CopyNodePath | Self::FilterNodes | Self::PlayAnimation | Self::StopAnimation => MenuName::Edit,
             Self::Quit => MenuName::App,
             Self::RunProject
             | Self::RunScene
@@ -760,8 +785,8 @@ impl Command {
     fn context(self) -> Option<&'static str> {
         match self {
             _ if self.global() => None,
-            Self::CloseScript | Self::PreviousScript | Self::NextScript | Self::FindInScript | Self::NewScriptFile => Some("Workbench && !typing && scripts"),
-            Self::CloseScene | Self::ProjectSettings | Self::FilterNodes | Self::NewScene => Some("Workbench && !typing && !scripts"),
+            Self::CloseScript | Self::PreviousScript | Self::NextScript | Self::FindInScript | Self::NewScriptFile | Self::GotoLine => Some("Workbench && !typing && scripts"),
+            Self::CloseScene | Self::ProjectSettings | Self::FilterNodes | Self::NewScene | Self::LockNodes | Self::UnlockNodes | Self::GroupNodes | Self::UngroupNodes => Some("Workbench && !typing && !scripts"),
             Self::PlayAnimation | Self::StopAnimation => Some("Workbench && !typing && animation"),
             _ => Some(BINDING_CONTEXT),
         }
@@ -809,6 +834,10 @@ impl Command {
             Self::RightPanels => &["alt-cmd-b"],
             Self::FullScreen => &["ctrl-cmd-f"],
             Self::ToggleVisibility => &["h"],
+            Self::LockNodes => &["cmd-l"],
+            Self::UnlockNodes => &["cmd-shift-l"],
+            Self::GroupNodes => &["cmd-g"],
+            Self::UngroupNodes => &["cmd-shift-g"],
             Self::CopyNodePath => &["cmd-shift-c"],
             Self::FilterNodes => &["cmd-f"],
             Self::LocalSpace => &["t"],
@@ -817,7 +846,7 @@ impl Command {
             Self::GridSnap => &["shift-g"],
             Self::ShowGrid => &["#"],
             Self::SnapToFloor => &["pagedown"],
-            Self::ShowOrigin | Self::SnapSettings => &[],
+            Self::ShowOrigin | Self::SnapSettings | Self::PreviewSun | Self::PreviewEnvironment | Self::DaylightSettings => &[],
             Self::PlayAnimation if godot => &["d"],
             Self::StopAnimation if godot => &["s"],
             Self::NewScene | Self::NewScriptFile => &["cmd-n"],
@@ -1220,6 +1249,11 @@ impl Workbench {
                 let path = self.selection.clone();
                 self.toggle_node_visibility(&path);
             }
+            Command::LockNodes | Command::UnlockNodes | Command::GroupNodes | Command::UngroupNodes => {
+                let (mark, on) = Self::mark_command(command).expect("one of the four");
+                let paths = self.selected_paths.to_vec();
+                self.mark_nodes(&paths, mark, on);
+            }
             Command::CopyNodePath => self.copy_node_path(cx),
             Command::FilterNodes => self.filter_nodes(window, cx),
             Command::LocalSpace => self.toggle_gizmo_space(),
@@ -1236,6 +1270,9 @@ impl Workbench {
                 let (origin, grid) = self.layout.guides();
                 self.show_guides(origin, !grid);
             }
+            Command::PreviewSun => self.toggle_daylight(true),
+            Command::PreviewEnvironment => self.toggle_daylight(false),
+            Command::DaylightSettings => self.daylight_shown = !self.daylight_shown && !self.canvas_scene(),
             Command::PlayAnimation => self.animation_play(cx),
             Command::StopAnimation => self.animation_stop(),
             Command::Profile(id) => {
@@ -1349,6 +1386,7 @@ impl Workbench {
             layout: self.layout.active().to_owned(),
             keymap: self.keymap(),
             guides: self.layout.guides(),
+            daylight: (self.layout.daylight().sun, self.layout.daylight().environment),
             snap: self.layout.snapping().on,
             canvas: self.canvas_scene().then(|| self.layout.canvas_snapping()).map(|snapping| (snapping.smart, snapping.grid, snapping.grid_visible())),
             view: self.view_axis(),
@@ -1387,6 +1425,8 @@ pub struct MenuState {
     keymap: KeymapId,
     /// Whether the 3D views show the origin, then the grid.
     guides: (bool, bool),
+    /// The preview sun, then the preview environment.
+    daylight: (bool, bool),
     snap: bool,
     /// In a 2D scene: the smart snap, the one of the grid, and whether the grid shows.
     canvas: Option<(bool, bool, bool)>,
@@ -1409,6 +1449,8 @@ impl MenuState {
             Command::ShowGrid => self.canvas.map_or(self.guides.1, |canvas| canvas.2),
             Command::SmartSnap => self.canvas.is_some_and(|canvas| canvas.0),
             Command::GridSnap => self.canvas.is_some_and(|canvas| canvas.1),
+            Command::PreviewSun => self.daylight.0,
+            Command::PreviewEnvironment => self.daylight.1,
             Command::Snap => self.snap,
             Command::View(axis) => axis == self.view,
             Command::Profile(id) => self.look.is(id),
@@ -1462,6 +1504,7 @@ mod tests {
             layout: STOCK.into(),
             keymap: KeymapId::Godot,
             guides: (true, false),
+            daylight: (true, true),
             snap: false,
             canvas: None,
             view: ViewAxis::Top,
@@ -1586,6 +1629,10 @@ mod tests {
             ("scene_tree/delete", "delete", Command::Delete),
             ("scene_tree/copy_node_path", "cmd-shift-c", Command::CopyNodePath),
             ("editor/toggle_selected_nodes_visibility", "h", Command::ToggleVisibility),
+            ("editor/lock_selected_nodes", "cmd-l", Command::LockNodes),
+            ("editor/unlock_selected_nodes", "cmd-shift-l", Command::UnlockNodes),
+            ("editor/group_selected_nodes", "cmd-g", Command::GroupNodes),
+            ("editor/ungroup_selected_nodes", "cmd-shift-g", Command::UngroupNodes),
             ("spatial_editor/tool_move", "w", Command::Tool(Component::Position)),
             ("spatial_editor/tool_rotate", "e", Command::Tool(Component::Rotation)),
             ("spatial_editor/tool_scale", "r", Command::Tool(Component::Scale)),

@@ -17,8 +17,8 @@ impl Workbench {
             .filter(|path| !path.is_empty());
         let dirty = self.document.dirty();
         let interface = self.layout.interface();
-        // Documents has their tabs over the view.
-        let scenes = self.tabs.entries.len() > 1 && interface != commands::ProfileId::Documents;
+        // Documents and Linear have their tabs over the view.
+        let scenes = self.tabs.entries.len() > 1 && !interface.documents();
         div()
             .h(px(TOOLBAR))
             .flex_none()

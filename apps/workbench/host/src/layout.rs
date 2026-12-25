@@ -2,6 +2,7 @@ use crate::commands::{KeymapId, ProfileId};
 use crate::commands::Look;
 use crate::theme::{ColorsId, Mode, StyleId};
 use crate::canvas_snapping::CanvasSnapping;
+use crate::daylight::Daylight;
 use crate::files::places::Sort;
 use crate::snapping::Snapping;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,7 @@ pub const DUO: &[Space] = &[
     space("Duo · Code", "Code", "Script"),
 ];
 pub const DOCUMENTS: &[Space] = &[space("Documents", "Documents", "FileList")];
+pub const LINEAR: &[Space] = &[space("Linear", "Linear", "Panels3")];
 pub const OBJECT: &[Space] = &[space("Autour de l’objet", "Objet", "Object")];
 const STANDARD: &[Space] = &[space(STOCK, STOCK, "Godot"), space(FOCUS, FOCUS, "3D")];
 
@@ -49,6 +51,7 @@ pub fn spaces(interface: ProfileId) -> &'static [Space] {
         ProfileId::Zones => ZONES,
         ProfileId::Duo => DUO,
         ProfileId::Documents => DOCUMENTS,
+        ProfileId::Linear => LINEAR,
         ProfileId::Object => OBJECT,
     }
 }
@@ -84,10 +87,12 @@ pub enum Panel {
     Nodes,
     Shader,
     Audio,
+    Groups,
+    History,
 }
 
 impl Panel {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::Scene,
         Self::Files,
         Self::Viewport,
@@ -105,11 +110,27 @@ impl Panel {
         Self::Nodes,
         Self::Shader,
         Self::Audio,
+        Self::Groups,
+        Self::History,
     ];
 
     /// Godot keeps these under the main area, as tabs of one bottom panel.
     pub fn bottom(self) -> bool {
         matches!(self, Self::Output | Self::Debugger | Self::Animation | Self::Search | Self::TileSet | Self::Compare | Self::Nodes | Self::Shader | Self::Audio)
+    }
+
+    /// The panel this one opens beside, as a tab.
+    fn home(self) -> Option<Self> {
+        match self {
+            Self::Groups => Some(Self::Inspector),
+            Self::History => Some(Self::Files),
+            _ => None,
+        }
+    }
+
+    /// What a sidebar lists: where things are, not what they hold.
+    pub fn sidebar(self) -> bool {
+        matches!(self, Self::Scene | Self::Files | Self::Import | Self::History)
     }
 
     /// Godot shows these in its main area, one at a time.
@@ -145,9 +166,11 @@ impl Panel {
             Self::Search => "Search",
             Self::TileSet => "TileSet",
             Self::Compare => "VcsBranches",
-            Self::Nodes => "Groups",
+            Self::Nodes => "Node",
             Self::Shader => "Shader",
             Self::Audio => "AudioStreamPlayer",
+            Self::Groups => "Groups",
+            Self::History => "History",
         }
     }
 
@@ -170,6 +193,8 @@ impl Panel {
             Self::Nodes => "Nœuds du projet",
             Self::Shader => "Éditeur de shader",
             Self::Audio => "Audio",
+            Self::Groups => "Groupes",
+            Self::History => "Historique",
         }
     }
 }
@@ -300,7 +325,7 @@ impl Dock {
         )
     }
 
-    fn preset(name: &str) -> Self {
+    pub fn preset(name: &str) -> Self {
         use Panel::*;
         use Axis::{Horizontal, Vertical};
         let tabs = |panels: &[Panel]| Self::Tabs { panels: panels.to_vec(), active: panels[0] };
@@ -327,6 +352,10 @@ impl Dock {
             "Documents" => {
                 let rest = Self::split(Horizontal, 0.74, tabs(&[Viewport, Script]), Self::panel(Inspector));
                 return Self::split(Horizontal, 0.2, Self::project_sidebar(), rest);
+            }
+            "Linear" => {
+                let rest = Self::split(Horizontal, 0.74, tabs(&[Viewport, Script]), Self::panel(Inspector));
+                return Self::split(Horizontal, 0.18, tabs(&[Scene, Files]), rest);
             }
             "Autour de l’objet" => {
                 let rest = Self::split(Horizontal, 0.55, Self::panel(Viewport), tabs(&[Inspector, Script, Animation]));
@@ -609,6 +638,8 @@ struct Preferences {
     snapping: Snapping,
     #[serde(default)]
     canvas_snapping: CanvasSnapping,
+    #[serde(default)]
+    daylight: Daylight,
     /// The order of the files in Fichiers.
     #[serde(default)]
     file_sort: Sort,
@@ -642,6 +673,7 @@ impl Default for Preferences {
             grid: true,
             snapping: Snapping::default(),
             canvas_snapping: CanvasSnapping::default(),
+            daylight: Daylight::default(),
             file_sort: Sort::default(),
             favorite_nodes: Vec::new(),
             recent_nodes: Vec::new(),
@@ -787,6 +819,11 @@ impl Layout {
                 dock.insert(panel, Panel::Viewport, Placement::Tab);
                 Some(dock)
             }
+            // As are its Groups dock next to the inspector, and its History dock next to the files.
+            Some(mut dock) if let Some(home) = panel.home().filter(|home| dock.contains(*home)) => {
+                dock.insert(panel, home, Placement::Tab);
+                Some(dock)
+            }
             // Godot's Import dock is a tab next to its Scene dock.
             Some(mut dock) if panel == Panel::Import && dock.contains(Panel::Scene) => {
                 dock.insert(panel, Panel::Scene, Placement::Tab);
@@ -819,15 +856,17 @@ impl Layout {
         };
     }
 
-    /// Where a panel opens in Zones, Duo, Documents and Objet. The code never
-    /// takes the place of the view, except in Documents, where both are tabs.
+    /// Where a panel opens in Zones, Duo, Documents, Linear and Objet. The code never
+    /// takes the place of the view, except in Documents and Linear, where both are tabs.
     fn place(&self, mut dock: Dock, panel: Panel) -> Dock {
-        let documents = self.interface() == ProfileId::Documents;
+        let documents = self.interface().documents();
         let beside = |dock: &Dock, panels: &[Panel]| panels.iter().copied().find(|other| *other != panel && dock.contains(*other));
         let (target, placement) = match panel {
             Panel::Scene => (beside(&dock, &[Panel::Files]), Placement::Before(Axis::Vertical)),
             Panel::Files => (beside(&dock, &[Panel::Scene]), Placement::After(Axis::Vertical)),
             Panel::Import => (beside(&dock, &[Panel::Files, Panel::Scene, Panel::Inspector]), Placement::Tab),
+            Panel::Groups => (beside(&dock, &[Panel::Inspector, Panel::Scene]), Placement::Tab),
+            Panel::History => (beside(&dock, &[Panel::Files, Panel::Scene, Panel::Inspector]), Placement::Tab),
             Panel::Script | Panel::Project | Panel::Export if documents => (beside(&dock, &[Panel::Viewport, Panel::Script]), Placement::Tab),
             Panel::Project | Panel::Export => match beside(&dock, &[Panel::Script]) {
                 Some(code) => (Some(code), Placement::Tab),
@@ -845,7 +884,7 @@ impl Layout {
         match panel {
             Panel::Scene | Panel::Files | Panel::Import => Dock::split(Axis::Horizontal, 0.22, Dock::panel(panel), dock),
             _ if panel.bottom() => Dock::split(Axis::Vertical, 0.68, dock, Dock::panel(panel)),
-            Panel::Inspector => Dock::split(Axis::Horizontal, 0.76, dock, Dock::panel(panel)),
+            Panel::Inspector | Panel::Groups | Panel::History => Dock::split(Axis::Horizontal, 0.76, dock, Dock::panel(panel)),
             _ => Dock::split(Axis::Horizontal, 0.5, dock, Dock::panel(panel)),
         }
     }
@@ -1098,6 +1137,15 @@ impl Layout {
         self.persist()
     }
 
+    pub fn daylight(&self) -> Daylight {
+        self.prefs.daylight
+    }
+
+    pub fn set_daylight(&mut self, light: Daylight) -> io::Result<()> {
+        self.prefs.daylight = light;
+        self.persist()
+    }
+
     /// Whether the 3D views show the origin, then the grid.
     pub fn guides(&self) -> (bool, bool) {
         (self.prefs.origin, self.prefs.grid)
@@ -1151,6 +1199,11 @@ impl Layout {
 
     pub fn presets(&self) -> impl Iterator<Item = (&str, &Look)> {
         self.prefs.presets.iter().map(|(name, look)| (name.as_str(), look))
+    }
+
+    /// The panels of a look, as they come, for its drawing.
+    pub fn sketch(&self, look: &Look) -> Option<Dock> {
+        self.prefs.custom.get(&look.layout).cloned().unwrap_or_else(|| Some(Dock::preset(&look.layout)))
     }
 
     pub fn preset(&self, name: &str) -> Option<&Look> {
@@ -1327,8 +1380,8 @@ mod tests {
                 if matches!(second.as_ref(), Dock::Tabs { panels, active: Animation } if panels == &[Output, Animation])
         ));
         layout.toggle(Animation);
-        // Every shown panel: Script, Projet, Import, Débogueur, Export, Recherche, TileSet, Comparaison, Nœuds du projet, Éditeur de shader and Audio are not part of the preset.
-        for panel in Panel::ALL.into_iter().filter(|panel| !matches!(panel, Animation | Script | Project | Import | Debugger | Export | Search | TileSet | Compare | Nodes | Shader | Audio)) {
+        // Every shown panel: Script, Projet, Import, Débogueur, Export, Recherche, TileSet, Comparaison, Nœuds du projet, Éditeur de shader, Audio, Groupes and Historique are not part of the preset.
+        for panel in Panel::ALL.into_iter().filter(|panel| !matches!(panel, Animation | Script | Project | Import | Debugger | Export | Search | TileSet | Compare | Nodes | Shader | Audio | Groups | History)) {
             layout.toggle(panel);
         }
         assert_eq!(layout.dock, None);

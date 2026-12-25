@@ -27,6 +27,10 @@ mod clipboard;
 pub use clipboard::Clip;
 mod order;
 mod follow;
+mod groups;
+mod handles;
+pub use groups::{Mark, group_name};
+pub(crate) use handles::HandleEdit;
 pub use follow::{Scenes, follow, follow_path};
 mod rename;
 mod reparent;
@@ -52,6 +56,11 @@ pub enum SceneOperation {
     AnimationTracks,
     AnimationClip,
     Signal,
+    /// The groups of the nodes.
+    Groups,
+    Lock,
+    /// A click on a child takes its parent.
+    GroupChildren,
     Cells,
     TileSet,
     /// A value written in the nodes of several scenes.
@@ -135,6 +144,68 @@ pub enum EditKind {
     },
 }
 
+/// The key of the first line that differs, `visible` for `visible = false`.
+fn first_change(before: &str, after: &str) -> Option<String> {
+    let (old, new): (Vec<_>, Vec<_>) = (before.lines().collect(), after.lines().collect());
+    let at = old.iter().zip(&new).position(|(old, new)| old != new).unwrap_or(old.len().min(new.len()));
+    // A line that is gone is in the old text, and one that came in the new one.
+    let line = if new.len() < old.len() { old.get(at) } else { new.get(at) }?;
+    let key = line.split_once('=')?.0.trim();
+    (!key.is_empty() && !key.starts_with(['[', '"'])).then(|| key.rsplit('/').next().unwrap_or(key).to_owned())
+}
+
+impl EditKind {
+    /// What the history says of an edit: the action, then the nodes.
+    fn label(&self, before: &str, after: &str) -> String {
+        let named = |action: &str, paths: &mut dyn Iterator<Item = &String>| {
+            let paths: Vec<_> = paths.collect();
+            match paths[..] {
+                [] => action.to_owned(),
+                [path] if path == "." => format!("{action} · racine"),
+                [path] => format!("{action} · {}", path.rsplit('/').next().unwrap_or(path)),
+                _ => format!("{action} · {} nœuds", paths.len()),
+            }
+        };
+        match self {
+            Self::Transform { changes, .. } => named("Transformation", &mut changes.iter().map(|change| &change.path)),
+            Self::Reload { operation: SceneOperation::Groups, after: nodes, .. } => named(&groups::change_label(before, after), &mut nodes.iter()),
+            Self::Reload { operation: operation @ (SceneOperation::Lock | SceneOperation::GroupChildren), .. } => groups::mark_label(*operation, before, after),
+            Self::Reload { before: old, after: new, operation } => {
+                let property = matches!(operation, SceneOperation::Property | SceneOperation::Optics).then(|| first_change(before, after)).flatten();
+                let nodes = if matches!(operation, SceneOperation::Delete) { old } else { new };
+                named(property.as_deref().unwrap_or(operation.label()), &mut nodes.iter())
+            }
+        }
+    }
+}
+
+impl SceneOperation {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Duplicate => "Duplication",
+            Self::Paste => "Collage",
+            Self::Order => "Ordre",
+            Self::Rename => "Renommage",
+            Self::Reparent => "Changement de parent",
+            Self::Property | Self::Optics => "Propriété",
+            Self::Delete => "Suppression",
+            Self::Create => "Création",
+            Self::Visibility => "Visibilité",
+            Self::AnimationKeys => "Clés d’animation",
+            Self::AnimationTracks => "Pistes d’animation",
+            Self::AnimationClip => "Animation",
+            Self::Signal => "Signal",
+            Self::Groups => "Groupes",
+            Self::Lock => "Verrou",
+            Self::GroupChildren => "Regroupement",
+            Self::Cells => "Cellules",
+            Self::TileSet => "TileSet",
+            Self::Batch => "Modification en lot",
+            Self::Recovery => "Travail récupéré",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Edit {
     pub kind: EditKind,
@@ -143,6 +214,8 @@ pub struct Edit {
     file: Option<FileEdit>,
     /// The nodes that took another path, before and after.
     moves: Vec<(String, String)>,
+    /// What the history says of it.
+    label: String,
 }
 
 pub struct Document {
@@ -492,6 +565,12 @@ impl Document {
     pub fn history_place(&self) -> (usize, usize) {
         (self.undo.len(), self.redo.len())
     }
+
+    /// Every edit from the first one, undone ones included, and how many are done.
+    pub fn steps(&self) -> (Vec<String>, usize) {
+        (self.undo.iter().chain(self.redo.iter().rev()).map(|edit| edit.label.clone()).collect(), self.undo.len())
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
@@ -1119,15 +1198,7 @@ impl Document {
         before: Pose,
         after: Pose,
     ) -> Result<(), String> {
-        let (source, node) = self.node_section(&self.text, path)?;
-        let updated = if scene_node(&self.text, path).is_err() && !has_transform(&node) {
-            // A child of an instance takes its whole transform, as Godot writes it.
-            let mut text = source;
-            promote_transform(&mut text, &node, after)?;
-            text
-        } else {
-            replace_transform(&source, path, component, before, after)?
-        };
+        let updated = self.moved_text(&self.text, path, component, before, after)?;
         self.record(
             updated,
             EditKind::Transform {
@@ -1139,6 +1210,17 @@ impl Document {
                 group: false,
             },
         )
+    }
+
+    fn moved_text(&self, text: &str, path: &str, component: Component, before: Pose, after: Pose) -> Result<String, String> {
+        let (source, node) = self.node_section(text, path)?;
+        if scene_node(text, path).is_err() && !has_transform(&node) {
+            // A child of an instance takes its whole transform, as Godot writes it.
+            let mut text = source;
+            promote_transform(&mut text, &node, after)?;
+            return Ok(text);
+        }
+        replace_transform(&source, path, component, before, after)
     }
 
     pub fn editable_group(&self, paths: &[String]) -> bool {
@@ -1344,7 +1426,9 @@ impl Document {
             _ => Vec::new(),
         };
         self.note_moved(moves.clone());
+        let label = kind.label(&self.text, &updated);
         self.undo.push(Edit {
+            label,
             moves,
             kind,
             previous_text: self.text.clone(),
@@ -1686,18 +1770,24 @@ fn write_property(
 }
 
 /// The header field that lists the script variables holding nodes, which the
-/// scene saves as paths: `node_paths=PackedStringArray("target")`, last, as Godot writes it.
+/// scene saves as paths: `node_paths=PackedStringArray("target")`.
 fn set_node_paths(source: &str, path: &str, names: &[String]) -> Result<String, String> {
-    let node = find_scene_node(source, path)?;
-    let header = node.header().ok_or("En-tête de nœud introuvable.")?;
-    let existing = header.fields().find(|field| field.name().as_deref() == Some("node_paths"));
     let wanted = (!names.is_empty())
         .then(|| format!("PackedStringArray({})", names.iter().map(|name| format!("\"{name}\"")).collect::<Vec<_>>().join(", ")));
+    set_header_field(source, path, "node_paths", wanted.as_deref(), &["groups", "instance_placeholder", "instance"])
+}
+
+/// Writes or removes a field of a node's header. A new one goes before the
+/// fields that Godot writes after it, `followers`.
+fn set_header_field(source: &str, path: &str, name: &str, wanted: Option<&str>, followers: &[&str]) -> Result<String, String> {
+    let node = find_scene_node(source, path)?;
+    let header = node.header().ok_or("En-tête de nœud introuvable.")?;
+    let field = |wanted: &[&str]| header.fields().find(|field| field.name().is_some_and(|name| wanted.contains(&name.as_str())));
     let mut text = source.to_owned();
-    match (existing, wanted) {
+    match (field(&[name]), wanted) {
         (Some(field), Some(wanted)) => {
             let value = field.value().ok_or("Valeur illisible.")?;
-            text.replace_range(span(&value), &wanted);
+            text.replace_range(span(&value), wanted);
         }
         (Some(field), None) => {
             let Range { mut start, end } = span(&field);
@@ -1706,11 +1796,14 @@ fn set_node_paths(source: &str, path: &str, names: &[String]) -> Result<String, 
             }
             text.replace_range(start..end, "");
         }
-        (None, Some(wanted)) => {
-            let end = span(&header).end;
-            let close = text[..end].rfind(']').ok_or("En-tête de nœud illisible.")?;
-            text.insert_str(close, &format!(" node_paths={wanted}"));
-        }
+        (None, Some(wanted)) => match field(followers) {
+            Some(next) => text.insert_str(span(&next).start, &format!("{name}={wanted} ")),
+            None => {
+                let end = span(&header).end;
+                let close = text[..end].rfind(']').ok_or("En-tête de nœud illisible.")?;
+                text.insert_str(close, &format!(" {name}={wanted}"));
+            }
+        },
         (None, None) => return Ok(text),
     }
     if resource::parse(&text).has_errors() {

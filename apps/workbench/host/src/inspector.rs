@@ -9,6 +9,7 @@ pub(crate) enum InputTarget {
     Optic(Property, PropertyValue),
     /// A step of the snapping.
     SnapStep(Component),
+    Daylight(crate::daylight::Field),
     CanvasSnap(crate::canvas_snapping::Field),
     /// The time of the selected animation key.
     KeyTime,
@@ -54,6 +55,8 @@ pub(crate) enum InputTarget {
     Batch(crate::batch::Field),
     /// The name or the volume of an audio bus.
     Audio(crate::audio::Field),
+    /// A field of the Groupes panel.
+    Groups(crate::groups::Field),
     /// A field of the Projet panel.
     Project(crate::project::Field),
 }
@@ -85,7 +88,7 @@ fn godot_number(value: f64) -> String {
 
 impl NumberInput {
     fn insert(&mut self, text: &str) {
-        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) {
+        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) {
             if std::mem::take(&mut self.select_all) {
                 self.text.clear();
             }
@@ -96,7 +99,7 @@ impl NumberInput {
             return;
         }
         let text = text.trim();
-        let color = matches!(self.target, InputTarget::Optic(_, PropertyValue::Color(_)));
+        let color = matches!(self.target, InputTarget::Optic(_, PropertyValue::Color(_))) || matches!(self.target, InputTarget::Daylight(field) if field.is_color());
         let allowed = |c: char| {
             if color {
                 c.is_ascii_hexdigit() || c == '#'
@@ -174,6 +177,10 @@ impl Workbench {
                         let text = input.text.clone();
                         self.finish_snap_step(component, &text)
                     }
+                    InputTarget::Daylight(field) => {
+                        let text = input.text.clone();
+                        self.finish_daylight(field, &text)
+                    }
                     InputTarget::CanvasSnap(field) => {
                         let text = input.text.clone();
                         self.finish_canvas_snap(field, &text)
@@ -230,6 +237,10 @@ impl Workbench {
                     InputTarget::Project(field) => {
                         let text = input.text.clone();
                         self.finish_project_field(field, &text)
+                    }
+                    InputTarget::Groups(field) => {
+                        let text = input.text.clone();
+                        self.finish_group_field(field, &text)
                     }
                     InputTarget::ResourceSave(group, index) => {
                         let text = input.text.clone();

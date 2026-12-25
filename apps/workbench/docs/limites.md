@@ -24,7 +24,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - macOS sur Apple Silicon seulement. Linux et Windows restent à faire (L6).
 - ~~Scènes 3D seulement.~~ Levée : voir **Vue 2D**.
 - ~~L’aperçu utilise toujours Forward+.~~ Levée (moteur de rendu de l’aperçu).
-- L’aperçu garde un éclairage de travail pour les scènes sans environnement. Il peut différer du jeu.
+- Une scène sans lumière ou sans environnement reçoit ceux de l’aperçu, comme dans Godot. Le jeu ne les a pas : éteignez-les dans l’en-tête de la vue pour voir le rendu réel.
 - L’image partagée reste en RGBA8 SDR, y compris pour un jeu dont la fenêtre utilise le HDR. *(moteur de rendu de l’aperçu)*
 - En Compatibilité, et quand Godot utilise Vulkan, chaque image redessinée est lue par le processeur avant son transfert vers l’IOSurface. Cela peut ralentir la navigation dans les grandes vues. *(moteur de rendu de l’aperçu)*
 - En Compatibilité OpenGL, Godot 4.8 signale deux textures encore allouées à la fermeture après le redémarrage du test de grille du Platformer. Les comparaisons de pixels de la grille passent avant ce diagnostic. *(moteur de rendu de l’aperçu)*
@@ -205,7 +205,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - ~~Le clic dans la vue utilise les rectangles des `Control` et sprites, les boîtes des polygones et les origines des autres nœuds 2D. La sélection suit l’ordre inverse de l’arbre. Pour les superpositions complexes, utilisez l’arbre de scène.~~ Levée : le clic suit les pixels d’un sprite et la forme d’un polygone, d’une ligne, d’un tracé ou d’une collision, puis la couche, le `z_index` et l’ordre de l’arbre. Un clic dans une instance choisit l’instance. *(vue 2D)*
 - **⌥** et un clic droit n’affichent pas la liste des nœuds sous le pointeur. **⌘**, **⌥** et **⌘⌥** avec un glissement ne tournent, ne déplacent ni ne redimensionnent pas la sélection. *(vue 2D)*
 - Pas de poignées de redimensionnement autour d’un sprite, ni de flèches X et Y sur le gizmo. L’échelle d’un `Node2D` change toujours de la même façon sur les deux axes. *(vue 2D)*
-- Pas de règles, de guides, de pivot temporaire, d’outil **Mesurer**, de mode panoramique, ni de déplacement avec les flèches du clavier. Les verrous et les groupes de Godot sont respectés mais ne se posent pas ici. *(vue 2D)*
+- Pas de règles, de guides, de pivot temporaire, d’outil **Mesurer**, de mode panoramique, ni de déplacement avec les flèches du clavier. ~~Les verrous et les groupes de Godot sont respectés mais ne se posent pas ici.~~ Levée : **⌘L** et **⌘G**. *(vue 2D, groupes et verrou)*
 - Les réglages du magnétisme sont dans une barre sous les outils, et non dans un menu et une fenêtre : la vue cacherait un menu. Ils valent pour tous les projets. Le déplacement ne s’aimante qu’aux côtés et à l’origine des autres nœuds, comme dans Godot, et pas aux guides. *(vue 2D)*
 - L’outil **Ancres** ne suit pas la grille : **⇧** l’aimante par pas de 5 %. *(vue 2D)*
 - **⌘'**, qui affiche la grille dans Godot, n’est pas repris : sur un clavier français, c’est aussi **⌘4**. Ici, **#** l’affiche, comme en 3D. *(vue 2D)*
@@ -245,7 +245,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - On ne peut pas créer un réglage personnel, ni une valeur propre à une plateforme (`.mobile`, `.web`…). Ceux du fichier se modifient. *(projet)*
 - Les noms des réglages sont en anglais, sans leur description. La recherche ne connaît donc que l’anglais. *(projet)*
 - Une description sur plusieurs lignes se modifie dans un champ d’une seule ligne : on ne peut pas y taper de retour à la ligne. *(projet)*
-- Les traductions, les variables globales de shader, les groupes globaux, les extensions et les réglages d’import par défaut n’ont pas d’onglet. *(projet)*
+- Les traductions, les variables globales de shader, ~~les groupes globaux,~~ les extensions et les réglages d’import par défaut n’ont pas d’onglet. *(projet)*
 - Une touche est toujours enregistrée par sa place sur le clavier, pour tous les appareils. Pas de choix entre place, lettre et caractère, ni d’appareil précis. *(projet)*
 - La capture d’une touche par sa place et celle de Maj, Ctrl, Option ou Cmd seules n’ont pas de test de bout en bout : les tests simulent le nom de la touche. *(projet)*
 - Un bouton de manette se choisit dans une liste : appuyer sur la manette ne l’ajoute pas. *(projet)*
@@ -435,12 +435,29 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 ## Placement dans la vue 3D
 
-- Les points d’un `Path2D` ou d’un `Path3D` se voient, mais ne se déplacent pas dans la vue. On ne peut pas non plus en ajouter, en enlever, ni régler l’inclinaison. *(placement)*
+- ~~Les points d’un `Path2D` ou d’un `Path3D` se voient, mais ne se déplacent pas dans la vue. On ne peut pas non plus en ajouter, en enlever, ni régler l’inclinaison.~~ Levée, sauf l’inclinaison : voir **Poignées dans la vue**. *(placement)*
 - Les points n’apparaissent que dans la vue active, et pour un seul nœud sélectionné. Un clic sur la courbe d’un `Path3D` ne le sélectionne pas : il faut passer par l’arbre. *(placement)*
 - Une vue qui regarde par une caméra de la scène montre aussi les courbes, alors que le jeu ne les a pas. *(placement)*
 - Le menu ne propose pas les choix de Godot « origine ou sommet » et « maillage ou collision ». L’origine sert seulement quand la sélection n’a pas de sommet, et **⇧** passe aux formes de collision. *(placement)*
 - **B** cherche les sommets des `MeshInstance3D`, des formes CSG et des `CollisionShape3D`, pas ceux des `MultiMesh`, des `GridMap` ou des sprites. Un maillage déformé par un squelette garde ses sommets au repos. *(placement)*
 - Sur un très gros maillage, la marque jaune peut suivre le pointeur avec du retard : tous ses sommets sont comparés. Ce délai n’a pas été mesuré. *(placement)*
+
+## Poignées dans la vue
+
+- L’inclinaison des points d’un `Path3D` n’a pas de poignée. Un point ajouté se pose face à la caméra, jamais sur une forme de collision comme le propose Godot. *(poignées)*
+- Une forme ne se voit que quand son nœud est le seul sélectionné, et dans la vue active. Godot dessine toutes les formes de la scène. *(poignées)*
+- Pas de poignées pour la portée des lumières, le champ des caméras, les articulations ni les os. *(poignées)*
+- Les points se choisissent un par un. Il n’y a pas de « vider la courbe », ni de poignée au centre d’un polygone. *(poignées)*
+- Ajouter ou retirer un point d’un `Polygon2D` ne change ni ses UV, ni ses couleurs par sommet, ni ses os. *(poignées)*
+- Une forme partagée par plusieurs nœuds change pour tous, comme dans Godot. *(poignées)*
+- Une forme de plus de 6 000 segments n’est pas dessinée. *(poignées)*
+
+## Soleil et environnement d’aperçu
+
+- Les réglages sont les mêmes pour toutes les scènes. Godot les garde pour chaque scène. *(soleil d’aperçu)*
+- La direction du soleil se tape en degrés : il n’y a pas la sphère à tourner de Godot. *(soleil d’aperçu)*
+- **Ajouter à la scène** met les nœuds à la fin de la racine, et non au début. *(soleil d’aperçu)*
+- Avec les unités de lumière physiques, l’aperçu n’a pas les réglages de température ni d’exposition. *(soleil d’aperçu)*
 
 ## Menu « Perspective »
 
@@ -456,6 +473,16 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Un nom changé hors de Workbench apparaît quand l’inspecteur relit un nœud. *(calques en grille)*
 - Le panneau **TileSet** écrit encore ses calques comme une liste de numéros, et **Nœuds du projet** comme un nombre. *(calques en grille)*
 - Un calque ne se tape plus comme un nombre dans l’inspecteur. Godot ne le permet pas non plus. *(calques en grille)*
+
+## Groupes, verrou et historique
+
+- Renommer ou supprimer un groupe ne change que la scène ouverte. Godot propose aussi de le faire dans toutes les scènes du projet. *(groupes et verrou)*
+- Un groupe du projet s’enregistre aussitôt dans `project.godot`. Renommer un tel groupe demande donc deux annulations : une dans la scène, une dans les réglages du projet. *(groupes et verrou)*
+- La description d’un groupe du projet se lit dans l’infobulle, mais ne s’écrit pas ici. *(groupes et verrou)*
+- **⌥** et un clic droit ne donnent pas la liste des nœuds sous le pointeur : un nœud verrouillé se choisit dans l’arbre. *(groupes et verrou)*
+- Les boutons du verrou et du regroupement ne sont pas dans la barre de la vue : ils sont dans les menus et au clic droit dans l’arbre. *(groupes et verrou)*
+- Aller à une ligne éloignée de l’historique recharge la scène à chaque étape. *(historique)*
+- L’historique ne montre pas les modifications des bus audio, des imports, des exports, des fichiers et des scripts, qui ont chacun leur annulation. Il se perd à la fermeture de la scène. *(historique)*
 
 ## Nœuds du projet
 
@@ -484,6 +511,10 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Les icônes viennent toujours de Godot, même avec le style Blender : celles de Blender ont une autre licence. *(apparence)*
 - ~~Le code a deux jeux de couleurs, un sombre et un clair, tous deux de Godot.~~ Levée : Blender, Linear et Catppuccin ont les leurs. Linear n’a pas d’éditeur de code : ses couleurs de code sont tirées de sa palette. *(apparence, panneaux et nouvelle scène)*
 - Le style change les coins, les espaces, les hauteurs, les boutons, les onglets et les champs. La disposition **Godot** garde plusieurs tailles fixes, comme la barre du haut et les onglets des panneaux. *(apparence)*
+- Dans la barre latérale de **Linear**, les onglets remplacent les titres : pour déplacer l’arbre ou les fichiers, glissez-les depuis la liste **Panneaux** du menu. *(vignettes et Linear)*
+- Le dessin d’un préréglage simplifie : il montre les panneaux d’origine, pas ceux que vous avez déplacés, et un contenu inventé. *(vignettes et Linear)*
+- Avec le style **Linear**, seuls l’arbre, les fichiers, l’import et l’historique perdent leur cadre. La barre du haut reste celle de Workbench, avec les menus de la vue. *(vignettes et Linear)*
+- **Documents** a maintenant le style et les couleurs de Workbench. Une fenêtre déjà en **Documents** garde ceux de Linear jusqu’au prochain choix de préréglage. *(vignettes et Linear)*
 - La vue 3D, sa grille et ses poignées sont les mêmes dans tous les styles et tous les modes. *(apparence)*
 - Les couleurs Linear et Catppuccin s’inspirent des originaux ; certaines sont ajustées pour rester lisibles. *(apparence)*
 - On ne crée pas ses propres couleurs ou son propre style depuis l’application. *(apparence)*
@@ -510,9 +541,9 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 
 ## Interface Godot
 
-- Raccourcis de Godot sans équivalent, car la fonction manque : ~~enregistrer sous (**⇧⌘S**) et tout enregistrer (**⌥⇧⌘S**), ouverture rapide (**⌘P**, **⇧⌘O**),~~ trois vues (**⌘3**), outils Transformer et Sélectionner (**Q**, **V**), règle, verrou et groupe (**⌘L**, **⌘G**), ~~magnétisme (**Y**), copier et coller des nœuds, monter ou descendre un nœud (**⌘↑**, **⌘↓**),~~ coller en remplacement (**⌥V**), aide intégrée. *(interface Godot)*
+- Raccourcis de Godot sans équivalent, car la fonction manque : ~~enregistrer sous (**⇧⌘S**) et tout enregistrer (**⌥⇧⌘S**), ouverture rapide (**⌘P**, **⇧⌘O**),~~ trois vues (**⌘3**), outils Transformer et Sélectionner (**Q**, **V**), règle, ~~verrou et groupe (**⌘L**, **⌘G**), magnétisme (**Y**), copier et coller des nœuds, monter ou descendre un nœud (**⌘↑**, **⌘↓**),~~ coller en remplacement (**⌥V**), aide intégrée. *(interface Godot)*
 - Les vues de face, de côté et de dessus au pavé numérique manquent aussi. La bibliothèque GPUI ne distingue pas ce pavé des autres chiffres. *(interface Godot)*
-- La barre d’outils n’a pas les outils propres à la 2D, ni les réglages du soleil et de l’environnement d’aperçu. La vue n’a pas de boussole. ~~Elle n’avait ni grille, ni axes du monde, ni menu « Perspective ».~~ *(interface Godot)*
+- La barre d’outils n’a pas les outils propres à la 2D. ~~Elle n’avait pas les réglages du soleil et de l’environnement d’aperçu.~~ La vue n’a pas de boussole. ~~Elle n’avait ni grille, ni axes du monde, ni menu « Perspective ».~~ *(interface Godot)*
 - Les couleurs, la taille et le pas de la grille sont ceux de Godot par défaut. Ils ne se règlent pas, et les réglages de la grille faits dans Godot ne sont pas lus. *(grille et axes)*
 - En perspective, seule la grille du sol existe, comme dans Godot par défaut. *(grille et axes)*
 - Dans une vue de dessus, de face ou de droite cadrée sur un objet qui est de l’autre côté de l’origine, la grille et les axes passent devant tous les objets. *(grille et axes)*

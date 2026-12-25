@@ -3,6 +3,7 @@
 //! GDSuite Workbench adds stays one step away: the Workbench menu holds its
 //! tools, and a dock's ⋮ moves it anywhere.
 
+use crate::document::Mark;
 use crate::commands::Command;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::layout::Panel;
@@ -319,6 +320,14 @@ impl Workbench {
     /// The tabs of a dock, each one a place to drag the dock from.
     pub(crate) fn godot_dock_tabs(&self, active: Panel, panels: &[Panel], cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
+        // The docks that Godot opens beside these, as long as they are nowhere else.
+        let beside = [(Panel::Inspector, Panel::Groups), (Panel::Files, Panel::History)]
+            .into_iter()
+            .find(|(home, panel)| panels.contains(home) && !self.layout.dock.as_ref().is_some_and(|dock| dock.contains(*panel)))
+            .map(|(_, panel)| panel);
+        let import = panels.contains(&Panel::Scene) && !self.layout.dock.as_ref().is_some_and(|dock| dock.contains(Panel::Import));
+        // Three tabs fit in a dock of the usual width.
+        let several = panels.len() + usize::from(active == Panel::Inspector) + usize::from(import) + usize::from(beside.is_some()) > 2;
         let tab = |label: &'static str, shown: bool, cx: &mut Context<Self>| {
             div()
                 .id(label)
@@ -327,7 +336,7 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .h_full()
-                .px(px(16.))
+                .px(px(if several { 9. } else { 16. }))
                 .rounded_t(px(4.))
                 .cursor_pointer()
                 .text_color(rgb(if shown { palette.text } else { palette.muted }))
@@ -337,7 +346,6 @@ impl Workbench {
                 .child(label)
         };
         let signals = active == Panel::Inspector && self.godot.signals;
-        let import = panels.contains(&Panel::Scene) && !self.layout.dock.as_ref().is_some_and(|dock| dock.contains(Panel::Import));
         let moving = self.panel_menu_open(active);
         div()
             .flex()
@@ -345,39 +353,55 @@ impl Workbench {
             .w_full()
             .h(px(TAB_BAR))
             .bg(rgb(palette.window))
-            .children(panels.iter().copied().map(|panel| {
-                let entity = cx.entity();
-                tab(panel.godot_label(), panel == active && !signals, cx)
-                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-                        this.godot.signals = false;
-                        if event.click_count() == 2 {
-                            this.expand_panel(panel, cx);
-                        } else {
-                            this.update_layout(cx, |layout| layout.activate(panel));
-                        }
+            // In a narrow dock the tabs scroll: its menu stays in reach.
+            .child(
+                div()
+                    .id(SharedString::from(format!("dock-tabs-{active:?}")))
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_x_scroll()
+                    .children(panels.iter().copied().map(|panel| {
+                        let entity = cx.entity();
+                        tab(panel.godot_label(), panel == active && !signals, cx)
+                            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                                this.godot.signals = false;
+                                if event.click_count() == 2 {
+                                    this.expand_panel(panel, cx);
+                                } else {
+                                    this.update_layout(cx, |layout| layout.activate(panel));
+                                }
+                            }))
+                            .on_drag(panel, move |panel, _, _, cx| {
+                                entity.update(cx, |this, cx| this.start_moving(*panel, cx));
+                                cx.new(|_| DragLabel(panel.godot_label().into()))
+                            })
                     }))
-                    .on_drag(panel, move |panel, _, _, cx| {
-                        entity.update(cx, |this, cx| this.start_moving(*panel, cx));
-                        cx.new(|_| DragLabel(panel.godot_label().into()))
-                    })
-            }))
-            .children((active == Panel::Inspector).then(|| {
-                tab("Signaux", signals, cx).on_click(cx.listener(|this, _, _, cx| {
-                    this.godot.signals = true;
-                    this.signal_picker.get_or_insert_default();
-                    cx.notify();
-                }))
-            }))
-            .children(import.then(|| {
-                tab("Importer", false, cx).on_click(cx.listener(|this, _, _, cx| {
-                    this.show_import(cx);
-                    cx.notify();
-                }))
-            }))
-            .child(div().flex_1())
+                    .children((active == Panel::Inspector).then(|| {
+                        tab("Signaux", signals, cx).on_click(cx.listener(|this, _, _, cx| {
+                            this.godot.signals = true;
+                            this.signal_picker.get_or_insert_default();
+                            cx.notify();
+                        }))
+                    }))
+                    .children(import.then(|| {
+                        tab("Importer", false, cx).on_click(cx.listener(|this, _, _, cx| {
+                            this.show_import(cx);
+                            cx.notify();
+                        }))
+                    }))
+                    .children(beside.map(|panel| {
+                        tab(panel.godot_label(), false, cx).on_click(cx.listener(move |this, _, _, cx| {
+                            this.reveal_panel(panel, cx);
+                            cx.notify();
+                        }))
+                    })),
+            )
             .child(
                 theme::icon_quiet("GuiTabMenuHl")
                     .h(px(TAB_BAR))
+                    .flex_none()
                     .when(moving, |button| button.bg(rgb(palette.selected)))
                     .id(SharedString::from(format!("dock-menu-{active:?}")))
                     .relative()
@@ -602,7 +626,7 @@ impl Workbench {
     /// A click elsewhere: the filter stays, without the keys. The commands
     /// would do nothing while it has them.
     pub(crate) fn leave_filter(&mut self) {
-        let filter = |target| matches!(target, InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter);
+        let filter = |target| matches!(target, InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::Groups(crate::groups::Field::Filter));
         if let Some(input) = self.number_input.take_if(|input| filter(input.target)) {
             self.set_filter(input.target, &input.text);
         }
@@ -614,6 +638,7 @@ impl Workbench {
             InputTarget::PropertyFilter => self.godot.property_filter = text.trim().into(),
             InputTarget::FileFilter => self.files.filter_by(text),
             InputTarget::CodeFilter(shaders) => self.script.ui_mut(shaders).filter = text.trim().into(),
+            InputTarget::Groups(_) => self.filter_groups(text),
             InputTarget::MethodFilter => self.script.ui_mut(false).methods = text.trim().into(),
             _ => {}
         }
@@ -849,13 +874,27 @@ impl RowMargin {
 }
 
 /// The buttons at the end of a row: the script, the instanced scene, the eye.
-pub(crate) fn row_buttons(row: &SceneNode, index: usize, entity: &gpui::Entity<Workbench>) -> Div {
+/// How many buttons `row_buttons` draws.
+pub(crate) fn row_button_count(row: &SceneNode) -> usize {
+    [row.seen.is_some(), row.locked, row.grouped, !row.script_path.is_empty(), !row.instance.is_empty()].into_iter().filter(|shown| *shown).count()
+}
+
+pub(crate) fn row_buttons(row: &SceneNode, index: usize, verify: bool, entity: &gpui::Entity<Workbench>) -> Div {
     let act = |icon: &'static str, tip: &'static str, act: fn(&mut Workbench, &str, &mut Context<Workbench>), argument: &str| {
         let (entity, argument) = (entity.clone(), argument.to_owned());
         div()
             .id((icon, index))
+            .relative()
             .cursor_pointer()
             .tooltip(theme::hint(tip))
+            .children(verify.then(|| {
+                let (geometry, name) = (entity.clone(), format!("{icon}:{}", row.path));
+                hit_point(move |point, cx| {
+                    geometry.update(cx, |this, _| {
+                        this.test.points.insert(name.clone(), point);
+                    });
+                })
+            }))
             .child(theme::icon(icon, theme::get().text))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 cx.stop_propagation();
@@ -889,6 +928,13 @@ pub(crate) fn row_buttons(row: &SceneNode, index: usize, entity: &gpui::Entity<W
                     _ => this.status = format!("Script introuvable : {script}"),
                 }
             }, &row.script_path)
+        }))
+        // As in Godot, a click on one of these takes it off.
+        .children(row.locked.then(|| {
+            act("Lock", "Déverrouiller le nœud", |this, path, _| this.mark_nodes(&[path.to_owned()], Mark::Lock, false), &row.path)
+        }))
+        .children(row.grouped.then(|| {
+            act("Group", "Ne plus regrouper les enfants", |this, path, _| this.mark_nodes(&[path.to_owned()], Mark::Group, false), &row.path)
         }))
         .children(row.seen.map(|seen| {
             let icon = if seen { "GuiVisibilityVisible" } else { "GuiVisibilityHidden" };

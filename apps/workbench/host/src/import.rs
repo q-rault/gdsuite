@@ -601,7 +601,7 @@ impl Workbench {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(theme::get().panel))
+            .bg(rgb(theme::surface(true)))
             // Before the controls inside: they may open a field or start an edit.
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.imports.active = true))
             .child(self.pane_header(Panel::Import, "", Some([history, theme::tool_group()]), cx));

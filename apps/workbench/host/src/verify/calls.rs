@@ -113,6 +113,10 @@ impl Test<'_> {
                 self.with(|this| this.select("Voix", false));
             }
             11 => {
+                // Godot answers a little later which node is chosen.
+                if self.with(|this| this.selected_paths.as_slice() != ["Voix"]) {
+                    return false;
+                }
                 self.touch("add-track");
                 self.touch("track-kind:Son");
             }

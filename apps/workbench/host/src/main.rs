@@ -45,6 +45,9 @@ mod cells;
 mod compare;
 mod tile_set;
 mod inspector;
+mod groups;
+mod handles;
+mod steps;
 mod launch;
 mod modal;
 mod numbers;
@@ -57,6 +60,7 @@ mod ramps;
 mod value_drag;
 mod script;
 mod signals;
+mod sketch;
 mod snapping;
 mod views;
 
@@ -72,6 +76,7 @@ mod revival;
 mod commands;
 mod context_menu;
 mod create_dialog;
+mod daylight;
 mod debugger;
 mod export;
 mod demo;
@@ -162,6 +167,14 @@ pub(crate) struct SceneNode {
     /// Whether it is shown, for the nodes that can be hidden.
     #[serde(default)]
     seen: Option<bool>,
+    #[serde(default)]
+    groups: Vec<groups::NodeGroup>,
+    /// A click in the view leaves it alone.
+    #[serde(default)]
+    locked: bool,
+    /// A click on a child takes it instead.
+    #[serde(default)]
+    grouped: bool,
 }
 
 impl SceneNode {
@@ -334,6 +347,7 @@ struct Workbench {
     canvas_presets: bool,
     /// The steps of the snapping show under the header of the 3D view.
     snapping_shown: bool,
+    daylight_shown: bool,
     /// Set while B is held over the 3D view.
     vertex_snap: Option<vertex_snap::VertexSnap>,
     canvas_pixels_verified: bool,
@@ -346,6 +360,9 @@ struct Workbench {
     ramps: ramps::Ramps,
     values: value_drag::Values,
     layers: layers::Layers,
+    groups: groups::Groups,
+    /// The line of the history on the way to it.
+    goal: Option<steps::Goal>,
     cells: cells::Cells,
     tile_sets: tile_set::TileSets,
     project: project::Project,
@@ -356,6 +373,7 @@ struct Workbench {
     compare: compare::Comparison,
     batch: batch::Batch,
     viewport_drag: Option<ViewportDrag>,
+    point_mode: handles::PointMode,
     gesture_id: u64,
     nodes: Arc<Vec<SceneNode>>,
     selection: String,
@@ -439,6 +457,7 @@ impl Workbench {
     fn set_selection(&mut self, paths: Vec<String>, pose: Option<Pose>) {
         if *self.selected_paths != paths {
             self.canvas_presets = false;
+            self.set_point_mode(handles::PointMode::Edit);
             self.signal_picker = None;
             self.number_input = None;
             if self.rename_input.take().is_some() {

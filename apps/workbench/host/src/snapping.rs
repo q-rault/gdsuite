@@ -48,12 +48,17 @@ impl Snapping {
 impl Workbench {
     /// What the preview reads for the gesture: a step in the 3D view, the keys held in
     /// the 2D one (1 for ⌘ and 2 for ⇧), 1 with ⇧ while painting.
+    /// The keys held during a drag, as the 2D view and the handles read them.
+    pub(crate) fn drag_keys(keys: Modifiers) -> u8 {
+        u8::from(keys.platform) | u8::from(keys.shift) << 1 | u8::from(keys.alt) << 2
+    }
+
     pub(crate) fn snap_step(&self, keys: Modifiers) -> f64 {
         if self.painting() {
             return f64::from(u8::from(keys.shift));
         }
         if self.canvas_scene() {
-            return f64::from(u8::from(keys.platform) | u8::from(keys.shift) << 1);
+            return f64::from(Self::drag_keys(keys));
         }
         let component = self.viewport_drag.as_ref().map_or(self.component, |drag| drag.component);
         self.layout.snapping().held(component, keys, self.layout.interface())

@@ -158,6 +158,21 @@ impl Workbench {
                     self.test.step = 2;
                     return Some(TestInput::Layers);
                 }
+            } else if self.test.selection_ack && self.modes.daylight {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Daylight);
+                }
+            } else if self.test.selection_ack && self.modes.handles {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Handles);
+                }
+            } else if self.test.selection_ack && self.modes.groups {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Groups);
+                }
             } else if self.test.selection_ack && self.modes.classes {
                 if self.test.step == 1 {
                     self.test.step = 2;

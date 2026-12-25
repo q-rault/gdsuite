@@ -94,6 +94,22 @@ pub fn sections(text: &str) -> Vec<(String, Range<usize>)> {
     found.into_iter().zip(ends).map(|(section, end)| (section.name, section.start..end)).collect()
 }
 
+/// The keys and the values of a section, as the file writes them.
+pub fn entries(text: &str, section: &str) -> Vec<(String, String)> {
+    let found = scan(text).into_iter().filter(|found| found.name == section).flat_map(|found| found.entries);
+    found.filter_map(|entry| Some((entry.key, text[entry.lines].split_once('=')?.1.trim().to_owned()))).collect()
+}
+
+/// The first setting that differs between two versions of the file.
+pub fn changed_key(before: &str, after: &str) -> Option<String> {
+    let entries = |text: &str| -> Vec<(String, String)> {
+        scan(text).into_iter().flat_map(|found| found.entries).map(|entry| (entry.key, text[entry.lines].trim().to_owned())).collect()
+    };
+    let (old, new) = (entries(before), entries(after));
+    let missing = |from: &[(String, String)], other: &[(String, String)]| from.iter().find(|entry| !other.contains(entry)).map(|(key, _)| key.clone());
+    missing(&new, &old).or_else(|| missing(&old, &new))
+}
+
 fn lines(entry: &str, text: &str) -> String {
     let entry = format!("{entry}\n");
     if text.contains("\r\n") { entry.replace("\r\n", "\n").replace('\n', "\r\n") } else { entry }
@@ -212,6 +228,14 @@ mod tests {
             set("application/boot_splash/image", Some("boot_splash/image=\"\""), &order),
             FILE.replace("a.tscn\"\n", "a.tscn\"\nboot_splash/image=\"\"\n")
         );
+    }
+
+    #[test]
+    fn names_the_setting_that_changed() {
+        let added = set("global_group/walls", Some("walls=\"\""), &[]);
+        assert_eq!(changed_key(FILE, &added).as_deref(), Some("walls"));
+        assert_eq!(changed_key(&added, FILE).as_deref(), Some("walls"));
+        assert_eq!(changed_key(FILE, FILE), None);
     }
 
     #[test]

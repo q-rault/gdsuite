@@ -21,11 +21,11 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Interface | Couleurs Workbench, Godot (lues dans Godot 4.8), Blender, Linear et Catppuccin, en sombre, en clair ou comme macOS, gardées au lancement suivant | ✅ | — | `inspector` avec `WORKBENCH_THEME=godot` + tests unitaires |
 | Interface | Recherche de commandes avec **F3** ou **⌘⇧P**, sans accents ni majuscules à respecter, avec les raccourcis | ✅ | [rename](#renommer) | `rename` + tests unitaires |
 | Interface | Menu au clic droit dans l’arbre de scène, tiré de la liste des commandes, qui reste dans son panneau | ✅ | [duplicate](#dupliquer) | `duplicate` + tests unitaires |
-| Interface | Styles Workbench, Godot, Blender et Linear, avec n’importe quelle disposition et n’importe quelles couleurs ; préréglages personnels | ✅ | [presets](#zones-duo-documents-et-autour-de-lobjet) | `presets` + tests unitaires |
+| Interface | Styles Workbench, Godot, Blender et Linear, avec n’importe quelle disposition et n’importe quelles couleurs ; préréglages personnels, chacun dessiné dans le menu avec ses panneaux et ses couleurs | ✅ | [presets](#zones-duo-documents-linear-et-autour-de-lobjet) | `presets` + tests unitaires |
 | Interface | Préréglages Godot et Workbench (disposition, style, couleurs, raccourcis), chaque partie réglable seule et gardée au lancement suivant | ✅ | — | `create` (⌘A), `level` (⇧A après changement par le menu) + tests unitaires |
 | Scène | Nouvelle scène vide (**⌘N**) avec choix de la racine, dialogue **Créer un nouveau Node** comme celui de Godot, nom demandé à l’enregistrement | ✅ | [new-scene](#nouvelle-scène) | `new-scene` + tests unitaires |
-| Interface | Quatre autres interfaces : **Zones** (chaque zone choisit son éditeur, se divise et se ferme), **Duo** (la vue, le code ou les deux avec **⌘E**), **Documents** (scènes et fichiers dans une seule rangée d’onglets), **Autour de l’objet** (le code, les signaux et les animations du nœud choisi) | ✅ | [presets](#zones-duo-documents-et-autour-de-lobjet) | `presets` + tests unitaires |
-| Scripts | Dans ces quatre interfaces, un seul éditeur pour les scripts, les shaders, `project.godot`, les `.md`, `.json` et les scènes vues comme texte, avec un chemin cliquable et les lignes qui entourent le code gardées en haut | ✅ | [presets](#zones-duo-documents-et-autour-de-lobjet) | `presets` + tests unitaires |
+| Interface | Cinq autres interfaces : **Zones** (chaque zone choisit son éditeur, se divise et se ferme), **Duo** (la vue, le code ou les deux avec **⌘E**), **Documents** (scènes et fichiers dans une seule rangée d’onglets), **Linear** (les mêmes onglets, avec une barre latérale sans cadre), **Autour de l’objet** (le code, les signaux et les animations du nœud choisi) | ✅ | [presets](#zones-duo-documents-linear-et-autour-de-lobjet) | `presets` + tests unitaires |
+| Scripts | Dans ces cinq interfaces, un seul éditeur pour les scripts, les shaders, `project.godot`, les `.md`, `.json` et les scènes vues comme texte, avec un chemin cliquable et les lignes qui entourent le code gardées en haut | ✅ | [presets](#zones-duo-documents-linear-et-autour-de-lobjet) | `presets` + tests unitaires |
 | Interface | Menus dans les en-têtes de panneau, comme dans Blender : Vue, Ajouter, Objet dans la vue 3D, Nœud dans l’arbre | ✅ | [modal](#au-pointeur) | `modal` + tests unitaires |
 | Scripts | Panneau Script en onglet à côté de la vue 3D, couleurs de Godot, édition, annulation propre, **⌘S** ; Attacher un script ; erreurs et avertissements de gdanalyzer pendant la frappe ; Formater avec gdtidy ; Chercher, Remplacer, Aller à la ligne, à la fonction, à la définition ; complétion, avec les nœuds après `$` et `%` et les actions | ✅ | [script](#scripts) | `script` + tests unitaires |
 | Scripts | Plusieurs scripts ouverts, en onglets qui reviennent à la prochaine ouverture | ✅ | [scripts](#plusieurs-scripts) | `scripts` + tests unitaires |
@@ -59,6 +59,8 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Transformer | Gizmos Déplacer, Tourner, Échelle | ✅ | [gizmos](#gizmos) | `gizmos` |
 | Transformer | Magnétisme : **Y** l’active, **⌘** maintenu l’inverse, **⇧** affine le pas, et les trois pas se règlent | ✅ | [magnet](#accrochage) | `magnet`, `snapping` + tests unitaires |
 | Transformer | Poser la sélection au sol avec **Page suivante**, accrocher un sommet à un autre avec **B** maintenu, voir le tracé et les points des `Path3D` et `Path2D` | ✅ | [placing](#poser-et-accrocher) | `placing` |
+| Transformer | Poignées dans la vue : côtés d’une forme de collision ou d’un volume, points d’un tracé ou d’un polygone, bout d’un rayon | ✅ | [handles-3d](#poignées-dans-la-vue) | `handles` + tests unitaires |
+| Vue 3D | Soleil et environnement d’aperçu : allumés, éteints, réglés, puis ajoutés à la scène | ✅ | [daylight](#soleil-et-environnement-daperçu) | `daylight` + tests unitaires |
 | Transformer | Axes globaux | ✅ | [global](#axes-globaux) | `global` |
 | Transformer | Déplacement sur un plan | ✅ | [planes](#plans) | `planes`, `global-planes` |
 | Transformer | Déplacer, tourner et mettre à l’échelle au pointeur, comme G, R et S dans Blender, avec X/Y/Z et une valeur tapée, sur un nœud ou plusieurs | ✅ | [modal](#au-pointeur) | `modal`, `modal-group` + tests unitaires |
@@ -66,6 +68,9 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Structure | Dupliquer | ✅ | [duplicate](#dupliquer) | `duplicate` |
 | Structure | Copier, couper et coller des nœuds d’une scène à l’autre, avec leurs ressources ; les monter et les descendre dans leur parent | ✅ | [daily](#gestes-de-tous-les-jours) | `daily` + tests unitaires |
 | Ouvrir | Enregistrer sous, tout enregistrer, ouverture rapide d’un fichier par son nom | ✅ | [daily](#gestes-de-tous-les-jours) | `daily` + tests unitaires |
+| Structure | Verrouiller des nœuds (**⌘L**) et regrouper les enfants d’un nœud (**⌘G**), comme dans Godot, en 2D et en 3D | ✅ | [lock-group](#verrou-et-regroupement) | `groups` + tests unitaires |
+| Structure | Panneau **Groupes** : les groupes de la scène et du projet, cochés, créés, renommés, supprimés | ✅ | [node-groups](#groupes-de-nœuds) | `groups` + tests unitaires |
+| Structure | Panneau **Historique** : un clic revient à n’importe quelle modification | ✅ | [history](#historique) | `groups` |
 | Structure | Renommer, avec mise à jour des chemins de la scène | ✅ | [rename](#renommer) | `rename` |
 | Structure | Supprimer | ✅ | [delete](#supprimer) | `delete` |
 | Structure | Créer et placer un nœud dans la vue 3D | ✅ | [create](#créer) | `create` |
@@ -153,6 +158,22 @@ Mêmes gestes que Godot. **Page suivante** descend la sélection sur la premièr
 
 ![Poser et accrocher](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/placing.gif)
 
+### Poignées dans la vue
+
+Le nœud sélectionné montre sa forme et ses poignées. Glisser un côté d’une boîte garde le côté opposé en place, et **⌥** bouge les deux : la taille et la position s’annulent en un seul **⌘Z**. En 3D, le magnétisme donne des mesures entières.
+
+Pour un tracé ou un polygone, trois outils s’ajoutent à la barre : modifier, ajouter et supprimer des points, plus la fermeture de la courbe. Un clic sur un bord le coupe sans changer le dessin de la courbe, un clic droit supprime un point, **⇧** sort les tangentes d’un point et **⌥** les sépare.
+
+![Poignées en 3D](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/handles-3d.gif)
+
+![Poignées en 2D](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/handles-2d.gif)
+
+### Soleil et environnement d’aperçu
+
+Comme dans Godot, une scène sans lumière reçoit un soleil, et une scène sans environnement reçoit un ciel. Deux boutons les éteignent, un troisième ouvre leurs réglages : hauteur, direction, couleurs, énergie, ombres, lueur, tonalité, occlusion et éclairage global. **Ajouter à la scène** crée les vrais nœuds avec ces réglages, et **⇧** clic ajoute les deux.
+
+![Soleil et environnement d’aperçu](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/daylight.gif)
+
 ### Axes globaux
 
 Les poignées suivent les axes du monde sur un nœud tourné.
@@ -176,6 +197,24 @@ Ajout, retrait, remplacement et effacement de la sélection dans la vue 3D.
 Les trois gizmos sur deux nœuds autour d’un pivot partagé.
 
 ![Groupe](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/group.gif)
+
+### Verrou et regroupement
+
+**⌘L** verrouille la boîte : un clic dans la vue ne la prend plus. **⌘G** regroupe les enfants de la tour : un clic sur son mur prend la tour entière. Un clic sur le cadenas de l’arbre retire le verrou.
+
+![Verrou et regroupement](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/lock-group.gif)
+
+### Groupes de nœuds
+
+Un groupe se coche pour toute la sélection. Le test en crée un, en renomme un autre dans toute la scène, puis le propose à tout le projet.
+
+![Groupes de nœuds](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/node-groups.gif)
+
+### Historique
+
+La dernière modification est en haut. Un clic sur une ligne annule ou rétablit tout ce qui l’en sépare, étape par étape.
+
+![Historique](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/history.gif)
 
 ### Rectangle de sélection
 
@@ -531,7 +570,7 @@ La démo suivante passe de l’interface Godot à l’interface Workbench :
 
 ![Les deux interfaces](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/profiles.gif)
 
-### Zones, Duo, Documents et Autour de l’objet
+### Zones, Duo, Documents, Linear et Autour de l’objet
 
 **Zones** : le nom en haut à gauche d’une zone choisit son éditeur. Le test change les propriétés en fichiers, ouvre un script, va à une fonction par le chemin, ouvre `project.godot` et un `.md` au même endroit, puis divise, échange et ferme des zones.
 
@@ -545,11 +584,15 @@ La démo suivante passe de l’interface Godot à l’interface Workbench :
 
 ![Documents](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/preset-documents.gif)
 
+**Linear** : l’arbre et les fichiers forment une barre latérale posée sur la fenêtre. Les onglets et l’inspecteur sont des cartes.
+
+![Linear](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/preset-linear.gif)
+
 **Autour de l’objet** : le nœud choisi montre ses propriétés, son code, ses signaux et ses animations.
 
 ![Autour de l’objet](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/preset-object.gif)
 
-Des dispositions avec le style et les couleurs d’autres préréglages, puis un préréglage enregistré :
+Le menu dessine chaque préréglage et replie leurs parties sous **Personnaliser**. Le test mélange ensuite des dispositions avec le style et les couleurs d’autres préréglages, puis montre un préréglage enregistré :
 
 ![Mélanges](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/preset-looks.gif)
 

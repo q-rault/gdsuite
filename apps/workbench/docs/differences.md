@@ -143,7 +143,7 @@ Le menu **Fenêtre** passe d’une interface proche de Godot 4.8 à l’interfac
 
 ### Mélanger disposition, style et couleurs
 
-Un préréglage réunit une disposition, un style, des couleurs et des raccourcis. Chacun se change seul, et on enregistre ses propres mélanges. *(Idée 3)*
+Un préréglage réunit une disposition, un style, des couleurs et des raccourcis. Chacun se change seul, et on enregistre ses propres mélanges. Le menu dessine chaque préréglage, y compris les vôtres. *(Idée 3)*
 
 ![Des dispositions avec d’autres styles et couleurs](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/preset-looks.gif)
 

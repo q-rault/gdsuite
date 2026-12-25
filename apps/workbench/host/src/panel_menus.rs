@@ -19,8 +19,8 @@ pub fn menus(panel: Panel) -> Menus {
     match panel {
         // The two menus of Godot's 3D toolbar.
         Panel::Viewport if theme::godot() => &[
-            ("Transformation", &[Command::Modal(Component::Position), Command::Modal(Component::Rotation), Command::Modal(Component::Scale), Command::Snap, Command::SmartSnap, Command::GridSnap, Command::SnapSettings, Command::SnapToFloor]),
-            ("Affichage", &[Command::Views(1), Command::Views(2), Command::Views(4), Command::ShowOrigin, Command::ShowGrid, Command::Frame]),
+            ("Transformation", &[Command::Modal(Component::Position), Command::Modal(Component::Rotation), Command::Modal(Component::Scale), Command::Snap, Command::SmartSnap, Command::GridSnap, Command::SnapSettings, Command::SnapToFloor, Command::LockNodes, Command::UnlockNodes, Command::GroupNodes, Command::UngroupNodes]),
+            ("Affichage", &[Command::Views(1), Command::Views(2), Command::Views(4), Command::ShowOrigin, Command::ShowGrid, Command::PreviewSun, Command::PreviewEnvironment, Command::DaylightSettings, Command::Frame]),
             VIEW,
         ],
         Panel::Viewport => &[
@@ -33,6 +33,9 @@ pub fn menus(panel: Panel) -> Menus {
                     Command::Views(4),
                     Command::ShowOrigin,
                     Command::ShowGrid,
+                    Command::PreviewSun,
+                    Command::PreviewEnvironment,
+                    Command::DaylightSettings,
                     Command::Tool(Component::Position),
                     Command::Tool(Component::Rotation),
                     Command::Tool(Component::Scale),
@@ -53,6 +56,10 @@ pub fn menus(panel: Panel) -> Menus {
                     Command::Duplicate,
                     Command::Rename,
                     Command::Delete,
+                    Command::LockNodes,
+                    Command::UnlockNodes,
+                    Command::GroupNodes,
+                    Command::UngroupNodes,
                 ],
             ),
             VIEW,
@@ -63,7 +70,7 @@ pub fn menus(panel: Panel) -> Menus {
         )],
         Panel::Script => &[("Script", &[Command::SaveScript, Command::FormatScript, Command::FindInScript, Command::ReplaceInScript, Command::FindInFiles, Command::GotoLine, Command::GotoFunction, Command::GotoDefinition, Command::GoBack, Command::NextScript, Command::PreviousScript, Command::CloseScript, Command::ToggleBreakpoint, Command::OpenScript, Command::AttachScript])],
         Panel::Shader => &[("Shader", &[Command::NewShaderFile, Command::SaveScript, Command::FindInScript, Command::ReplaceInScript, Command::FindInFiles, Command::GotoLine, Command::NextScript, Command::PreviousScript, Command::CloseScript])],
-        Panel::Files | Panel::Inspector | Panel::Output | Panel::Animation | Panel::Project | Panel::Import | Panel::Debugger | Panel::Export | Panel::Search | Panel::TileSet | Panel::Compare | Panel::Nodes | Panel::Audio => &[],
+        Panel::Files | Panel::Inspector | Panel::Output | Panel::Animation | Panel::Project | Panel::Import | Panel::Debugger | Panel::Export | Panel::Search | Panel::TileSet | Panel::Compare | Panel::Nodes | Panel::Audio | Panel::Groups | Panel::History => &[],
     }
 }
 

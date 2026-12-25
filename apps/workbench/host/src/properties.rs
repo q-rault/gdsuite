@@ -596,7 +596,7 @@ impl Workbench {
     }
 
     pub(crate) fn property_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        (self.modes.properties || self.modes.materials || self.modes.sliders || self.modes.cells || self.modes.tile_set || self.modes.compare || self.modes.batch || self.modes.project || self.modes.import || self.modes.model || self.modes.export || self.modes.scripts || self.modes.magnet || self.modes.layers || self.modes.audio).then(|| {
+        (self.modes.properties || self.modes.materials || self.modes.sliders || self.modes.cells || self.modes.tile_set || self.modes.compare || self.modes.batch || self.modes.project || self.modes.import || self.modes.model || self.modes.export || self.modes.scripts || self.modes.magnet || self.modes.layers || self.modes.groups || self.modes.daylight || self.modes.audio).then(|| {
             let entity = cx.entity();
             hit_point(move |point, cx| {
                 entity.update(cx, |this, _| {

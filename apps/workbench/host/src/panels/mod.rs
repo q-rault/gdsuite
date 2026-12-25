@@ -196,6 +196,12 @@ impl Render for Workbench {
                     cx.notify();
                     return;
                 }
+                if key.key == "escape" && this.daylight_shown {
+                    this.daylight_shown = false;
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 if key.key == "escape" && this.snapping_shown {
                     this.snapping_shown = false;
                     cx.notify();

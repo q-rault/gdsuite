@@ -24,17 +24,24 @@ pub(crate) struct Places {
     places: Vec<[f32; 2]>,
     marks: [bool; 2],
     path: [u32; 2],
+    pub(super) handles: Vec<[f32; 2]>,
+    pub(super) daylight: [bool; 2],
 }
 
 impl Interface<'_> {
     fn ask_places(&mut self) {
+        self.ask_places_at(PLACES);
+    }
+
+    /// Asks where some places of the world are in the view.
+    pub(super) fn ask_places_at(&mut self, places: &str) {
         self.with(|this| {
             this.test.places = None;
-            this.send(&format!("places_probe {PLACES}"));
+            this.send(&format!("places_probe {places}"));
         });
     }
 
-    fn place_of(&mut self, index: usize) -> Point<Pixels> {
+    pub(super) fn place_of(&mut self, index: usize) -> Point<Pixels> {
         self.with(|this| {
             let [x, y] = this.test.places.as_ref().unwrap().places[index];
             this.view.origin + point(this.view.size.width * x, this.view.size.height * y)
@@ -68,7 +75,7 @@ impl Interface<'_> {
         assert!(self.with(|this| this.vertex_snap.is_none()));
     }
 
-    fn select_nodes(&mut self, paths: &[&str]) {
+    pub(super) fn select_nodes(&mut self, paths: &[&str]) {
         self.with(|this| {
             for (index, path) in paths.iter().enumerate() {
                 this.select(path, index > 0);
@@ -78,7 +85,7 @@ impl Interface<'_> {
         self.window.focus(&focus, self.cx);
     }
 
-    fn selected(&mut self, paths: &[&str]) -> bool {
+    pub(super) fn selected(&mut self, paths: &[&str]) -> bool {
         self.with(|this| this.selected_paths.iter().eq(paths))
     }
 
@@ -89,7 +96,7 @@ impl Interface<'_> {
         }
     }
 
-    fn show(&mut self, at: Option<Point<Pixels>>) {
+    pub(super) fn show(&mut self, at: Option<Point<Pixels>>) {
         if demo::recording() {
             self.draw();
             demo::frame(self.window, 1100, at);

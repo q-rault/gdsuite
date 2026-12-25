@@ -131,6 +131,9 @@ pub(crate) enum Message {
     GizmoStart(payload::GizmoStart),
     GizmoPreview(payload::GizmoPreview),
     GizmoEnd(payload::GizmoEnd),
+    HandleStart { id: u64 },
+    DaylightNodes { text: String },
+    HandleEnd(crate::handles::HandleEnd),
     GroupStart(payload::GroupStart),
     GroupEnd(payload::GroupEnd),
     GroupRestored(payload::GroupRestored),
@@ -314,6 +317,9 @@ impl Workbench {
                     Message::Pose(message) => self.on_pose(message, cx),
                     Message::GizmoStart(message) => self.on_gizmo_start(message),
                     Message::GizmoPreview(message) => self.on_gizmo_preview(message),
+                    Message::DaylightNodes { text } => self.on_daylight_nodes(&text, cx),
+                    Message::HandleStart { id } => self.on_handle_start(id),
+                    Message::HandleEnd(message) => self.on_handle_end(message, cx),
                     Message::GizmoEnd(message) => self.on_gizmo_end(message, cx),
                     Message::GroupStart(message) => self.on_group_start(message),
                     Message::GroupEnd(message) => self.on_group_end(message),
@@ -342,6 +348,7 @@ impl Workbench {
                 }
             }
         }
+        self.seek_step();
         if let Some(input) = self.advance_test(cx) {
             return Some(input);
         }

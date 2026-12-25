@@ -10,6 +10,9 @@ pub(crate) mod compare;
 pub(crate) mod batch;
 pub(crate) mod interface;
 pub(crate) mod grid;
+pub(crate) mod groups;
+pub(crate) mod handles;
+pub(crate) mod daylight;
 pub(crate) mod layers;
 pub(crate) mod magnet;
 pub(crate) mod perspective;
@@ -131,6 +134,9 @@ pub(crate) struct Modes {
     /// The menu that turns a view.
     pub(crate) perspective: bool,
     pub(crate) layers: bool,
+    pub(crate) groups: bool,
+    pub(crate) handles: bool,
+    pub(crate) daylight: bool,
     /// The grid and the origin axes of the 3D views.
     pub(crate) grid: bool,
     /// Tracks that call methods and play sounds.
@@ -228,6 +234,9 @@ impl Modes {
                 | "magnet"
                 | "perspective"
                 | "layers"
+                | "groups"
+                | "handles"
+                | "daylight"
                 | "calls"
                 | "project"
                 | "files"
@@ -302,6 +311,9 @@ impl Modes {
         modes.magnet = mode == "magnet";
         modes.perspective = mode == "perspective";
         modes.layers = mode == "layers";
+        modes.groups = mode == "groups";
+        modes.handles = mode == "handles";
+        modes.daylight = mode == "daylight";
         modes.calls = mode == "calls";
         modes.project = mode == "project";
         modes.files = mode == "files";
@@ -343,6 +355,9 @@ impl Modes {
             && !modes.magnet
             && !modes.perspective
             && !modes.layers
+            && !modes.groups
+            && !modes.handles
+            && !modes.daylight
             && !modes.calls
             && !modes.project
             && !modes.files
@@ -417,6 +432,7 @@ pub(crate) struct State {
     /// A handle of the gizmo, and a point further along its axis.
     pub(crate) handle: Option<(Point<Pixels>, Point<Pixels>)>,
     pub(crate) places: Option<placing::Places>,
+    pub(crate) places_asked: bool,
     pub(crate) create_button: Option<Point<Pixels>>,
     pub(crate) create_position: Option<Axes>,
 }

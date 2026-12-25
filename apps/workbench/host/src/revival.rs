@@ -397,6 +397,7 @@ impl Workbench {
             let command = format!("restore_view {view}");
             self.send(&command);
         }
+        self.set_point_mode(crate::handles::PointMode::Edit);
         self.previews.refresh();
         self.previews.ask_again();
         self.project.ask_again();

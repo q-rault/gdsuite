@@ -2,7 +2,7 @@
 
 <!-- Page écrite par tools/godot_tools.py. Modifiez godot-tools.toml. -->
 
-GDSuite Workbench a **471 des 1420 éléments** de l’éditeur de Godot, soit **33 %**. Ils sont rangés en 113 outils : 16 faits, 42 partiels et 55 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
+GDSuite Workbench a **519 des 1420 éléments** de l’éditeur de Godot, soit **37 %**. Ils sont rangés en 113 outils : 19 faits, 47 partiels et 47 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
 
 Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).
 
@@ -17,12 +17,12 @@ Ce que ce chiffre ne dit pas :
 | --- | ---: | ---: | ---: |
 | Scènes et fichiers | 75 | 50 | 67 % |
 | Fenêtre | 53 | 37 | 70 % |
-| Arbre de scène | 72 | 32 | 44 % |
+| Arbre de scène | 72 | 51 | 71 % |
 | Inspecteur | 52 | 19 | 37 % |
-| Vue 3D | 204 | 52 | 25 % |
-| Nœuds 3D | 79 | 0 | 0 % |
+| Vue 3D | 204 | 55 | 27 % |
+| Nœuds 3D | 79 | 11 | 14 % |
 | Vue 2D | 128 | 32 | 25 % |
-| Nœuds 2D | 113 | 0 | 0 % |
+| Nœuds 2D | 113 | 15 | 13 % |
 | Interface du jeu | 39 | 2 | 5 % |
 | Animation | 160 | 29 | 18 % |
 | Scripts | 131 | 105 | 80 % |
@@ -65,14 +65,14 @@ Ce que ce chiffre ne dit pas :
 | ✅ | Créer un nœud, avec le choix de la racine | 8 / 8 |  | `new-scene` |
 | ✅ | Copier, couper, coller, dupliquer et supprimer des nœuds | 8 / 8 |  | `daily`, `duplicate`, `delete` |
 | ✅ | Instancier une scène et modifier ses enfants | 5 / 5 |  | `instances`, `editable` |
+| ✅ | Montrer ou cacher, verrouiller et grouper | 13 / 13 |  | `interface`, `groups` |
+| ✅ | Historique des actions | 4 / 4 |  | `groups` |
 | 🟡 | Renommer, ordonner et changer de parent | 5 / 6 | La fenêtre de choix du parent (on glisse le nœud), l’ordre à la souris, tout replier | `rename`, `daily`, `reparent` |
 | 🟡 | Attacher un script | 2 / 6 | Détacher et étendre un script | `script` |
 | 🟡 | Filtrer l’arbre et ses options | 1 / 7 | Filtrer par type ou par groupe, montrer les avertissements d’accessibilité, déplier jusqu’à la sélection | `interface` |
-| 🟡 | Montrer ou cacher, verrouiller et grouper | 1 / 13 | Verrouiller et grouper ; ceux de Godot sont respectés dans la vue 2D | `interface` |
+| 🟡 | Groupes d’un nœud et du projet | 3 / 5 | Renommer et supprimer dans toutes les scènes, écrire la description, **F2** et **Suppr** dans la liste | `groups` |
 | 🟡 | Signaux et connexions | 2 / 2 | Options avancées d’une connexion : arguments ajoutés, différée, une seule fois | `signals` |
 | ⬜ | Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot | 0 / 8 |  |  |
-| ⬜ | Groupes d’un nœud et du projet | 0 / 5 |  |  |
-| ⬜ | Historique des actions | 0 / 4 |  |  |
 
 ## Inspecteur
 
@@ -97,10 +97,10 @@ Ce que ce chiffre ne dit pas :
 | 🟡 | Une, deux ou quatre vues | 6 / 12 | Trois vues, et les dispositions verticales | `views` |
 | 🟡 | Grille et axes | 7 / 9 | Régler la taille et le pas de la grille, le champ et les plans de la vue | `grid` |
 | 🟡 | Naviguer dans la vue | 0 / 6 | Voler dans la scène (vue libre), changer le champ de la vue, verrouiller la rotation | `views`, `perspective` |
-| 🟡 | Symboles des nœuds dans la vue, et leur visibilité | 0 / 42 | Seuls les chemins sont dessinés ; rien pour les lumières, les caméras, les collisions, les os, et aucun choix de ce qu’on voit | `placing`, `gizmos` |
+| 🟡 | Soleil et environnement d’aperçu | 3 / 5 | Sphère de direction, réglages par scène, cacher l’environnement d’une seule vue | `daylight` |
+| 🟡 | Symboles des nœuds dans la vue, et leur visibilité | 0 / 42 | Seuls les tracés et la forme du nœud sélectionné sont dessinés ; rien pour les lumières, les caméras, les os, et aucun choix de ce qu’on voit | `placing`, `gizmos` |
 | 🟡 | Aperçu d’une caméra | 2 / 5 | Déplacer la caméra depuis son aperçu | `optics`, `views` |
 | ⬜ | Transformation tapée, remise à zéro, alignement sur la vue | 0 / 11 |  |  |
-| ⬜ | Soleil et environnement d’aperçu | 0 / 5 |  |  |
 | ⬜ | Modes d’affichage : fil de fer, normales, tampons du rendu | 0 / 36 |  |  |
 | ⬜ | Informations, écoute audio et aperçu cinématique dans la vue | 0 / 10 |  |  |
 | ⬜ | Mesurer une distance | 0 / 4 |  |  |
@@ -109,9 +109,9 @@ Ce que ce chiffre ne dit pas :
 
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
+| 🟡 | Points d’un Path3D | 8 / 14 | Vider la courbe, inclinaison des points, poser un point sur une collision | `handles` |
+| 🟡 | Polygones 3D : collisions, CSG | 3 / 7 | Menu CSG : figer en maillage ou en collision | `handles` |
 | ⬜ | Menu Mesh : créer une collision, un contour, un UV2 | 0 / 9 |  |  |
-| ⬜ | Points d’un Path3D | 0 / 14 |  |  |
-| ⬜ | Polygones 3D : collisions, CSG | 0 / 7 |  |  |
 | ⬜ | Particules 3D | 0 / 13 |  |  |
 | ⬜ | Éclairage et occlusion précalculés | 0 / 9 |  |  |
 | ⬜ | Navigation 3D | 0 / 10 |  |  |
@@ -133,9 +133,9 @@ Ce que ce chiffre ne dit pas :
 
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
-| ⬜ | Polygones 2D : collision, occulteur, ligne, texture | 0 / 33 |  |  |
-| ⬜ | Formes de collision et rayons à la poignée | 0 / 2 |  |  |
-| ⬜ | Points d’un Path2D | 0 / 11 |  |  |
+| ✅ | Formes de collision et rayons à la poignée | 2 / 2 |  | `handles` |
+| 🟡 | Polygones 2D : collision, occulteur, ligne, texture | 6 / 33 | Panneau Polygone (UV, os, couleurs), centre de gravité | `handles` |
+| 🟡 | Points d’un Path2D | 7 / 11 | Vider la courbe, options des tangentes (⌥ les sépare) | `handles` |
 | ⬜ | SpriteFrames : animations image par image | 0 / 30 |  |  |
 | ⬜ | Conversions d’un Sprite2D, limites d’une caméra, parallaxe | 0 / 12 |  |  |
 | ⬜ | Particules 2D | 0 / 11 |  |  |
@@ -220,7 +220,7 @@ Ce que ce chiffre ne dit pas :
 
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
-| 🟡 | Réglages du projet et actions du jeu | 3 / 3 | Traductions, variables globales de shader, groupes globaux, valeur propre à une plateforme | `project` |
+| 🟡 | Réglages du projet et actions du jeu | 3 / 3 | Traductions, variables globales de shader, valeur propre à une plateforme | `project` |
 | 🟡 | Exporter le jeu | 3 / 3 | Télécharger les modèles, saisir les mots de passe et les clés, exporter tous les préréglages | `export` |
 | 🟡 | Projets : ouvrir, créer | 4 / 10 | Renommer un projet, le retirer de la liste, étiquettes | `start` |
 | 🟡 | Git dans l’éditeur | 0 / 5 | Commiter et voir l’historique ; on compare déjà une scène avec un commit | `compare` |

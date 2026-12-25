@@ -66,6 +66,7 @@ impl Workbench {
         let (origin, grid) = self.layout.guides();
         self.send(&format!("guides {} {}", u8::from(origin), u8::from(grid)));
         self.send_canvas_snapping();
+        self.send_daylight();
     }
 
     pub(crate) fn toggle_canvas_anchors(&mut self) {
@@ -174,7 +175,7 @@ impl Workbench {
     }
 
     pub(crate) fn move_pointer(&mut self, point: Point<Pixels>, scale: f32, keys: gpui::Modifiers) {
-        if self.canvas_scene() && self.viewport_drag.is_none() && !self.painting() {
+        if self.canvas_scene() && self.viewport_drag.is_none() && !self.painting() && self.selected_paths.len() != 1 {
             return;
         }
         self.modal_pointer(point, scale, keys);
@@ -185,7 +186,7 @@ impl Workbench {
             None => 0,
         };
         let target = self.pointer_target();
-        self.send(&format!("{target}_move {id} {x} {y} {}", self.snap_step(keys)));
+        self.send(&format!("{target}_move {id} {x} {y} {} {}", self.snap_step(keys), Self::drag_keys(keys)));
     }
 
     pub(crate) fn finish_pointer(&mut self, point: Option<(Point<Pixels>, f32, gpui::Modifiers, bool)>) {
@@ -201,9 +202,9 @@ impl Workbench {
         drag.ending = true;
         let id = drag.id;
         let command = match point {
-            Some((point, scale, _, outside)) => {
+            Some((point, scale, keys, outside)) => {
                 let [x, y] = self.point_in_viewport(point, scale);
-                format!("{target}_up {id} {x} {y} {step} {}", u8::from(outside))
+                format!("{target}_up {id} {x} {y} {step} {} {}", u8::from(outside), Self::drag_keys(keys))
             }
             None => format!("{target}_cancel {id}"),
         };

@@ -41,6 +41,9 @@ pub(crate) enum TestInput {
     Magnet,
     Perspective,
     Layers,
+    Groups,
+    Handles,
+    Daylight,
     CanvasEdit,
     Follow,
     FilePlaces,
@@ -174,6 +177,9 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Magnet
         | TestInput::Perspective
         | TestInput::Layers
+        | TestInput::Groups
+        | TestInput::Handles
+        | TestInput::Daylight
         | TestInput::CanvasEdit
         | TestInput::Follow
         | TestInput::FilePlaces

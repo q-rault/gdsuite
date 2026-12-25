@@ -77,6 +77,7 @@ impl Workbench {
                         }))
                 }))
                 .children(self.cells_button(cx))
+                .children(self.point_tools(cx))
         };
         let navigation = if two_d {
             theme::tool_group().children(layout.then(|| theme::icon_control(icons::LAYOUT, self.canvas_presets)
@@ -152,6 +153,7 @@ impl Workbench {
                             }),
                         ),
                 )
+                .children(self.daylight_buttons(cx))
                 .child(self.views_button(cx))
                 .child(
                     theme::icon_quiet(icons::FRAME)
@@ -177,6 +179,7 @@ impl Workbench {
             .children(self.add_palette.then(|| self.add_palette(cx)))
             .children(self.painting().then(|| self.cells_panel(cx)))
             .children(self.snapping_shown.then(|| if two_d { self.canvas_snapping_panel(cx) } else { self.snapping_panel(cx) }))
+            .children((self.daylight_shown && !two_d).then(|| self.daylight_panel(cx)))
             .children((self.canvas_presets && layout).then(|| self.canvas_presets_panel(cx)))
             .child(
                 div()
@@ -262,7 +265,8 @@ impl Workbench {
                                         cx.notify();
                                         return;
                                     }
-                                    this.last_pointer = Some(event.position)
+                                    this.last_pointer = Some(event.position);
+                                    this.erase_point(event.position, scale);
                                 }),
                             )
                             .on_mouse_move(cx.listener(

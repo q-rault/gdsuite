@@ -22,6 +22,8 @@ const NodeClasses = preload("node_classes.gd")
 const Guides = preload("guides.gd")
 const VertexSnap = preload("vertex_snap.gd")
 const PathPoints = preload("path_points.gd")
+const Handles = preload("handles.gd")
+const Daylight = preload("daylight.gd")
 const Floor = preload("floor.gd")
 
 ## Keeps the errors Godot reports while it compiles a shader: its line and
@@ -115,6 +117,8 @@ var distance := 10.0
 var dirty := false
 var vertex := VertexSnap.new()
 var path_points := PathPoints.new()
+var handles := Handles.new()
+var daylight := Daylight.new()
 var draw_queued := false
 ## Images left to draw for what Godot spreads over several: see `_unfinished`.
 var unfinished := 0
@@ -280,13 +284,7 @@ func _ready() -> void:
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(outer)
 	outer.add_child(stage)
-	# Scenes without a WorldEnvironment get a neutral background and ambient light.
-	var fallback := Environment.new()
-	fallback.background_mode = Environment.BG_COLOR
-	fallback.background_color = Color(0.3, 0.31, 0.33)
-	fallback.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	fallback.ambient_light_color = Color(0.55, 0.57, 0.6)
-	stage.find_world_3d().fallback_environment = fallback
+	daylight.attach(stage)
 	if metal_copy:
 		var copier := Camera3D.new()
 		copier.compositor = Compositor.new()
@@ -321,6 +319,8 @@ func _ready() -> void:
 	comparison.attach(stage, tool_overlay)
 	guides.attach(stage.find_world_3d())
 	tool_overlay.add_child(path_points)
+	handles.allowed = _handle_allowed
+	tool_overlay.add_child(handles)
 	tool_overlay.add_child(gizmo)
 	tool_overlay.add_child(vertex)
 	tool_overlay.add_child(marquee)
@@ -332,10 +332,7 @@ func _ready() -> void:
 	overlay.albedo_color = Color(1, 0.61, 0.27, 0.4)
 	overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-48, -42, 0)
-	light.light_energy = 0.75
-	stage.add_child(light)
+	daylight.follow(world)
 	_set_dimension()
 	_report({"kind": "ready", "nodes": _scene_rows(), "animations": _animation_rows()})
 
@@ -499,6 +496,7 @@ func _reload_scene(payload: Variant) -> void:
 		return
 	# The new scene holds the dragged value, or the scene stays as it was.
 	live_value.end()
+	handles.restore()
 	# Resource files with edits: their copies changed, and every user of the
 	# loaded resource sees the new values, the scene about to load included.
 	for file: Variant in payload.get("resources", []):
@@ -552,6 +550,7 @@ func _reload_scene(payload: Variant) -> void:
 	world = candidate
 	_read_inheritance(packed)
 	stage.add_child(world)
+	daylight.follow(world)
 	_count_probes()
 	if world is CanvasItem or was_canvas:
 		var state: Variant = canvas_tabs.get(str(switch.get("to", ""))) if switch is Dictionary else (canvas.view_state() if was_canvas else null)
@@ -652,9 +651,60 @@ func _index(node: Node, depth: int, nodes: Array[Dictionary]) -> void:
 		"seen": (node as Node3D).visible if spatial else ((node as CanvasItem).visible if node is CanvasItem else null),
 		"signals": _signals(node), "script_methods": _script_methods(node),
 		"script_path": _detached_script(node).resource_path if _detached_script(node) else "",
-		"unique": node.unique_name_in_owner and node.owner == world})
+		"unique": node.unique_name_in_owner and node.owner == world, "groups": _groups(node),
+		"locked": _locked(node), "grouped": node.has_meta("_edit_group_")})
 	for child in node.get_children():
 		_index(child, depth + 1, nodes)
+
+## The groups of a node, without those Godot uses itself. The ones that come
+## from the scene of an instance cannot be taken off here.
+func _groups(node: Node) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var names: Array[String] = []
+	for group in node.get_groups():
+		if not str(group).begins_with("_"):
+			names.append(str(group))
+	if names.is_empty():
+		return result
+	names.sort()
+	var borrowed := {}
+	if node != world and not node.scene_file_path.is_empty():
+		_add_scene_groups(node.scene_file_path, ".", borrowed)
+	if node != world and node.owner and node.owner != world:
+		_add_scene_groups(node.owner.scene_file_path, str(node.owner.get_path_to(node)), borrowed)
+	elif not inherited_file.is_empty():
+		_add_scene_groups(inherited_file, str(world.get_path_to(node)), borrowed)
+	for group in names:
+		result.append({"name": group, "inherited": borrowed.has(group)})
+	return result
+
+func _add_scene_groups(file: String, path: String, groups: Dictionary) -> void:
+	var packed := load(file) as PackedScene if ResourceLoader.exists(file) else null
+	var state := packed.get_state() if packed else null
+	while state:
+		for index in state.get_node_count():
+			if str(state.get_node_path(index)).trim_prefix("./") == path:
+				for group in state.get_node_groups(index):
+					groups[str(group)] = true
+		state = state.get_base_scene_state()
+
+func _locked(node: Node) -> bool:
+	return node.get_meta("_edit_lock_", false)
+
+## What a click on a mesh takes, as in Godot: the highest of its parents that
+## groups its children, and nothing when that one is locked.
+func _clicked(node: Node3D) -> Node3D:
+	var taken := node
+	var parent: Node = node
+	while parent:
+		if parent is Node3D and parent.has_meta("_edit_group_"):
+			taken = parent
+		parent = parent.get_parent() if parent != world else null
+	return null if taken == null or _locked(taken) else taken
+
+## The selected nodes that a gesture may move.
+func _unlocked() -> Array[Node3D]:
+	return selected_nodes.filter(func(node: Node3D) -> bool: return not _locked(node))
 
 func _signals(node: Node) -> Array[Dictionary]:
 	var by_name := {}
@@ -737,7 +787,7 @@ func _process(_delta: float) -> void:
 				_report({"kind": "pong"})
 				continue
 			"quit":
-				stage.find_world_3d().fallback_environment = null
+				daylight.release()
 				effect.target = RID()
 				outer.render_target_update_mode = SubViewport.UPDATE_DISABLED
 				for view in views:
@@ -770,6 +820,10 @@ func _process(_delta: float) -> void:
 			"guides":
 				guides.show_origin = part[0] == "1"
 				guides.show_grid = part[1] == "1"
+			"daylight":
+				daylight.apply(JSON.parse_string(tail), world)
+			"daylight_nodes":
+				_report({"kind": "daylight_nodes", "text": daylight.nodes(part[0] == "1", part[1] == "1", "res://__workbench/daylight.tscn")})
 			"guides_probe":
 				guides_probe = true
 			"pixel_probe":
@@ -799,11 +853,27 @@ func _process(_delta: float) -> void:
 			"canvas_down":
 				_canvas_down(int(part[0]), Vector2(float(part[1]), float(part[2])), part[3] == "1", float(part[4]))
 			"canvas_move":
-				if canvas_drag_id == int(part[0]):
-					canvas.move_gesture(Vector2(float(part[1]), float(part[2])), int(part[3]))
+				var place := Vector2(float(part[1]), float(part[2]))
+				if canvas_drag_id < 0:
+					if not handles.hover(place):
+						continue
+				elif canvas_drag_id == int(part[0]):
+					if handles.drag.is_empty():
+						canvas.move_gesture(place, int(part[3]))
+					else:
+						handles.move(place, 0.0, int(part[3]))
 			"canvas_up", "canvas_cancel":
 				if canvas_drag_id == int(part[0]):
 					var cancelled := kind == "canvas_cancel" or part[4] == "1"
+					if not handles.drag.is_empty():
+						# A shape may be dragged past the edge of the view: only Escape cancels.
+						if kind == "canvas_up":
+							handles.move(Vector2(float(part[1]), float(part[2])), 0.0, int(part[3]))
+						canvas_drag_id = -1
+						canvas.end_handle()
+						_handle_end(int(part[0]), kind == "canvas_cancel")
+						dirty = true
+						continue
 					if not cancelled:
 						canvas.move_gesture(Vector2(float(part[1]), float(part[2])), int(part[3]))
 					_canvas_end(cancelled)
@@ -862,12 +932,15 @@ func _process(_delta: float) -> void:
 				elif world is Node3D:
 					vertex.hold(int(part[0]), world, camera, _placed_roots(), _local(Vector2(float(part[1]), float(part[2]))))
 			"places_probe":
+				_refresh_gizmo()
 				var places := []
 				for place: Array in JSON.parse_string(tail):
 					var at := camera.unproject_position(_vector(place)) / Vector2(inner.size)
 					places.append([at.x, at.y])
 				_report({"kind": "places", "places": places, "marks": [vertex.source != null, vertex.target != null],
-					"path": [path_points.drawn.get("points", 0), path_points.drawn.get("handles", 0)]})
+					"path": [path_points.drawn.get("points", 0), path_points.drawn.get("handles", 0)],
+					"daylight": [daylight.sun.is_inside_tree(), stage.find_world_3d().fallback_environment == daylight.environment],
+					"handles": handles.handles.map(func(handle: Dictionary) -> Array: return [handle.spot.x / inner.size.x, handle.spot.y / inner.size.y])})
 			"pointer_down":
 				var down := Vector2(float(part[1]), float(part[2]))
 				_activate_view(_view_at(down))
@@ -889,6 +962,10 @@ func _process(_delta: float) -> void:
 						vertex.hover(point)
 						dirty = true
 					continue
+				if handles.drag.get("id") == int(part[0]):
+					handles.move(point, float(part[3]), int(part[4]) if part.size() > 4 else 0)
+					dirty = true
+					continue
 				var dragging: bool = gizmo.drag.get("id") == int(part[0]) or (marquee.id != 0 and marquee.id == int(part[0]))
 				# Hovering another view leaves the gizmo of the active one alone.
 				if not dragging and _view_at(global_point) != active_view:
@@ -898,8 +975,10 @@ func _process(_delta: float) -> void:
 				elif marquee.id != 0 and marquee.id == int(part[0]):
 					if not marquee.move(point, Vector2(inner.size)):
 						continue
-				elif not gizmo.drag.is_empty() or not gizmo.hover(point):
-					continue
+				else:
+					var lit := handles.hover(point)
+					if (not gizmo.drag.is_empty() or not gizmo.hover(point)) and not lit:
+						continue
 			"pointer_up", "pointer_cancel":
 				var id := int(part[0])
 				if vertex.id != 0 and vertex.id == id:
@@ -910,6 +989,10 @@ func _process(_delta: float) -> void:
 					var roots := vertex.roots
 					vertex.clear()
 					vertex.roots = roots
+				elif handles.drag.get("id") == id:
+					if kind == "pointer_up":
+						handles.move(_local(Vector2(float(part[1]), float(part[2]))), float(part[3]), int(part[5]) if part.size() > 5 else 0)
+					_handle_end(id, kind == "pointer_cancel")
 				elif gizmo.drag.get("id") == id:
 					var cancel := kind == "pointer_cancel" or part[4] == "1"
 					if not cancel:
@@ -930,6 +1013,24 @@ func _process(_delta: float) -> void:
 						_report({"kind": "selection_end", "id": id, "cancelled": true})
 					else:
 						_finish_selection(id, _local(Vector2(float(part[1]), float(part[2]))), part[4] == "1")
+			"handle_mode":
+				handles.mode = part[0]
+				handles.started.clear()
+			"handle_restore":
+				handles.restore()
+			"handle_close":
+				_refresh_gizmo()
+				if handles.toggle_closed(int(part[0])):
+					_handle_end(int(part[0]), false)
+				else:
+					_report({"kind": "handle_end", "id": int(part[0])})
+			"handle_erase":
+				var at := Vector2(float(part[1]), float(part[2]))
+				_refresh_gizmo()
+				if handles.erase(int(part[0]), at if world is CanvasItem else _local(at)):
+					_handle_end(int(part[0]), false)
+				else:
+					_report({"kind": "handle_end", "id": int(part[0])})
 			"modal_begin":
 				var at := Vector2(float(part[2]), float(part[3]))
 				_activate_view(_view_at(at))
@@ -1248,11 +1349,14 @@ func _verify_mirror_pixels() -> void:
 func _refresh_gizmo() -> void:
 	path_points.scale_ui = ui_scale
 	path_points.refresh(canvas.single() if world is CanvasItem else selected, camera)
+	var held: Node = canvas.single() if world is CanvasItem else (selected if selected_nodes.size() == 1 else null)
+	handles.scale_ui = ui_scale
+	handles.refresh(held, camera, canvas if world is CanvasItem else null, held != null and not _locked(held) and (not world is CanvasItem or canvas.tool == "position"))
 	if selected_nodes.size() > 1:
-		var ready := not group.snapshots.is_empty() or (gizmo_enabled and group.configure(selected_nodes, group_proxy, gizmo_global_axes))
+		var ready := not group.snapshots.is_empty() or (gizmo_enabled and group.configure(_unlocked(), group_proxy, gizmo_global_axes))
 		gizmo.refresh(camera, group_proxy, gizmo_mode, gizmo_global_axes, ready)
 	else:
-		var local := selected != null and _properties_editable(selected)
+		var local := selected != null and _properties_editable(selected) and not _locked(selected)
 		var compatible := local and (gizmo_global_axes or gizmo_mode == "position" or _orthogonal_basis(selected.basis))
 		gizmo.refresh(camera, selected, gizmo_mode, gizmo_global_axes, compatible and gizmo_enabled)
 	_refresh_mirrors()
@@ -1273,6 +1377,8 @@ func _refresh_mirrors() -> void:
 
 func _pointer_down(id: int, point: Vector2, toggle: bool, pixel_scale: float) -> void:
 	_refresh_gizmo()
+	if _handle_down(id, point, toggle, handles.mode == "add"):
+		return
 	var multiple := selected_nodes.size() > 1
 	var target := group_proxy if multiple else selected
 	if target and gizmo.begin(target, point, id):
@@ -1284,8 +1390,71 @@ func _pointer_down(id: int, point: Vector2, toggle: bool, pixel_scale: float) ->
 			_report({"kind": "group_start", "id": id, "poses": _group_poses()})
 			return
 		gizmo.finish(true)
+	# The gizmo stands over the path it moves: its arrows come before a segment.
+	if _handle_down(id, point, toggle, true):
+		return
 	marquee.begin(id, point, toggle, pixel_scale)
 	_report({"kind": "gizmo_miss", "id": id})
+
+## Whether the scene may change what this slot of the node holds, or the node itself.
+func _handle_allowed(node: Node, slot: String) -> bool:
+	return _properties_editable(node) and (slot.is_empty() or not _resolve(node, slot + CHAIN + "handle", true).is_empty())
+
+## Starts a drag on a handle, or creates what a first point needs.
+func _handle_down(id: int, point: Vector2, toggle: bool, anywhere: bool) -> bool:
+	var subject := handles.subject
+	if handles.mode == "add" and handles.ready_to_edit and not subject.is_empty() and subject.object == null and not str(subject["class"]).is_empty():
+		_report({"kind": "handle_end", "id": id, "path": str(world.get_path_to(handles.node)), "missing": subject.slot, "class": subject["class"]})
+		canvas_drag_id = -1
+		return true
+	if not handles.begin(id, point, toggle, anywhere):
+		return false
+	_report({"kind": "handle_start", "id": id})
+	return true
+
+## Answers with the lines a handle changed: those of the shape or the curve, and
+## the place of the node when one side stayed still.
+func _handle_end(id: int, cancelled: bool) -> void:
+	var reply := {"kind": "handle_end", "id": id}
+	if cancelled:
+		handles.restore()
+		_report(reply)
+		return
+	var done := handles.finish()
+	var node: Node = done.node
+	var object: Object = done.object
+	var changes := _handle_changes(object, done.before)
+	var moved := false
+	reply["path"] = str(world.get_path_to(node))
+	if object == node:
+		reply["node"] = changes
+	elif not changes.is_empty():
+		var target := _resolve(node, str(done.subject.slot) + CHAIN + "handle", true)
+		reply.merge({"resource": target.resource, "file": target.file, "changes": changes, "order": _stored_order(object, "", null)})
+	if node is Node3D and not node.transform.is_equal_approx(done.place):
+		moved = true
+		var after: Transform3D = node.transform
+		reply["override_delta"] = _inherited_transform(node, done.place)
+		reply["pose"] = _pose(node)
+		node.transform = done.place
+		reply["pose_before"] = _pose(node)
+		node.transform = after
+	elif node is Node2D and node.position != done.place:
+		moved = true
+		reply["node"] = reply.get("node", []) + _handle_changes(node, {"position": done.place})
+	if not changes.is_empty() or moved:
+		reply["node_order"] = _stored_order(node, "", null)
+	_report(reply)
+
+## What differs from `before`, as the lines of a section: null for a value the scene omits.
+func _handle_changes(object: Object, before: Dictionary) -> Array:
+	var changes := []
+	for name: String in before:
+		var value: Variant = object.get(name)
+		if value != before[name]:
+			changes.append({"name": name, "before": var_to_str(before[name]),
+				"after": null if _same_value(value, _property_default(object, name)) else var_to_str(value)})
+	return changes
 
 ## The nodes that Page Down and B move: the selection, without what follows a
 ## selected parent. Empty when the scene may not change them.
@@ -1293,7 +1462,7 @@ func _placed_roots() -> Array[Node3D]:
 	var none: Array[Node3D] = []
 	if selected_nodes.is_empty() or (selected_nodes.size() == 1 and not _properties_editable(selected)):
 		return none
-	return group.roots.duplicate() if group.configure(selected_nodes, group_proxy, true) else none
+	return group.roots.duplicate() if group.configure(_unlocked(), group_proxy, true) else none
 
 ## Takes the poses before a move that no handle leads, and tells the host.
 func _begin_placing(id: int) -> bool:
@@ -1350,10 +1519,10 @@ func _drag_vertex(point: Vector2) -> void:
 func _modal_begin(id: int, component: String, point: Vector2) -> void:
 	var multiple := selected_nodes.size() > 1
 	var target := group_proxy if multiple else selected
-	var editable := multiple or (selected != null and _properties_editable(selected))
+	var editable := multiple or (selected != null and _properties_editable(selected) and not _locked(selected))
 	if multiple:
 		# The proxy sits at the shared pivot, with the axes the gizmo uses.
-		editable = group.configure(selected_nodes, group_proxy, gizmo_global_axes)
+		editable = group.configure(_unlocked(), group_proxy, gizmo_global_axes)
 	gizmo.global_axes = gizmo_global_axes
 	if target and editable and gizmo.begin_modal(target, camera, point, id, component, -1):
 		if not multiple:
@@ -1390,12 +1559,18 @@ func _finish_selection(id: int, point: Vector2, outside: bool) -> void:
 		var included := {}
 		for node in next:
 			included[node] = true
-		for node in found:
-			if not included.has(node):
+		for mesh in found:
+			var node := null if _locked(mesh) else _clicked(mesh)
+			if node and not included.has(node):
+				included[node] = true
 				next.append(node)
 		_set_selection(next)
 	elif not outside:
-		_select(_pick(point), true, toggle)
+		var mesh := _pick(point)
+		var node := _clicked(mesh)
+		# As in Godot, a click on what is locked changes nothing.
+		if node or not mesh:
+			_select(node, true, toggle)
 
 func _move_gizmo(id: int, point: Vector2, step: float, preview: bool) -> void:
 	gizmo.move_drag(point, step)
@@ -1703,6 +1878,9 @@ func _canvas_down(id: int, point: Vector2, toggle: bool, pixel_scale: float) -> 
 		return
 	canvas_drag_id = id
 	canvas.pixel_scale = pixel_scale
+	_refresh_gizmo()
+	if _handle_down(id, point, toggle, true):
+		return
 	var handle := canvas.hit_handle(point) if not toggle else -1
 	if handle >= 0:
 		canvas.start_gesture(point, handle)

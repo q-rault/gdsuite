@@ -67,6 +67,8 @@ pub struct Style {
     pub solid: bool,
     /// A panel has a line around it.
     pub card: bool,
+    /// The tree and the files are on the window itself, without a panel.
+    pub flush: bool,
     pub tab: Tab,
     /// The family of the text, or the one of macOS, and its size.
     pub font: Option<&'static str>,
@@ -74,14 +76,14 @@ pub struct Style {
 }
 
 const STYLES: [Style; 4] = [
-    Style { small: 4., medium: 6., panel: 6., gap: 4., header: 32., button: 28., field: (20., 11.), outline: false, flat: false, solid: false, card: false, tab: Tab::Pill, font: None, text: 13. },
+    Style { small: 4., medium: 6., panel: 6., gap: 4., header: 32., button: 28., field: (20., 11.), outline: false, flat: false, solid: false, card: false, flush: false, tab: Tab::Pill, font: None, text: 13. },
     // The corner radius and the sizes of Godot 4.8.
-    Style { small: 4., medium: 4., panel: 4., gap: crate::godot::GAP, header: 32., button: 28., field: (28., 14.), outline: false, flat: false, solid: false, card: false, tab: Tab::Folder, font: Some(crate::godot::FONT), text: 13. },
+    Style { small: 4., medium: 4., panel: 4., gap: crate::godot::GAP, header: 32., button: 28., field: (28., 14.), outline: false, flat: false, solid: false, card: false, flush: false, tab: Tab::Folder, font: Some(crate::godot::FONT), text: 13. },
     // `userdef_default_theme.c`: a roundness of 0.2 for buttons and 0.4 for
     // panels, for a widget 20 points high; a line around each button.
-    Style { small: 4., medium: 4., panel: 8., gap: 2., header: 28., button: 22., field: (20., 11.), outline: true, flat: false, solid: true, card: false, tab: Tab::Folder, font: Some(crate::godot::FONT), text: 12. },
+    Style { small: 4., medium: 4., panel: 8., gap: 2., header: 28., button: 22., field: (20., 11.), outline: true, flat: false, solid: true, card: false, flush: false, tab: Tab::Folder, font: Some(crate::godot::FONT), text: 12. },
     // The radii 4, 6 and 8 of linear.app's style sheets.
-    Style { small: 4., medium: 6., panel: 8., gap: 8., header: 36., button: 28., field: (24., 13.), outline: false, flat: true, solid: false, card: true, tab: Tab::Pill, font: Some(crate::godot::FONT), text: 13. },
+    Style { small: 4., medium: 6., panel: 8., gap: 8., header: 36., button: 28., field: (24., 13.), outline: false, flat: true, solid: false, card: true, flush: true, tab: Tab::Pill, font: Some(crate::godot::FONT), text: 13. },
 ];
 
 #[cfg(test)]

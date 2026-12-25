@@ -120,8 +120,8 @@ impl Workbench {
         let folder = Path::new(open.resource.trim_start_matches("res://")).parent().map(|folder| folder.display().to_string()).filter(|folder| !folder.is_empty());
         let outline = open.outline();
         let here = outline.symbol_at(open.buffer.cursor.line).map(|symbol| symbol.label.clone());
-        // The tabs of Documents already have the names of the files.
-        let tabs = self.layout.interface() == ProfileId::Documents;
+        // The tabs of Documents and Linear already have the names of the files.
+        let tabs = self.layout.interface().documents();
         div()
             .flex()
             .items_center()
@@ -401,7 +401,7 @@ impl Workbench {
         }
     }
 
-    /// The tabs of Documents: the scenes, then the files.
+    /// The tabs of Documents and Linear: the scenes, then the files.
     pub(crate) fn document_tabs(&self, active: Panel, panels: &[Panel], cx: &mut Context<Self>) -> Stateful<Div> {
         let palette = theme::get();
         let tab = |id: String, chosen: bool, picture: Div, name: String, dirty: bool, cx: &mut Context<Self>| {

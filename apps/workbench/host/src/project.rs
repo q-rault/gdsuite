@@ -248,6 +248,12 @@ impl Project {
         self.future.clear();
     }
 
+    /// The edits of the file from the first one, undone ones included, and how many are done.
+    pub(crate) fn steps(&self) -> (Vec<String>, usize) {
+        let label = |(before, after): &(String, String)| text::changed_key(before, after).unwrap_or_else(|| "Réglage".into());
+        (self.past.iter().chain(self.future.iter().rev()).map(label).collect(), self.past.len())
+    }
+
     /// Whether a key goes to an action of the game.
     pub(crate) fn capturing(&self) -> bool {
         self.capture.is_some()
@@ -411,6 +417,23 @@ impl Workbench {
             }
         }
         self.list_project();
+    }
+
+    /// Changes lines of the file that need no answer from Godot. The panel can undo it.
+    pub(crate) fn change_project_text(&mut self, changes: &[Change]) -> Result<(), String> {
+        // A list on its way is no edit: the one asked for here replaces it.
+        if self.properties.pending_edit.is_some() {
+            return Err("Une modification du projet est déjà en cours.".into());
+        }
+        let before = std::fs::read_to_string(self.project_file()).map_err(|error| format!("Impossible de lire project.godot. {error}"))?;
+        let after = text::apply(&before, changes, &[])?;
+        if after != before {
+            self.write_project(&before, &after)?;
+            self.project.past.push((before, after));
+            self.project.future.clear();
+            self.list_project();
+        }
+        Ok(())
     }
 
     /// Writes the file, unless another program changed it since `before`.

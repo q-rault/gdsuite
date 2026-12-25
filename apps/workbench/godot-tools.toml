@@ -209,18 +209,19 @@ lacks = "Filtrer par type ou par groupe, montrer les avertissements d’accessib
 [[tool]]
 name = "Montrer ou cacher, verrouiller et grouper"
 domain = "Arbre de scène"
-state = "partial"
+state = "done"
 godot = ["shortcut:editor/toggle_selected_nodes_visibility", "shortcut:editor/lock_selected_nodes", "shortcut:editor/unlock_selected_nodes", "shortcut:editor/group_selected_nodes", "shortcut:editor/ungroup_selected_nodes", "dock:3D > Lock selected node*", "dock:3D > Unlock selected node*", "dock:3D > Groups the selected*", "dock:3D > Ungroups the selected*", "dock:2D > Lock selected node*", "dock:2D > Unlock selected node*", "dock:2D > Groups the selected*", "dock:2D > Ungroups the selected*"]
-without = ["dock:*", "shortcut:editor/*lock_selected_nodes", "shortcut:editor/*group_selected_nodes"]
-commands = ["ToggleVisibility"]
-tests = ["interface"]
-lacks = "Verrouiller et grouper ; ceux de Godot sont respectés dans la vue 2D"
+commands = ["ToggleVisibility", "LockNodes", "UnlockNodes", "GroupNodes", "UngroupNodes"]
+tests = ["interface", "groups"]
 
 [[tool]]
 name = "Groupes d’un nœud et du projet"
 domain = "Arbre de scène"
-state = "missing"
+state = "partial"
 godot = ["dock:Groups*", "shortcut:groups_editor/*", "shortcut:docks/open_groups"]
+without = ["shortcut:groups_editor/*"]
+tests = ["groups"]
+lacks = "Renommer et supprimer dans toutes les scènes, écrire la description, **F2** et **Suppr** dans la liste"
 sources = ["editor/docks/groups_editor.cpp"]
 
 [[tool]]
@@ -235,8 +236,9 @@ sources = ["editor/scene/connections_dialog.cpp"]
 [[tool]]
 name = "Historique des actions"
 domain = "Arbre de scène"
-state = "missing"
+state = "done"
 godot = ["dock:History*", "shortcut:docks/open_history"]
+tests = ["groups"]
 sources = ["editor/docks/history_dock.cpp"]
 
 # Inspecteur
@@ -371,8 +373,12 @@ lacks = "Voler dans la scène (vue libre), changer le champ de la vue, verrouill
 [[tool]]
 name = "Soleil et environnement d’aperçu"
 domain = "Vue 3D"
-state = "missing"
+state = "partial"
 godot = ["dock:3D > Edit Sun and Environment settings.", "dock:3D > Toggle preview environment.", "dock:3D > Toggle preview sunlight.", "dock:3D > Perspective > View Environment", "shortcut:spatial_editor/view_environment"]
+without = ["dock:3D > Perspective > View Environment", "shortcut:spatial_editor/view_environment"]
+commands = ["PreviewSun", "PreviewEnvironment", "DaylightSettings"]
+tests = ["daylight"]
+lacks = "Sphère de direction, réglages par scène, cacher l’environnement d’une seule vue"
 
 [[tool]]
 name = "Modes d’affichage : fil de fer, normales, tampons du rendu"
@@ -393,7 +399,7 @@ state = "partial"
 godot = ["dock:3D > View > Gizmos > *", "dock:3D > Perspective > View Gizmos", "dock:3D > Perspective > View Transform Gizmo", "shortcut:spatial_editor/view_gizmos", "shortcut:spatial_editor/view_transform_gizmo"]
 without = ["dock:3D > Perspective > *", "dock:3D > View > Gizmos > *", "shortcut:*"]
 tests = ["placing", "gizmos"]
-lacks = "Seuls les chemins sont dessinés ; rien pour les lumières, les caméras, les collisions, les os, et aucun choix de ce qu’on voit"
+lacks = "Seuls les tracés et la forme du nœud sélectionné sont dessinés ; rien pour les lumières, les caméras, les os, et aucun choix de ce qu’on voit"
 sources = ["editor/scene/3d/gizmos/light_3d_gizmo_plugin.cpp", "editor/scene/3d/gizmos/camera_3d_gizmo_plugin.cpp", "editor/scene/3d/gizmos/path_3d_gizmo_plugin.cpp", "editor/scene/3d/gizmos/physics/collision_shape_3d_gizmo_plugin.cpp"]
 
 [[tool]]
@@ -422,14 +428,20 @@ godot = ["dock:3D > Mesh*", "plugin:MeshInstance3DEditorPlugin"]
 [[tool]]
 name = "Points d’un Path3D"
 domain = "Nœuds 3D"
-state = "missing"
+state = "partial"
 godot = ["plugin:Path3DEditorPlugin", "dock:3D > Add Point*", "dock:3D > Clear Points", "dock:3D > Close Curve", "dock:3D > Create Curve", "dock:3D > Delete Point", "dock:3D > Options*", "dock:3D > Select *", "dock:3D > Click to stop following*"]
+without = ["dock:3D > Clear Points", "dock:3D > Options*", "dock:3D > Click to stop following*"]
+tests = ["handles"]
+lacks = "Vider la courbe, inclinaison des points, poser un point sur une collision"
 
 [[tool]]
 name = "Polygones 3D : collisions, CSG"
 domain = "Nœuds 3D"
-state = "missing"
+state = "partial"
 godot = ["plugin:Polygon3DEditorPlugin", "dock:3D > Create Polygon", "dock:3D > Edit Polygon", "plugin:EditorPluginCSG", "dock:3D > CSG*"]
+without = ["plugin:EditorPluginCSG", "dock:3D > CSG*"]
+tests = ["handles"]
+lacks = "Menu CSG : figer en maillage ou en collision"
 
 [[tool]]
 name = "Particules 3D"
@@ -516,20 +528,27 @@ godot = ["dock:2D > Animation Key and Pose Options*", "dock:2D > Auto insert key
 [[tool]]
 name = "Polygones 2D : collision, occulteur, ligne, texture"
 domain = "Nœuds 2D"
-state = "missing"
+state = "partial"
 godot = ["plugin:CollisionPolygon2DEditorPlugin", "plugin:LightOccluder2DEditorPlugin", "plugin:Line2DEditorPlugin", "plugin:Polygon2DEditorPlugin", "dock:Polygon*", "shortcut:bottom_panels/toggle_polygon_2d_bottom_panel", "dock:2D > Create points.", "dock:2D > Edit points.", "dock:2D > Erase points.", "dock:2D > Move center of gravity*"]
+without = ["plugin:Polygon2DEditorPlugin", "dock:Polygon*", "shortcut:bottom_panels/toggle_polygon_2d_bottom_panel", "dock:2D > Move center of gravity*"]
+tests = ["handles"]
+lacks = "Panneau Polygone (UV, os, couleurs), centre de gravité"
 
 [[tool]]
 name = "Formes de collision et rayons à la poignée"
 domain = "Nœuds 2D"
-state = "missing"
+state = "done"
 godot = ["plugin:CollisionShape2DEditorPlugin", "plugin:Cast2DEditorPlugin"]
+tests = ["handles"]
 
 [[tool]]
 name = "Points d’un Path2D"
 domain = "Nœuds 2D"
-state = "missing"
+state = "partial"
 godot = ["plugin:Path2DEditorPlugin", "dock:2D > Add Point*", "dock:2D > Clear Points", "dock:2D > Close Curve", "dock:2D > Create Curve", "dock:2D > Delete Point", "dock:2D > Options*", "dock:2D > Select *"]
+without = ["dock:2D > Clear Points", "dock:2D > Options*"]
+tests = ["handles"]
+lacks = "Vider la courbe, options des tangentes (⌥ les sépare)"
 
 [[tool]]
 name = "SpriteFrames : animations image par image"
@@ -890,7 +909,7 @@ state = "partial"
 godot = ["menu:Project > Project Settings...", "shortcut:editor/project_settings", "plugin:InputEventEditorPlugin"]
 commands = ["ProjectSettings"]
 tests = ["project"]
-lacks = "Traductions, variables globales de shader, groupes globaux, valeur propre à une plateforme"
+lacks = "Traductions, variables globales de shader, valeur propre à une plateforme"
 sources = ["editor/settings/project_settings_editor.cpp", "editor/settings/action_map_editor.cpp", "editor/settings/editor_autoload_settings.cpp", "editor/translations/localization_editor.cpp", "editor/shader/shader_globals_editor.cpp"]
 
 [[tool]]

@@ -101,10 +101,11 @@ impl Layers {
 }
 
 impl Workbench {
-    /// The names may have changed in Projet, or outside the editor.
+    /// The names and the groups may have changed in Projet, or outside the editor.
     pub(crate) fn read_layer_names(&mut self) {
         if let Ok(text) = std::fs::read_to_string(self.files.root().join("project.godot")) {
             self.layers.names = read_names(&text);
+            self.groups.read(&text);
         }
     }
 
