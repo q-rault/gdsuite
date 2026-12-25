@@ -59,6 +59,15 @@ Un nœud glissé sous un autre parent reste trouvé : `$"Grand soleil"` devient 
 - **Dans Godot** : les chemins des propriétés et des animations de la scène suivent, pas le texte des scripts. `SceneTreeDock::_do_reparent` (`scene_tree_dock.cpp`, ligne 2514) passe par le même `perform_node_renames` que le renommage.
 - **Autrement** : un nom unique (`%Nom`) reste valable quand le nœud change de parent dans sa scène.
 
+### Changer de racine sans casser les chemins
+
+Quand un autre nœud devient la racine, les propriétés `NodePath`, les connexions et les pistes d’animation de la scène suivent.
+
+![Changer de racine](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/tree-root.gif)
+
+- **Dans Godot** : « Make Scene Root » déplace les nœuds et leur propriétaire, sans toucher aux chemins ni aux animations (`TOOL_MAKE_ROOT`, `scene_tree_dock.cpp`, ligne 1102).
+- **Autrement** : corriger les chemins un par un après le changement.
+
 ### Les autres scènes suivent un nœud renommé ou déplacé
 
 Une scène qui instancie ou hérite de la vôtre peut modifier un de ses nœuds, ou lui ajouter des enfants. Quand ce nœud change de nom ou de place, ces modifications le suivent à l’enregistrement, que la scène soit ouverte ou non. Couper puis coller un nœud dans la même scène compte comme un déplacement. *(Idée 2)*

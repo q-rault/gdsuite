@@ -3,7 +3,7 @@ extends RefCounted
 ## rectangle they stay in, the points of an image they can start from, and the
 ## same particles on the other processor. The host writes the scene.
 
-const CLASSES := ["CPUParticles2D", "GPUParticles2D"]
+const NodeTypes = preload("node_types.gd")
 ## Reading each pixel of a larger image would stop the preview for long.
 const LARGEST := 2048 * 2048
 ## Godot puts the points of a mask in a texture this wide.
@@ -228,15 +228,7 @@ static func _image(bytes: PackedByteArray, count: int, each: int, format: Image.
 static func converted(node: Node2D, value_of: Callable) -> Node2D:
 	var copy: Node2D = CPUParticles2D.new() if node is GPUParticles2D else GPUParticles2D.new()
 	copy.call("convert_from_particles", node)
-	copy.name = node.name
-	# Then what both classes have and this node changed. The host keeps the unique name itself.
-	for info in node.get_property_list():
-		var name := str(info.name)
-		if int(info.usage) & PROPERTY_USAGE_STORAGE == 0 or name in ["script", "unique_name_in_owner"] or name.begins_with("metadata/") or not name in copy:
-			continue
-		var value: Variant = value_of.call(node, name)
-		if value != ClassDB.class_get_property_default_value(node.get_class(), name):
-			copy.set(name, value)
+	NodeTypes.carry(node, copy, value_of)
 	# Godot keeps the shape of a mask but loses its points.
 	var found := _points_of(node)
 	if not found.points.is_empty():

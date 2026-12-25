@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn finds_commands_without_accents_and_ranks_label_prefixes_first() {
-        assert_eq!(matches("renommer"), [Command::Rename, Command::RenameFile]);
+        assert_eq!(matches("renommer"), [Command::Rename, Command::RenameFile, Command::BatchRename]);
         assert_eq!(matches("RETABLIR"), [Command::Redo]);
         assert_eq!(matches("fenetre sortie"), [Command::TogglePanel(Panel::Output)]);
         // « Vue 3D » starts with the query; « 1 vue » only has a word that does.

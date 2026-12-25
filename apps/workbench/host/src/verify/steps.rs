@@ -213,6 +213,11 @@ impl Workbench {
                     self.test.step = 2;
                     return Some(TestInput::Resize);
                 }
+            } else if self.test.selection_ack && self.modes.tree {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Tree);
+                }
             } else if self.test.selection_ack && self.modes.tile_set {
                 if self.test.step == 1 {
                     self.test.step = 2;

@@ -46,6 +46,14 @@ pub enum Command {
     MoveNodeDown,
     Delete,
     Rename,
+    /// Several names at once.
+    BatchRename,
+    ChangeType,
+    MakeRoot,
+    SaveBranch,
+    UniqueName,
+    /// The file of an instance, in Fichiers.
+    ShowInFiles,
     AddNode,
     /// Any class of node, in Godot's dialog.
     CreateNode,
@@ -450,6 +458,12 @@ impl Command {
         Some(Self::MoveNodeUp),
         Some(Self::MoveNodeDown),
         Some(Self::Rename),
+        Some(Self::BatchRename),
+        Some(Self::ChangeType),
+        Some(Self::MakeRoot),
+        Some(Self::SaveBranch),
+        Some(Self::UniqueName),
+        Some(Self::ShowInFiles),
         Some(Self::Delete),
         Some(Self::ToggleVisibility),
         Some(Self::LockNodes),
@@ -647,6 +661,12 @@ impl Command {
             Self::Duplicate => "Dupliquer".into(),
             Self::Delete => "Supprimer".into(),
             Self::Rename => "Renommer".into(),
+            Self::BatchRename => "Renommer en lot…".into(),
+            Self::ChangeType => "Changer le type…".into(),
+            Self::MakeRoot => "Définir comme racine de la scène".into(),
+            Self::SaveBranch => "Enregistrer la branche comme scène…".into(),
+            Self::UniqueName => "Nom unique dans la scène (%)".into(),
+            Self::ShowInFiles => "Montrer dans les fichiers".into(),
             Self::AddNode => "Ajouter un nœud…".into(),
             Self::CreateNode => "Créer un nœud de n’importe quelle classe…".into(),
             Self::PlaceNode => "Placer un cube, une lumière…".into(),
@@ -771,6 +791,12 @@ impl Command {
             | Self::Duplicate
             | Self::Delete
             | Self::Rename
+            | Self::BatchRename
+            | Self::ChangeType
+            | Self::MakeRoot
+            | Self::SaveBranch
+            | Self::UniqueName
+            | Self::ShowInFiles
             | Self::AddNode
             | Self::CreateNode
             | Self::PlaceNode
@@ -900,6 +926,10 @@ impl Command {
             Self::Undo => &["cmd-z"],
             Self::Redo => &["cmd-shift-z"],
             Self::Rename if godot => &["enter", "f2"],
+            // Godot has another key on macOS.
+            Self::BatchRename if godot => &["shift-enter"],
+            Self::BatchRename => &["shift-f2"],
+            Self::ChangeType | Self::MakeRoot | Self::SaveBranch | Self::UniqueName | Self::ShowInFiles => &[],
             Self::Rename => &["f2"],
             Self::FormatScript => &["alt-shift-f"],
             Self::FindInScript => &["cmd-f"],
@@ -1043,6 +1073,7 @@ impl Workbench {
             || self.command_search.is_some()
             || self.node_classes.dialog.is_some()
             || self.sprites.cutter.is_some()
+            || self.tree_tools.renaming.is_some()
             || self.modal_active()
             || self.script.editing
             || self.script.prompt_active
@@ -1051,7 +1082,7 @@ impl Workbench {
 
     pub(super) fn run_command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         // The dialog waits for an answer.
-        if (self.external.asked.is_some() || self.node_classes.dialog.is_some()) && command != Command::Quit {
+        if (self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.tree_tools.renaming.is_some()) && command != Command::Quit {
             cx.propagate();
             return;
         }
@@ -1250,6 +1281,12 @@ impl Workbench {
                 }
             }
             Command::Rename => self.begin_rename(window, cx),
+            Command::BatchRename => self.open_batch_rename(cx),
+            Command::ChangeType => self.open_type_dialog(window, cx),
+            Command::MakeRoot => self.try_tree(Self::make_root),
+            Command::SaveBranch => self.ask_branch(cx),
+            Command::UniqueName => self.try_tree(Self::toggle_unique),
+            Command::ShowInFiles => self.show_instance_file(cx),
             Command::AddNode if crate::theme::godot() || self.document.is_empty() => self.open_create_dialog(window, cx),
             Command::AddNode | Command::PlaceNode => self.toggle_add_palette(window, cx),
             Command::CreateNode => self.open_create_dialog(window, cx),
@@ -1695,6 +1732,7 @@ mod tests {
             ("editor/open_search", "cmd-f", Command::FilterNodes),
             ("scene_tree/add_child_node", "cmd-a", Command::AddNode),
             ("scene_tree/rename", "enter", Command::Rename),
+            ("scene_tree/batch_rename", "shift-enter", Command::BatchRename),
             ("scene_tree/duplicate", "cmd-d", Command::Duplicate),
             ("scene_tree/delete", "delete", Command::Delete),
             ("scene_tree/copy_node_path", "cmd-shift-c", Command::CopyNodePath),

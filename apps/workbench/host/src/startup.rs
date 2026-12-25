@@ -373,6 +373,10 @@ impl Workbench {
                                     verify::resize::verify(&entity, window, cx);
                                     return;
                                 }
+                                TestInput::Tree => {
+                                    verify::tree_tools::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::TileSet => {
                                     verify::tile_set::verify(&entity, window, cx);
                                     return;
@@ -663,6 +667,8 @@ impl Workbench {
             canvas_anchors: false,
             canvas_presets: false,
             resizes_region: false,
+            tree_message: String::new(),
+            tree_tools: Default::default(),
             snapping_shown: false,
             daylight_shown: false,
             own: Default::default(),

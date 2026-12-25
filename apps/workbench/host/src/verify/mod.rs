@@ -9,6 +9,7 @@ pub(crate) mod cells_edit;
 pub(crate) mod particles;
 pub(crate) mod resize;
 pub(crate) mod sprites;
+pub(crate) mod tree_tools;
 pub(crate) mod tile_set;
 pub(crate) mod compare;
 pub(crate) mod batch;
@@ -128,6 +129,8 @@ pub(crate) struct Modes {
     pub(crate) cells: bool,
     /// A TileSet, its terrains and collisions, then a terrain on the map.
     pub(crate) tile_set: bool,
+    /// Classes, names, branches and the root of the tree.
+    pub(crate) tree: bool,
     /// The handles around the nodes of the 2D view.
     pub(crate) resize: bool,
     /// The tools of 2D particles.
@@ -243,6 +246,7 @@ impl Modes {
                 | "sliders"
                 | "cells"
                 | "tileset"
+                | "tree"
                 | "resize"
                 | "particles"
                 | "cells-edit"
@@ -326,6 +330,7 @@ impl Modes {
         modes.sliders = mode == "sliders";
         modes.cells = mode == "cells";
         modes.tile_set = mode == "tileset";
+        modes.tree = mode == "tree";
         modes.resize = mode == "resize";
         modes.particles = mode == "particles";
         modes.cells_edit = mode == "cells-edit";
@@ -376,6 +381,7 @@ impl Modes {
             && !modes.sliders
             && !modes.cells
             && !modes.tile_set
+            && !modes.tree
             && !modes.resize
             && !modes.particles
             && !modes.cells_edit

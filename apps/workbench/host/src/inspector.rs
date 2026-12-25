@@ -50,6 +50,7 @@ pub(crate) enum InputTarget {
     Sprite(crate::sprites::Field),
     /// How many cells stay empty when the tiles are drawn at random.
     Scattering,
+    BatchRename(crate::tree_tools::Field),
     /// How long to look for the area of particles.
     ParticleSeconds,
     /// The filters of the Scene and Inspector docks.
@@ -96,7 +97,7 @@ fn godot_number(value: f64) -> String {
 
 impl NumberInput {
     fn insert(&mut self, text: &str) {
-        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) || matches!(self.target, InputTarget::Sprite(field) if field.text()) {
+        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) || matches!(self.target, InputTarget::Sprite(field) if field.text()) || matches!(self.target, InputTarget::BatchRename(_)) {
             if std::mem::take(&mut self.select_all) {
                 self.text.clear();
             }
@@ -246,6 +247,8 @@ impl Workbench {
                         let text = input.text.clone();
                         self.finish_scattering(&text)
                     }
+                    // Each key is already taken into account.
+                    InputTarget::BatchRename(_) => Ok(()),
                     InputTarget::ParticleSeconds => {
                         let text = input.text.clone();
                         if untouched { Ok(()) } else { self.finish_particle_seconds(&text) }

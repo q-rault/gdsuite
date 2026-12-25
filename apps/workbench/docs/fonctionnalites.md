@@ -31,6 +31,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Scripts | Panneau Script en onglet à côté de la vue 3D, couleurs de Godot, édition, annulation propre, **⌘S** ; Attacher un script ; erreurs et avertissements de gdanalyzer pendant la frappe ; Formater avec gdtidy ; Chercher, Remplacer, Aller à la ligne, à la fonction, à la définition ; complétion, avec les nœuds après `$` et `%` et les actions | ✅ | [script](#scripts) | `script` + tests unitaires |
 | Scripts | Plusieurs scripts ouverts, en onglets qui reviennent à la prochaine ouverture | ✅ | [scripts](#plusieurs-scripts) | `scripts` + tests unitaires |
 | Scripts | Dans l’interface Godot, un éditeur de scripts disposé comme celui de Godot : menus et raccourcis, liste des fichiers et des méthodes, repli et régions, signets, points d’arrêt, avertissements listés, minicarte, zoom, flèches **<** et **>** | ✅ | [script-editor](#éditeur-de-scripts-de-linterface-godot) | `script-editor` + tests unitaires |
+| Scène | Changer le type des nœuds, enregistrer une branche comme scène, choisir une autre racine, renommer en lot, nom unique, montrer le fichier d’une instance | ✅ | [tree](#transformer-larbre) | `tree` + tests unitaires |
 | Scripts | Renommer un nœud met à jour ses chemins dans les scripts : `$Nom`, `%Nom`, `get_node("Nom")` | ✅ | [scripts](#plusieurs-scripts) | `scripts` + tests de GDSuite |
 | Structure | Un nœud renommé, déplacé ou coupé puis collé est suivi dans les autres scènes qui le modifient | ✅ | [follow](#suivre-un-nœud-dans-les-autres-scènes) | `follow` + tests unitaires |
 | Scripts | Changer le parent d’un nœud met à jour ses chemins dans les scripts, et ceux du script qu’il porte | ✅ | [scripts](#plusieurs-scripts) | `scripts` + tests de GDSuite |
@@ -245,6 +246,12 @@ Remplacement, ajout avec Maj et annulation avec Échap.
 F2 renomme le nœud. Les chemins relatifs et les connexions de la scène suivent.
 
 ![Renommer](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/rename.gif)
+
+### Transformer l’arbre
+
+Le test renomme deux lampes d’un coup, avec l’aperçu des nouveaux noms, puis leur donne un autre type. Il change le type d’une voiture, qui garde son script, l’enregistre dans sa propre scène et donne un nom unique à un nœud. Chaque changement s’annule en une fois.
+
+![Transformer l’arbre](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/tree-tools.gif)
 
 ### Changer le parent
 

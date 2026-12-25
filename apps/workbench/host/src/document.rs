@@ -18,6 +18,8 @@ pub(crate) mod inherited;
 mod external;
 pub use external::ExternalFile;
 mod particles;
+mod tree;
+pub(crate) use tree::Converted;
 mod sprite_frames;
 mod tile_set;
 pub(crate) use sprite_frames::{Clip as SpriteClip, Frame as SpriteFrame, Picture as SpritePicture, Texture as SpriteTexture};
@@ -68,6 +70,8 @@ pub enum SceneOperation {
     TileSet,
     SpriteFrames,
     Particles,
+    /// A class, a root or a branch changed.
+    Tree,
     /// A value written in the nodes of several scenes.
     Batch,
     /// Unsaved work found after a crash.
@@ -205,6 +209,7 @@ impl SceneOperation {
             Self::GroupChildren => "Regroupement",
             Self::Cells => "Cellules",
             Self::Particles => "Particules",
+            Self::Tree => "Arbre de scène",
             Self::TileSet => "TileSet",
             Self::SpriteFrames => "SpriteFrames",
             Self::Batch => "Modification en lot",
@@ -1429,7 +1434,17 @@ impl Document {
             return Err("Le texte après édition n'est pas valide.".into());
         }
         let moves = match &kind {
-            EditKind::Reload { before, after, operation: SceneOperation::Rename | SceneOperation::Reparent } => before.iter().cloned().zip(after.iter().cloned()).collect(),
+            EditKind::Reload { before, after, operation: SceneOperation::Reparent } => before.iter().cloned().zip(after.iter().cloned()).collect(),
+            // One name after the other, the children first: their parent still has its own.
+            EditKind::Reload { before, after, operation: SceneOperation::Rename } => {
+                let mut moves: Vec<(String, String)> = before
+                    .iter()
+                    .zip(after)
+                    .map(|(from, to)| (from.clone(), duplicate::join_path(duplicate::split_path(from).0, duplicate::split_path(to).1)))
+                    .collect();
+                moves.sort_by_key(|(from, _)| std::cmp::Reverse(from.matches('/').count()));
+                moves
+            }
             _ => Vec::new(),
         };
         self.note_moved(moves.clone());
@@ -1794,7 +1809,15 @@ fn set_node_paths(source: &str, path: &str, names: &[String]) -> Result<String, 
 /// Writes or removes a field of a node's header. A new one goes before the
 /// fields that Godot writes after it, `followers`.
 fn set_header_field(source: &str, path: &str, name: &str, wanted: Option<&str>, followers: &[&str]) -> Result<String, String> {
-    let node = find_scene_node(source, path)?;
+    let text = write_header_field(source, &find_scene_node(source, path)?, name, wanted, followers)?;
+    if resource::parse(&text).has_errors() {
+        return Err("Impossible de générer une scène valide avec cette valeur.".into());
+    }
+    Ok(text)
+}
+
+/// The same in a section that may stand alone, without the resources it names.
+fn write_header_field(source: &str, node: &Section, name: &str, wanted: Option<&str>, followers: &[&str]) -> Result<String, String> {
     let header = node.header().ok_or("En-tête de nœud introuvable.")?;
     let field = |wanted: &[&str]| header.fields().find(|field| field.name().is_some_and(|name| wanted.contains(&name.as_str())));
     let mut text = source.to_owned();
@@ -1818,10 +1841,7 @@ fn set_header_field(source: &str, path: &str, name: &str, wanted: Option<&str>, 
                 text.insert_str(close, &format!(" {name}={wanted}"));
             }
         },
-        (None, None) => return Ok(text),
-    }
-    if resource::parse(&text).has_errors() {
-        return Err("Impossible de générer une scène valide avec cette valeur.".into());
+        (None, None) => {}
     }
     Ok(text)
 }

@@ -2,7 +2,7 @@
 
 <!-- Page écrite par tools/godot_tools.py. Modifiez godot-tools.toml. -->
 
-GDSuite Workbench a **576 des 1420 éléments** de l’éditeur de Godot, soit **41 %**. Ils sont rangés en 113 outils : 21 faits, 48 partiels et 44 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
+GDSuite Workbench a **582 des 1420 éléments** de l’éditeur de Godot, soit **41 %**. Ils sont rangés en 113 outils : 21 faits, 49 partiels et 43 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
 
 Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).
 
@@ -17,7 +17,7 @@ Ce que ce chiffre ne dit pas :
 | --- | ---: | ---: | ---: |
 | Scènes et fichiers | 75 | 50 | 67 % |
 | Fenêtre | 53 | 37 | 70 % |
-| Arbre de scène | 72 | 51 | 71 % |
+| Arbre de scène | 72 | 57 | 79 % |
 | Inspecteur | 52 | 21 | 40 % |
 | Vue 3D | 204 | 55 | 27 % |
 | Nœuds 3D | 79 | 11 | 14 % |
@@ -69,10 +69,10 @@ Ce que ce chiffre ne dit pas :
 | ✅ | Historique des actions | 4 / 4 |  | `groups` |
 | 🟡 | Renommer, ordonner et changer de parent | 5 / 6 | La fenêtre de choix du parent (on glisse le nœud), l’ordre à la souris, tout replier | `rename`, `daily`, `reparent` |
 | 🟡 | Attacher un script | 2 / 6 | Détacher et étendre un script | `script` |
+| 🟡 | Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot | 6 / 8 | Mettre des nœuds sous un nouveau parent, coller à la place d’un nœud, expressions régulières et styles de noms en lot | `tree` |
 | 🟡 | Filtrer l’arbre et ses options | 1 / 7 | Filtrer par type ou par groupe, montrer les avertissements d’accessibilité, déplier jusqu’à la sélection | `interface` |
 | 🟡 | Groupes d’un nœud et du projet | 3 / 5 | Renommer et supprimer dans toutes les scènes, écrire la description, **F2** et **Suppr** dans la liste | `groups` |
 | 🟡 | Signaux et connexions | 2 / 2 | Options avancées d’une connexion : arguments ajoutés, différée, une seule fois | `signals` |
-| ⬜ | Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot | 0 / 8 |  |  |
 
 ## Inspecteur
 

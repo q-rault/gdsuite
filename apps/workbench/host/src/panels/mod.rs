@@ -39,7 +39,7 @@ impl Render for Workbench {
             self.ask_save_as(cx);
         }
         // Shortcuts work from launch, before any click gives the window focus.
-        if window.focused(cx).is_none() || (self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some()) && !self.focus.is_focused(window) {
+        if window.focused(cx).is_none() || (self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some()) && !self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
         }
         let mut key_context = gpui::KeyContext::default();
@@ -118,7 +118,7 @@ impl Render for Workbench {
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 let key = &event.keystroke;
-                if this.external_key(key) || this.create_key(key, cx) || this.cutter_key(key, cx) || this.capture_key(key) {
+                if this.external_key(key) || this.create_key(key, cx) || this.cutter_key(key, cx) || this.batch_rename_key(key, cx) || this.capture_key(key) {
                     cx.stop_propagation();
                     cx.notify();
                     return;
@@ -297,6 +297,7 @@ impl Render for Workbench {
             .children(self.panel_menu(window, cx))
             .children(self.create_dialog(window, cx))
             .children(self.cutter_window(window, cx))
+            .children(self.batch_rename_dialog(cx))
             .children(self.external_dialog(cx))
     }
 }

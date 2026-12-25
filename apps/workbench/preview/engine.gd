@@ -14,6 +14,7 @@ const CellPainter = preload("cell_painter.gd")
 const TileSetEditor = preload("tile_set_editor.gd")
 const SpriteFramesView = preload("sprite_frames.gd")
 const Particles = preload("particles.gd")
+const NodeTypes = preload("node_types.gd")
 const AnimationCalls = preload("animation_calls.gd")
 const ProjectSettingsEditor = preload("project_settings.gd")
 const AudioBuses = preload("audio_buses.gd")
@@ -354,18 +355,24 @@ func _detach_scripts(node: Node) -> void:
 		node.set_meta(&"__workbench_camera_enabled", node.enabled)
 		node.enabled = false
 	# Players and trees stay still until the host previews an animation.
+	var held := {}
 	if node is AnimationMixer:
+		held.active = (node as AnimationMixer).active
 		(node as AnimationMixer).active = false
 	# Autoplay would apply one frame of its animation when the scene loads.
 	if node is AnimationPlayer:
 		node.set_meta(&"__workbench_autoplay", (node as AnimationPlayer).autoplay)
+		held.autoplay = (node as AnimationPlayer).autoplay
 		(node as AnimationPlayer).autoplay = &""
 	# Like Godot's editor, the preview stays silent.
 	if node is AudioStreamPlayer or node is AudioStreamPlayer2D or node is AudioStreamPlayer3D:
+		held.autoplay = node.get("autoplay")
 		node.set("autoplay", false)
 	if Particles.handles(node):
 		# A burst that ends turns it off, but the scene still has it on.
-		node.set_meta(&"__workbench_emitting", node.get("emitting"))
+		held.emitting = node.get("emitting")
+	if not held.is_empty():
+		node.set_meta(&"__workbench_held", held)
 	if node is AnimatedSprite2D or node is AnimatedSprite3D:
 		# It starts to play once ready: it then goes back to the frame of its scene.
 		node.ready.connect(_still_sprite.bind(node, node.get("animation"), node.get("frame"), node.get("frame_progress")), CONNECT_ONE_SHOT)
@@ -900,6 +907,8 @@ func _process(delta: float) -> void:
 				_measure_particles(JSON.parse_string(tail))
 			"particles_mask":
 				_answer(kind, tail, _mask_particles)
+			"change_type":
+				_answer(kind, tail, _change_types)
 			"particles_convert":
 				_answer(kind, tail, _convert_particles)
 			"cells_start":
@@ -2204,14 +2213,48 @@ func _mask_particles(payload: Variant) -> void:
 			donor.free()
 	_report(reply)
 
+## Makes the same nodes in another class, each in a scene of its own.
+func _change_types(payload: Variant) -> void:
+	var reply := {"kind": "change_type", "request": int(payload.get("request", 0)) if payload is Dictionary else 0, "nodes": []}
+	var type := str(payload["class"])
+	if not ClassDB.can_instantiate(type) or not ClassDB.is_parent_class(type, "Node"):
+		reply.error = "%s ne se crée pas dans une scène." % type
+	for path: String in payload.paths:
+		if reply.has("error"):
+			break
+		var node := world.get_node_or_null(NodePath(path)) if world else null
+		if not node:
+			reply.error = "Un des nœuds n’est plus dans la scène."
+			break
+		if node == world and not ClassDB.is_parent_class(type, "Node3D") and not ClassDB.is_parent_class(type, "CanvasItem"):
+			reply.error = "L’aperçu n’ouvre pas encore une scène dont la racine est un %s." % type
+			break
+		var script := _detached_script(node)
+		var refused := NodeTypes.refusal(script, type)
+		if refused.is_empty() and script and not str(payload.script).is_empty():
+			refused = "%s a déjà un script : détachez-le d’abord." % node.name
+		if not refused.is_empty():
+			reply.error = refused
+			break
+		var copy := ClassDB.instantiate(type) as Node
+		NodeTypes.carry(node, copy, _scene_value)
+		reply.nodes.append({"path": path, "donor": Particles.text_of(copy), "lost": NodeTypes.lost_signals(node.get_class(), type),
+			"kept": node.get_meta(&"__workbench_script_values", {}).keys()})
+		copy.free()
+	_report(reply)
+
 ## The same particles on the other processor, in a scene of their own.
 func _convert_particles(payload: Variant) -> void:
 	var reply := {"kind": "particles_convert", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
 	var node := _particles_of(payload, reply)
 	if node:
 		var copy := Particles.converted(node, _scene_value)
-		reply.path = str(payload.path)
-		reply.donor = Particles.text_of(copy)
+		var refused := NodeTypes.refusal(_detached_script(node), copy.get_class())
+		if refused.is_empty():
+			reply.node = {"path": str(payload.path), "donor": Particles.text_of(copy), "lost": NodeTypes.lost_signals(node.get_class(), copy.get_class()),
+				"kept": node.get_meta(&"__workbench_script_values", {}).keys()}
+		else:
+			reply.error = refused
 		copy.free()
 	_report(reply)
 
@@ -3443,8 +3486,11 @@ func _scene_value(object: Object, property: String) -> Variant:
 		return painted[mesh]
 	if property == "enabled" and object is Camera2D and object.has_meta(&"__workbench_camera_enabled"):
 		return object.get_meta(&"__workbench_camera_enabled")
-	if property == "emitting" and object.has_meta(&"__workbench_emitting"):
-		return object.get_meta(&"__workbench_emitting")
+	# What the preview turned off, or what ended by itself.
+	if property in ["active", "autoplay", "emitting"] and object.has_meta(&"__workbench_held"):
+		var held: Dictionary = object.get_meta(&"__workbench_held")
+		if held.has(property):
+			return held[property]
 	return object.get(property)
 
 ## Inspector names reach into embedded resources: material_override›albedo_color.

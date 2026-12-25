@@ -192,8 +192,12 @@ sources = ["editor/script/script_create_dialog.cpp"]
 [[tool]]
 name = "Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot"
 domain = "Arbre de scène"
-state = "missing"
+state = "partial"
 godot = ["shortcut:scene_tree/change_node_type", "shortcut:scene_tree/make_root", "shortcut:scene_tree/save_branch_as_scene", "shortcut:scene_tree/batch_rename", "shortcut:scene_tree/reparent_to_new_node", "shortcut:scene_tree/paste_node_as_replacement", "shortcut:scene_tree/toggle_unique_name", "shortcut:scene_tree/show_in_file_system"]
+without = ["shortcut:scene_tree/reparent_to_new_node", "shortcut:scene_tree/paste_node_as_replacement"]
+commands = ["ChangeType", "MakeRoot", "SaveBranch", "BatchRename", "UniqueName", "ShowInFiles"]
+tests = ["tree"]
+lacks = "Mettre des nœuds sous un nouveau parent, coller à la place d’un nœud, expressions régulières et styles de noms en lot"
 sources = ["editor/scene/rename_dialog.cpp"]
 
 [[tool]]

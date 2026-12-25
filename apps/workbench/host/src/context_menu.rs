@@ -13,7 +13,14 @@ pub const TREE: &[Option<Command>] = &[
     None,
     Some(Command::Duplicate),
     Some(Command::Rename),
+    Some(Command::BatchRename),
     Some(Command::Delete),
+    None,
+    Some(Command::ChangeType),
+    Some(Command::MakeRoot),
+    Some(Command::SaveBranch),
+    Some(Command::UniqueName),
+    Some(Command::ShowInFiles),
     None,
     Some(Command::LockNodes),
     Some(Command::UnlockNodes),
@@ -78,6 +85,11 @@ impl Workbench {
     pub(super) fn can_run(&self, command: Command) -> bool {
         match command {
             Command::Rename => self.can_rename(),
+            Command::BatchRename => self.can_rename_all(),
+            Command::ChangeType => self.can_change_type(),
+            Command::MakeRoot | Command::SaveBranch => self.can_detach(),
+            Command::UniqueName => self.can_be_unique(),
+            Command::ShowInFiles => self.instance_file().is_some(),
             Command::PasteNodes | Command::PasteBeside => self.clipboard.is_some(),
             Command::CutNodes | Command::CopyNodes | Command::MoveNodeUp | Command::MoveNodeDown | Command::Duplicate | Command::Delete | Command::Frame | Command::Modal(_) => {
                 !self.selected_paths.is_empty()
@@ -115,7 +127,7 @@ impl Workbench {
         let menu = self.context_menu.as_ref().filter(|menu| menu.panel == panel)?;
         let palette = theme::get();
         // Godot shows only the one that would change something.
-        let useful = |command: Command| !matches!(command, Command::AddFavorite | Command::RemoveFavorite | Command::OpenAsText | Command::LockNodes | Command::UnlockNodes | Command::GroupNodes | Command::UngroupNodes) || self.can_run(command);
+        let useful = |command: Command| !matches!(command, Command::AddFavorite | Command::RemoveFavorite | Command::OpenAsText | Command::BatchRename | Command::ShowInFiles | Command::LockNodes | Command::UnlockNodes | Command::GroupNodes | Command::UngroupNodes) || self.can_run(command);
         let mut entries: Vec<Option<Command>> = menu.entries.iter().copied().filter(|entry| entry.is_none_or(useful)).collect();
         entries.dedup_by(|next, last| next.is_none() && last.is_none());
         let origin = point(
@@ -287,6 +299,6 @@ mod tests {
         assert_eq!(clamp(390., 100., 300., 50.), 250.);
         // A pane smaller than the menu: it starts at the pane's start.
         assert_eq!(clamp(120., 100., 30., 50.), 0.);
-        assert_eq!(height(TREE), 2. * PADDING + 11. * ROW + 3. * SEPARATOR);
+        assert_eq!(height(TREE), 2. * PADDING + 17. * ROW + 4. * SEPARATOR);
     }
 }

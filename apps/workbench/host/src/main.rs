@@ -46,6 +46,7 @@ mod cells;
 mod compare;
 mod sprites;
 mod tile_set;
+mod tree_tools;
 mod inspector;
 mod groups;
 mod handles;
@@ -350,6 +351,9 @@ struct Workbench {
     canvas_presets: bool,
     /// The handles around a sprite change its region.
     resizes_region: bool,
+    /// What to say once the tree changed.
+    tree_message: String,
+    tree_tools: tree_tools::TreeTools,
     /// The steps of the snapping show under the header of the 3D view.
     snapping_shown: bool,
     daylight_shown: bool,
@@ -579,6 +583,7 @@ fn main() {
             || options.modes.presets
             || options.modes.comfort
             || options.modes.sprites
+            || options.modes.tree
             || options.modes.particles
             || options.modes.cells_edit
             || options.modes.region

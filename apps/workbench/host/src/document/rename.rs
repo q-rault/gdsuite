@@ -60,6 +60,8 @@ pub(super) fn plan(
     }
 
     let mapping = HashMap::from([(original, renamed.clone())]);
+    // Without one root for an animation, its paths stay ambiguous.
+    let tracks = super::tree::track_roots(&sections).unwrap_or_default();
     let mut edits = Vec::new();
     replace_string_field(source, "name", name, &mut edits);
     for section in &sections {
@@ -78,7 +80,7 @@ pub(super) fn plan(
             }
         }
 
-        let origin = scene_node_path(section);
+        let origin = scene_node_path(section).or_else(|| tracks.get(&section.field_str("id")?).filter(|_| section_kind.as_deref() == Some("sub_resource")).cloned());
         let mapped_origin = origin
             .as_deref()
             .and_then(|path| remap_scene_path(path, &mapping));

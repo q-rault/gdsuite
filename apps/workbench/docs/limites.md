@@ -43,6 +43,15 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Couper, copier et coller sont dans le menu **Nœud** de l’arbre, pas au clic droit : ce menu ne tiendrait plus dans un petit panneau. *(gestes de tous les jours)*
 - Les bases cisaillées ou singulières sont en lecture seule pour la rotation et l’échelle.
 
+- **Changer le type**, **Définir comme racine** et **Enregistrer la branche** refusent un nœud hérité, une scène instanciée ou son contenu. *(transformer l’arbre)*
+- Changer le type garde un script seulement s’il étend une classe du nouveau type. Sinon Workbench refuse, alors que Godot change le type et perd le script. *(transformer l’arbre)*
+- Les connexions d’un signal que le nouveau type n’a pas sont retirées de la scène. *(transformer l’arbre)*
+- Changer la racine ne met à jour ni les scripts, ni les autres scènes qui modifient ces nœuds. Une animation enregistrée dans son propre fichier garde ses chemins. *(transformer l’arbre)*
+- Une branche enregistrée perd les connexions entre l’extérieur et un nœud placé sous sa racine, comme dans Godot. La barre d’état dit combien. *(transformer l’arbre)*
+- Annuler l’enregistrement d’une branche laisse le nouveau fichier dans le projet, comme dans Godot. Une branche ne remplace pas un fichier qui existe déjà. *(transformer l’arbre)*
+- Seule la position quitte la racine d’une branche. Godot propose aussi de remettre la rotation et l’échelle à zéro. *(transformer l’arbre)*
+- **Renommer en lot** n’a ni expressions régulières, ni styles comme `snake_case`, ni variables comme `${PARENT}`. *(transformer l’arbre)*
+
 ## Ressources et inspecteur
 
 - Une ressource dans un tableau reste en lecture seule.

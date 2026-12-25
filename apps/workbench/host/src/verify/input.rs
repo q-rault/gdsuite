@@ -32,6 +32,7 @@ pub(crate) enum TestInput {
     Sliders,
     Cells,
     TileSet,
+    Tree,
     Resize,
     Particles,
     CellsEdit,
@@ -174,6 +175,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Sliders
         | TestInput::Cells
         | TestInput::TileSet
+        | TestInput::Tree
         | TestInput::Resize
         | TestInput::Particles
         | TestInput::CellsEdit

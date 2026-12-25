@@ -99,9 +99,7 @@ pub(crate) struct Converted {
     #[serde(default)]
     error: Option<String>,
     #[serde(default)]
-    path: String,
-    #[serde(default)]
-    donor: String,
+    node: Option<crate::document::Converted>,
 }
 
 impl Workbench {
@@ -215,9 +213,10 @@ impl Workbench {
         if !self.answered(message.request) {
             return Flow::Break(None);
         }
-        let change = match message.error {
-            Some(error) => Err(error),
-            None => self.document.convert_particles(&self.scene, &message.path, &message.donor),
+        let change = match (message.error, message.node) {
+            (Some(error), _) => Err(error),
+            (None, Some(node)) => self.document.convert_particles(&self.scene, &node),
+            (None, None) => Err("Godot n’a pas pu convertir ces particules.".into()),
         };
         self.try_particles(|this| this.stage_edit(change?));
         cx.notify();

@@ -36,6 +36,8 @@ pub(crate) struct CreateDialog {
     open: HashSet<String>,
     /// Whether the whole query is selected, as when the field opens again.
     all: bool,
+    /// The selected nodes take the class, instead of a new node.
+    change: bool,
 }
 
 /// What the dialog knows between two openings.
@@ -190,6 +192,21 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The same list, for another class of the selected nodes.
+    pub(crate) fn open_type_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_change_type() {
+            self.status = "Sélectionnez des nœuds de cette scène, qui ne sont pas des instances.".into();
+            return;
+        }
+        let class = self.nodes.iter().find(|row| row.path == self.selection).map(|row| row.class.clone()).unwrap_or_default();
+        self.open_create_dialog(window, cx);
+        if let Some(dialog) = &mut self.node_classes.dialog {
+            dialog.change = true;
+            dialog.chosen = class;
+        }
+        self.show_chosen_class();
+    }
+
     fn create_query(&mut self, change: impl FnOnce(&mut String)) {
         let classes = self.node_class_list();
         let Some(dialog) = &mut self.node_classes.dialog else { return };
@@ -303,6 +320,10 @@ impl Workbench {
             let file = std::path::Path::new(path.trim_start_matches("res://"));
             (path.clone(), crate::relocate::uid(self.files.root(), file).unwrap_or_default())
         });
+        if self.node_classes.dialog.as_ref().is_some_and(|dialog| dialog.change) {
+            let native = native.name.clone();
+            return self.change_type(name, &native, script);
+        }
         if self.document.is_empty() {
             if !is("Node3D") && !is("CanvasItem") {
                 return Err(format!("L’aperçu n’ouvre pas encore une scène dont la racine est un {}. Choisissez un nœud 2D, 3D ou d’interface.", native.name));
@@ -416,7 +437,7 @@ impl Workbench {
         let room = window.viewport_size();
         let button = |id: &'static str, label: &'static str, main: bool, cx: &mut Context<Self>| theme::control(label, main).id(id).relative().w(px(120.)).flex().justify_center().children(self.point_of(id.into(), cx));
         let cancel = button("create:cancel", "Annuler", false, cx);
-        let create = button("create:create", "Créer", creatable, cx);
+        let create = button("create:create", if dialog.change { "Changer" } else { "Créer" }, creatable, cx);
         let entity = cx.entity();
         let count = shown.len();
         let test = self.verify.is_some();
@@ -524,7 +545,7 @@ impl Workbench {
             .border_1()
             .border_color(rgb(palette.border))
             .child(self.cover(Cover::Dialog, cx))
-            .child(div().flex_none().text_center().font_weight(gpui::FontWeight::SEMIBOLD).child(if self.document.is_empty() { "Créer le nœud racine" } else { "Créer un nouveau Node" }))
+            .child(div().flex_none().text_center().font_weight(gpui::FontWeight::SEMIBOLD).child(if dialog.change { "Changer le type" } else if self.document.is_empty() { "Créer le nœud racine" } else { "Créer un nouveau Node" }))
             .child(
                 div()
                     .flex()

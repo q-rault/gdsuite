@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|tree|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-tree|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -59,6 +59,7 @@ case "$mode" in
   sprites) target=sprites:Slime ;;
   region) target=region:Gem ;;
   particles) target=particles:Fire ;;
+  tree) target=tree:Car ;;
   compare) target=compare:Tower ;;
   batch) target=batch:Hero ;;
   interface) target=interface:ExtraFloor1 ;;
@@ -116,6 +117,7 @@ case "$mode" in
   sprites) scene=sprites/level.tscn ;;
   region) scene=sprites/parts.tscn ;;
   particles) scene=particles/night.tscn ;;
+  tree) scene=tree/street.tscn ;;
   compare) scene=compare/yard.tscn ;;
   batch) scene=batch/arena.tscn ;;
   calls) scene=calls/level.tscn ;;
@@ -940,6 +942,67 @@ position = Vector2(-80, 0)
 process_material = ExtResource("2_coal")
 """)
 PY_PARTICLES
+fi
+if [ "$mode" = tree ]; then
+  mkdir -p "$tmp/project/tree"
+  printf 'extends Node2D\n\n@export var speed := 1.0\n@export var target: NodePath\n' > "$tmp/project/tree/car.gd"
+  cat > "$tmp/project/tree/street.tscn" <<'TSCN_TREE'
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tree/car.gd" id="1_car"]
+
+[sub_resource type="Animation" id="Animation_swing"]
+resource_name = "swing"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Yard/Bench:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_street"]
+_data = {
+&"swing": SubResource("Animation_swing")
+}
+
+[node name="Street" type="Node2D" unique_id=1]
+
+[node name="Car" type="Node2D" parent="." unique_id=2]
+position = Vector2(60, 80)
+script = ExtResource("1_car")
+speed = 7.0
+target = NodePath("../Lamp")
+
+[node name="Wheel" type="Marker2D" parent="Car" unique_id=3]
+position = Vector2(8, 4)
+
+[node name="Lamp" type="Node2D" parent="." unique_id=4 groups=["lamps"]]
+position = Vector2(120, 40)
+
+[node name="Lamp2" type="Node2D" parent="." unique_id=5]
+position = Vector2(200, 40)
+
+[node name="Yard" type="Node2D" parent="." unique_id=6]
+
+[node name="Bench" type="Marker2D" parent="Yard" unique_id=7]
+position = Vector2(20, 20)
+
+[node name="Player" type="AnimationPlayer" parent="." unique_id=8]
+libraries/ = SubResource("AnimationLibrary_street")
+
+[node name="Road" type="Polygon2D" parent="." unique_id=9]
+color = Color(0.25, 0.3, 0.4, 1)
+polygon = PackedVector2Array(0, 0, 240, 0, 240, 200)
+
+[connection signal="visibility_changed" from="Car/Wheel" to="Car" method="show"]
+[connection signal="visibility_changed" from="Lamp" to="Yard/Bench" method="show"]
+TSCN_TREE
 fi
 if [ "$mode" = tileset ]; then
   mkdir -p "$tmp/project/tileset"
@@ -2051,6 +2114,30 @@ for name in ("night.tscn", "coal.tres"):
         sys.exit(1)
 print("PARTICLES FILE PASS the scene and the material are line for line what Godot writes")
 PY_PARTICLES
+  exit 0
+fi
+if [ "$mode" = tree ]; then
+  if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
+  for step in RENAME TYPE BRANCH UNIQUE ROOT; do
+    grep -q "^TREE $step PASS" "$log" || { echo "missing TREE $step PASS"; exit 1; }
+  done
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
+  mkdir -p "$tmp/tree"
+  perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$tmp/import.log" 2>&1 || { cat "$tmp/import.log"; exit 1; }
+  perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_tree.gd" -- "$tmp/tree" > "$tmp/tree.log" 2>&1 || { cat "$tmp/tree.log" "$tmp/project/tree/street.tscn"; exit 1; }
+  grep '^TREE GODOT PASS' "$tmp/tree.log" || { cat "$tmp/tree.log"; exit 1; }
+  python3 - "$tmp/project/tree" "$tmp/tree" <<'PY_TREE'
+from pathlib import Path
+import difflib, re, sys
+# Godot names the resources again when it saves elsewhere, and adds their uids.
+ids = re.compile(r'((?:Ext|Sub)Resource\()"[^"]*"| id="[^"]*"| uid="[^"]*"')
+for name in ("street.tscn", "car.tscn"):
+    ours, godot = ([ids.sub(lambda found: "" if " uid=" in found[0] else (found[1] or "") + "#", line) for line in (Path(folder) / name).read_text().splitlines()] for folder in sys.argv[1:])
+    if ours != godot:
+        print("\n".join(difflib.unified_diff(ours, godot, "workbench", "godot", lineterm="")))
+        sys.exit(1)
+print("TREE FILE PASS both scenes are line for line what Godot writes")
+PY_TREE
   exit 0
 fi
 if [ "$mode" = tileset ]; then
