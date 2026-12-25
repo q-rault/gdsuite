@@ -17,7 +17,8 @@ the zip. Tags with a prerelease suffix
 no waiting period. A scheduled build then requires both a new commit on
 main since the highest published nightly version and at least 12 hours
 since the last nightly publication, including manual ones. Every commit
-counts, even a docs change, a version bump or a revert. A missing or
+counts, even a docs change, a version bump or a revert, except those that
+only change `apps/`: GDSuite Workbench is not part of these releases. A missing or
 unsuccessful CI result defers the scheduled build until the next check.
 
 Set `PAUSE_NIGHTLY=true` to suspend the schedule. Manual runs on main

@@ -1,0 +1,6 @@
+/.build/
+/target/
+/host/target/
+__pycache__/
+# The pictures are assets of the workbench-demos release: see AGENTS.md.
+/docs/demos/

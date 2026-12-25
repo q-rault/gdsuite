@@ -1,0 +1,116 @@
+name: workbench godot tools
+
+# Keeps apps/workbench/godot-tools.toml, which says what we have of Godot's editor, in
+# step with our code and with Godot. A push checks it against the list kept in
+# apps/workbench/godot. Each Monday, the latest stable Godot is compared with the one we
+# follow, and an issue says which tools were added, removed or changed.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/workbench-godot-tools.yml
+      - apps/workbench/docs/couverture.md
+      - apps/workbench/godot-tools.toml
+      - apps/workbench/godot/**
+      - apps/workbench/host/src/**
+      - apps/workbench/tests/platformer.sh
+      - apps/workbench/tests/godot_tools_test.py
+      - apps/workbench/tools/**
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Godot tag to compare with (default the latest stable)
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/workbench
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python tests/godot_tools_test.py
+      - run: python tools/godot_tools.py check
+
+  compare:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Find the versions
+        id: versions
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          ours=$(sed -n 's/^tag = "\(.*\)"/\1/p' godot-tools.toml)
+          other=${TAG:-$(python tools/godot_tools.py latest)}
+          [[ "$other" =~ ^[0-9]+(\.[0-9]+)+-stable$ ]] || { echo "$other is not a stable tag"; exit 1; }
+          echo "We follow $ours; the other is $other" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "ours=${ours%-stable}"
+            echo "other=${other%-stable}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Set up the Godot we follow
+        id: ours
+        if: steps.versions.outputs.ours != steps.versions.outputs.other
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ steps.versions.outputs.ours }}
+      - name: Set up the other Godot
+        id: other
+        if: steps.versions.outputs.ours != steps.versions.outputs.other
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ steps.versions.outputs.other }}
+      - name: Compare
+        id: compare
+        if: steps.versions.outputs.ours != steps.versions.outputs.other
+        env:
+          BASE: ${{ steps.ours.outputs.godot-exe }}
+          GODOT: ${{ steps.other.outputs.godot-exe }}
+          VERSION: ${{ steps.versions.outputs.other }}
+        run: |
+          code=0
+          python tools/godot_tools.py compare --base "$BASE" --godot "$GODOT" --tag "$VERSION-stable" --report report.md > /dev/null || code=$?
+          # 3 says that something changed. Anything else is a failure of the script.
+          [ "$code" = 0 ] || [ "$code" = 3 ] || exit "$code"
+          head -c 60000 report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "changed=$code" >> "$GITHUB_OUTPUT"
+      - name: Open or update the issue
+        if: steps.compare.outputs.changed == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Workbench · Godot ${{ steps.versions.outputs.other }} · outils à revoir
+        run: |
+          # An issue holds 65,536 characters.
+          python - <<'EOF'
+          text = open("report.md", encoding="utf-8").read()
+          if len(text) > 60000:
+              text = text[:60000].rsplit("\n", 1)[0] + "\n\nLa suite est dans le résumé du contrôle."
+          open("issue.md", "w", encoding="utf-8").write(text)
+          EOF
+          issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -n 1)
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" -R "$GITHUB_REPOSITORY" --body-file issue.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body-file issue.md
+          fi

@@ -1,0 +1,482 @@
+//! The end-to-end tests: `platformer.sh` opens the editor with a mode and a
+//! node, and the editor drives itself through the mode's steps.
+
+use crate::*;
+
+pub(crate) mod canvas;
+pub(crate) mod cells;
+pub(crate) mod tile_set;
+pub(crate) mod compare;
+pub(crate) mod batch;
+pub(crate) mod interface;
+pub(crate) mod grid;
+pub(crate) mod layers;
+pub(crate) mod magnet;
+pub(crate) mod perspective;
+pub(crate) mod calls;
+pub(crate) mod crash;
+pub(crate) mod files;
+pub(crate) mod debugger;
+pub(crate) mod export;
+pub(crate) mod external;
+pub(crate) mod import;
+pub(crate) mod model;
+pub(crate) mod project;
+pub(crate) mod editable;
+pub(crate) mod materials;
+pub(crate) mod sliders;
+pub(crate) mod previews;
+pub(crate) mod profiles;
+pub(crate) mod script;
+pub(crate) mod scripts;
+pub(crate) mod classes;
+pub(crate) mod daily;
+pub(crate) mod audio;
+pub(crate) mod shader;
+pub(crate) mod canvas_edit;
+pub(crate) mod follow;
+pub(crate) mod file_places;
+pub(crate) mod presets;
+pub(crate) mod docking;
+pub(crate) mod new_scene;
+pub(crate) mod placing;
+pub(crate) mod script_editor;
+pub(crate) mod shader_editor;
+pub(crate) mod start;
+mod input;
+mod probes;
+mod steps;
+mod reload;
+mod viewport;
+
+pub(crate) use input::*;
+
+/// Which end-to-end test runs. Some tests turn on several flags.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Modes {
+    pub(crate) gizmo: bool,
+    pub(crate) snap: bool,
+    pub(crate) global: bool,
+    pub(crate) planes: bool,
+    pub(crate) selection: bool,
+    pub(crate) group: bool,
+    pub(crate) box_selection: bool,
+    pub(crate) duplicate: bool,
+    pub(crate) rename: bool,
+    pub(crate) reparent: bool,
+    pub(crate) delete: bool,
+    pub(crate) create: bool,
+    pub(crate) optics: bool,
+    pub(crate) animation: bool,
+    pub(crate) keys: bool,
+    pub(crate) values: bool,
+    pub(crate) tracks: bool,
+    pub(crate) clips: bool,
+    pub(crate) player: bool,
+    pub(crate) bezier: bool,
+    pub(crate) curves: bool,
+    pub(crate) properties: bool,
+    /// The properties test, on embedded resources.
+    pub(crate) resources: bool,
+    /// The properties test, on a new instance and its overrides.
+    pub(crate) instances: bool,
+    pub(crate) inherited: bool,
+    pub(crate) tabs: bool,
+    /// The end-of-L2 test: a small level built with the interface.
+    pub(crate) level: bool,
+    /// The properties test, on node paths and arrays.
+    pub(crate) collections: bool,
+    /// The properties test, on resource files of the project.
+    pub(crate) assets: bool,
+    pub(crate) editable: bool,
+    pub(crate) views: bool,
+    pub(crate) modal: bool,
+    pub(crate) modal_group: bool,
+    pub(crate) profiles: bool,
+    pub(crate) script: bool,
+    pub(crate) signals: bool,
+    pub(crate) launch: bool,
+    pub(crate) canvas: bool,
+    pub(crate) shader: bool,
+    /// The buses of the project and their effects.
+    pub(crate) audio: bool,
+    pub(crate) canvas_edit: bool,
+    pub(crate) follow: bool,
+    pub(crate) file_places: bool,
+    /// The Zones, Duo, Documents and Autour de l’objet interfaces.
+    pub(crate) presets: bool,
+    pub(crate) docking: bool,
+    pub(crate) new_scene: bool,
+    pub(crate) placing: bool,
+    /// The shaders' own editor, in Godot's interface.
+    pub(crate) script_editor: bool,
+    pub(crate) shader_editor: bool,
+    pub(crate) previews: bool,
+    /// Shader parameters, a new shader, a gradient and a curve.
+    pub(crate) materials: bool,
+    /// Numbers dragged, the color picker and the defaults.
+    pub(crate) sliders: bool,
+    /// The cells of a TileMapLayer and of a GridMap.
+    pub(crate) cells: bool,
+    /// A TileSet, its terrains and collisions, then a terrain on the map.
+    pub(crate) tile_set: bool,
+    /// The open scene next to its versions in Git.
+    pub(crate) compare: bool,
+    /// A value written in the nodes of several scenes.
+    pub(crate) batch: bool,
+    /// The Godot interface, with its own controls and shortcuts.
+    pub(crate) interface: bool,
+    /// The snapping switch, its keys and its steps.
+    pub(crate) magnet: bool,
+    /// The menu that turns a view.
+    pub(crate) perspective: bool,
+    pub(crate) layers: bool,
+    /// The grid and the origin axes of the 3D views.
+    pub(crate) grid: bool,
+    /// Tracks that call methods and play sounds.
+    pub(crate) calls: bool,
+    /// The settings, the actions and the autoloads of the project.
+    pub(crate) project: bool,
+    /// Files created, moved, renamed and put in the trash.
+    pub(crate) files: bool,
+    /// How Godot imports a texture, a sound and a model.
+    pub(crate) import: bool,
+    /// The settings of the parts of a 3D model.
+    pub(crate) model: bool,
+    /// Breakpoints, steps and variables of a launched game.
+    pub(crate) debugger: bool,
+    pub(crate) export: bool,
+    /// Godot's preview, then the editor, killed with unsaved work.
+    pub(crate) crash: bool,
+    /// Files changed by another program while they are open.
+    pub(crate) external: bool,
+    /// What spans several scripts: search, tabs, completion of the scene, renames.
+    pub(crate) scripts: bool,
+    /// Everyday gestures: copy, paste and order nodes, save as, save all, quick opening.
+    pub(crate) daily: bool,
+    /// Global classes that appear, move and go.
+    pub(crate) classes: bool,
+    /// A project that the `start` test has just created.
+    pub(crate) start: bool,
+}
+
+impl Modes {
+    /// Reads `mode:node`, the test target that `platformer.sh` passes.
+    pub(crate) fn parse(value: &str) -> Option<(Self, String)> {
+        let (mode, node) = value.split_once(':')?;
+        if !matches!(
+            mode,
+            "gizmo"
+                | "snap"
+                | "global"
+                | "planes"
+                | "global-planes"
+                | "selection"
+                | "group"
+                | "box"
+                | "duplicate"
+                | "rename"
+                | "reparent"
+                | "delete"
+                | "create"
+                | "optics"
+                | "animation"
+                | "keys"
+                | "values"
+                | "tracks"
+                | "clips"
+                | "player"
+                | "bezier"
+                | "curves"
+                | "properties"
+                | "resources"
+                | "instances"
+                | "inherited"
+                | "tabs"
+                | "level"
+                | "collections"
+                | "assets"
+                | "editable"
+                | "views"
+                | "modal"
+                | "modal-group"
+                | "profiles"
+                | "script"
+                | "signals"
+                | "launch"
+                | "canvas"
+                | "shader"
+                | "audio"
+                | "canvas-edit"
+                | "follow"
+                | "file-places"
+                | "presets"
+                | "docking"
+                | "new-scene"
+                | "placing"
+                | "script-editor"
+                | "shader-editor"
+                | "previews"
+                | "materials"
+                | "sliders"
+                | "cells"
+                | "tileset"
+                | "compare"
+                | "batch"
+                | "interface"
+                | "grid"
+                | "magnet"
+                | "perspective"
+                | "layers"
+                | "calls"
+                | "project"
+                | "files"
+                | "import"
+                | "model"
+                | "debugger"
+                | "export"
+                | "crash"
+                | "external"
+                | "scripts"
+                | "daily"
+                | "classes"
+                | "start"
+        ) {
+            return None;
+        }
+        let mut modes = Self::default();
+        modes.selection = mode == "selection";
+        modes.group = mode == "group";
+        modes.box_selection = mode == "box";
+        modes.duplicate = mode == "duplicate";
+        modes.rename = mode == "rename";
+        modes.reparent = mode == "reparent";
+        modes.delete = mode == "delete";
+        modes.create = mode == "create";
+        modes.optics = mode == "optics";
+        modes.animation = mode == "animation";
+        modes.keys = mode == "keys";
+        modes.values = mode == "values";
+        modes.tracks = mode == "tracks";
+        modes.clips = mode == "clips";
+        modes.player = mode == "player";
+        modes.bezier = mode == "bezier";
+        modes.curves = mode == "curves";
+        modes.properties = matches!(mode, "properties" | "resources" | "instances" | "inherited" | "level" | "collections" | "assets" | "editable");
+        modes.resources = mode == "resources";
+        modes.instances = mode == "instances";
+        modes.inherited = mode == "inherited";
+        modes.tabs = mode == "tabs";
+        modes.level = mode == "level";
+        modes.collections = mode == "collections";
+        modes.assets = mode == "assets";
+        modes.editable = mode == "editable";
+        modes.views = mode == "views";
+        modes.modal = matches!(mode, "modal" | "modal-group");
+        modes.modal_group = mode == "modal-group";
+        modes.profiles = mode == "profiles";
+        modes.script = mode == "script";
+        modes.signals = mode == "signals";
+        modes.launch = mode == "launch";
+        modes.canvas = mode == "canvas";
+        modes.shader = mode == "shader";
+        modes.audio = mode == "audio";
+        modes.canvas_edit = mode == "canvas-edit";
+        modes.follow = mode == "follow";
+        modes.file_places = mode == "file-places";
+        modes.presets = mode == "presets";
+        modes.docking = mode == "docking";
+        modes.new_scene = mode == "new-scene";
+        modes.placing = mode == "placing";
+        modes.script_editor = mode == "script-editor";
+        modes.shader_editor = mode == "shader-editor";
+        modes.previews = mode == "previews";
+        modes.materials = mode == "materials";
+        modes.sliders = mode == "sliders";
+        modes.cells = mode == "cells";
+        modes.tile_set = mode == "tileset";
+        modes.compare = mode == "compare";
+        modes.batch = mode == "batch";
+        modes.interface = mode == "interface";
+        modes.grid = mode == "grid";
+        modes.magnet = mode == "magnet";
+        modes.perspective = mode == "perspective";
+        modes.layers = mode == "layers";
+        modes.calls = mode == "calls";
+        modes.project = mode == "project";
+        modes.files = mode == "files";
+        modes.import = mode == "import";
+        modes.model = mode == "model";
+        modes.debugger = mode == "debugger";
+        modes.export = mode == "export";
+        modes.crash = mode == "crash";
+        modes.external = mode == "external";
+        modes.scripts = mode == "scripts";
+        modes.daily = mode == "daily";
+        modes.classes = mode == "classes";
+        modes.start = mode == "start";
+        modes.gizmo = !modes.selection
+            && !modes.script
+            && !modes.signals
+            && !modes.launch
+            && !modes.canvas
+            && !modes.shader
+            && !modes.audio
+            && !modes.canvas_edit
+            && !modes.follow
+            && !modes.file_places
+            && !modes.presets
+            && !modes.docking
+            && !modes.new_scene
+            && !modes.placing
+            && !modes.script_editor
+            && !modes.shader_editor
+            && !modes.previews
+            && !modes.materials
+            && !modes.sliders
+            && !modes.cells
+            && !modes.tile_set
+            && !modes.compare
+            && !modes.batch
+            && !modes.interface
+            && !modes.grid
+            && !modes.magnet
+            && !modes.perspective
+            && !modes.layers
+            && !modes.calls
+            && !modes.project
+            && !modes.files
+            && !modes.import
+            && !modes.model
+            && !modes.debugger
+            && !modes.export
+            && !modes.crash
+            && !modes.external
+            && !modes.scripts
+            && !modes.daily
+            && !modes.classes
+            && !modes.start
+            && !modes.modal
+            && !modes.profiles
+            && !modes.box_selection
+            && !modes.duplicate
+            && !modes.rename
+            && !modes.reparent
+            && !modes.delete
+            && !modes.create
+            && !modes.optics
+            && !modes.animation
+            && !modes.keys
+            && !modes.values
+            && !modes.tracks
+            && !modes.clips
+            && !modes.player
+            && !modes.bezier
+            && !modes.curves
+            && !modes.properties
+            && !modes.tabs
+            && !modes.views
+            && !modes.level;
+        modes.planes = matches!(mode, "planes" | "global-planes");
+        modes.snap = mode == "snap" || modes.planes;
+        modes.global = matches!(mode, "global" | "global-planes");
+        Some((modes, node.to_owned()))
+    }
+}
+
+/// What the running end-to-end test remembers between its steps.
+#[derive(Default)]
+pub(crate) struct State {
+    /// Godot acknowledged the test node's selection in this message.
+    pub(crate) selection_ack: bool,
+    pub(crate) scene_row: Option<Point<Pixels>>,
+    pub(crate) drop_row: Option<Point<Pixels>>,
+    pub(crate) visibility_button: Option<Point<Pixels>>,
+    pub(crate) camera_view_button: Option<Point<Pixels>>,
+    pub(crate) optic_buttons: std::collections::HashMap<Property, Point<Pixels>>,
+    pub(crate) points: std::collections::HashMap<String, Point<Pixels>>,
+    /// The check to run when Godot next lists the selected node's properties.
+    pub(crate) props_next: Option<u8>,
+    pub(crate) animation_probes: usize,
+    /// How many sounds the animation preview started.
+    pub(crate) heard: usize,
+    /// The curve key the curves test expects Godot to describe next.
+    pub(crate) curve: Option<animation::curves::BezierKey>,
+    pub(crate) key_times: Vec<f64>,
+    pub(crate) values_key: Option<(usize, Vec<f64>)>,
+    pub(crate) track_paths: Vec<String>,
+    pub(crate) multi: Option<(f64, f64, usize, usize)>,
+    pub(crate) step: usize,
+    pub(crate) start: Option<Pose>,
+    pub(crate) poses: Vec<Pose>,
+    pub(crate) group_poses: Vec<Vec<NodePose>>,
+    pub(crate) preview: bool,
+    pub(crate) button: Option<(Component, Point<Pixels>)>,
+    pub(crate) axes_button: Option<Point<Pixels>>,
+    pub(crate) box_end: Option<Point<Pixels>>,
+    /// A handle of the gizmo, and a point further along its axis.
+    pub(crate) handle: Option<(Point<Pixels>, Point<Pixels>)>,
+    pub(crate) places: Option<placing::Places>,
+    pub(crate) create_button: Option<Point<Pixels>>,
+    pub(crate) create_position: Option<Axes>,
+}
+
+/// The placeholder macOS text backend reports layout metrics but no pixels.
+pub(crate) fn verify_text_pixels(platform: &dyn gpui::Platform) {
+    let text = platform.text_system();
+    for (label, semibold) in [
+        ("Arbre de scène", true),
+        ("Vue 3D", true),
+        ("Inspecteur", true),
+        ("Enregistrer", false),
+    ] {
+        let mut font = gpui::Font::default();
+        if semibold {
+            font.weight = gpui::FontWeight::SEMIBOLD;
+        }
+        let font_id = text.font_id(&font).expect("system UI font unavailable");
+        for ch in label.chars().filter(|ch| !ch.is_whitespace()) {
+            let glyph_id = text.glyph_for_char(font_id, ch).expect("missing UI glyph");
+            let params = gpui::RenderGlyphParams {
+                font_id,
+                glyph_id,
+                font_size: px(14.),
+                subpixel_variant: gpui::point(0, 0),
+                scale_factor: 2.,
+                is_emoji: false,
+                subpixel_rendering: false,
+                dilation: 0,
+            };
+            let bounds = text
+                .glyph_raster_bounds(&params)
+                .expect("glyph bounds unavailable");
+            let (_, pixels) = text
+                .rasterize_glyph(&params, bounds)
+                .expect("glyph rasterization failed");
+            assert!(
+                pixels.iter().any(|pixel| *pixel > 0),
+                "blank glyph {ch:?} in {label}"
+            );
+        }
+        println!("FONT PIXELS PASS {label}");
+    }
+}
+
+/// macOS stops the frames of a window that something covers. Tests run behind
+/// other windows, several at once, so they draw for themselves meanwhile.
+pub(crate) fn keep_drawing_when_hidden(window: &mut Window, cx: &mut Context<Workbench>) {
+    cx.spawn_in(window, async move |_, cx| {
+        loop {
+            cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
+            let drawn = cx.update(|window, cx| {
+                if window.visibility() == gpui::WindowVisibility::Hidden {
+                    window.draw(cx).clear(cx);
+                }
+            });
+            if drawn.is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+}

@@ -33,9 +33,35 @@ class Nightly(unittest.TestCase):
         noon = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
         self.assertTrue(nightly.due([], "abc", noon))
         self.assertFalse(nightly.due(items, "abc", noon.replace(hour=11, minute=59)))
-        with patch.object(nightly, "commit", return_value="abc"), patch.object(nightly, "require_ancestor"):
+        with patch.object(nightly, "commit", return_value="abc"), patch.object(nightly, "require_ancestor"), \
+             patch.object(nightly, "only_apps", return_value=False):
             self.assertFalse(nightly.due(items, "abc", noon))
             self.assertTrue(nightly.due(items, "docs-only", noon))
+
+    def test_workbench_alone_does_not_make_a_nightly(self):
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(self.root), *args], text=True).strip()
+
+        def change(*names):
+            for name in names:
+                path = self.root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(path.read_text() + "x" if path.exists() else "x")
+            git("add", ".")
+            git("-c", "commit.gpgsign=false", "commit", "-qm", "change")
+            return git("rev-parse", "HEAD")
+
+        git("init", "-q")
+        git("config", "user.name", "Test")
+        git("config", "user.email", "test@example.org")
+        first = change("src/main.rs")
+        workbench = change("apps/workbench/open.sh", ".github/workflows/workbench.yml")
+        both = change("apps/workbench/open.sh", "src/main.rs")
+        items = [{"tagName": TAG, "publishedAt": "2026-12-13T00:00:00Z"}]
+        noon = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+        with chdir(self.root), patch.object(nightly, "commit", return_value=first):
+            self.assertFalse(nightly.due(items, workbench, noon))
+            self.assertTrue(nightly.due(items, both, noon))
 
     def test_no_ci_no_publish(self):
         for result in ('[]', '[{"conclusion":"failure"}]', '[{"conclusion":null}]'):

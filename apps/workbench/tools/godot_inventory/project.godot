@@ -1,0 +1,11 @@
+; An empty project: its plugin lists what Godot's editor shows, then quits.
+; Run it with ../godot_tools.py, which gives it a home of its own.
+config_version=5
+
+[application]
+
+config/name="Godot inventory"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/inventory/plugin.cfg")

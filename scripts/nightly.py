@@ -19,6 +19,8 @@ def output(*args):
 
 NIGHTLY = re.compile(r"v(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.(\d+)\.(\d+)")
 GAP = timedelta(hours=12)
+# GDSuite Workbench has its own releases: nothing here ships in a nightly.
+NOT_SHIPPED = ("apps", ".github/workflows/workbench.yml", ".github/workflows/workbench-godot-tools.yml")
 # Only fetch release metadata, including older pages after retries.
 QUERY = """
 query($owner: String!, $name: String!, $endCursor: String) {
@@ -59,6 +61,15 @@ def require_ancestor(previous, sha):
         raise SystemExit(f"{previous} is not in the history of {sha}")
 
 
+def only_apps(previous, sha):
+    """Whether everything that changed between two commits is outside GDSuite's own releases."""
+    paths = [".", *(f":(exclude){path}" for path in NOT_SHIPPED)]
+    code = subprocess.run(["git", "diff", "--quiet", previous, sha, "--", *paths]).returncode
+    if code > 1:
+        raise SystemExit(f"git diff {previous} {sha} failed")
+    return code == 0
+
+
 def due(items, sha, now):
     tag = latest(items)
     if not tag:
@@ -71,6 +82,9 @@ def due(items, sha, now):
     require_ancestor(previous, sha)
     if previous == sha:
         print(f"No new commits since {tag}")
+        return False
+    if only_apps(previous, sha):
+        print(f"Only Workbench changed since {tag}")
         return False
     return True
 

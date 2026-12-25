@@ -1,0 +1,37 @@
+[package]
+name = "gdsuite-workbench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui = "=0.3.0"
+gpui-component = "=1.1.0"
+regex = "1"
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders"] }
+futures = "0.3"
+shared = { path = "../shared" }
+gdsyntax = { path = @GDSYNTAX@ }
+# GDSuite's analyzer and formatter, for the Script panel.
+gdanalyzer = { path = @GDANALYZER@ }
+gdtidy = { path = @GDTIDY@ }
+libc = "0.2"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-io-surface = "0.3"
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+# Reads the pictures of resources that Godot renders, in the tests.
+image = { version = "0.25", default-features = false, features = ["png"] }
+gif = { version = "0.14", optional = true }
+
+[features]
+# Records a GIF of each end-to-end test. See tests/demos.sh.
+demo = ["dep:gif", "gpui_platform/test-support"]
+
+[workspace]
+
+[profile.release]
+debug = 1

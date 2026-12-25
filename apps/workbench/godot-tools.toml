@@ -1,0 +1,976 @@
+# The tools of Godot's editor, and what GDSuite Workbench has of each one.
+#
+# tools/godot_tools.py checks this file against the list of the Godot below
+# (godot/<tag>.json), and writes docs/couverture.md from it. See its first lines.
+#
+# Each [[tool]]:
+#   godot     what it is in Godot: "dock:", "menu:", "shortcut:" or "plugin:" and
+#             its name in the list. `*` stands for anything; when two entries hold
+#             the same name, the most precise one wins.
+#   without   for "partial": which of them we do not have
+#   state     "done", "partial", "missing", or "declined" for what we do not want
+#   commands  its commands in host/src/commands.rs
+#   tests     what proves it: a mode of tests/platformer.sh, or "unit:" and a test
+#   lacks     for "partial": what is not there, in words
+#   why       for "declined": the reason
+#   sources   files of Godot to follow, beside those of its shortcuts and plugins
+tag = "4.8-stable"
+
+# Scènes et fichiers
+
+[[tool]]
+name = "Ouvrir, créer, enregistrer et fermer une scène"
+domain = "Scènes et fichiers"
+state = "done"
+godot = ["menu:Scene > Close Scene", "menu:Scene > New Scene", "menu:Scene > Open Scene...", "menu:Scene > Reopen Closed Scene", "menu:Scene > Save*", "menu:Scene > Quit", "menu:Scene > Redo", "menu:Scene > Undo", "menu:Scene > New Inherited Scene...", "shortcut:editor/close_scene", "shortcut:editor/new_scene", "shortcut:editor/open_scene", "shortcut:editor/reopen_closed_scene", "shortcut:editor/save_*", "shortcut:editor/file_quit", "shortcut:editor/new_inherited_scene", "shortcut:editor/next_tab", "shortcut:editor/prev_tab"]
+commands = ["NewScene", "OpenScene", "Save", "SaveAs", "SaveAll", "CloseScene", "ReopenScene", "NextScene", "PreviousScene", "Undo", "Redo"]
+tests = ["new-scene", "tabs", "daily", "inherited"]
+
+[[tool]]
+name = "Ouverture rapide"
+domain = "Scènes et fichiers"
+state = "done"
+godot = ["menu:Scene > Quick Open*", "shortcut:editor/quick_open*"]
+commands = ["QuickOpen", "QuickOpenScene", "QuickOpenScript"]
+tests = ["daily"]
+
+[[tool]]
+name = "Scènes récentes, fermer toutes les scènes, recharger la scène enregistrée"
+domain = "Scènes et fichiers"
+state = "missing"
+godot = ["menu:Scene > Open Recent*", "menu:Scene > Close All Scenes", "menu:Scene > Reload Saved Scene", "shortcut:editor/clear_recent", "shortcut:editor/close_all_scenes", "shortcut:editor/reload_saved_scene", "shortcut:editor/show_opened_scenes_list"]
+
+[[tool]]
+name = "Exporter la scène en glTF"
+domain = "Scènes et fichiers"
+state = "missing"
+godot = ["menu:Scene > Export As... > glTF*", "plugin:SceneExporterGLTFPlugin"]
+
+[[tool]]
+name = "Système de fichiers"
+domain = "Scènes et fichiers"
+state = "partial"
+godot = ["dock:FileSystem*", "shortcut:filesystem_dock/*", "shortcut:docks/open_filesystem", "shortcut:editor/filter_files"]
+without = ["dock:FileSystem > Change Split Mode", "shortcut:filesystem_dock/copy_absolute_path", "shortcut:filesystem_dock/copy_uid", "shortcut:filesystem_dock/download_source", "shortcut:filesystem_dock/duplicate", "shortcut:filesystem_dock/focus_path", "shortcut:filesystem_dock/new_resource", "shortcut:filesystem_dock/new_textfile", "shortcut:filesystem_dock/open_in_*", "shortcut:filesystem_dock/show_in_explorer", "shortcut:docks/open_filesystem"]
+commands = ["NewFolder", "NewSceneFile", "NewScriptFile", "NewShaderFile", "RenameFile", "DeleteFile", "AddFavorite", "RemoveFavorite"]
+tests = ["files", "file-places"]
+lacks = "Dupliquer un fichier, créer une ressource ou un fichier texte, ouvrir dans le Finder ou un terminal, copier l’UID, diviser le panneau"
+
+[[tool]]
+name = "Réglages d’import"
+domain = "Scènes et fichiers"
+state = "partial"
+godot = ["dock:Import*", "shortcut:docks/open_import", "shortcut:scene_import_settings/*"]
+without = ["shortcut:docks/open_import", "shortcut:scene_import_settings/*"]
+commands = ["ImportSettings"]
+tests = ["import", "model"]
+lacks = "Plusieurs fichiers à la fois, changer le type d’import, réglages avancés des polices, animation jouée avant l’import"
+sources = ["editor/import/3d/resource_importer_scene.cpp", "editor/import/resource_importer_texture.cpp", "editor/import/resource_importer_wav.cpp", "editor/import/resource_importer_dynamic_font.cpp", "editor/import/3d/scene_import_settings.cpp"]
+
+[[tool]]
+name = "Dépendances d’un fichier et ressources orphelines"
+domain = "Scènes et fichiers"
+state = "missing"
+godot = ["menu:Project > Tools > Orphan Resource Explorer...", "shortcut:editor/orphan_resource_explorer"]
+sources = ["editor/file_system/dependency_editor.cpp"]
+
+# Fenêtre
+
+[[tool]]
+name = "Changer de vue : 2D, 3D, Script, Jeu"
+domain = "Fenêtre"
+state = "done"
+godot = ["dock:2D", "dock:3D", "dock:Script", "shortcut:editor/editor_2d", "shortcut:editor/editor_3d", "shortcut:editor/editor_script", "shortcut:editor/editor_game", "menu:Editor > Editor Docks > 2D", "menu:Editor > Editor Docks > 3D", "menu:Editor > Editor Docks > Script"]
+commands = ["ShowView", "ShowScript", "ShowGame"]
+tests = ["interface"]
+
+[[tool]]
+name = "Vue suivante et précédente au clavier"
+domain = "Fenêtre"
+state = "missing"
+godot = ["shortcut:editor/editor_next", "shortcut:editor/editor_prev"]
+
+[[tool]]
+name = "Panneaux : montrer, déplacer, enregistrer une disposition"
+domain = "Fenêtre"
+state = "partial"
+godot = ["menu:Editor > Editor Docks > *", "menu:Editor > Editor Layout > *", "shortcut:layout/*", "shortcut:docks/open_inspector", "shortcut:docks/open_scene", "shortcut:docks/open_signals", "shortcut:editor/toggle_last_opened_bottom_panel", "shortcut:editor/bottom_panel_expand", "shortcut:bottom_panels/toggle_animation_bottom_panel", "shortcut:bottom_panels/toggle_audio_bottom_panel", "shortcut:bottom_panels/toggle_debugger_bottom_panel", "shortcut:bottom_panels/toggle_output_bottom_panel", "shortcut:bottom_panels/toggle_search_results_bottom_panel", "shortcut:bottom_panels/toggle_shader_editor_bottom_panel", "shortcut:bottom_panels/toggle_tile_*"]
+without = ["menu:Editor > Editor Docks > Groups", "menu:Editor > Editor Docks > History", "shortcut:bottom_panels/*", "shortcut:docks/*"]
+commands = ["TogglePanel", "BottomPanel", "ResetLayout", "Layouts", "LeftPanels", "RightPanels"]
+tests = ["docking", "interface"]
+lacks = "Un raccourci pour chaque panneau, et les détacher dans leur propre fenêtre"
+sources = ["editor/docks/editor_dock_manager.cpp"]
+
+[[tool]]
+name = "Palette de commandes"
+domain = "Fenêtre"
+state = "done"
+godot = ["menu:Editor > Command Palette...", "shortcut:editor/command_palette", "shortcut:editor/open_search"]
+commands = ["Search"]
+tests = ["rename", "unit:the_godot_keymap_has_the_shortcuts_of_godot_on_macos"]
+sources = ["editor/settings/editor_command_palette.cpp"]
+
+[[tool]]
+name = "Plein écran et mode sans distraction"
+domain = "Fenêtre"
+state = "done"
+godot = ["menu:Editor > Toggle Fullscreen", "shortcut:editor/fullscreen_mode", "shortcut:editor/distraction_free_mode"]
+commands = ["FullScreen", "DistractionFree"]
+tests = ["interface"]
+
+[[tool]]
+name = "Réglages de l’éditeur"
+domain = "Fenêtre"
+state = "partial"
+godot = ["menu:Editor > Editor Settings...", "shortcut:editor/editor_settings"]
+commands = ["Layouts", "Style", "Colors", "Mode", "Keymap"]
+tests = ["presets", "profiles"]
+lacks = "Une fenêtre de réglages : seuls la disposition, le style, les couleurs et un des deux jeux de raccourcis se choisissent"
+sources = ["editor/settings/editor_settings_dialog.cpp"]
+
+[[tool]]
+name = "Masquer des fonctions de l’éditeur (profils)"
+domain = "Fenêtre"
+state = "missing"
+godot = ["menu:Editor > Manage Editor Features..."]
+sources = ["editor/settings/editor_feature_profile.cpp"]
+
+[[tool]]
+name = "Capture d’écran de l’éditeur"
+domain = "Fenêtre"
+state = "declined"
+godot = ["menu:Editor > Take Screenshot", "shortcut:editor/take_screenshot"]
+why = "macOS le fait déjà avec ⇧⌘4"
+
+# Arbre de scène
+
+[[tool]]
+name = "Créer un nœud, avec le choix de la racine"
+domain = "Arbre de scène"
+state = "done"
+godot = ["dock:Scene", "dock:Scene > 2D Scene", "dock:Scene > 3D Scene", "dock:Scene > User Interface", "dock:Scene > Other Node", "dock:Scene > Add/Create a New Node.", "dock:Scene > Toggle the display of favorite nodes.", "shortcut:scene_tree/add_child_node"]
+commands = ["AddNode", "CreateNode"]
+tests = ["new-scene"]
+sources = ["editor/gui/create_dialog.cpp", "editor/docks/scene_tree_dock.cpp"]
+
+[[tool]]
+name = "Copier, couper, coller, dupliquer et supprimer des nœuds"
+domain = "Arbre de scène"
+state = "done"
+godot = ["dock:Scene > Paste From Clipboard", "shortcut:scene_tree/copy_node", "shortcut:scene_tree/cut_node", "shortcut:scene_tree/paste_node", "shortcut:scene_tree/paste_node_as_sibling", "shortcut:scene_tree/duplicate", "shortcut:scene_tree/delete*"]
+commands = ["CopyNodes", "CutNodes", "PasteNodes", "PasteBeside", "Duplicate", "Delete"]
+tests = ["daily", "duplicate", "delete"]
+
+[[tool]]
+name = "Renommer, ordonner et changer de parent"
+domain = "Arbre de scène"
+state = "partial"
+godot = ["shortcut:scene_tree/rename", "shortcut:scene_tree/move_up", "shortcut:scene_tree/move_down", "shortcut:scene_tree/copy_node_path", "shortcut:scene_tree/reparent", "shortcut:scene_tree/expand_collapse_all"]
+without = ["shortcut:scene_tree/expand_collapse_all"]
+commands = ["Rename", "MoveNodeUp", "MoveNodeDown", "CopyNodePath"]
+tests = ["rename", "daily", "reparent"]
+lacks = "La fenêtre de choix du parent (on glisse le nœud), l’ordre à la souris, tout replier"
+
+[[tool]]
+name = "Instancier une scène et modifier ses enfants"
+domain = "Arbre de scène"
+state = "done"
+godot = ["dock:Scene > Instantiate a scene file as a Node.*", "shortcut:scene_tree/instantiate_scene", "shortcut:scene_tree/toggle_editable_children", "shortcut:scene_tree/open_scene_in_editor", "plugin:PackedSceneEditorPlugin"]
+tests = ["instances", "editable"]
+
+[[tool]]
+name = "Attacher un script"
+domain = "Arbre de scène"
+state = "partial"
+godot = ["dock:Scene > Attach a new or existing script*", "dock:Scene > Detach the script*", "dock:Scene > Extend the script*", "shortcut:scene_tree/attach_script", "shortcut:scene_tree/detach_script", "shortcut:scene_tree/extend_script"]
+without = ["dock:Scene > Detach*", "dock:Scene > Extend*", "shortcut:scene_tree/detach_script", "shortcut:scene_tree/extend_script"]
+commands = ["AttachScript", "OpenScript"]
+tests = ["script"]
+lacks = "Détacher et étendre un script"
+sources = ["editor/script/script_create_dialog.cpp"]
+
+[[tool]]
+name = "Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot"
+domain = "Arbre de scène"
+state = "missing"
+godot = ["shortcut:scene_tree/change_node_type", "shortcut:scene_tree/make_root", "shortcut:scene_tree/save_branch_as_scene", "shortcut:scene_tree/batch_rename", "shortcut:scene_tree/reparent_to_new_node", "shortcut:scene_tree/paste_node_as_replacement", "shortcut:scene_tree/toggle_unique_name", "shortcut:scene_tree/show_in_file_system"]
+sources = ["editor/scene/rename_dialog.cpp"]
+
+[[tool]]
+name = "Filtrer l’arbre et ses options"
+domain = "Arbre de scène"
+state = "partial"
+godot = ["dock:Scene > Extra scene options.*"]
+without = ["dock:Scene > Extra scene options. > *"]
+commands = ["FilterNodes"]
+tests = ["interface"]
+lacks = "Filtrer par type ou par groupe, montrer les avertissements d’accessibilité, déplier jusqu’à la sélection"
+
+[[tool]]
+name = "Montrer ou cacher, verrouiller et grouper"
+domain = "Arbre de scène"
+state = "partial"
+godot = ["shortcut:editor/toggle_selected_nodes_visibility", "shortcut:editor/lock_selected_nodes", "shortcut:editor/unlock_selected_nodes", "shortcut:editor/group_selected_nodes", "shortcut:editor/ungroup_selected_nodes", "dock:3D > Lock selected node*", "dock:3D > Unlock selected node*", "dock:3D > Groups the selected*", "dock:3D > Ungroups the selected*", "dock:2D > Lock selected node*", "dock:2D > Unlock selected node*", "dock:2D > Groups the selected*", "dock:2D > Ungroups the selected*"]
+without = ["dock:*", "shortcut:editor/*lock_selected_nodes", "shortcut:editor/*group_selected_nodes"]
+commands = ["ToggleVisibility"]
+tests = ["interface"]
+lacks = "Verrouiller et grouper ; ceux de Godot sont respectés dans la vue 2D"
+
+[[tool]]
+name = "Groupes d’un nœud et du projet"
+domain = "Arbre de scène"
+state = "missing"
+godot = ["dock:Groups*", "shortcut:groups_editor/*", "shortcut:docks/open_groups"]
+sources = ["editor/docks/groups_editor.cpp"]
+
+[[tool]]
+name = "Signaux et connexions"
+domain = "Arbre de scène"
+state = "partial"
+godot = ["dock:Signals", "shortcut:connections_editor/*"]
+tests = ["signals"]
+lacks = "Options avancées d’une connexion : arguments ajoutés, différée, une seule fois"
+sources = ["editor/scene/connections_dialog.cpp"]
+
+[[tool]]
+name = "Historique des actions"
+domain = "Arbre de scène"
+state = "missing"
+godot = ["dock:History*", "shortcut:docks/open_history"]
+sources = ["editor/docks/history_dock.cpp"]
+
+# Inspecteur
+
+[[tool]]
+name = "Inspecteur"
+domain = "Inspecteur"
+state = "partial"
+godot = ["dock:Inspector", "dock:Inspector > Go to*", "dock:Inspector > Manage object properties.*", "shortcut:property_editor/collapse_all", "shortcut:property_editor/expand_all", "shortcut:property_editor/expand_revertable", "shortcut:property_editor/copy_property_path", "shortcut:property_editor/copy_value", "shortcut:property_editor/paste_value", "shortcut:property_editor/copy_params", "shortcut:property_editor/paste_params", "shortcut:property_editor/open_docs"]
+without = ["dock:Inspector > Go to*", "shortcut:property_editor/*"]
+tests = ["properties", "collections", "layers", "sliders", "interface"]
+lacks = "Copier et coller une valeur, aller à l’objet précédent, ouvrir la documentation d’une propriété, tout déplier"
+sources = ["editor/inspector/editor_inspector.cpp", "editor/inspector/editor_properties.cpp", "editor/inspector/editor_properties_array_dict.cpp"]
+
+[[tool]]
+name = "Ressources : créer, ouvrir, rendre unique, enregistrer"
+domain = "Inspecteur"
+state = "partial"
+godot = ["dock:Inspector > Extra resource options.*", "dock:Inspector > Save the currently edited resource.", "shortcut:property_editor/*resource*", "shortcut:property_editor/show_in_filesystem"]
+without = ["dock:Inspector > Extra resource options. > Copy Resource", "dock:Inspector > Extra resource options. > Edit Resource from Clipboard", "dock:Inspector > Extra resource options. > Make Resource Built-In", "dock:Inspector > Extra resource options. > Open Documentation", "dock:Inspector > Extra resource options. > Show in FileSystem", "shortcut:property_editor/copy_resource", "shortcut:property_editor/paste_resource", "shortcut:property_editor/show_in_filesystem"]
+tests = ["resources", "materials"]
+lacks = "Copier et coller une ressource, la montrer dans les fichiers, une nouvelle ressource sans nœud"
+sources = ["editor/inspector/editor_resource_picker.cpp"]
+
+[[tool]]
+name = "Aperçu des matériaux, meshs et textures"
+domain = "Inspecteur"
+state = "partial"
+godot = ["plugin:MaterialEditorPlugin", "plugin:MeshEditorPlugin", "plugin:TextureEditorPlugin"]
+tests = ["previews"]
+lacks = "Tourner l’objet, changer sa forme ou son éclairage"
+
+[[tool]]
+name = "Dégradés et courbes"
+domain = "Inspecteur"
+state = "done"
+godot = ["plugin:CurveEditorPlugin", "plugin:GradientEditorPlugin"]
+tests = ["materials"]
+
+[[tool]]
+name = "Aperçus et poignées d’autres ressources"
+domain = "Inspecteur"
+state = "missing"
+godot = ["plugin:BitMapEditorPlugin", "plugin:FontEditorPlugin", "plugin:GradientTexture2DEditorPlugin", "plugin:NoiseEditorPlugin", "plugin:SubViewportPreviewEditorPlugin", "plugin:Texture3DEditorPlugin", "plugin:TextureLayeredEditorPlugin"]
+
+[[tool]]
+name = "Région d’une texture"
+domain = "Inspecteur"
+state = "missing"
+godot = ["plugin:TextureRegionEditorPlugin", "shortcut:canvas_item_editor/resize_region_rect"]
+
+[[tool]]
+name = "Boutons d’un script d’outil (@export_tool_button)"
+domain = "Inspecteur"
+state = "declined"
+godot = ["plugin:ToolButtonEditorPlugin"]
+why = "Workbench n’exécute pas les scripts du projet dans l’éditeur"
+
+[[tool]]
+name = "Préchargement de ressources"
+domain = "Inspecteur"
+state = "missing"
+godot = ["dock:ResourcePreloader*", "plugin:ResourcePreloaderEditorPlugin", "shortcut:bottom_panels/toggle_resource_preloader_bottom_panel"]
+
+# Vue 3D
+
+[[tool]]
+name = "Déplacer, tourner, mettre à l’échelle"
+domain = "Vue 3D"
+state = "partial"
+godot = ["plugin:Node3DEditorPlugin", "shortcut:spatial_editor/tool_*", "shortcut:spatial_editor/local_coords", "shortcut:spatial_editor/instant_*", "shortcut:spatial_editor/lock_transform_*", "shortcut:spatial_editor/cancel_transform", "shortcut:spatial_editor/trackball", "shortcut:spatial_editor/collision_reposition", "dock:3D > Ctrl+Drag: *", "dock:3D > Show list of selectable*", "dock:3D > Alt+RMB*"]
+without = ["dock:3D > Alt+RMB*", "dock:3D > Show list*", "shortcut:spatial_editor/collision_reposition", "shortcut:spatial_editor/tool_select", "shortcut:spatial_editor/tool_transform", "shortcut:spatial_editor/trackball", "shortcut:spatial_editor/lock_transform_xy", "shortcut:spatial_editor/lock_transform_xz", "shortcut:spatial_editor/lock_transform_yz", "dock:3D > Ctrl+Drag: Rotate*"]
+commands = ["Tool", "LocalSpace", "Modal"]
+tests = ["gizmos", "global", "planes", "modal", "modal-group"]
+lacks = "Outils Sélectionner et Transformer, rotation libre, liste des nœuds sous le pointeur"
+
+[[tool]]
+name = "Magnétisme, pose au sol et accroche aux sommets"
+domain = "Vue 3D"
+state = "partial"
+godot = ["dock:3D > Selection options.*", "dock:3D > Transform", "dock:3D > Transform > Snap Object to Floor", "shortcut:spatial_editor/snap*", "shortcut:spatial_editor/configure_snap", "shortcut:spatial_editor/vertex_snap"]
+without = ["dock:3D > Selection options. > Snap Origin to Vertex", "dock:3D > Selection options. > Snap to Collision Vertices"]
+commands = ["Snap", "SnapSettings", "SnapToFloor"]
+tests = ["magnet", "placing", "snapping"]
+lacks = "Accrocher l’origine, ou les sommets d’une collision"
+
+[[tool]]
+name = "Transformation tapée, remise à zéro, alignement sur la vue"
+domain = "Vue 3D"
+state = "missing"
+godot = ["dock:3D > Transform > Transform Dialog...", "dock:3D > Perspective > Align *", "dock:3D > When enabled, transforming a node will preserve*", "shortcut:spatial_editor/transform_dialog", "shortcut:spatial_editor/align_*", "shortcut:spatial_editor/reset_transform_*", "shortcut:spatial_editor/preserve_children_transform"]
+
+[[tool]]
+name = "Vues de face, de côté, orthogonales et cadrage"
+domain = "Vue 3D"
+state = "partial"
+godot = ["dock:3D > Perspective", "dock:3D > Perspective > * View", "dock:3D > Perspective > Orthogonal", "dock:3D > Perspective > Perspective", "dock:3D > Perspective > Auto Orthogonal Enabled", "dock:3D > Perspective > Switch Perspective/Orthogonal View", "dock:3D > Perspective > Focus *", "shortcut:spatial_editor/*_view", "shortcut:spatial_editor/switch_perspective_orthogonal", "shortcut:spatial_editor/focus_*", "shortcut:spatial_editor/orbit_view_*"]
+without = ["dock:3D > Perspective > Auto Orthogonal Enabled", "dock:3D > Perspective > Focus Selection", "shortcut:spatial_editor/focus_selection", "shortcut:spatial_editor/*_view", "shortcut:spatial_editor/orbit_view_*", "shortcut:spatial_editor/switch_perspective_orthogonal"]
+commands = ["View", "Frame", "FrameOrigin"]
+tests = ["perspective", "grid"]
+lacks = "Les raccourcis du pavé numérique, tourner la vue par pas au clavier"
+
+[[tool]]
+name = "Une, deux ou quatre vues"
+domain = "Vue 3D"
+state = "partial"
+godot = ["dock:3D > View > * Viewport*", "shortcut:spatial_editor/*_viewport*"]
+without = ["dock:3D > View > * (Alt)", "dock:3D > View > 3 *", "shortcut:spatial_editor/*_alt", "shortcut:spatial_editor/3_viewports"]
+commands = ["Views"]
+tests = ["views"]
+lacks = "Trois vues, et les dispositions verticales"
+
+[[tool]]
+name = "Grille et axes"
+domain = "Vue 3D"
+state = "partial"
+godot = ["dock:3D > View", "dock:3D > View > View *", "dock:3D > View > Settings...", "dock:3D > Perspective > View Grid", "shortcut:spatial_editor/view_grid*", "shortcut:spatial_editor/view_origin", "shortcut:spatial_editor/settings"]
+without = ["dock:3D > View > Settings...", "shortcut:spatial_editor/settings"]
+commands = ["ShowGrid", "ShowOrigin"]
+tests = ["grid"]
+lacks = "Régler la taille et le pas de la grille, le champ et les plans de la vue"
+
+[[tool]]
+name = "Naviguer dans la vue"
+domain = "Vue 3D"
+state = "partial"
+godot = ["shortcut:spatial_editor/freelook_toggle", "shortcut:spatial_editor/*_fov", "shortcut:spatial_editor/view_lock_rotation", "dock:3D > Perspective > Lock View Rotation"]
+without = ["dock:*", "shortcut:*"]
+tests = ["views", "perspective"]
+lacks = "Voler dans la scène (vue libre), changer le champ de la vue, verrouiller la rotation"
+
+[[tool]]
+name = "Soleil et environnement d’aperçu"
+domain = "Vue 3D"
+state = "missing"
+godot = ["dock:3D > Edit Sun and Environment settings.", "dock:3D > Toggle preview environment.", "dock:3D > Toggle preview sunlight.", "dock:3D > Perspective > View Environment", "shortcut:spatial_editor/view_environment"]
+
+[[tool]]
+name = "Modes d’affichage : fil de fer, normales, tampons du rendu"
+domain = "Vue 3D"
+state = "missing"
+godot = ["dock:3D > Perspective > Display *", "dock:3D > Perspective > Half Resolution", "shortcut:spatial_editor/view_display_*", "shortcut:spatial_editor/view_half_resolution"]
+
+[[tool]]
+name = "Informations, écoute audio et aperçu cinématique dans la vue"
+domain = "Vue 3D"
+state = "missing"
+godot = ["dock:3D > Perspective > View Information", "dock:3D > Perspective > View Frame Time", "dock:3D > Perspective > Audio Listener", "dock:3D > Perspective > Enable Doppler", "dock:3D > Perspective > Cinematic Preview", "shortcut:spatial_editor/view_information", "shortcut:spatial_editor/view_fps", "shortcut:spatial_editor/view_audio_*", "shortcut:spatial_editor/view_cinematic_preview"]
+
+[[tool]]
+name = "Symboles des nœuds dans la vue, et leur visibilité"
+domain = "Vue 3D"
+state = "partial"
+godot = ["dock:3D > View > Gizmos > *", "dock:3D > Perspective > View Gizmos", "dock:3D > Perspective > View Transform Gizmo", "shortcut:spatial_editor/view_gizmos", "shortcut:spatial_editor/view_transform_gizmo"]
+without = ["dock:3D > Perspective > *", "dock:3D > View > Gizmos > *", "shortcut:*"]
+tests = ["placing", "gizmos"]
+lacks = "Seuls les chemins sont dessinés ; rien pour les lumières, les caméras, les collisions, les os, et aucun choix de ce qu’on voit"
+sources = ["editor/scene/3d/gizmos/light_3d_gizmo_plugin.cpp", "editor/scene/3d/gizmos/camera_3d_gizmo_plugin.cpp", "editor/scene/3d/gizmos/path_3d_gizmo_plugin.cpp", "editor/scene/3d/gizmos/physics/collision_shape_3d_gizmo_plugin.cpp"]
+
+[[tool]]
+name = "Aperçu d’une caméra"
+domain = "Vue 3D"
+state = "partial"
+godot = ["plugin:Camera3DEditorPlugin", "dock:3D > Preview", "dock:3D > Pilot", "shortcut:spatial_editor/toggle_camera_preview", "shortcut:spatial_editor/toggle_pilot_preview"]
+without = ["dock:3D > Pilot", "shortcut:spatial_editor/toggle_pilot_preview", "shortcut:spatial_editor/toggle_camera_preview"]
+tests = ["optics", "views"]
+lacks = "Déplacer la caméra depuis son aperçu"
+
+[[tool]]
+name = "Mesurer une distance"
+domain = "Vue 3D"
+state = "missing"
+godot = ["dock:3D > LMB+Drag: Measure*", "shortcut:spatial_editor/measure", "dock:2D > LMB+Drag: Measure*", "shortcut:canvas_item_editor/ruler_mode"]
+
+# Nœuds 3D
+
+[[tool]]
+name = "Menu Mesh : créer une collision, un contour, un UV2"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["dock:3D > Mesh*", "plugin:MeshInstance3DEditorPlugin"]
+
+[[tool]]
+name = "Points d’un Path3D"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:Path3DEditorPlugin", "dock:3D > Add Point*", "dock:3D > Clear Points", "dock:3D > Close Curve", "dock:3D > Create Curve", "dock:3D > Delete Point", "dock:3D > Options*", "dock:3D > Select *", "dock:3D > Click to stop following*"]
+
+[[tool]]
+name = "Polygones 3D : collisions, CSG"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:Polygon3DEditorPlugin", "dock:3D > Create Polygon", "dock:3D > Edit Polygon", "plugin:EditorPluginCSG", "dock:3D > CSG*"]
+
+[[tool]]
+name = "Particules 3D"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:CPUParticles3DEditorPlugin", "plugin:GPUParticles3DEditorPlugin", "dock:3D > CPUParticles3D*", "dock:3D > GPUParticles3D*", "shortcut:particles/*"]
+
+[[tool]]
+name = "Éclairage et occlusion précalculés"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:LightmapGIEditorPlugin", "plugin:VoxelGIEditorPlugin", "plugin:GPUParticlesCollisionSDF3DEditorPlugin", "plugin:OccluderInstance3DEditorPlugin", "dock:3D > Bake Lightmaps", "dock:3D > Bake VoxelGI", "dock:3D > Bake SDF", "dock:3D > Bake Occluders", "dock:3D > Textures"]
+
+[[tool]]
+name = "Navigation 3D"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:Navigation*3DEditorPlugin", "dock:3D > Bake NavigationMesh", "dock:3D > Clear NavigationMesh", "dock:3D > * Vertex", "dock:3D > Clear Vertices", "dock:3D > Flip Winding"]
+
+[[tool]]
+name = "Squelettes 3D"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:Skeleton3DEditorPlugin", "plugin:SkeletonIK3DEditorPlugin", "plugin:PhysicalBone3DEditorPlugin", "plugin:BoneMapEditorPlugin", "shortcut:skeleton_3d_editor/*", "dock:3D > Play IK", "dock:3D > Move Joint"]
+
+[[tool]]
+name = "MultiMesh : remplir une surface"
+domain = "Nœuds 3D"
+state = "missing"
+godot = ["plugin:MultiMeshEditorPlugin", "dock:3D > MultiMesh*"]
+
+# Vue 2D
+
+[[tool]]
+name = "Sélectionner, déplacer, tourner, mettre à l’échelle en 2D"
+domain = "Vue 2D"
+state = "partial"
+godot = ["plugin:CanvasItemEditorPlugin", "dock:2D > Shift: Scale proportionally.", "dock:2D > Ctrl+Drag: Rotate*", "dock:2D > Alt+RMB*", "dock:2D > Show list of selectable*", "dock:2D > Click to change object's pivot.", "dock:2D > You can also use Pan View*", "shortcut:canvas_item_editor/*_mode", "shortcut:canvas_item_editor/cancel_transform", "shortcut:canvas_item_editor/reset_transform_*", "shortcut:canvas_item_editor/use_local_space"]
+without = ["dock:2D > Alt+RMB*", "dock:2D > Click to change object's pivot.", "dock:2D > Ctrl+Drag*", "dock:2D > Show list*", "dock:2D > You can also use Pan View*", "shortcut:canvas_item_editor/pan_mode", "shortcut:canvas_item_editor/select_mode", "shortcut:canvas_item_editor/reset_transform_*", "shortcut:canvas_item_editor/use_local_space"]
+commands = ["Tool"]
+tests = ["canvas", "canvas-edit"]
+lacks = "Pivot, mode panoramique, liste des nœuds sous le pointeur, poignées autour d’un sprite, remise à zéro au clavier"
+
+[[tool]]
+name = "Grille et magnétisme 2D"
+domain = "Vue 2D"
+state = "partial"
+godot = ["dock:2D > Snapping Options*", "dock:2D > View > Grid*", "shortcut:canvas_item_editor/snap_*", "shortcut:canvas_item_editor/use_*_snap", "shortcut:canvas_item_editor/configure_snap", "shortcut:canvas_item_editor/toggle_grid", "shortcut:canvas_item_editor/multiply_grid_step", "shortcut:canvas_item_editor/divide_grid_step"]
+without = ["dock:2D > Snapping Options > Smart Snapping > Snap to Guides", "dock:2D > Snapping Options > Smart Snapping > Snap to Node Anchor", "dock:2D > Snapping Options > Smart Snapping > Snap to Node Center", "dock:2D > View > Grid > Show When Snapping", "shortcut:canvas_item_editor/*_grid_step", "shortcut:canvas_item_editor/snap_guides", "shortcut:canvas_item_editor/snap_node_anchors", "shortcut:canvas_item_editor/snap_node_center"]
+commands = ["GridSnap", "SmartSnap", "ShowGrid"]
+tests = ["canvas-edit"]
+lacks = "S’aimanter aux guides, au centre ou aux ancres d’un nœud, changer le pas au clavier"
+
+[[tool]]
+name = "Cadrage et zoom 2D"
+domain = "Vue 2D"
+state = "partial"
+godot = ["dock:2D > Center View", "dock:2D > View", "dock:2D > View > Center Selection", "dock:2D > View > Frame Selection", "shortcut:canvas_item_editor/zoom_*", "shortcut:canvas_item_editor/center_selection", "shortcut:canvas_item_editor/frame_selection", "shortcut:canvas_item_editor/pan_view"]
+without = ["dock:2D > Center View", "dock:2D > View > Center Selection", "shortcut:canvas_item_editor/center_selection", "shortcut:canvas_item_editor/pan_view", "shortcut:canvas_item_editor/zoom_*"]
+commands = ["Frame"]
+tests = ["canvas"]
+lacks = "Les zooms fixes au clavier, centrer sans changer le zoom"
+
+[[tool]]
+name = "Règles, guides et repères 2D"
+domain = "Vue 2D"
+state = "missing"
+godot = ["dock:2D > View > *", "shortcut:canvas_item_editor/show_*", "shortcut:canvas_item_editor/clear_guides", "shortcut:canvas_item_editor/auto_resample_canvas_items", "shortcut:canvas_item_editor/preview_canvas_scale", "dock:2D > Previewing translation*", "dock:3D > Previewing translation*"]
+
+[[tool]]
+name = "Poser des scènes en peignant"
+domain = "Vue 2D"
+state = "missing"
+godot = ["plugin:ScenePaint2DEditorPlugin", "shortcut:scene_painter/*", "shortcut:canvas_item_editor/scene_paint_mode", "dock:2D > When enabled, *", "dock:2D > Edit properties of the selected scene.", "dock:2D > Advanced Settings"]
+
+[[tool]]
+name = "Clés d’animation depuis la vue"
+domain = "Vue 2D"
+state = "missing"
+godot = ["dock:2D > Animation Key and Pose Options*", "dock:2D > Auto insert keys*", "dock:2D > Insert keys*", "dock:2D > * mask for inserting keys.", "shortcut:canvas_item_editor/anim_*", "shortcut:spatial_editor/insert_anim_key"]
+
+# Nœuds 2D
+
+[[tool]]
+name = "Polygones 2D : collision, occulteur, ligne, texture"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:CollisionPolygon2DEditorPlugin", "plugin:LightOccluder2DEditorPlugin", "plugin:Line2DEditorPlugin", "plugin:Polygon2DEditorPlugin", "dock:Polygon*", "shortcut:bottom_panels/toggle_polygon_2d_bottom_panel", "dock:2D > Create points.", "dock:2D > Edit points.", "dock:2D > Erase points.", "dock:2D > Move center of gravity*"]
+
+[[tool]]
+name = "Formes de collision et rayons à la poignée"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:CollisionShape2DEditorPlugin", "plugin:Cast2DEditorPlugin"]
+
+[[tool]]
+name = "Points d’un Path2D"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:Path2DEditorPlugin", "dock:2D > Add Point*", "dock:2D > Clear Points", "dock:2D > Close Curve", "dock:2D > Create Curve", "dock:2D > Delete Point", "dock:2D > Options*", "dock:2D > Select *"]
+
+[[tool]]
+name = "SpriteFrames : animations image par image"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["dock:SpriteFrames*", "plugin:SpriteFramesEditorPlugin", "shortcut:sprite_frames/*", "shortcut:bottom_panels/toggle_sprite_frames_bottom_panel"]
+
+[[tool]]
+name = "Conversions d’un Sprite2D, limites d’une caméra, parallaxe"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:Sprite2DEditorPlugin", "dock:2D > Sprite2D*", "plugin:Camera2DEditorPlugin", "dock:2D > Camera2D*", "plugin:ParallaxBackgroundEditorPlugin", "dock:2D > ParallaxBackground*"]
+
+[[tool]]
+name = "Particules 2D"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:CPUParticles2DEditorPlugin", "plugin:GPUParticles2DEditorPlugin", "dock:2D > CPUParticles2D*", "dock:2D > GPUParticles2D*"]
+
+[[tool]]
+name = "Squelettes 2D"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:Skeleton2DEditorPlugin", "dock:2D > Skeleton*", "shortcut:canvas_item_editor/skeleton_*"]
+
+[[tool]]
+name = "Navigation 2D"
+domain = "Nœuds 2D"
+state = "missing"
+godot = ["plugin:Navigation*2DEditorPlugin", "dock:2D > * NavigationPolygon"]
+
+# Interface du jeu
+
+[[tool]]
+name = "Ancres et placement d’un Control"
+domain = "Interface du jeu"
+state = "partial"
+godot = ["plugin:ControlEditorPlugin", "dock:2D > Presets for the anchor*", "dock:2D > Sizing settings for children*", "dock:2D > When active, moving Control nodes*"]
+without = ["dock:2D > Sizing settings*", "dock:2D > When active*"]
+tests = ["canvas"]
+lacks = "Réglages de taille des enfants d’un conteneur, déplacer les ancres avec le nœud"
+
+[[tool]]
+name = "Thèmes et StyleBox"
+domain = "Interface du jeu"
+state = "missing"
+godot = ["dock:Theme*", "plugin:ThemeEditorPlugin", "plugin:StyleBoxEditorPlugin", "plugin:MarginContainerEditorPlugin", "plugin:VirtualJoystickEditorPlugin", "shortcut:bottom_panels/toggle_theme_bottom_panel"]
+
+# Animation
+
+[[tool]]
+name = "Animations : créer, renommer, dupliquer, supprimer"
+domain = "Animation"
+state = "partial"
+godot = ["dock:Animation", "dock:Animation > Animation*", "dock:Animation > Add AnimationPlayer", "dock:Animation > Display list*", "dock:Animation > * Player", "dock:Animation > Imported Animation", "dock:Animation > Autoplay on Load", "dock:Animation > Pin AnimationPlayer", "plugin:AnimationPlayerEditorPlugin", "shortcut:animation_player_editor/*"]
+without = ["dock:Animation > Animation > Edit Transitions...", "dock:Animation > Animation > Manage Animations...", "dock:Animation > Animation > Open in Inspector", "dock:Animation > Autoplay on Load", "dock:Animation > Pin AnimationPlayer", "dock:Animation > Dummy Player", "dock:Animation > Inactive Player", "shortcut:animation_player_editor/animation_libraries", "shortcut:animation_player_editor/edit_transitions", "shortcut:animation_player_editor/open_animation_in_inspector"]
+tests = ["animation", "clips", "player"]
+lacks = "Gérer plusieurs bibliothèques, les transitions, la lecture automatique"
+sources = ["editor/animation/animation_library_editor.cpp"]
+
+[[tool]]
+name = "Lecture d’une animation"
+domain = "Animation"
+state = "partial"
+godot = ["dock:Animation > Play *", "dock:Animation > Pause/Stop*", "shortcut:animation_editor/play_*", "shortcut:animation_editor/stop_animation"]
+without = ["dock:Animation > Play Animation Backwards*", "dock:Animation > Play Animation from*", "shortcut:animation_editor/play_animation_*"]
+commands = ["PlayAnimation", "StopAnimation"]
+tests = ["animation"]
+lacks = "Lire à l’envers, lire depuis le début ou la fin"
+
+[[tool]]
+name = "Pistes et clés"
+domain = "Animation"
+state = "partial"
+godot = ["dock:Animation > Select a new track*", "dock:Animation > Edit*", "dock:Animation > Insert at current time.", "dock:Animation > Apply snapping*", "dock:Animation > Group tracks*", "dock:Animation > Only show tracks*", "dock:Animation > Sort tracks*", "dock:Animation > Toggle function names*", "dock:Animation > Seconds", "plugin:AnimationTrackKeyEditEditorPlugin", "shortcut:animation_editor/*"]
+without = ["dock:Animation > Apply snapping*", "dock:Animation > Edit > *", "dock:Animation > Group tracks*", "dock:Animation > Only show*", "dock:Animation > Seconds", "dock:Animation > Sort tracks*", "dock:Animation > Toggle function names*", "dock:Animation > Select a new track by type to add to this animation. > 3D *", "dock:Animation > Select a new track by type to add to this animation. > Animation Playback*", "dock:Animation > Select a new track by type to add to this animation. > Blend Shape*", "shortcut:animation_editor/*"]
+tests = ["keys", "tracks", "values", "calls"]
+lacks = "Copier et coller des clés ou des pistes, aller de clé en clé, RESET, mise à l’échelle, optimiser et nettoyer, pistes 3D compactes"
+
+[[tool]]
+name = "Courbes de Bézier"
+domain = "Animation"
+state = "partial"
+godot = ["dock:Animation > Toggle between the bezier*", "dock:Animation > Balanced", "shortcut:animation_bezier_editor/*"]
+without = ["shortcut:*"]
+tests = ["bezier", "curves"]
+lacks = "Zoomer sur une partie du graphe, tout sélectionner au clavier"
+
+[[tool]]
+name = "Marqueurs d’animation"
+domain = "Animation"
+state = "missing"
+godot = ["plugin:AnimationMarkerKeyEditEditorPlugin", "shortcut:animation_marker_edit/*"]
+
+[[tool]]
+name = "Pelure d’oignon"
+domain = "Animation"
+state = "missing"
+godot = ["dock:Animation > *Onion Skinning*"]
+
+[[tool]]
+name = "AnimationTree : machines à états et mélanges"
+domain = "Animation"
+state = "missing"
+godot = ["dock:AnimationTree*", "plugin:AnimationTreeEditorPlugin", "shortcut:bottom_panels/toggle_animation_tree_bottom_panel"]
+sources = ["editor/animation/animation_state_machine_editor.cpp", "editor/animation/animation_blend_tree_editor_plugin.cpp"]
+
+# Scripts
+
+[[tool]]
+name = "Fichiers de scripts : ouvrir, enregistrer, fermer, ordonner"
+domain = "Scripts"
+state = "done"
+godot = ["dock:Script > File", "dock:Script > File > Close*", "dock:Script > File > New Script...", "dock:Script > File > Open*", "dock:Script > File > Reopen*", "dock:Script > File > Save*", "dock:Script > Go to*", "dock:Script > Navigate to document list.", "dock:Script > Toggle alphabetical sorting*", "plugin:ScriptEditorPlugin", "shortcut:script_editor/*"]
+commands = ["SaveScript", "CloseScript", "NextScript", "PreviousScript", "GoBack"]
+tests = ["script-editor", "scripts"]
+
+[[tool]]
+name = "Écrire du code : lignes, commentaires, retraits, casse, régions"
+domain = "Scripts"
+state = "done"
+godot = ["shortcut:script_text_editor/capitalize", "shortcut:script_text_editor/convert_*", "shortcut:script_text_editor/create_code_region", "shortcut:script_text_editor/delete_line", "shortcut:script_text_editor/duplicate_*", "shortcut:script_text_editor/indent", "shortcut:script_text_editor/unindent", "shortcut:script_text_editor/join_lines", "shortcut:script_text_editor/move_*", "shortcut:script_text_editor/toggle_comment", "shortcut:script_text_editor/toggle_word_wrap", "shortcut:script_text_editor/trim_trailing_whitespace", "shortcut:script_text_editor/*fold*"]
+tests = ["script-editor"]
+sources = ["editor/gui/code_editor.cpp"]
+
+[[tool]]
+name = "Se déplacer dans le code : ligne, fonction, définition, signets"
+domain = "Scripts"
+state = "done"
+godot = ["shortcut:script_text_editor/goto_*", "shortcut:script_text_editor/toggle_bookmark", "shortcut:script_text_editor/remove_all_bookmarks"]
+commands = ["GotoLine", "GotoFunction", "GotoDefinition"]
+tests = ["script-editor", "script"]
+
+[[tool]]
+name = "Chercher et remplacer dans un script"
+domain = "Scripts"
+state = "partial"
+godot = ["shortcut:script_text_editor/find*", "shortcut:script_text_editor/replace", "dock:Script > Hide", "dock:Script > Match Case", "dock:Script > * Match", "dock:Script > Replace*", "dock:Script > Search", "dock:Script > Selection Only", "dock:Script > Show Replace*", "dock:Script > Whole Words", "dock:Shader Editor > Hide", "dock:Shader Editor > Match Case", "dock:Shader Editor > * Match", "dock:Shader Editor > Replace*", "dock:Shader Editor > Search", "dock:Shader Editor > Selection Only", "dock:Shader Editor > Show Replace*", "dock:Shader Editor > Whole Words"]
+without = ["dock:* > Whole Words", "dock:* > Selection Only"]
+commands = ["FindInScript", "ReplaceInScript"]
+tests = ["script", "script-editor"]
+lacks = "Mots entiers, recherche dans la sélection seulement"
+
+[[tool]]
+name = "Chercher dans les fichiers"
+domain = "Scripts"
+state = "partial"
+godot = ["dock:Find in Files*", "menu:Project > Find in Files...", "menu:Project > Replace in Files...", "shortcut:editor/find_in_files", "shortcut:editor/replace_in_files"]
+without = ["dock:Find in Files > gd", "dock:Find in Files > gdshader"]
+commands = ["FindInFiles", "ReplaceInFiles"]
+tests = ["scripts"]
+lacks = "Choisir les types de fichiers et le dossier"
+sources = ["editor/script/find_in_files.cpp"]
+
+[[tool]]
+name = "Points d’arrêt"
+domain = "Scripts"
+state = "done"
+godot = ["shortcut:script_text_editor/*breakpoint*"]
+commands = ["ToggleBreakpoint"]
+tests = ["debugger", "script-editor"]
+
+[[tool]]
+name = "Renommer un symbole dans le projet"
+domain = "Scripts"
+state = "missing"
+godot = ["shortcut:script_text_editor/rename_symbol"]
+
+[[tool]]
+name = "Petites commandes de texte : évaluer, retrait automatique, infobulle, lignes finales"
+domain = "Scripts"
+state = "missing"
+godot = ["shortcut:script_text_editor/auto_indent", "shortcut:script_text_editor/evaluate_selection", "shortcut:script_text_editor/show_tooltip", "shortcut:script_text_editor/trim_final_newlines"]
+
+[[tool]]
+name = "Fichiers texte et JSON dans l’éditeur"
+domain = "Scripts"
+state = "partial"
+godot = ["dock:Script > File > New Text File...", "shortcut:script_editor/new_textfile"]
+without = ["dock:*", "shortcut:*"]
+commands = ["OpenAsText"]
+tests = ["presets"]
+lacks = "Les ouvrir dans l’interface Godot, et en créer"
+
+[[tool]]
+name = "Panneau de scripts détaché et thèmes de l’éditeur"
+domain = "Scripts"
+state = "missing"
+godot = ["dock:Script > File > Theme*", "dock:Shader Editor > File > Theme*", "shortcut:script_editor/*theme*", "shortcut:script_editor/make_floating", "shortcut:shader_editor/make_floating", "shortcut:script_editor/inspect_native_code", "shortcut:script_editor/open_in_inspector"]
+
+[[tool]]
+name = "Exécuter du code du projet dans l’éditeur"
+domain = "Scripts"
+state = "declined"
+godot = ["plugin:EditorScriptPlugin", "dock:Script > File > Run", "dock:Script > File > Soft Reload Tool Script", "shortcut:script_editor/run_file", "shortcut:script_editor/reload_script_soft"]
+why = "Workbench ouvre les scènes sans exécuter les scripts du projet"
+
+[[tool]]
+name = "Serveurs pour un éditeur externe (LSP, DAP)"
+domain = "Scripts"
+state = "declined"
+godot = ["plugin:GDScriptLanguageServer", "plugin:DebugAdapterServer", "dock:Script > Debug > Debug with External Editor", "shortcut:debugger/debug_with_external_editor"]
+why = "GDSuite a son propre serveur de langage, et Workbench est l’éditeur"
+
+# Shaders
+
+[[tool]]
+name = "Éditeur de shader"
+domain = "Shaders"
+state = "partial"
+godot = ["dock:Shader Editor*", "plugin:ShaderEditorPlugin", "shortcut:script_editor/new_include", "shortcut:script_editor/new_shader", "shortcut:script_editor/open_include", "shortcut:script_editor/open_shader"]
+commands = ["NewShaderFile"]
+tests = ["shader-editor", "shader"]
+lacks = "Complétion, éditeur visuel, shaders intégrés à une scène"
+sources = ["editor/shader/shader_text_editor.cpp", "modules/visual_shader/editor/visual_shader_editor_plugin.cpp"]
+
+[[tool]]
+name = "Aperçus dans un shader"
+domain = "Shaders"
+state = "missing"
+godot = ["shortcut:shader_text_editor/*"]
+
+[[tool]]
+name = "Shaders GLSL de calcul"
+domain = "Shaders"
+state = "missing"
+godot = ["dock:ShaderFile*", "plugin:ShaderFileEditorPlugin", "shortcut:bottom_panels/toggle_shader_file_bottom_panel"]
+
+# Tuiles
+
+[[tool]]
+name = "Peindre un TileMapLayer"
+domain = "Tuiles"
+state = "partial"
+godot = ["dock:TileMap*", "plugin:TileMapEditorPlugin", "shortcut:tiles_editor/*"]
+without = ["dock:TileMap > Advanced settings.*", "dock:TileMap > Alternatively use RMB*", "dock:TileMap > Center View", "dock:TileMap > Contiguous", "dock:TileMap > Highlight*", "dock:TileMap > Place Random Tile", "dock:TileMap > Select *", "dock:TileMap > Shift: Draw line.", "dock:TileMap > Sort sources*", "dock:TileMap > TileMap Layers", "dock:TileMap > Toggle grid visibility.", "shortcut:tiles_editor/copy", "shortcut:tiles_editor/cut", "shortcut:tiles_editor/delete", "shortcut:tiles_editor/paste", "shortcut:tiles_editor/line_tool", "shortcut:tiles_editor/select*"]
+tests = ["cells", "tileset"]
+lacks = "Ligne, sélection, copie et déplacement de cellules, tuiles au hasard, motifs enregistrés, changer de couche au clavier"
+
+[[tool]]
+name = "TileSet"
+domain = "Tuiles"
+state = "partial"
+godot = ["dock:TileSet*", "plugin:TileSetEditorPlugin"]
+without = ["dock:TileSet > Center View", "dock:TileSet > Create Tiles in*", "dock:TileSet > Manage Tile Proxies", "dock:TileSet > Open Atlas Merging Tool", "dock:TileSet > Remove Tiles*", "dock:TileSet > Sort Sources*"]
+tests = ["tileset"]
+lacks = "Occlusion et navigation des tuiles, remplacements, fusion d’atlas, tri des sources"
+sources = ["modules/tilemap/editor/tile_set_atlas_source_editor.cpp"]
+
+[[tool]]
+name = "GridMap"
+domain = "Tuiles"
+state = "partial"
+godot = ["dock:GridMap*", "plugin:GridMapEditorPlugin", "shortcut:grid_map/*", "shortcut:bottom_panels/toggle_grid_map_bottom_panel"]
+without = ["dock:GridMap > *", "shortcut:bottom_panels/*", "shortcut:grid_map/delete_tool", "shortcut:grid_map/duplicate_tool", "shortcut:grid_map/edit_*", "shortcut:grid_map/fill_tool", "shortcut:grid_map/keep_selected", "shortcut:grid_map/move_tool", "shortcut:grid_map/*_floor", "shortcut:grid_map/selection_tool", "shortcut:grid_map/transform_tool", "shortcut:grid_map/clear_rotation"]
+tests = ["cells"]
+lacks = "Peindre sur les plans X et Z, sélectionner, copier et remplir une zone"
+
+[[tool]]
+name = "MeshLibrary"
+domain = "Tuiles"
+state = "missing"
+godot = ["dock:MeshLibrary*", "plugin:MeshLibraryEditorPlugin", "menu:Scene > Export As... > MeshLibrary...", "shortcut:editor/export_as_mesh_library"]
+
+# Son
+
+[[tool]]
+name = "Bus audio et effets"
+domain = "Son"
+state = "done"
+godot = ["dock:Audio*", "plugin:AudioBusesEditorPlugin", "shortcut:audio_bus_editor/*"]
+tests = ["audio"]
+
+[[tool]]
+name = "Écouter et composer des flux audio"
+domain = "Son"
+state = "missing"
+godot = ["plugin:AudioStreamInteractiveEditorPlugin", "plugin:AudioStreamRandomizerEditorPlugin", "shortcut:audio_stream_editor/*"]
+
+# Jeu et débogage
+
+[[tool]]
+name = "Lancer et arrêter le jeu"
+domain = "Jeu et débogage"
+state = "done"
+godot = ["shortcut:editor/run_project", "shortcut:editor/run_current_scene", "shortcut:editor/stop_running_project", "shortcut:editor/pause_running_project"]
+commands = ["RunProject", "RunScene", "StopRun", "DebugPause"]
+tests = ["launch", "debugger"]
+sources = ["editor/run/editor_run_bar.cpp"]
+
+[[tool]]
+name = "Lancer une autre scène, plusieurs parties, mode film"
+domain = "Jeu et débogage"
+state = "missing"
+godot = ["shortcut:editor/run_specific_scene", "menu:Debug > Customize Run Instances..."]
+sources = ["editor/run/run_instances_dialog.cpp"]
+
+[[tool]]
+name = "Débogueur : pas à pas, pile, expressions, profileur, moniteurs"
+domain = "Jeu et débogage"
+state = "partial"
+godot = ["dock:Debugger*", "dock:Script > Debug*", "plugin:DebuggerEditorPlugin", "shortcut:debugger/*"]
+without = ["dock:Debugger > Autostart", "dock:Debugger > Clear on Run", "dock:Debugger > Collapse All", "dock:Debugger > Expand All", "dock:Debugger > Copy Error", "dock:Debugger > Display internal functions", "dock:Debugger > Export *", "dock:Debugger > Fit to Frame", "dock:Debugger > Frame Time (ms)", "dock:Debugger > Ignore Error Breaks", "dock:Debugger > Inclusive", "dock:Debugger > Linked", "dock:Debugger > Set From Tree"]
+commands = ["DebugContinue", "DebugStepOver", "DebugStepInto", "DebugStepOut"]
+tests = ["debugger"]
+lacks = "Liste d’erreurs à part, profileur visuel, courbes des moniteurs, mémoire vidéo, export en CSV"
+sources = ["editor/debugger/script_editor_debugger.cpp", "editor/debugger/editor_profiler.cpp"]
+
+[[tool]]
+name = "Photos de la mémoire (ObjectDB)"
+domain = "Jeu et débogage"
+state = "missing"
+godot = ["plugin:ObjectDBProfilerPlugin", "dock:Debugger > Take ObjectDB Snapshot"]
+
+[[tool]]
+name = "Arbre du jeu en cours"
+domain = "Jeu et débogage"
+state = "done"
+godot = ["dock:Scene > Local", "dock:Scene > Remote"]
+tests = ["debugger"]
+sources = ["editor/debugger/editor_debugger_tree.cpp"]
+
+[[tool]]
+name = "Jeu dans l’éditeur : sélection, caméra, vitesse"
+domain = "Jeu et débogage"
+state = "missing"
+godot = ["dock:Game*", "shortcut:editor/suspend_resume_embedded_project", "shortcut:editor/next_frame_embedded_project"]
+sources = ["editor/run/game_view_plugin.cpp"]
+
+[[tool]]
+name = "Options de lancement : collisions, chemins, navigation visibles"
+domain = "Jeu et débogage"
+state = "missing"
+godot = ["menu:Debug > *", "shortcut:editor/visible_*", "shortcut:editor/sync_*", "shortcut:editor/keep_server_open"]
+
+[[tool]]
+name = "Lancer sur un appareil"
+domain = "Jeu et débogage"
+state = "missing"
+godot = ["menu:Debug > Deploy with Remote Debug", "menu:Debug > Small Deploy*", "shortcut:editor/deploy_with_remote_debug", "shortcut:editor/small_deploy_with_network_fs", "shortcut:remote_deploy/*"]
+
+[[tool]]
+name = "Sortie"
+domain = "Jeu et débogage"
+state = "partial"
+godot = ["dock:Output*", "shortcut:editor/clear_output"]
+without = ["dock:Output > Collapse*", "shortcut:editor/clear_output"]
+tests = ["launch", "inspector"]
+lacks = "Regrouper les messages identiques, effacer au clavier"
+sources = ["editor/editor_log.cpp"]
+
+# Projet
+
+[[tool]]
+name = "Réglages du projet et actions du jeu"
+domain = "Projet"
+state = "partial"
+godot = ["menu:Project > Project Settings...", "shortcut:editor/project_settings", "plugin:InputEventEditorPlugin"]
+commands = ["ProjectSettings"]
+tests = ["project"]
+lacks = "Traductions, variables globales de shader, groupes globaux, valeur propre à une plateforme"
+sources = ["editor/settings/project_settings_editor.cpp", "editor/settings/action_map_editor.cpp", "editor/settings/editor_autoload_settings.cpp", "editor/translations/localization_editor.cpp", "editor/shader/shader_globals_editor.cpp"]
+
+[[tool]]
+name = "Exporter le jeu"
+domain = "Projet"
+state = "partial"
+godot = ["menu:Project > Export...", "menu:Editor > Manage Export Templates...", "shortcut:editor/export"]
+commands = ["ExportProject"]
+tests = ["export"]
+lacks = "Télécharger les modèles, saisir les mots de passe et les clés, exporter tous les préréglages"
+sources = ["editor/export/project_export.cpp", "editor/export/export_template_manager.cpp"]
+
+[[tool]]
+name = "Projets : ouvrir, créer"
+domain = "Projet"
+state = "partial"
+godot = ["menu:Project > Quit to Project List", "shortcut:editor/quit_to_project_list", "shortcut:project_manager/*"]
+without = ["shortcut:project_manager/project_tags", "shortcut:project_manager/remove_project", "shortcut:project_manager/rename_project", "shortcut:project_manager/run_project", "shortcut:project_manager/scan_projects", "shortcut:project_manager/import_project"]
+commands = ["OpenProject", "NewProject"]
+tests = ["start"]
+lacks = "Renommer un projet, le retirer de la liste, étiquettes"
+sources = ["editor/project_manager/project_manager.cpp"]
+
+[[tool]]
+name = "Recharger, vider le cache et mettre à jour les fichiers du projet"
+domain = "Projet"
+state = "missing"
+godot = ["menu:Project > Reload Current Project", "menu:Project > Tools > Clear Project Cache...", "menu:Project > Tools > Upgrade Project Files...", "menu:Project > Open User Data Folder", "shortcut:editor/reload_current_project", "shortcut:editor/clear_project_cache", "shortcut:editor/upgrade_project"]
+
+[[tool]]
+name = "Outils de compilation, Android, FBX, archive du projet"
+domain = "Projet"
+state = "declined"
+godot = ["menu:Project > Tools > Engine Compilation Configuration Editor...", "menu:Project > Setup Android Build...", "menu:Project > Pack Project as ZIP...", "menu:Editor > Configure FBX Importer...", "menu:Editor > Open Editor Data/Settings Folder", "shortcut:editor/engine_compilation_configuration_editor", "shortcut:editor/download_project_source"]
+why = "À faire une fois par projet, dans l’éditeur Godot"
+
+[[tool]]
+name = "Git dans l’éditeur"
+domain = "Projet"
+state = "partial"
+godot = ["menu:Project > Version Control > *", "shortcut:version_control/*", "shortcut:docks/open_version_control", "shortcut:bottom_panels/toggle_version_control_bottom_panel"]
+without = ["menu:*", "shortcut:*"]
+tests = ["compare"]
+lacks = "Commiter et voir l’historique ; on compare déjà une scène avec un commit"
+sources = ["editor/version_control/version_control_editor_plugin.cpp"]
+
+[[tool]]
+name = "Réseau : synchroniser des propriétés"
+domain = "Projet"
+state = "missing"
+godot = ["dock:Replication*", "plugin:MultiplayerEditorPlugin", "shortcut:bottom_panels/toggle_replication_bottom_panel"]
+
+[[tool]]
+name = "Actions OpenXR"
+domain = "Projet"
+state = "missing"
+godot = ["shortcut:bottom_panels/toggle_openxr_action_map_bottom_panel"]
+sources = ["modules/openxr/editor/openxr_action_map_editor.cpp"]
+
+[[tool]]
+name = "Asset Store"
+domain = "Projet"
+state = "missing"
+godot = ["dock:Asset Store*", "menu:Editor > Editor Docks > Asset Store", "plugin:AssetLibraryEditorPlugin", "shortcut:editor/editor_asset_store"]
+
+# Aide
+
+[[tool]]
+name = "Documentation de Godot"
+domain = "Aide"
+state = "partial"
+godot = ["menu:Help > Search Help...", "menu:Help > Online Documentation", "shortcut:editor/editor_help", "shortcut:editor/online_docs", "shortcut:script_text_editor/contextual_help", "shortcut:script_editor/close_docs", "dock:Script > Search Help", "dock:Script > Online Docs", "dock:Shader Editor > Online Docs"]
+without = ["shortcut:script_editor/close_docs"]
+tests = ["unit:the_help_is_asked_with_a_name_only"]
+lacks = "L’aide n’est pas intégrée : elle s’ouvre en ligne"
+sources = ["editor/doc/editor_help.cpp"]
+
+[[tool]]
+name = "Liens de Godot : communauté, bugs, dons, à propos"
+domain = "Aide"
+state = "declined"
+godot = ["menu:Help > *", "shortcut:editor/about", "shortcut:editor/community", "shortcut:editor/forum", "shortcut:editor/report_a_bug", "shortcut:editor/suggest_a_feature", "shortcut:editor/send_docs_feedback", "shortcut:editor/support_development", "shortcut:editor/copy_system_info"]
+why = "Ils concernent le projet Godot"

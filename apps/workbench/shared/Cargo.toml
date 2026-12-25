@@ -1,0 +1,12 @@
+[package]
+name = "shared"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-core-foundation = { version = "0.3", features = ["CFDictionary", "CFNumber", "CFString"] }
+objc2-io-surface = "0.3"
+objc2-metal = { version = "0.3", features = ["objc2-io-surface"] }

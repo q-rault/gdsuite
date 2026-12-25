@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["engine", "shared"]
+exclude = ["host"]
+
+[profile.release]
+debug = 1

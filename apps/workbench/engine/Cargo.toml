@@ -1,0 +1,18 @@
+[package]
+name = "engine"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+godot = { version = "0.5.6", features = ["api-4-7"] }
+shared = { path = "../shared" }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+objc2-metal = "0.3"
+objc2-io-surface = "0.3"
+block2 = "0.6"
+libc = "0.2"

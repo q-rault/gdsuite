@@ -50,6 +50,12 @@ Settings go in one file, `gdsuite.toml`, next to `project.godot`; nothing is
 needed to start. The [docs](https://q-rault.github.io/gdsuite/) cover the
 editor addon, CI, every setting and every command.
 
+## GDSuite Workbench
+
+[GDSuite Workbench](apps/workbench/) is an experimental editor for Godot 4.8
+projects, written in Rust, for Macs with Apple Silicon. It is not part of
+GDSuite's releases: build it from source. Its documentation is in French.
+
 ## GitHub Action
 
 The GDSuite action installs the Godot your project is for and GDSuite, runs

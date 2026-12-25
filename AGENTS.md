@@ -18,6 +18,10 @@ changes in GDSuite.
 - Each tool package lives in `crates/<package>/`, including `gdtest-analysis`.
   Keep gdtest's Godot project and harness together under `crates/gdtest/`.
   The CLI embeds the files in `addons/` directly.
+- `apps/workbench/` contains GDSuite Workbench, a macOS editor for Godot
+  projects. It has its own Cargo workspace, checks and instructions: read
+  `apps/workbench/AGENTS.md` before changing it. It uses gdsyntax,
+  gdanalyzer and gdtidy by path, so a change to their API must keep it building.
 - `editor/` contains the Godot addon. `editors/` contains editor extensions.
 - Edit documentation in `docs/content/` or `crates/<tool>/docs/`.
   Run `npm run sync-content` from `docs/` to check imports after `npm ci`.

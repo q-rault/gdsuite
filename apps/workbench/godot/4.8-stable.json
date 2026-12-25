@@ -1,0 +1,5204 @@
+{
+ "godot": "4.8-stable",
+ "docks": {
+  "2D": [
+   "Add Point (in empty space)",
+   "Advanced Settings",
+   "Alt+RMB: Show list of all nodes at position clicked, including locked.",
+   "Animation Key and Pose Options",
+   "Animation Key and Pose Options > Clear Pose",
+   "Animation Key and Pose Options > Copy Pose",
+   "Animation Key and Pose Options > Insert Key",
+   "Animation Key and Pose Options > Insert Key (Existing Tracks)",
+   "Animation Key and Pose Options > Paste Pose",
+   "Auto insert keys when objects are translated, rotated or scaled (based on mask).",
+   "Bake NavigationPolygon",
+   "CPUParticles2D",
+   "CPUParticles2D > Convert to GPUParticles2D",
+   "CPUParticles2D > Load Emission Mask",
+   "CPUParticles2D > Restart Emission",
+   "Camera2D",
+   "Camera2D > Snap the Limits to the Viewport",
+   "Center View",
+   "Clear NavigationPolygon",
+   "Clear Points",
+   "Click to change object's pivot.",
+   "Close Curve",
+   "Create Curve",
+   "Create points.",
+   "Ctrl+Drag: Rotate selected node around pivot.",
+   "Delete Point",
+   "Edit points.",
+   "Edit properties of the selected scene.",
+   "Erase points.",
+   "GPUParticles2D",
+   "GPUParticles2D > Convert to CPUParticles2D",
+   "GPUParticles2D > Generate Visibility Rect",
+   "GPUParticles2D > Load Emission Mask",
+   "GPUParticles2D > Restart Emission",
+   "Groups the selected node with its children. This causes the parent to be selected when any child node is clicked in 2D and 3D view.",
+   "Insert keys (based on mask).",
+   "LMB+Drag: Measure the distance between two points in 2D space.",
+   "Lock selected node, preventing selection and movement.",
+   "Move center of gravity to geometric center.",
+   "Options",
+   "Options > Mirror Handle Angles",
+   "Options > Mirror Handle Lengths",
+   "ParallaxBackground",
+   "ParallaxBackground > Convert to Parallax2D",
+   "Presets for the anchor and offset values of a Control node.",
+   "Previewing translation. Click to disable.",
+   "Rotation mask for inserting keys.",
+   "Scale mask for inserting keys.",
+   "Select Control Points (Shift+Drag)",
+   "Select Points",
+   "Shift: Scale proportionally.",
+   "Show list of selectable nodes at position clicked.",
+   "Sizing settings for children of a Container node.",
+   "Skeleton Options",
+   "Skeleton Options > Make Bone2D Node(s) from Node(s)",
+   "Skeleton Options > Show Bones",
+   "Skeleton2D",
+   "Skeleton2D > Overwrite Rest Pose",
+   "Skeleton2D > Reset to Rest Pose",
+   "Snapping Options",
+   "Snapping Options > Configure Snap...",
+   "Snapping Options > Smart Snapping > Snap to Guides",
+   "Snapping Options > Smart Snapping > Snap to Node Anchor",
+   "Snapping Options > Smart Snapping > Snap to Node Center",
+   "Snapping Options > Smart Snapping > Snap to Node Sides",
+   "Snapping Options > Smart Snapping > Snap to Other Nodes",
+   "Snapping Options > Smart Snapping > Snap to Parent",
+   "Snapping Options > Snap Relative",
+   "Snapping Options > Use Pixel Snap",
+   "Snapping Options > Use Rotation Snap",
+   "Snapping Options > Use Scale Snap",
+   "Sprite2D",
+   "Sprite2D > Convert to MeshInstance2D",
+   "Sprite2D > Convert to Polygon2D",
+   "Sprite2D > Create CollisionPolygon2D Sibling",
+   "Sprite2D > Create LightOccluder2D Sibling",
+   "Translation mask for inserting keys.",
+   "Ungroups the selected node from its children. Child nodes will be individual items in 2D and 3D view.",
+   "Unlock selected node, allowing selection and movement.",
+   "View",
+   "View > Auto Resample CanvasItems",
+   "View > Center Selection",
+   "View > Clear Guides",
+   "View > Frame Selection",
+   "View > Gizmos > Group",
+   "View > Gizmos > Lock",
+   "View > Gizmos > Position",
+   "View > Gizmos > Transformation",
+   "View > Grid > Hide",
+   "View > Grid > Show",
+   "View > Grid > Show When Snapping",
+   "View > Grid > Toggle Grid",
+   "View > Preview Canvas Scale",
+   "View > Preview Theme > Default theme",
+   "View > Preview Theme > Editor theme",
+   "View > Preview Theme > Project theme",
+   "View > Show Frame Time",
+   "View > Show Guides",
+   "View > Show Helpers",
+   "View > Show Information",
+   "View > Show Origin",
+   "View > Show Rulers",
+   "View > Show Viewport",
+   "When active, moving Control nodes changes their anchors instead of their offsets.",
+   "When enabled, the painting parent node will not change when selecting other nodes in the scene.",
+   "When enabled, you can select scenes from the FileSystem dock, Scene dock, or 2D editor's viewport.",
+   "You can also use Pan View shortcut (Space by default) to pan in any mode."
+  ],
+  "3D": [
+   "Add Point (in empty space)",
+   "Add Vertex",
+   "Alt+RMB: Show list of all nodes at position clicked, including locked.",
+   "Bake Lightmaps",
+   "Bake NavigationMesh",
+   "Bake Occluders",
+   "Bake SDF",
+   "Bake VoxelGI",
+   "CPUParticles3D",
+   "CPUParticles3D > Convert to GPUParticles3D",
+   "CPUParticles3D > Create Emission Points From Node",
+   "CPUParticles3D > Generate AABB",
+   "CPUParticles3D > Restart Emission",
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance",
+   "Clear NavigationMesh",
+   "Clear Points",
+   "Clear Vertices",
+   "Click to stop following this node as it moves.",
+   "Close Curve",
+   "Create Curve",
+   "Create Polygon",
+   "Ctrl+Drag: Rotate selected node around pivot.",
+   "Ctrl+Drag: Use snap.",
+   "Delete Point",
+   "Delete Vertex",
+   "Edit Polygon",
+   "Edit Sun and Environment settings.",
+   "Edit Vertex",
+   "Flip Winding",
+   "GPUParticles3D",
+   "GPUParticles3D > Convert to CPUParticles3D",
+   "GPUParticles3D > Create Emission Points From Node",
+   "GPUParticles3D > Generate AABB",
+   "GPUParticles3D > Restart Emission",
+   "Groups the selected node with its children. This selects the parent when any child node is clicked in 2D and 3D view.",
+   "LMB+Drag: Measure the distance between two points in 3D space.",
+   "Lock selected node, preventing selection and movement.",
+   "Mesh",
+   "Mesh > Create Collision Shape...",
+   "Mesh > Create Debug Tangents",
+   "Mesh > Create Navigation Mesh",
+   "Mesh > Create Outline Mesh...",
+   "Mesh > Unwrap UV2 for Lightmap/AO",
+   "Mesh > View UV1",
+   "Mesh > View UV2",
+   "Move Joint",
+   "MultiMesh",
+   "MultiMesh > Populate Surface",
+   "Options",
+   "Options > Mirror Handle Angles",
+   "Options > Mirror Handle Lengths",
+   "Options > Snap to Colliders",
+   "Perspective",
+   "Perspective > Align Rotation with View",
+   "Perspective > Align Transform with View",
+   "Perspective > Audio Listener",
+   "Perspective > Auto Orthogonal Enabled",
+   "Perspective > Bottom View",
+   "Perspective > Cinematic Preview",
+   "Perspective > Display Advanced... > AreaLight3D Atlas",
+   "Perspective > Display Advanced... > AreaLight3D Cluster",
+   "Perspective > Display Advanced... > Decal Atlas",
+   "Perspective > Display Advanced... > Decal Cluster",
+   "Perspective > Display Advanced... > Directional Shadow Map",
+   "Perspective > Display Advanced... > Directional Shadow Splits",
+   "Perspective > Display Advanced... > Disable Mesh LOD",
+   "Perspective > Display Advanced... > Internal Buffer",
+   "Perspective > Display Advanced... > Motion Vectors",
+   "Perspective > Display Advanced... > Normal Buffer",
+   "Perspective > Display Advanced... > Occlusion Culling Buffer",
+   "Perspective > Display Advanced... > OmniLight3D Cluster",
+   "Perspective > Display Advanced... > ReflectionProbe Cluster",
+   "Perspective > Display Advanced... > SDFGI Cascades",
+   "Perspective > Display Advanced... > SDFGI Probes",
+   "Perspective > Display Advanced... > SSAO",
+   "Perspective > Display Advanced... > SSIL",
+   "Perspective > Display Advanced... > Scene Luminance",
+   "Perspective > Display Advanced... > Shadow Atlas",
+   "Perspective > Display Advanced... > SpotLight3D Cluster",
+   "Perspective > Display Advanced... > VoxelGI Albedo",
+   "Perspective > Display Advanced... > VoxelGI Emission",
+   "Perspective > Display Advanced... > VoxelGI Lighting",
+   "Perspective > Display Advanced... > VoxelGI/SDFGI Buffer",
+   "Perspective > Display Lighting",
+   "Perspective > Display Normal",
+   "Perspective > Display Overdraw",
+   "Perspective > Display Unshaded",
+   "Perspective > Display Wireframe",
+   "Perspective > Enable Doppler",
+   "Perspective > Focus Origin",
+   "Perspective > Focus Selection",
+   "Perspective > Focus and Frame Selection",
+   "Perspective > Front View",
+   "Perspective > Half Resolution",
+   "Perspective > Left View",
+   "Perspective > Lock View Rotation",
+   "Perspective > Orthogonal",
+   "Perspective > Perspective",
+   "Perspective > Rear View",
+   "Perspective > Right View",
+   "Perspective > Switch Perspective/Orthogonal View",
+   "Perspective > Top View",
+   "Perspective > View Environment",
+   "Perspective > View Frame Time",
+   "Perspective > View Gizmos",
+   "Perspective > View Grid",
+   "Perspective > View Information",
+   "Perspective > View Transform Gizmo",
+   "Pilot",
+   "Play IK",
+   "Preview",
+   "Previewing translation. Click to disable.",
+   "Select Control Points",
+   "Select Points",
+   "Select Tilt Handles",
+   "Selection options.",
+   "Selection options. > Configure Snap...",
+   "Selection options. > Snap Origin to Vertex",
+   "Selection options. > Snap Vertex to Vertex",
+   "Selection options. > Snap to Collision Vertices",
+   "Selection options. > Snap to Mesh Vertices",
+   "Show list of selectable nodes at position clicked.",
+   "Textures",
+   "Toggle preview environment.",
+   "Toggle preview sunlight.",
+   "Transform",
+   "Transform > Snap Object to Floor",
+   "Transform > Transform Dialog...",
+   "Ungroups the selected node from its children. Child nodes will be individual items in 2D and 3D view.",
+   "Unlock selected node, allowing selection and movement.",
+   "View",
+   "View > 1 Viewport",
+   "View > 2 Viewports",
+   "View > 2 Viewports (Alt)",
+   "View > 3 Viewports",
+   "View > 3 Viewports (Alt)",
+   "View > 4 Viewports",
+   "View > Gizmos > AudioListener3D",
+   "View > Gizmos > AudioStreamPlayer3D",
+   "View > Gizmos > CPUParticles3D",
+   "View > Gizmos > CSGShape3D",
+   "View > Gizmos > Camera3D",
+   "View > Gizmos > ChainIK3D",
+   "View > Gizmos > CollisionObject3D",
+   "View > Gizmos > CollisionPolygon3D",
+   "View > Gizmos > CollisionShape3D",
+   "View > Gizmos > Decal",
+   "View > Gizmos > FogVolume",
+   "View > Gizmos > GPUParticles3D",
+   "View > Gizmos > GPUParticlesCollision3D",
+   "View > Gizmos > Joint3D",
+   "View > Gizmos > Light3D",
+   "View > Gizmos > LightmapGI",
+   "View > Gizmos > LightmapProbe",
+   "View > Gizmos > Marker3D",
+   "View > Gizmos > MeshInstance3DCustomAABB",
+   "View > Gizmos > NavigationLink3D",
+   "View > Gizmos > NavigationObstacle3D",
+   "View > Gizmos > NavigationRegion3D",
+   "View > Gizmos > OccluderInstance3D",
+   "View > Gizmos > Particles3DEmissionShape",
+   "View > Gizmos > Path3D",
+   "View > Gizmos > PhysicalBone3D",
+   "View > Gizmos > RayCast3D",
+   "View > Gizmos > ReflectionProbe",
+   "View > Gizmos > ShapeCast3D",
+   "View > Gizmos > Skeleton3D",
+   "View > Gizmos > SoftBody3D",
+   "View > Gizmos > SpringArm3D",
+   "View > Gizmos > SpringBoneCollision3D",
+   "View > Gizmos > SpringBoneSimulator3D",
+   "View > Gizmos > TwoBoneIK3D",
+   "View > Gizmos > VehicleWheel3D",
+   "View > Gizmos > VisibleOnScreenNotifier3D",
+   "View > Gizmos > VoxelGI",
+   "View > Settings...",
+   "View > View Grid",
+   "View > View Origin",
+   "When enabled, transforming a node will preserve the global transform of its children."
+  ],
+  "Animation": [
+   "Add AnimationPlayer",
+   "Animation",
+   "Animation > Duplicate...",
+   "Animation > Edit Transitions...",
+   "Animation > Manage Animations...",
+   "Animation > New...",
+   "Animation > Open in Inspector",
+   "Animation > Remove",
+   "Animation > Rename...",
+   "Animation Looping",
+   "Apply snapping to selected key(s).",
+   "Apply snapping to the nearest integer FPS.",
+   "Apply snapping to timeline cursor.",
+   "Autoplay on Load",
+   "Balanced",
+   "Display list of animations in player.",
+   "Dummy Player",
+   "Edit",
+   "Edit > Add tracks to RESET",
+   "Edit > Apply RESET",
+   "Edit > Bake Animation...",
+   "Edit > Clean-Up Animation (no undo)...",
+   "Edit > Copy Selected Keys",
+   "Edit > Copy Tracks...",
+   "Edit > Cut Selected Keys",
+   "Edit > Delete Selection",
+   "Edit > Duplicate Selected Keys",
+   "Edit > Go to Next Keyframe",
+   "Edit > Go to Next Step",
+   "Edit > Go to Previous Keyframe",
+   "Edit > Go to Previous Step",
+   "Edit > Make Easing Selection...",
+   "Edit > Move First Selected Key to Cursor",
+   "Edit > Move Last Selected Key to Cursor",
+   "Edit > Optimize Animation (no undo)...",
+   "Edit > Paste Keys",
+   "Edit > Paste Tracks",
+   "Edit > Scale From Cursor...",
+   "Edit > Scale Selection...",
+   "Edit > Set End Offset (Audio)",
+   "Edit > Set Start Offset (Audio)",
+   "Enable Onion Skinning",
+   "Group tracks by node or display them as plain list.",
+   "Imported Animation",
+   "Inactive Player",
+   "Insert at current time.",
+   "Onion Skinning Options",
+   "Onion Skinning Options > 1 step",
+   "Onion Skinning Options > 2 steps",
+   "Onion Skinning Options > 3 steps",
+   "Onion Skinning Options > Differences Only",
+   "Onion Skinning Options > Force White Modulate",
+   "Onion Skinning Options > Future",
+   "Onion Skinning Options > Include Gizmos (3D)",
+   "Onion Skinning Options > Past",
+   "Only show tracks from nodes selected in tree.",
+   "Pause/Stop Animation (S - Physical)",
+   "Pin AnimationPlayer",
+   "Play Animation (D - Physical)",
+   "Play Animation Backwards (A - Physical)",
+   "Play Animation Backwards from End (Shift+A - Physical)",
+   "Play Animation from Start (Shift+D - Physical)",
+   "Seconds",
+   "Select a new track by type to add to this animation.",
+   "Select a new track by type to add to this animation. > 3D Position Track...",
+   "Select a new track by type to add to this animation. > 3D Rotation Track...",
+   "Select a new track by type to add to this animation. > 3D Scale Track...",
+   "Select a new track by type to add to this animation. > Animation Playback Track...",
+   "Select a new track by type to add to this animation. > Audio Playback Track...",
+   "Select a new track by type to add to this animation. > Bezier Curve Track...",
+   "Select a new track by type to add to this animation. > Blend Shape Track...",
+   "Select a new track by type to add to this animation. > Call Method Track...",
+   "Select a new track by type to add to this animation. > Property Track...",
+   "Sort tracks/groups alphabetically.",
+   "Toggle between the bezier curve editor and track editor.",
+   "Toggle function names in the track editor."
+  ],
+  "AnimationTree": [
+   "Add Node...",
+   "Add Node... > Add2",
+   "Add Node... > Add3",
+   "Add Node... > Animation",
+   "Add Node... > Blend2",
+   "Add Node... > Blend3",
+   "Add Node... > BlendSpace1D",
+   "Add Node... > BlendSpace2D",
+   "Add Node... > BlendTree",
+   "Add Node... > Load...",
+   "Add Node... > OneShot",
+   "Add Node... > StateMachine",
+   "Add Node... > Sub2",
+   "Add Node... > TimeScale",
+   "Add Node... > TimeSeek",
+   "Add Node... > Transition",
+   "Automatically arrange selected nodes.",
+   "Connect nodes.",
+   "Continuous",
+   "Create new nodes.",
+   "Create points.",
+   "Create triangles by connecting points.",
+   "Enable snap and show grid.",
+   "Erase points and triangles.",
+   "Erase points.",
+   "Errors",
+   "Generate blend triangles automatically (instead of manually)",
+   "Immediate",
+   "New Transitions Should Auto Advance",
+   "None",
+   "Open",
+   "Remove selected node or transition.",
+   "Select and move nodes.",
+   "Select and move points.",
+   "Set the blending position within the space.",
+   "Toggle snapping to the grid.",
+   "Toggle the graph minimap.",
+   "Toggle the visual grid.",
+   "Travel",
+   "Zoom In",
+   "Zoom Out",
+   "Zoom Reset"
+  ],
+  "Asset Store": [
+   "All",
+   "Import...",
+   "Licenses",
+   "Plugins...",
+   "Relevance",
+   "godotengine.org (Official)"
+  ],
+  "Audio": [
+   "Add Bus",
+   "Bus Options",
+   "Bus Options > Delete Bus",
+   "Bus Options > Duplicate Bus",
+   "Bus Options > Reset Volume",
+   "Bypass",
+   "Load Default Layout",
+   "Load...",
+   "Mute",
+   "New Layout...",
+   "Save As...",
+   "Solo",
+   "Speakers"
+  ],
+  "Debugger": [
+   "Autostart",
+   "Break",
+   "Clear",
+   "Clear on Run",
+   "Collapse All",
+   "Continue",
+   "Copy Error",
+   "Display internal functions",
+   "Evaluate",
+   "Expand All",
+   "Export list to a CSV file",
+   "Export measures as CSV",
+   "Fit to Frame",
+   "Frame Time (ms)",
+   "Ignore Error Breaks",
+   "Inclusive",
+   "Linked",
+   "Set From Tree",
+   "Skip Breakpoints",
+   "Start",
+   "Step Into",
+   "Step Out",
+   "Step Over",
+   "Take ObjectDB Snapshot"
+  ],
+  "FileSystem": [
+   "Change Split Mode",
+   "Go to next selected folder/file.",
+   "Go to previous selected folder/file.",
+   "Sort Files",
+   "Sort Files > Sort by First Modified",
+   "Sort Files > Sort by Last Modified",
+   "Sort Files > Sort by Name (Ascending)",
+   "Sort Files > Sort by Name (Descending)",
+   "Sort Files > Sort by Type (Ascending)",
+   "Sort Files > Sort by Type (Descending)",
+   "View items as a grid of thumbnails."
+  ],
+  "Find in Files": [
+   "Cancel",
+   "Match Case",
+   "Rename Selected",
+   "Replace",
+   "Replace all",
+   "Whole Words",
+   "gd",
+   "gdshader"
+  ],
+  "Game": [
+   "2D",
+   "3D",
+   "Alt+RMB: Show list of all nodes at position clicked, including locked.",
+   "Camera override options.",
+   "Camera override options. > Manipulate From Editors",
+   "Camera override options. > Manipulate In-Game",
+   "Camera override options. > Reset 2D Camera",
+   "Camera override options. > Reset 3D Camera",
+   "Click to change object's pivot.",
+   "Ctrl+Alt+RMB: Show list of all nodes at position clicked.",
+   "Ctrl+Drag: Rotate selected node around pivot.",
+   "Force pause at SceneTree level. Stops all processing, but you can still interact with the game.",
+   "Game window options.",
+   "Game window options. > Fixed Size",
+   "Game window options. > Keep Aspect Ratio",
+   "Game window options. > Stretch to Fit",
+   "Hide selection indicators.",
+   "Input",
+   "Mute game audio.",
+   "Override the in-game camera.",
+   "Run the game embedded in the Game workspace on the next run.",
+   "Run the game in a floating window with the toolbar on the next run.",
+   "Run the game in a floating window without the toolbar on the next run.",
+   "Selection options.",
+   "Selection options. > Don't Select Locked Nodes",
+   "Selection options. > Select Group Over Children",
+   "Shift: Scale proportionally.",
+   "Show list of selectable nodes at position clicked.",
+   "You can also use Pan View shortcut (Space by default) to pan in any mode."
+  ],
+  "GridMap": [
+   "Allow Viewport Override",
+   "Clear Rotation",
+   "Edit X Axis",
+   "Edit Y Axis",
+   "Edit Z Axis",
+   "Keep Selection",
+   "Settings..."
+  ],
+  "Groups": [
+   "Add a new group."
+  ],
+  "History": [
+   "Global",
+   "Scene"
+  ],
+  "Import": [
+   "Advanced...",
+   "Preset",
+   "Reimport"
+  ],
+  "Inspector": [
+   "Extra resource options.",
+   "Extra resource options. > Copy Resource",
+   "Extra resource options. > Edit Resource from Clipboard",
+   "Extra resource options. > Load Resource...",
+   "Extra resource options. > Make Resource Built-In",
+   "Extra resource options. > New Resource",
+   "Extra resource options. > Open Documentation",
+   "Extra resource options. > Save Resource",
+   "Extra resource options. > Save Resource As...",
+   "Extra resource options. > Show in FileSystem",
+   "Go to next edited object in history.",
+   "Go to previous edited object in history.",
+   "Manage object properties.",
+   "Save the currently edited resource."
+  ],
+  "MeshLibrary": [
+   "Add",
+   "Import",
+   "Import > Import from Scene (Apply Transforms)",
+   "Import > Import from Scene (Ignore Transforms)",
+   "Import > Update from Scene",
+   "Remove"
+  ],
+  "Output": [
+   "Collapse duplicate messages into one log entry. Shows number of occurrences."
+  ],
+  "Polygon": [
+   "Bones",
+   "Create Internal Vertex",
+   "Create Polygon",
+   "Create a custom polygon. Enables custom polygon rendering.",
+   "Edit",
+   "Edit > Clear UV",
+   "Edit > Copy Polygon to UV",
+   "Edit > Copy UV to Polygon",
+   "Edit > Grid Settings",
+   "Grid",
+   "Move Points",
+   "Move Polygon",
+   "Paint weights with specified intensity.",
+   "Points",
+   "Polygons",
+   "Remove Internal Vertex",
+   "Remove a custom polygon. If none remain, custom polygon rendering is disabled.",
+   "Rotate Polygon",
+   "Scale Polygon",
+   "Snap",
+   "Sync Bones to Polygon",
+   "UV",
+   "Unpaint weights with specified intensity."
+  ],
+  "Replication": [
+   "Add from path",
+   "Add property to sync...",
+   "Pin replication editor"
+  ],
+  "ResourcePreloader": [
+   "Load Resource",
+   "Paste"
+  ],
+  "Scene": [
+   "2D Scene",
+   "3D Scene",
+   "Add/Create a New Node.",
+   "Attach a new or existing script to the selected node.",
+   "Detach the script from the selected node.",
+   "Extend the script of the selected node.",
+   "Extra scene options.",
+   "Extra scene options. > Auto Expand to Selected",
+   "Extra scene options. > Center Node on Reparent",
+   "Extra scene options. > Filter by Group",
+   "Extra scene options. > Filter by Type",
+   "Extra scene options. > Hide Filtered Out Parents",
+   "Extra scene options. > Show Accessibility Warnings",
+   "Instantiate a scene file as a Node. Creates an inherited scene if no root node exists.",
+   "Local",
+   "Other Node",
+   "Paste From Clipboard",
+   "Remote",
+   "Toggle the display of favorite nodes.",
+   "User Interface"
+  ],
+  "Script": [
+   "Debug",
+   "Debug > Break",
+   "Debug > Continue",
+   "Debug > Debug with External Editor",
+   "Debug > Step Into",
+   "Debug > Step Over",
+   "File",
+   "File > Close",
+   "File > Close All",
+   "File > New Script...",
+   "File > New Text File...",
+   "File > Open Recent > Clear Recent Scripts",
+   "File > Open...",
+   "File > Reopen Closed Script",
+   "File > Run",
+   "File > Save",
+   "File > Save All",
+   "File > Save As...",
+   "File > Soft Reload Tool Script",
+   "File > Theme > Import Theme...",
+   "File > Theme > Reload Theme",
+   "File > Theme > Save Theme As...",
+   "Go to next edited document.",
+   "Go to previous edited document.",
+   "Hide",
+   "Match Case",
+   "Navigate to document list.",
+   "Next Match",
+   "Online Docs",
+   "Previous Match",
+   "Replace",
+   "Replace All",
+   "Search",
+   "Search Help",
+   "Selection Only",
+   "Show Replace (Alt+Ctrl+F)",
+   "Toggle alphabetical sorting of the method list.",
+   "Whole Words"
+  ],
+  "Shader Editor": [
+   "File",
+   "File > Close",
+   "File > Close All",
+   "File > Load Shader File...",
+   "File > Load Shader Include File...",
+   "File > New Shader Include...",
+   "File > New Shader...",
+   "File > Open Recent > Clear Recent Scripts",
+   "File > Reopen Closed Script",
+   "File > Save",
+   "File > Save All",
+   "File > Save As...",
+   "File > Theme > Import Theme...",
+   "File > Theme > Reload Theme",
+   "File > Theme > Save Theme As...",
+   "Go to next edited document.",
+   "Go to previous edited document.",
+   "Hide",
+   "Match Case",
+   "Navigate to document list.",
+   "Next Match",
+   "Online Docs",
+   "Previous Match",
+   "Replace",
+   "Replace All",
+   "Search",
+   "Selection Only",
+   "Show Replace (Alt+Ctrl+F)",
+   "Toggle alphabetical sorting of the method list.",
+   "Whole Words"
+  ],
+  "ShaderFile": [
+   "AnyHit",
+   "ClosestHit",
+   "Compute",
+   "Fragment",
+   "Intersection",
+   "Miss",
+   "Raygen",
+   "TessControl",
+   "TessEval",
+   "Vertex"
+  ],
+  "Signals": [],
+  "SpriteFrames": [
+   "Animation Looping",
+   "Autoplay on Load",
+   "Zoom In",
+   "Zoom Out",
+   "Zoom Reset"
+  ],
+  "Theme": [
+   "Add",
+   "Add Preview",
+   "Add a type from a list of available types or create a new one.",
+   "Button",
+   "CheckBox",
+   "CheckButton",
+   "Close",
+   "Disabled Button",
+   "Flat Button",
+   "Manage Items...",
+   "MenuButton",
+   "MenuButton > Check Item",
+   "MenuButton > Checked Item",
+   "MenuButton > Checked Radio Item",
+   "MenuButton > Disabled Item",
+   "MenuButton > Item",
+   "MenuButton > Radio Item",
+   "MenuButton > Submenu > Subitem 1",
+   "MenuButton > Submenu > Subitem 2",
+   "OptionButton",
+   "Override All",
+   "Remove current type.",
+   "Rename current type.",
+   "Save",
+   "Save As...",
+   "Select the variation base type from a list of available types.",
+   "Show Default",
+   "Toggle Button",
+   "Toggle the control picker, allowing to visually select control types for edit."
+  ],
+  "TileMap": [
+   "Advanced settings.",
+   "Advanced settings. > Automatically Replace Tiles with Proxies",
+   "Advanced settings. > Extract TileMap layers as individual TileMapLayer nodes",
+   "Alternatively hold Command with other tools to pick tile.",
+   "Alternatively use RMB to erase tiles.",
+   "Center View",
+   "Contiguous",
+   "Highlight Selected TileMap Layer",
+   "Place Random Tile",
+   "Select all TileMapLayers in scene",
+   "Select next layer",
+   "Select previous layer",
+   "Shift: Draw line.",
+   "Sort sources",
+   "Sort sources > Sort by ID (Ascending)",
+   "Sort sources > Sort by ID (Descending)",
+   "Sort sources > Sort by Name (Ascending)",
+   "Sort sources > Sort by Name (Descending)",
+   "TileMap Layers",
+   "Toggle grid visibility."
+  ],
+  "TileSet": [
+   "Atlas",
+   "Center View",
+   "Create Tiles in Non-Transparent Texture Regions",
+   "Manage Tile Proxies",
+   "Open Atlas Merging Tool",
+   "Paint",
+   "Remove Tiles Outside the Texture",
+   "Remove Tiles in Fully Transparent Texture Regions",
+   "Scenes Collection",
+   "Select",
+   "Setup",
+   "Sort Sources",
+   "Sort Sources > Sort by ID (Ascending)",
+   "Sort Sources > Sort by ID (Descending)",
+   "Sort Sources > Sort by Name (Ascending)",
+   "Sort Sources > Sort by Name (Descending)"
+  ]
+ },
+ "menus": [
+  "Debug > Customize Run Instances...",
+  "Debug > Debug CanvasItem Redraws",
+  "Debug > Deploy with Remote Debug",
+  "Debug > Keep Debug Server Open",
+  "Debug > Small Deploy with Network Filesystem",
+  "Debug > Synchronize Scene Changes",
+  "Debug > Synchronize Script Changes",
+  "Debug > Visible Avoidance",
+  "Debug > Visible Collision Shapes",
+  "Debug > Visible Navigation",
+  "Debug > Visible Paths",
+  "Editor > Command Palette...",
+  "Editor > Configure FBX Importer...",
+  "Editor > Editor Docks > 2D",
+  "Editor > Editor Docks > 3D",
+  "Editor > Editor Docks > Animation",
+  "Editor > Editor Docks > Asset Store",
+  "Editor > Editor Docks > Audio",
+  "Editor > Editor Docks > Debugger",
+  "Editor > Editor Docks > FileSystem",
+  "Editor > Editor Docks > Game",
+  "Editor > Editor Docks > Groups",
+  "Editor > Editor Docks > History",
+  "Editor > Editor Docks > Import",
+  "Editor > Editor Docks > Inspector",
+  "Editor > Editor Docks > Output",
+  "Editor > Editor Docks > Scene",
+  "Editor > Editor Docks > Script",
+  "Editor > Editor Docks > Shader Editor",
+  "Editor > Editor Docks > Signals",
+  "Editor > Editor Layout > Default",
+  "Editor > Editor Layout > Delete Layout...",
+  "Editor > Editor Layout > Save Layout...",
+  "Editor > Editor Settings...",
+  "Editor > Manage Editor Features...",
+  "Editor > Manage Export Templates...",
+  "Editor > Open Editor Data/Settings Folder",
+  "Editor > Take Screenshot",
+  "Editor > Toggle Fullscreen",
+  "Help > About Godot...",
+  "Help > Community",
+  "Help > Copy System Info",
+  "Help > Forum",
+  "Help > Online Documentation",
+  "Help > Report a Bug",
+  "Help > Search Help...",
+  "Help > Send Docs Feedback",
+  "Help > Suggest a Feature",
+  "Help > Support Godot Development",
+  "Project > Export...",
+  "Project > Find in Files...",
+  "Project > Open User Data Folder",
+  "Project > Pack Project as ZIP...",
+  "Project > Project Settings...",
+  "Project > Quit to Project List",
+  "Project > Reload Current Project",
+  "Project > Replace in Files...",
+  "Project > Setup Android Build...",
+  "Project > Tools > Clear Project Cache...",
+  "Project > Tools > Engine Compilation Configuration Editor...",
+  "Project > Tools > Orphan Resource Explorer...",
+  "Project > Tools > Upgrade Project Files...",
+  "Project > Version Control > Create/Override Version Control Metadata...",
+  "Project > Version Control > Version Control Settings...",
+  "Scene > Close All Scenes",
+  "Scene > Close Scene",
+  "Scene > Export As... > MeshLibrary...",
+  "Scene > Export As... > glTF 2.0 Scene...",
+  "Scene > New Inherited Scene...",
+  "Scene > New Scene",
+  "Scene > Open Recent > No Recent Scenes",
+  "Scene > Open Scene...",
+  "Scene > Quick Open Scene...",
+  "Scene > Quick Open Script...",
+  "Scene > Quick Open...",
+  "Scene > Quit",
+  "Scene > Redo",
+  "Scene > Reload Saved Scene",
+  "Scene > Reopen Closed Scene",
+  "Scene > Save All Scenes",
+  "Scene > Save Scene",
+  "Scene > Save Scene As...",
+  "Scene > Undo"
+ ],
+ "classes": {
+  "AnimationPlayer": [
+   "Animation",
+   "Animation > Duplicate...",
+   "Animation > Edit Transitions...",
+   "Animation > Manage Animations...",
+   "Animation > New...",
+   "Animation > Open in Inspector",
+   "Animation > Remove",
+   "Animation > Rename...",
+   "Apply snapping to selected key(s).",
+   "Apply snapping to the nearest integer FPS.",
+   "Apply snapping to timeline cursor.",
+   "Autoplay on Load",
+   "Balanced",
+   "Display list of animations in player.",
+   "Edit",
+   "Edit > Add tracks to RESET",
+   "Edit > Apply RESET",
+   "Edit > Bake Animation...",
+   "Edit > Clean-Up Animation (no undo)...",
+   "Edit > Copy Selected Keys",
+   "Edit > Copy Tracks...",
+   "Edit > Cut Selected Keys",
+   "Edit > Delete Selection",
+   "Edit > Duplicate Selected Keys",
+   "Edit > Go to Next Keyframe",
+   "Edit > Go to Next Step",
+   "Edit > Go to Previous Keyframe",
+   "Edit > Go to Previous Step",
+   "Edit > Make Easing Selection...",
+   "Edit > Move First Selected Key to Cursor",
+   "Edit > Move Last Selected Key to Cursor",
+   "Edit > Optimize Animation (no undo)...",
+   "Edit > Paste Keys",
+   "Edit > Paste Tracks",
+   "Edit > Scale From Cursor...",
+   "Edit > Scale Selection...",
+   "Edit > Set End Offset (Audio)",
+   "Edit > Set Start Offset (Audio)",
+   "Enable Onion Skinning",
+   "Group tracks by node or display them as plain list.",
+   "Insert at current time.",
+   "Onion Skinning Options",
+   "Onion Skinning Options > 1 step",
+   "Onion Skinning Options > 2 steps",
+   "Onion Skinning Options > 3 steps",
+   "Onion Skinning Options > Differences Only",
+   "Onion Skinning Options > Force White Modulate",
+   "Onion Skinning Options > Future",
+   "Onion Skinning Options > Include Gizmos (3D)",
+   "Onion Skinning Options > Past",
+   "Only show tracks from nodes selected in tree.",
+   "Pause/Stop Animation (S - Physical)",
+   "Pin AnimationPlayer",
+   "Play Animation (D - Physical)",
+   "Play Animation Backwards (A - Physical)",
+   "Play Animation Backwards from End (Shift+A - Physical)",
+   "Play Animation from Start (Shift+D - Physical)",
+   "Seconds",
+   "Sort tracks/groups alphabetically.",
+   "Toggle between the bezier curve editor and track editor.",
+   "Toggle function names in the track editor."
+  ],
+  "AnimationTree": [
+   "Root"
+  ],
+  "ArrayMesh": [
+   "Manage object properties. > Lightmap Unwrap",
+   "Manage object properties. > Regen Normal Maps"
+  ],
+  "CPUParticles2D": [
+   "CPUParticles2D > Convert to GPUParticles2D",
+   "CPUParticles2D > Load Emission Mask",
+   "CPUParticles2D > Restart Emission"
+  ],
+  "CPUParticles3D": [
+   "CPUParticles3D > Convert to GPUParticles3D",
+   "CPUParticles3D > Create Emission Points From Node",
+   "CPUParticles3D > Generate AABB",
+   "CPUParticles3D > Restart Emission"
+  ],
+  "CSGBox3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance"
+  ],
+  "CSGCombiner3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance"
+  ],
+  "CSGCylinder3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance"
+  ],
+  "CSGMesh3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance"
+  ],
+  "CSGPolygon3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance",
+   "Create Polygon",
+   "Edit Polygon"
+  ],
+  "CSGSphere3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance"
+  ],
+  "CSGTorus3D": [
+   "CSG",
+   "CSG > Bake Collision Shape",
+   "CSG > Bake Mesh Instance"
+  ],
+  "Camera2D": [
+   "Camera2D > Snap the Limits to the Viewport"
+  ],
+  "Camera3D": [
+   "Preview"
+  ],
+  "CollisionPolygon2D": [
+   "Create points.",
+   "Edit points.",
+   "Erase points.",
+   "Move center of gravity to geometric center."
+  ],
+  "CollisionPolygon3D": [
+   "Create Polygon",
+   "Edit Polygon"
+  ],
+  "CollisionShape3D": [
+   "Manage object properties. > Make Convex From Siblings"
+  ],
+  "Control": [
+   "Presets for the anchor and offset values of a Control node.",
+   "Sizing settings for children of a Container node.",
+   "When active, moving Control nodes changes their anchors instead of their offsets."
+  ],
+  "GDScript": [
+   "Debug",
+   "Debug > Break",
+   "Debug > Continue",
+   "Debug > Debug with External Editor",
+   "Debug > Step Into",
+   "Debug > Step Over",
+   "Edit",
+   "Edit > Completion Query",
+   "Edit > Convert Case > Capitalize",
+   "Edit > Convert Case > Lowercase",
+   "Edit > Convert Case > Uppercase",
+   "Edit > Copy",
+   "Edit > Cut",
+   "Edit > Duplicate Lines",
+   "Edit > Duplicate Selection",
+   "Edit > Evaluate Selection",
+   "Edit > Folding > Create Code Region",
+   "Edit > Folding > Fold All Lines",
+   "Edit > Folding > Fold/Unfold Line",
+   "Edit > Folding > Unfold All Lines",
+   "Edit > Indentation > Auto Indent",
+   "Edit > Indentation > Convert Indent to Spaces",
+   "Edit > Indentation > Convert Indent to Tabs",
+   "Edit > Line > Delete Line",
+   "Edit > Line > Indent",
+   "Edit > Line > Join Lines",
+   "Edit > Line > Move Down",
+   "Edit > Line > Move Up",
+   "Edit > Line > Toggle Comment",
+   "Edit > Line > Unindent",
+   "Edit > Paste",
+   "Edit > Redo",
+   "Edit > Select All",
+   "Edit > Toggle Word Wrap",
+   "Edit > Trim Final Newlines",
+   "Edit > Trim Trailing Whitespace",
+   "Edit > Undo",
+   "File",
+   "File > Close",
+   "File > Close All",
+   "File > New Script...",
+   "File > New Text File...",
+   "File > Open Recent > Clear Recent Scripts",
+   "File > Open...",
+   "File > Reopen Closed Script",
+   "File > Run",
+   "File > Save",
+   "File > Save All",
+   "File > Save As...",
+   "File > Soft Reload Tool Script",
+   "File > Theme > Import Theme...",
+   "File > Theme > Reload Theme",
+   "File > Theme > Save Theme As...",
+   "Go To",
+   "Go To > Bookmarks > Go to Next Bookmark",
+   "Go To > Bookmarks > Go to Previous Bookmark",
+   "Go To > Bookmarks > Remove All Bookmarks",
+   "Go To > Bookmarks > Toggle Bookmark",
+   "Go To > Breakpoints > Go to Next Breakpoint",
+   "Go To > Breakpoints > Go to Previous Breakpoint",
+   "Go To > Breakpoints > Remove All Breakpoints",
+   "Go To > Breakpoints > Toggle Breakpoint",
+   "Go To > Go to Function...",
+   "Go To > Go to Line...",
+   "Go To > Lookup Symbol",
+   "Go to next edited document.",
+   "Go to previous edited document.",
+   "Online Docs",
+   "Search",
+   "Search > Contextual Help",
+   "Search > Find Next",
+   "Search > Find Previous",
+   "Search > Find in Files...",
+   "Search > Find...",
+   "Search > Replace in Files...",
+   "Search > Replace...",
+   "Search > Show Tooltip",
+   "Search Help",
+   "Toggle alphabetical sorting of the method list.",
+   "[unsaved](*)"
+  ],
+  "GPUParticles2D": [
+   "GPUParticles2D > Convert to CPUParticles2D",
+   "GPUParticles2D > Generate Visibility Rect",
+   "GPUParticles2D > Load Emission Mask",
+   "GPUParticles2D > Restart Emission"
+  ],
+  "GPUParticles3D": [
+   "GPUParticles3D > Convert to CPUParticles3D",
+   "GPUParticles3D > Create Emission Points From Node",
+   "GPUParticles3D > Generate AABB",
+   "GPUParticles3D > Restart Emission"
+  ],
+  "GPUParticlesCollisionSDF3D": [
+   "Bake SDF"
+  ],
+  "GridMap": [
+   "Allow Viewport Override",
+   "Clear Rotation",
+   "Edit X Axis",
+   "Edit Y Axis",
+   "Edit Z Axis",
+   "Keep Selection",
+   "Settings..."
+  ],
+  "LightOccluder2D": [
+   "Create points.",
+   "Edit points.",
+   "Erase points."
+  ],
+  "LightmapGI": [
+   "Bake Lightmaps"
+  ],
+  "Line2D": [
+   "Create points.",
+   "Edit points.",
+   "Erase points."
+  ],
+  "Material": [
+   "Manage object properties. > Inspect Native Shader Code"
+  ],
+  "MeshInstance3D": [
+   "Mesh",
+   "Mesh > Create Collision Shape...",
+   "Mesh > Create Debug Tangents",
+   "Mesh > Create Navigation Mesh",
+   "Mesh > Create Outline Mesh...",
+   "Mesh > Unwrap UV2 for Lightmap/AO",
+   "Mesh > View UV1",
+   "Mesh > View UV2"
+  ],
+  "MeshLibrary": [
+   "Add",
+   "Import",
+   "Import > Import from Scene (Apply Transforms)",
+   "Import > Import from Scene (Ignore Transforms)",
+   "Import > Update from Scene",
+   "Remove"
+  ],
+  "MultiMeshInstance3D": [
+   "MultiMesh",
+   "MultiMesh > Populate Surface"
+  ],
+  "MultiplayerSynchronizer": [
+   "Add from path",
+   "Add property to sync...",
+   "Pin replication editor"
+  ],
+  "NavigationObstacle2D": [
+   "Create points.",
+   "Edit points.",
+   "Erase points."
+  ],
+  "NavigationObstacle3D": [
+   "Add Vertex",
+   "Clear Vertices",
+   "Delete Vertex",
+   "Edit Vertex",
+   "Flip Winding"
+  ],
+  "NavigationRegion2D": [
+   "Bake NavigationPolygon",
+   "Clear NavigationPolygon",
+   "Create points.",
+   "Edit points.",
+   "Erase points."
+  ],
+  "NavigationRegion3D": [
+   "Bake NavigationMesh",
+   "Clear NavigationMesh"
+  ],
+  "Node": [
+   "Attach a new or existing script to the selected node.",
+   "Manage object properties. > Capitalized (e.g. \"Z Index\")",
+   "Manage object properties. > Collapse All",
+   "Manage object properties. > Copy Properties",
+   "Manage object properties. > Expand All",
+   "Manage object properties. > Expand Non-Default",
+   "Manage object properties. > Localized (e.g. \"Z Index\")",
+   "Manage object properties. > Make Sub-Resources Unique",
+   "Manage object properties. > Paste Properties",
+   "Manage object properties. > Raw (e.g. \"z_index\")"
+  ],
+  "OccluderInstance3D": [
+   "Bake Occluders"
+  ],
+  "ParallaxBackground": [
+   "ParallaxBackground > Convert to Parallax2D"
+  ],
+  "Path2D": [
+   "Create Curve"
+  ],
+  "Path3D": [
+   "Create Curve"
+  ],
+  "PhysicalBone3D": [
+   "Move Joint"
+  ],
+  "Polygon2D": [
+   "Bones",
+   "Create Internal Vertex",
+   "Create Polygon",
+   "Create points.",
+   "Edit",
+   "Edit > Clear UV",
+   "Edit > Copy Polygon to UV",
+   "Edit > Copy UV to Polygon",
+   "Edit > Grid Settings",
+   "Edit points.",
+   "Erase points.",
+   "Grid",
+   "Move Points",
+   "Move Polygon",
+   "Points",
+   "Polygons",
+   "Remove Internal Vertex",
+   "Rotate Polygon",
+   "Scale Polygon",
+   "Snap",
+   "UV"
+  ],
+  "RDShaderFile": [
+   "AnyHit",
+   "ClosestHit",
+   "Compute",
+   "Fragment",
+   "Intersection",
+   "Miss",
+   "Raygen",
+   "TessControl",
+   "TessEval",
+   "Vertex"
+  ],
+  "Resource": [
+   "Save the currently edited resource."
+  ],
+  "ResourcePreloader": [
+   "Load Resource",
+   "Paste"
+  ],
+  "Shader": [
+   "Edit",
+   "Edit > Completion Query",
+   "Edit > Convert Case > Capitalize",
+   "Edit > Convert Case > Lowercase",
+   "Edit > Convert Case > Uppercase",
+   "Edit > Copy",
+   "Edit > Cut",
+   "Edit > Duplicate Lines",
+   "Edit > Duplicate Selection",
+   "Edit > Folding > Fold All Lines",
+   "Edit > Folding > Fold/Unfold Line",
+   "Edit > Folding > Unfold All Lines",
+   "Edit > Indentation > Convert Indent to Spaces",
+   "Edit > Indentation > Convert Indent to Tabs",
+   "Edit > Line > Delete Line",
+   "Edit > Line > Indent",
+   "Edit > Line > Join Lines",
+   "Edit > Line > Move Down",
+   "Edit > Line > Move Up",
+   "Edit > Line > Toggle Comment",
+   "Edit > Line > Unindent",
+   "Edit > Paste",
+   "Edit > Redo",
+   "Edit > Select All",
+   "Edit > Toggle Word Wrap",
+   "Edit > Trim Final Newlines",
+   "Edit > Trim Trailing Whitespace",
+   "Edit > Undo",
+   "File",
+   "File > Close",
+   "File > Close All",
+   "File > Load Shader File...",
+   "File > Load Shader Include File...",
+   "File > New Shader Include...",
+   "File > New Shader...",
+   "File > Open Recent > Clear Recent Scripts",
+   "File > Reopen Closed Script",
+   "File > Save",
+   "File > Save All",
+   "File > Save As...",
+   "File > Theme > Import Theme...",
+   "File > Theme > Reload Theme",
+   "File > Theme > Save Theme As...",
+   "Go To",
+   "Go To > Bookmarks > Go to Next Bookmark",
+   "Go To > Bookmarks > Go to Previous Bookmark",
+   "Go To > Bookmarks > Remove All Bookmarks",
+   "Go To > Bookmarks > Toggle Bookmark",
+   "Go To > Go to Line...",
+   "Go To > Shader Previews > Go to Next Shader Preview",
+   "Go To > Shader Previews > Go to Previous Shader Preview",
+   "Go To > Shader Previews > Remove All Shader Previews",
+   "Go To > Shader Previews > Toggle Shader Preview",
+   "Go to next edited document.",
+   "Go to previous edited document.",
+   "Manage object properties. > Inspect Native Shader Code",
+   "Online Docs",
+   "Search",
+   "Search > Find Next",
+   "Search > Find Previous",
+   "Search > Find in Files...",
+   "Search > Find...",
+   "Search > Replace in Files...",
+   "Search > Replace...",
+   "[unsaved](*)"
+  ],
+  "Skeleton2D": [
+   "Skeleton2D > Overwrite Rest Pose",
+   "Skeleton2D > Reset to Rest Pose"
+  ],
+  "Skeleton3D": [
+   "Edit Mode",
+   "Skeleton3D > Apply All Poses to Rests",
+   "Skeleton3D > Apply Selected Poses to Rests",
+   "Skeleton3D > Create Physical Skeleton",
+   "Skeleton3D > Export Skeleton Profile",
+   "Skeleton3D > Reset All Bone Poses",
+   "Skeleton3D > Reset All Bone Poses & Skin Scales",
+   "Skeleton3D > Reset Selected Poses",
+   "Skeleton3D > Reset Selected Poses & Skin Scales"
+  ],
+  "SkeletonIK3D": [
+   "Play IK"
+  ],
+  "Sprite2D": [
+   "Sprite's region needs to be enabled in the inspector.",
+   "Sprite2D > Convert to MeshInstance2D",
+   "Sprite2D > Convert to Polygon2D",
+   "Sprite2D > Create CollisionPolygon2D Sibling",
+   "Sprite2D > Create LightOccluder2D Sibling"
+  ],
+  "SpriteFrames": [
+   "Animation Looping",
+   "Zoom In",
+   "Zoom Out",
+   "Zoom Reset"
+  ],
+  "Theme": [
+   "Add",
+   "Add Preview",
+   "Add a type from a list of available types or create a new one.",
+   "Button",
+   "CheckBox",
+   "CheckButton",
+   "Close",
+   "Disabled Button",
+   "Flat Button",
+   "Manage Items...",
+   "MenuButton",
+   "MenuButton > Check Item",
+   "MenuButton > Checked Item",
+   "MenuButton > Checked Radio Item",
+   "MenuButton > Disabled Item",
+   "MenuButton > Item",
+   "MenuButton > Radio Item",
+   "MenuButton > Submenu > Subitem 1",
+   "MenuButton > Submenu > Subitem 2",
+   "None",
+   "OptionButton",
+   "Override All",
+   "Remove current type.",
+   "Rename current type.",
+   "Save",
+   "Save As...",
+   "Show Default",
+   "Toggle Button",
+   "Toggle the control picker, allowing to visually select control types for edit."
+  ],
+  "TileMap": [
+   "Advanced settings.",
+   "Advanced settings. > Automatically Replace Tiles with Proxies",
+   "Advanced settings. > Extract TileMap layers as individual TileMapLayer nodes",
+   "Alternatively hold Command with other tools to pick tile.",
+   "Alternatively use RMB to erase tiles.",
+   "Highlight Selected TileMap Layer",
+   "Layer0",
+   "Place Random Tile",
+   "Select next layer",
+   "Select previous layer",
+   "Shift: Draw line.",
+   "Toggle grid visibility."
+  ],
+  "TileMapLayer": [
+   "Advanced settings.",
+   "Advanced settings. > Automatically Replace Tiles with Proxies",
+   "Advanced settings. > Extract TileMap layers as individual TileMapLayer nodes",
+   "Alternatively hold Command with other tools to pick tile.",
+   "Alternatively use RMB to erase tiles.",
+   "Highlight Selected TileMap Layer",
+   "Place Random Tile",
+   "Select all TileMapLayers in scene",
+   "Select next layer",
+   "Select previous layer",
+   "Shift: Draw line.",
+   "Toggle grid visibility."
+  ],
+  "TileSet": [
+   "Atlas",
+   "Manage Tile Proxies",
+   "Open Atlas Merging Tool",
+   "Scenes Collection",
+   "Sort Sources",
+   "Sort Sources > Sort by ID (Ascending)",
+   "Sort Sources > Sort by ID (Descending)",
+   "Sort Sources > Sort by Name (Ascending)",
+   "Sort Sources > Sort by Name (Descending)"
+  ],
+  "VoxelGI": [
+   "Bake VoxelGI",
+   "Manage object properties. > Debug Bake"
+  ]
+ },
+ "settings": {
+  "asset_store/available_urls": "{\n\"godotengine.org (Official)\": \"https://store.godotengine.org/api/v1\"\n}",
+  "asset_store/show_incompatible_assets": "false",
+  "asset_store/use_threads": "true",
+  "debugger/auto_switch_to_remote_scene_tree": "false",
+  "debugger/auto_switch_to_stack_trace": "true",
+  "debugger/max_node_selection": "20",
+  "debugger/profile_native_calls": "false",
+  "debugger/profiler_frame_history_size": "3600",
+  "debugger/profiler_frame_max_functions": "64",
+  "debugger/profiler_target_fps": "60",
+  "debugger/remote_inspect_refresh_interval": "0.2",
+  "debugger/remote_scene_tree_refresh_interval": "1.0",
+  "docks/filesystem/always_show_folders": "true",
+  "docks/filesystem/ask_before_moving_files": "true",
+  "docks/filesystem/automatically_open_created_scripts": "true",
+  "docks/filesystem/other_file_extensions": "\"ico,icns\"",
+  "docks/filesystem/textfile_extensions": "\"txt,md,cfg,ini,log,json,yml,yaml,toml,xml\"",
+  "docks/filesystem/thumbnail_size": "64",
+  "docks/property_editor/auto_refresh_interval": "0.2",
+  "docks/property_editor/subresource_hue_tint": "0.75",
+  "docks/scene_tree/accessibility_warnings": "false",
+  "docks/scene_tree/ask_before_deleting_related_animation_tracks": "true",
+  "docks/scene_tree/ask_before_revoking_unique_name": "true",
+  "docks/scene_tree/auto_expand_to_selected": "true",
+  "docks/scene_tree/center_node_on_reparent": "false",
+  "docks/scene_tree/derive_script_globals_by_name": "true",
+  "docks/scene_tree/hide_filtered_out_parents": "true",
+  "docks/scene_tree/start_create_dialog_fully_expanded": "false",
+  "editors/2d/auto_resample_delay": "0.3",
+  "editors/2d/bone_color1": "Color(1, 1, 1, 0.7)",
+  "editors/2d/bone_color2": "Color(0.6, 0.6, 0.6, 0.7)",
+  "editors/2d/bone_ik_color": "Color(0.9, 0.9, 0.45, 0.7)",
+  "editors/2d/bone_outline_color": "Color(0.35, 0.35, 0.35, 0.5)",
+  "editors/2d/bone_outline_size": "2.0",
+  "editors/2d/bone_selected_color": "Color(0.9, 0.45, 0.45, 0.7)",
+  "editors/2d/bone_width": "5.0",
+  "editors/2d/grid_color": "Color(1, 1, 1, 0.07)",
+  "editors/2d/guides_color": "Color(0.6, 0, 0.8, 1)",
+  "editors/2d/locked_selection_rectangle_color": "Color(0.7, 0.7, 0.7, 0.7)",
+  "editors/2d/ruler_width": "16.0",
+  "editors/2d/selection_rectangle_color": "Color(1, 0.6, 0.4, 0.7)",
+  "editors/2d/smart_snapping_line_color": "Color(0.9, 0.1, 0.1, 1)",
+  "editors/2d/use_integer_zoom_by_default": "false",
+  "editors/2d/viewport_border_color": "Color(0.4, 0.4, 1, 0.4)",
+  "editors/2d/zoom_speed_factor": "1.1",
+  "editors/3d/active_selection_box_color": "Color(1.5, 0.75, 0, 1)",
+  "editors/3d/default_fov": "70.0",
+  "editors/3d/default_z_far": "4000.0",
+  "editors/3d/default_z_near": "0.05",
+  "editors/3d/freelook/freelook_activation_modifier": "0",
+  "editors/3d/freelook/freelook_base_speed": "5.0",
+  "editors/3d/freelook/freelook_inertia": "0.05",
+  "editors/3d/freelook/freelook_invert_y_axis": "false",
+  "editors/3d/freelook/freelook_navigation_scheme": "0",
+  "editors/3d/freelook/freelook_sensitivity": "0.25",
+  "editors/3d/freelook/freelook_speed_zoom_link": "false",
+  "editors/3d/grid_division_level_bias": "-0.2",
+  "editors/3d/grid_division_level_max": "2",
+  "editors/3d/grid_division_level_min": "0",
+  "editors/3d/grid_size": "200",
+  "editors/3d/grid_xy_plane": "false",
+  "editors/3d/grid_xz_plane": "true",
+  "editors/3d/grid_yz_plane": "false",
+  "editors/3d/manipulator_gizmo_opacity": "0.9",
+  "editors/3d/manipulator_gizmo_size": "80",
+  "editors/3d/navigation/emulate_3_button_mouse": "false",
+  "editors/3d/navigation/emulate_numpad": "true",
+  "editors/3d/navigation/invert_x_axis": "false",
+  "editors/3d/navigation/invert_y_axis": "false",
+  "editors/3d/navigation/navigation_scheme": "0",
+  "editors/3d/navigation/orbit_mouse_button": "1",
+  "editors/3d/navigation/pan_mouse_button": "1",
+  "editors/3d/navigation/show_viewport_navigation_gizmo": "false",
+  "editors/3d/navigation/show_viewport_rotation_gizmo": "true",
+  "editors/3d/navigation/warped_mouse_panning": "true",
+  "editors/3d/navigation/zoom_mouse_button": "1",
+  "editors/3d/navigation/zoom_style": "0",
+  "editors/3d/navigation_feel/angle_snap_threshold": "10.0",
+  "editors/3d/navigation_feel/orbit_inertia": "0.0",
+  "editors/3d/navigation_feel/orbit_sensitivity": "0.25",
+  "editors/3d/navigation_feel/translation_inertia": "0.05",
+  "editors/3d/navigation_feel/translation_sensitivity": "1.0",
+  "editors/3d/navigation_feel/zoom_inertia": "0.05",
+  "editors/3d/primary_grid_color": "Color(0.56, 0.56, 0.56, 0.5)",
+  "editors/3d/primary_grid_steps": "8",
+  "editors/3d/secondary_grid_color": "Color(0.38, 0.38, 0.38, 0.5)",
+  "editors/3d/selection_box_color": "Color(1, 0.5, 0, 1)",
+  "editors/3d/show_gizmo_during_rotation": "2",
+  "editors/3d/view_plane_rotation_gizmo_scale": "1.14",
+  "editors/3d_gizmos/gizmo_colors/aabb": "Color(0.28, 0.8, 0.82, 1)",
+  "editors/3d_gizmos/gizmo_colors/camera": "Color(0.8, 0.4, 0.8, 1)",
+  "editors/3d_gizmos/gizmo_colors/csg": "Color(0, 0.4, 1, 0.15)",
+  "editors/3d_gizmos/gizmo_colors/decal": "Color(0.6, 0.5, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/fog_volume": "Color(0.5, 0.7, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/gridmap_grid": "Color(0.8, 0.5, 0.1, 1)",
+  "editors/3d_gizmos/gizmo_colors/ik_chain": "Color(0.6, 0.9, 0.8, 1)",
+  "editors/3d_gizmos/gizmo_colors/instantiated": "Color(0.7, 0.7, 0.7, 0.6)",
+  "editors/3d_gizmos/gizmo_colors/joint": "Color(0.5, 0.8, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/joint_body_a": "Color(0.6, 0.8, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/joint_body_b": "Color(0.6, 0.9, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/lightmap_lines": "Color(0.5, 0.6, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/lightprobe_lines": "Color(0.5, 0.6, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/occluder": "Color(0.8, 0.5, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/particle_attractor": "Color(1, 0.7, 0.5, 1)",
+  "editors/3d_gizmos/gizmo_colors/particle_collision": "Color(0.5, 0.7, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/particles": "Color(0.8, 0.7, 0.4, 1)",
+  "editors/3d_gizmos/gizmo_colors/particles_emission_shape": "Color(0.5, 0.7, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/path_tilt": "Color(1, 1, 0.4, 0.9)",
+  "editors/3d_gizmos/gizmo_colors/reflection_probe": "Color(0.6, 1, 0.5, 1)",
+  "editors/3d_gizmos/gizmo_colors/selected_bone": "Color(0.8, 0.3, 0, 1)",
+  "editors/3d_gizmos/gizmo_colors/skeleton": "Color(1, 0.8, 0.4, 1)",
+  "editors/3d_gizmos/gizmo_colors/spring_bone_collision": "Color(0.6, 0.8, 0.9, 1)",
+  "editors/3d_gizmos/gizmo_colors/spring_bone_inside_collision": "Color(0.9, 0.6, 0.8, 1)",
+  "editors/3d_gizmos/gizmo_colors/spring_bone_joint": "Color(0.8, 0.9, 0.6, 1)",
+  "editors/3d_gizmos/gizmo_colors/stream_player_3d": "Color(0.4, 0.8, 1, 1)",
+  "editors/3d_gizmos/gizmo_colors/visibility_notifier": "Color(0.8, 0.5, 0.7, 1)",
+  "editors/3d_gizmos/gizmo_colors/voxel_gi": "Color(0.5, 1, 0.6, 1)",
+  "editors/3d_gizmos/gizmo_settings/bone_axis_length": "0.1",
+  "editors/3d_gizmos/gizmo_settings/bone_shape": "1",
+  "editors/3d_gizmos/gizmo_settings/lightmap_gi_probe_size": "0.4",
+  "editors/3d_gizmos/gizmo_settings/path3d_tilt_disk_size": "0.8",
+  "editors/3d_gizmos/gizmo_settings/show_collision_shapes_only_when_selected": "false",
+  "editors/animation/autorename_animation_tracks": "true",
+  "editors/animation/confirm_insert_track": "true",
+  "editors/animation/default_animation_step": "0.033333335",
+  "editors/animation/default_create_bezier_tracks": "false",
+  "editors/animation/default_create_reset_tracks": "true",
+  "editors/animation/default_fps_compatibility": "true",
+  "editors/animation/default_fps_mode": "0",
+  "editors/animation/insert_at_current_time": "false",
+  "editors/animation/onion_layers_future_color": "Color(0, 1, 0, 1)",
+  "editors/animation/onion_layers_past_color": "Color(1, 0, 0, 1)",
+  "editors/audio_buses/active_max_db_color": "Color(1, 0, 0, 1)",
+  "editors/audio_buses/active_min_db_color": "Color(0, 1, 0.1, 1)",
+  "editors/audio_buses/active_normalized_db_color": "Color(1, 1, 0.1, 1)",
+  "editors/audio_buses/inactive_max_db_color": "Color(0, 0.5, 1, 1)",
+  "editors/audio_buses/inactive_min_db_color": "Color(0, 1, 1, 1)",
+  "editors/audio_buses/inactive_normalized_db_color": "Color(1, 1, 1, 1)",
+  "editors/audio_buses/tint_over_color": "Color(0.15, 0.15, 0.15, 1)",
+  "editors/audio_buses/tint_under_color": "Color(0.15, 0.15, 0.15, 1)",
+  "editors/bone_mapper/handle_colors/error": "Color(0.8, 0.2, 0.2, 1)",
+  "editors/bone_mapper/handle_colors/missing": "Color(0.8, 0.2, 0.8, 1)",
+  "editors/bone_mapper/handle_colors/set": "Color(0.1, 0.6, 0.25, 1)",
+  "editors/bone_mapper/handle_colors/unset": "Color(0.3, 0.3, 0.3, 1)",
+  "editors/grid_map/pick_distance": "5000.0",
+  "editors/grid_map/preview_size": "64",
+  "editors/panning/2d_editor_pan_speed": "20",
+  "editors/panning/2d_editor_panning_scheme": "0",
+  "editors/panning/animation_editors_panning_scheme": "1",
+  "editors/panning/simple_panning": "false",
+  "editors/panning/sub_editors_panning_scheme": "0",
+  "editors/panning/warped_mouse_panning": "true",
+  "editors/panning/zoom_style": "0",
+  "editors/polygon_editor/auto_bake_delay": "1.5",
+  "editors/polygon_editor/point_grab_radius": "8",
+  "editors/polygon_editor/show_previous_outline": "true",
+  "editors/shader_editor/behavior/files/restore_shaders_on_load": "true",
+  "editors/tiles_editor/display_grid": "true",
+  "editors/tiles_editor/grid_color": "Color(1, 0.5, 0.2, 0.5)",
+  "editors/tiles_editor/highlight_selected_layer": "true",
+  "editors/visual_editors/category_colors/color_color": "Color(0.5, 0.5, 0.1, 1)",
+  "editors/visual_editors/category_colors/conditional_color": "Color(0.208, 0.522, 0.298, 1)",
+  "editors/visual_editors/category_colors/input_color": "Color(0.502, 0.2, 0.204, 1)",
+  "editors/visual_editors/category_colors/output_color": "Color(0.26, 0.1, 0.15, 1)",
+  "editors/visual_editors/category_colors/particle_color": "Color(0.12, 0.358, 0.8, 1)",
+  "editors/visual_editors/category_colors/scalar_color": "Color(0.1, 0.5, 0.6, 1)",
+  "editors/visual_editors/category_colors/special_color": "Color(0.098, 0.361, 0.294, 1)",
+  "editors/visual_editors/category_colors/textures_color": "Color(0.5, 0.3, 0.1, 1)",
+  "editors/visual_editors/category_colors/transform_color": "Color(0.5, 0.3, 0.5, 1)",
+  "editors/visual_editors/category_colors/utility_color": "Color(0.2, 0.2, 0.2, 1)",
+  "editors/visual_editors/category_colors/vector_color": "Color(0.2, 0.2, 0.5, 1)",
+  "editors/visual_editors/color_theme": "\"Default\"",
+  "editors/visual_editors/connection_colors/boolean_color": "Color(0.243, 0.612, 0.349, 1)",
+  "editors/visual_editors/connection_colors/sampler_color": "Color(0.659, 0.4, 0.137, 1)",
+  "editors/visual_editors/connection_colors/scalar_color": "Color(0.55, 0.55, 0.55, 1)",
+  "editors/visual_editors/connection_colors/transform_color": "Color(0.71, 0.357, 0.64, 1)",
+  "editors/visual_editors/connection_colors/vector2_color": "Color(0.44, 0.43, 0.64, 1)",
+  "editors/visual_editors/connection_colors/vector3_color": "Color(0.337, 0.314, 0.71, 1)",
+  "editors/visual_editors/connection_colors/vector4_color": "Color(0.7, 0.65, 0.147, 1)",
+  "editors/visual_editors/grid_pattern": "1",
+  "editors/visual_editors/lines_curvature": "0.5",
+  "editors/visual_editors/minimap_opacity": "0.85",
+  "editors/visual_editors/visual_shader/port_preview_size": "160",
+  "filesystem/directories/autoscan_project_path": "\"\"",
+  "filesystem/directories/default_project_path": "\"~\"",
+  "filesystem/external_programs/3d_model_editor": "\"\"",
+  "filesystem/external_programs/audio_editor": "\"\"",
+  "filesystem/external_programs/raster_image_editor": "\"\"",
+  "filesystem/external_programs/terminal_emulator": "\"\"",
+  "filesystem/external_programs/terminal_emulator_flags": "\"\"",
+  "filesystem/external_programs/vector_image_editor": "\"\"",
+  "filesystem/file_dialog/display_mode": "0",
+  "filesystem/file_dialog/show_hidden_files": "false",
+  "filesystem/file_dialog/thumbnail_size": "64",
+  "filesystem/file_server/password": "\"\"",
+  "filesystem/file_server/port": "6010",
+  "filesystem/import/blender/blender_path": "\"\"",
+  "filesystem/import/blender/rpc_port": "6011",
+  "filesystem/import/blender/rpc_server_uptime": "5",
+  "filesystem/import/fbx/fbx2gltf_path": "\"\"",
+  "filesystem/on_save/compress_binary_resources": "true",
+  "filesystem/on_save/safe_save_on_backup_then_rename": "true",
+  "filesystem/on_save/warn_on_saving_large_text_resources": "true",
+  "filesystem/quick_open_dialog/default_display_mode": "0",
+  "filesystem/quick_open_dialog/enable_fuzzy_matching": "true",
+  "filesystem/quick_open_dialog/include_addons": "false",
+  "filesystem/quick_open_dialog/instant_preview": "false",
+  "filesystem/quick_open_dialog/max_fuzzy_misses": "2",
+  "filesystem/quick_open_dialog/max_results": "100",
+  "filesystem/quick_open_dialog/show_search_highlight": "true",
+  "filesystem/tools/oidn/oidn_denoise_path": "\"\"",
+  "input/buffering/agile_event_flushing": "false",
+  "input/buffering/use_accumulated_input": "true",
+  "interface/accessibility/accessibility_support": "0",
+  "interface/accessibility/property_descriptions": "true",
+  "interface/editor/appearance/accept_dialog_cancel_ok_buttons": "0",
+  "interface/editor/appearance/collapse_main_menu": "false",
+  "interface/editor/appearance/custom_display_scale": "1.0",
+  "interface/editor/appearance/display_scale": "0",
+  "interface/editor/appearance/editor_screen": "-5",
+  "interface/editor/appearance/expand_to_title": "true",
+  "interface/editor/appearance/max_sticky_tree_items": "6",
+  "interface/editor/appearance/project_manager_screen": "-2",
+  "interface/editor/appearance/show_renderer_selector": "false",
+  "interface/editor/appearance/show_update_spinner": "0",
+  "interface/editor/appearance/use_embedded_menu": "false",
+  "interface/editor/appearance/use_native_file_dialogs": "false",
+  "interface/editor/behavior/automatically_open_screenshots": "true",
+  "interface/editor/behavior/import_resources_when_unfocused": "false",
+  "interface/editor/behavior/save_each_scene_on_quit": "true",
+  "interface/editor/behavior/save_on_focus_loss": "false",
+  "interface/editor/behavior/separate_distraction_mode": "false",
+  "interface/editor/behavior/show_internal_errors_in_toast_notifications": "0",
+  "interface/editor/display/keep_screen_on": "false",
+  "interface/editor/display/single_window_mode": "false",
+  "interface/editor/display/update_continuously": "false",
+  "interface/editor/display/vsync_mode": "1",
+  "interface/editor/docks/bottom_dock_tab_style": "0",
+  "interface/editor/docks/dock_tab_style": "0",
+  "interface/editor/docks/main_screen_dock_tab_style": "2",
+  "interface/editor/fonts/code_font": "\"\"",
+  "interface/editor/fonts/code_font_contextual_ligatures": "1",
+  "interface/editor/fonts/code_font_custom_opentype_features": "\"\"",
+  "interface/editor/fonts/code_font_custom_variations": "\"\"",
+  "interface/editor/fonts/code_font_size": "14",
+  "interface/editor/fonts/font_allow_msdf": "true",
+  "interface/editor/fonts/font_antialiasing": "1",
+  "interface/editor/fonts/font_disable_embedded_bitmaps": "true",
+  "interface/editor/fonts/font_hinting": "0",
+  "interface/editor/fonts/font_subpixel_positioning": "1",
+  "interface/editor/fonts/main_font": "\"\"",
+  "interface/editor/fonts/main_font_bold": "\"\"",
+  "interface/editor/fonts/main_font_custom_opentype_features": "\"\"",
+  "interface/editor/fonts/main_font_size": "14",
+  "interface/editor/input/mouse_extra_buttons_navigate_history": "true",
+  "interface/editor/input/tablet_driver": "-1",
+  "interface/editor/localization/editor_language": "\"en\"",
+  "interface/editor/localization/localize_settings": "true",
+  "interface/editor/localization/ui_layout_direction": "0",
+  "interface/editor/timers/dragging_hover_wait_seconds": "0.5",
+  "interface/editor/timers/low_processor_mode_sleep_usec": "6900",
+  "interface/editor/timers/unfocused_low_processor_mode_sleep_usec": "100000",
+  "interface/inspector/auto_unfold_foreign_scenes": "true",
+  "interface/inspector/color_picker_show_intensity": "true",
+  "interface/inspector/default_color_picker_mode": "0",
+  "interface/inspector/default_color_picker_shape": "2",
+  "interface/inspector/default_float_step": "0.001",
+  "interface/inspector/default_property_name_style": "1",
+  "interface/inspector/delimitate_all_container_and_resources": "true",
+  "interface/inspector/disable_folding": "false",
+  "interface/inspector/float_drag_speed": "5.0",
+  "interface/inspector/horizontal_vector2_editing": "false",
+  "interface/inspector/horizontal_vector_types_editing": "true",
+  "interface/inspector/integer_drag_speed": "0.5",
+  "interface/inspector/max_array_dictionary_items_per_page": "20",
+  "interface/inspector/nested_color_mode": "0",
+  "interface/inspector/open_resources_in_current_inspector": "true",
+  "interface/inspector/resources_to_open_in_new_inspector": "PackedStringArray(\"Script\")",
+  "interface/inspector/show_low_level_opentype_features": "false",
+  "interface/multi_window/enable": "true",
+  "interface/multi_window/maximize_window": "false",
+  "interface/multi_window/restore_windows_on_load": "true",
+  "interface/scene_tabs/auto_select_current_scene_file": "false",
+  "interface/scene_tabs/display_close_button": "1",
+  "interface/scene_tabs/maximum_width": "350",
+  "interface/scene_tabs/restore_scenes_on_load": "true",
+  "interface/scene_tabs/show_script_button": "false",
+  "interface/scene_tabs/show_thumbnail_on_hover": "true",
+  "interface/theme/accent_color": "Color(0.337, 0.62, 1, 1)",
+  "interface/theme/additional_spacing": "0",
+  "interface/theme/base_color": "Color(0.161, 0.161, 0.161, 1)",
+  "interface/theme/base_spacing": "4",
+  "interface/theme/border_size": "0",
+  "interface/theme/color_preset": "\"Default\"",
+  "interface/theme/contrast": "0.3",
+  "interface/theme/corner_radius": "4",
+  "interface/theme/custom_theme": "\"\"",
+  "interface/theme/draw_extra_borders": "false",
+  "interface/theme/draw_relationship_lines": "1",
+  "interface/theme/follow_system_theme": "false",
+  "interface/theme/icon_and_font_color": "0",
+  "interface/theme/icon_saturation": "2.0",
+  "interface/theme/relationship_line_opacity": "0.1",
+  "interface/theme/spacing_preset": "\"Default\"",
+  "interface/theme/style": "\"Modern\"",
+  "interface/theme/use_monospace_font_for_editor_symbols": "true",
+  "interface/theme/use_system_accent_color": "false",
+  "interface/touchscreen/enable_long_press_as_right_click": "false",
+  "interface/touchscreen/enable_pan_and_scale_gestures": "false",
+  "interface/touchscreen/enable_touch_optimizations": "false",
+  "interface/touchscreen/haptic_on_long_press": "false",
+  "interface/touchscreen/scale_gizmo_handles": "1",
+  "interface/touchscreen/touch_actions_panel": "1",
+  "network/connection/check_for_updates": "1",
+  "network/connection/network_mode": "0",
+  "network/debug/remote_host": "\"127.0.0.1\"",
+  "network/debug/remote_port": "6007",
+  "network/debug_adapter/remote_port": "6006",
+  "network/debug_adapter/request_timeout": "5000",
+  "network/debug_adapter/sync_breakpoints": "false",
+  "network/http_proxy/host": "\"\"",
+  "network/http_proxy/port": "8080",
+  "network/language_server/enable_smart_resolve": "true",
+  "network/language_server/poll_limit_usec": "100000",
+  "network/language_server/remote_host": "\"127.0.0.1\"",
+  "network/language_server/remote_port": "6005",
+  "network/language_server/show_native_symbols_in_editor": "false",
+  "network/language_server/use_thread": "false",
+  "network/tls/editor_tls_certificates": "\"\"",
+  "network/tls/enable_tls_v1.3": "true",
+  "project_manager/default_renderer": "\"forward_plus\"",
+  "project_manager/directory_naming_convention": "1",
+  "project_manager/sorting_order": "0",
+  "run/auto_save/save_before_running": "true",
+  "run/bottom_panel/action_on_play": "1",
+  "run/bottom_panel/action_on_stop": "0",
+  "run/output/always_clear_output_on_play": "true",
+  "run/output/font_size": "13",
+  "run/output/max_lines": "10000",
+  "run/platforms/linuxbsd/prefer_wayland": "false",
+  "run/window_placement/android_window": "0",
+  "run/window_placement/game_embed_mode": "0",
+  "run/window_placement/rect": "1",
+  "run/window_placement/rect_custom_position": "Vector2(0, 0)",
+  "run/window_placement/screen": "-5",
+  "text_editor/appearance/caret/caret_blink": "true",
+  "text_editor/appearance/caret/caret_blink_interval": "0.5",
+  "text_editor/appearance/caret/highlight_all_occurrences": "true",
+  "text_editor/appearance/caret/highlight_current_line": "true",
+  "text_editor/appearance/caret/type": "0",
+  "text_editor/appearance/drag_and_drop_info/show_drag_and_drop_info": "true",
+  "text_editor/appearance/enable_inline_color_picker": "true",
+  "text_editor/appearance/guidelines/line_length_guideline_hard_column": "100",
+  "text_editor/appearance/guidelines/line_length_guideline_soft_column": "80",
+  "text_editor/appearance/guidelines/show_line_length_guidelines": "true",
+  "text_editor/appearance/gutters/highlight_type_safe_lines": "true",
+  "text_editor/appearance/gutters/line_numbers_zero_padded": "false",
+  "text_editor/appearance/gutters/show_info_gutter": "true",
+  "text_editor/appearance/gutters/show_line_numbers": "true",
+  "text_editor/appearance/lines/autowrap_mode": "3",
+  "text_editor/appearance/lines/code_folding": "true",
+  "text_editor/appearance/lines/word_wrap": "0",
+  "text_editor/appearance/minimap/minimap_width": "80",
+  "text_editor/appearance/minimap/show_minimap": "true",
+  "text_editor/appearance/whitespace/draw_spaces": "false",
+  "text_editor/appearance/whitespace/draw_tabs": "true",
+  "text_editor/appearance/whitespace/line_spacing": "4",
+  "text_editor/behavior/diagnostics/enable_tooltips": "true",
+  "text_editor/behavior/documentation/enable_tooltips": "true",
+  "text_editor/behavior/files/auto_reload_and_parse_scripts_on_save": "true",
+  "text_editor/behavior/files/auto_reload_scripts_on_external_change": "true",
+  "text_editor/behavior/files/autosave_interval_secs": "0",
+  "text_editor/behavior/files/convert_indent_on_save": "true",
+  "text_editor/behavior/files/drop_preload_resources_as_uid": "true",
+  "text_editor/behavior/files/open_dominant_script_on_scene_change": "false",
+  "text_editor/behavior/files/restore_scripts_on_load": "true",
+  "text_editor/behavior/files/trim_final_newlines_on_save": "true",
+  "text_editor/behavior/files/trim_trailing_whitespace_on_save": "false",
+  "text_editor/behavior/general/empty_selection_clipboard": "true",
+  "text_editor/behavior/general/find_in_file_extensions": "PackedStringArray(\"gd\", \"gdshader\")",
+  "text_editor/behavior/indent/auto_indent": "true",
+  "text_editor/behavior/indent/indent_wrapped_lines": "true",
+  "text_editor/behavior/indent/size": "4",
+  "text_editor/behavior/indent/type": "0",
+  "text_editor/behavior/navigation/custom_word_separators": "\"\"",
+  "text_editor/behavior/navigation/drag_and_drop_selection": "true",
+  "text_editor/behavior/navigation/move_caret_on_right_click": "true",
+  "text_editor/behavior/navigation/open_script_when_connecting_signal_to_existing_method": "true",
+  "text_editor/behavior/navigation/scroll_past_end_of_file": "false",
+  "text_editor/behavior/navigation/smooth_scrolling": "true",
+  "text_editor/behavior/navigation/stay_in_script_editor_on_node_selected": "true",
+  "text_editor/behavior/navigation/use_custom_word_separators": "false",
+  "text_editor/behavior/navigation/use_default_word_separators": "true",
+  "text_editor/behavior/navigation/v_scroll_speed": "80",
+  "text_editor/completion/add_node_path_literals": "false",
+  "text_editor/completion/add_string_name_literals": "false",
+  "text_editor/completion/add_type_hints": "true",
+  "text_editor/completion/auto_brace_complete": "true",
+  "text_editor/completion/code_complete_delay": "0.3",
+  "text_editor/completion/code_complete_enabled": "true",
+  "text_editor/completion/colorize_suggestions": "true",
+  "text_editor/completion/complete_file_paths": "true",
+  "text_editor/completion/idle_parse_delay": "1.5",
+  "text_editor/completion/idle_parse_delay_with_errors_found": "0.5",
+  "text_editor/completion/put_callhint_tooltip_below_current_line": "true",
+  "text_editor/completion/use_single_quotes": "false",
+  "text_editor/external/exec_flags": "\"{file}\"",
+  "text_editor/external/exec_path": "\"\"",
+  "text_editor/external/use_external_editor": "false",
+  "text_editor/help/class_reference_examples": "0",
+  "text_editor/help/help_font_size": "16",
+  "text_editor/help/help_source_font_size": "15",
+  "text_editor/help/help_title_font_size": "23",
+  "text_editor/help/show_help_index": "true",
+  "text_editor/help/show_property_setters_and_getters": "false",
+  "text_editor/help/sort_functions_alphabetically": "true",
+  "text_editor/script_list/group_help_pages": "true",
+  "text_editor/script_list/highlight_scene_scripts": "true",
+  "text_editor/script_list/list_script_names_as": "0",
+  "text_editor/script_list/script_temperature_enabled": "true",
+  "text_editor/script_list/script_temperature_history_size": "15",
+  "text_editor/script_list/show_members_overview": "true",
+  "text_editor/script_list/sort_members_outline_alphabetically": "false",
+  "text_editor/script_list/sort_scripts_by": "0",
+  "text_editor/theme/color_theme": "\"Default\"",
+  "text_editor/theme/highlighting/background_color": "Color(0.103039995, 0.103039995, 0.103039995, 1)",
+  "text_editor/theme/highlighting/base_type_color": "Color(0.26, 1, 0.76, 1)",
+  "text_editor/theme/highlighting/bookmark_color": "Color(0.08, 0.49, 0.98, 1)",
+  "text_editor/theme/highlighting/brace_mismatch_color": "Color(1, 0.47, 0.42, 1)",
+  "text_editor/theme/highlighting/breakpoint_color": "Color(1, 0.47, 0.42, 1)",
+  "text_editor/theme/highlighting/caret_background_color": "Color(0, 0, 0, 1)",
+  "text_editor/theme/highlighting/caret_color": "Color(1, 1, 1, 1)",
+  "text_editor/theme/highlighting/code_folding_color": "Color(1, 1, 1, 0.27)",
+  "text_editor/theme/highlighting/comment_color": "Color(1, 1, 1, 0.5)",
+  "text_editor/theme/highlighting/comment_markers/critical_color": "Color(0.77, 0.35, 0.35, 1)",
+  "text_editor/theme/highlighting/comment_markers/critical_list": "\"ALERT,ATTENTION,CAUTION,CRITICAL,DANGER,SECURITY\"",
+  "text_editor/theme/highlighting/comment_markers/notice_color": "Color(0.56, 0.67, 0.51, 1)",
+  "text_editor/theme/highlighting/comment_markers/notice_list": "\"INFO,NOTE,NOTICE,TEST,TESTING\"",
+  "text_editor/theme/highlighting/comment_markers/warning_color": "Color(0.72, 0.61, 0.48, 1)",
+  "text_editor/theme/highlighting/comment_markers/warning_list": "\"BUG,DEPRECATED,FIXME,HACK,TASK,TBD,TODO,WARNING\"",
+  "text_editor/theme/highlighting/completion_background_color": "Color(0.14651, 0.14651, 0.14651, 1)",
+  "text_editor/theme/highlighting/completion_existing_color": "Color(1, 1, 1, 0.14)",
+  "text_editor/theme/highlighting/completion_font_color": "Color(1, 1, 1, 0.75)",
+  "text_editor/theme/highlighting/completion_scroll_color": "Color(1, 1, 1, 0.29)",
+  "text_editor/theme/highlighting/completion_scroll_hovered_color": "Color(1, 1, 1, 0.4)",
+  "text_editor/theme/highlighting/completion_selected_color": "Color(1, 1, 1, 0.07)",
+  "text_editor/theme/highlighting/control_flow_keyword_color": "Color(1, 0.55, 0.8, 1)",
+  "text_editor/theme/highlighting/current_line_color": "Color(1, 1, 1, 0.07)",
+  "text_editor/theme/highlighting/doc_comment_color": "Color(0.6, 0.7, 0.8, 0.8)",
+  "text_editor/theme/highlighting/engine_type_color": "Color(0.56, 1, 0.86, 1)",
+  "text_editor/theme/highlighting/error_underline_color": "Color(1, 0, 0, 1)",
+  "text_editor/theme/highlighting/executing_line_color": "Color(0.98, 0.89, 0.27, 1)",
+  "text_editor/theme/highlighting/folded_code_region_color": "Color(0.68, 0.46, 0.77, 0.2)",
+  "text_editor/theme/highlighting/function_color": "Color(0.34, 0.7, 1, 1)",
+  "text_editor/theme/highlighting/gdscript/annotation_color": "Color(1, 0.7, 0.45, 1)",
+  "text_editor/theme/highlighting/gdscript/function_definition_color": "Color(0.4, 0.9, 1, 1)",
+  "text_editor/theme/highlighting/gdscript/global_function_color": "Color(0.64, 0.64, 0.96, 1)",
+  "text_editor/theme/highlighting/gdscript/node_path_color": "Color(0.72, 0.77, 0.49, 1)",
+  "text_editor/theme/highlighting/gdscript/node_reference_color": "Color(0.39, 0.76, 0.35, 1)",
+  "text_editor/theme/highlighting/gdscript/string_name_color": "Color(1, 0.76, 0.65, 1)",
+  "text_editor/theme/highlighting/keyword_color": "Color(1, 0.44, 0.52, 1)",
+  "text_editor/theme/highlighting/line_length_guideline_color": "Color(0.22137499, 0.22137499, 0.22137499, 1)",
+  "text_editor/theme/highlighting/line_number_color": "Color(1, 1, 1, 0.5)",
+  "text_editor/theme/highlighting/mark_color": "Color(1, 0.47, 0.42, 0.3)",
+  "text_editor/theme/highlighting/member_variable_color": "Color(0.736, 0.88, 1, 1)",
+  "text_editor/theme/highlighting/number_color": "Color(0.63, 1, 0.88, 1)",
+  "text_editor/theme/highlighting/safe_line_number_color": "Color(1, 1.2, 1, 0.75)",
+  "text_editor/theme/highlighting/search_result_border_color": "Color(0.41, 0.61, 0.91, 0.38)",
+  "text_editor/theme/highlighting/search_result_color": "Color(1, 1, 1, 0.07)",
+  "text_editor/theme/highlighting/selection_color": "Color(0.337, 0.62, 1, 0.4)",
+  "text_editor/theme/highlighting/string_color": "Color(1, 0.93, 0.63, 1)",
+  "text_editor/theme/highlighting/string_placeholder_color": "Color(1, 0.75, 0.4, 1)",
+  "text_editor/theme/highlighting/symbol_color": "Color(0.67, 0.79, 1, 1)",
+  "text_editor/theme/highlighting/text_color": "Color(1, 1, 1, 0.75)",
+  "text_editor/theme/highlighting/text_selected_color": "Color(0, 0, 0, 0)",
+  "text_editor/theme/highlighting/user_type_color": "Color(0.78, 1, 0.93, 1)",
+  "text_editor/theme/highlighting/warning_color": "Color(0.83, 0.78, 0.62, 0.15)",
+  "text_editor/theme/highlighting/warning_underline_color": "Color(0.89, 0.7, 0.2, 1)",
+  "text_editor/theme/highlighting/word_highlighted_color": "Color(1, 1, 1, 0.07)",
+  "version_control/ssh_private_key_path": "\"\"",
+  "version_control/ssh_public_key_path": "\"\"",
+  "version_control/username": "\"\""
+ },
+ "skipped": [
+  "ScriptExtension",
+  "OpenXRDpadBindingModifier"
+ ],
+ "plugins": {
+  "AnimationMarkerKeyEditEditorPlugin": "editor/animation/animation_player_editor_plugin.cpp",
+  "AnimationPlayerEditorPlugin": "editor/animation/animation_player_editor_plugin.cpp",
+  "AnimationTrackKeyEditEditorPlugin": "editor/animation/animation_player_editor_plugin.cpp",
+  "AnimationTreeEditorPlugin": "editor/animation/animation_tree_editor_plugin.cpp",
+  "AssetLibraryEditorPlugin": "editor/asset_library/asset_library_editor_plugin.cpp",
+  "AudioBusesEditorPlugin": "editor/audio/editor_audio_buses.cpp",
+  "AudioStreamInteractiveEditorPlugin": "modules/interactive_music/editor/audio_stream_interactive_editor_plugin.cpp",
+  "AudioStreamRandomizerEditorPlugin": "editor/audio/audio_stream_randomizer_editor_plugin.cpp",
+  "BitMapEditorPlugin": "editor/scene/texture/bit_map_editor_plugin.cpp",
+  "BoneMapEditorPlugin": "editor/scene/3d/bone_map_editor_plugin.cpp",
+  "CPUParticles2DEditorPlugin": "editor/scene/2d/particles_2d_editor_plugin.cpp",
+  "CPUParticles3DEditorPlugin": "editor/scene/3d/particles_3d_editor_plugin.cpp",
+  "Camera2DEditorPlugin": "editor/scene/2d/camera_2d_editor_plugin.cpp",
+  "Camera3DEditorPlugin": "editor/scene/3d/camera_3d_editor_plugin.cpp",
+  "CanvasItemEditorPlugin": "editor/scene/canvas_item_editor_plugin.cpp",
+  "Cast2DEditorPlugin": "editor/scene/2d/physics/cast_2d_editor_plugin.cpp",
+  "CollisionPolygon2DEditorPlugin": "editor/scene/2d/physics/collision_polygon_2d_editor_plugin.cpp",
+  "CollisionShape2DEditorPlugin": "editor/scene/2d/physics/collision_shape_2d_editor_plugin.cpp",
+  "ControlEditorPlugin": "editor/scene/gui/control_editor_plugin.cpp",
+  "CurveEditorPlugin": "editor/scene/curve_editor_plugin.cpp",
+  "DebugAdapterServer": "editor/debugger/debug_adapter/debug_adapter_server.cpp",
+  "DebuggerEditorPlugin": "editor/debugger/debugger_editor_plugin.cpp",
+  "EditorPluginCSG": "modules/csg/editor/csg_gizmos.cpp",
+  "EditorScriptPlugin": "editor/script/editor_script_plugin.cpp",
+  "FontEditorPlugin": "editor/scene/gui/font_config_plugin.cpp",
+  "GDScriptLanguageServer": "modules/gdscript/language_server/gdscript_language_server.cpp",
+  "GPUParticles2DEditorPlugin": "editor/scene/2d/particles_2d_editor_plugin.cpp",
+  "GPUParticles3DEditorPlugin": "editor/scene/3d/particles_3d_editor_plugin.cpp",
+  "GPUParticlesCollisionSDF3DEditorPlugin": "editor/scene/3d/gpu_particles_collision_sdf_editor_plugin.cpp",
+  "GradientEditorPlugin": "editor/scene/gradient_editor_plugin.cpp",
+  "GradientTexture2DEditorPlugin": "editor/scene/texture/gradient_texture_2d_editor_plugin.cpp",
+  "GridMapEditorPlugin": "modules/gridmap/editor/grid_map_editor_plugin.cpp",
+  "InputEventEditorPlugin": "editor/inspector/input_event_editor_plugin.cpp",
+  "LightOccluder2DEditorPlugin": "editor/scene/2d/light_occluder_2d_editor_plugin.cpp",
+  "LightmapGIEditorPlugin": "editor/scene/3d/lightmap_gi_editor_plugin.cpp",
+  "Line2DEditorPlugin": "editor/scene/2d/line_2d_editor_plugin.cpp",
+  "MarginContainerEditorPlugin": "editor/scene/gui/margin_container_editor_plugin.cpp",
+  "MaterialEditorPlugin": "editor/scene/material_editor_plugin.cpp",
+  "MeshEditorPlugin": "editor/scene/3d/mesh_editor_plugin.cpp",
+  "MeshInstance3DEditorPlugin": "editor/scene/3d/mesh_instance_3d_editor_plugin.cpp",
+  "MeshLibraryEditorPlugin": "editor/scene/3d/mesh_library_editor_plugin.cpp",
+  "MultiMeshEditorPlugin": "editor/scene/3d/multimesh_editor_plugin.cpp",
+  "MultiplayerEditorPlugin": "modules/multiplayer/editor/multiplayer_editor_plugin.cpp",
+  "NavigationLink2DEditorPlugin": "modules/navigation_2d/editor/navigation_link_2d_editor_plugin.cpp",
+  "NavigationLink3DEditorPlugin": "modules/navigation_3d/editor/navigation_link_3d_editor_plugin.cpp",
+  "NavigationObstacle2DEditorPlugin": "modules/navigation_2d/editor/navigation_obstacle_2d_editor_plugin.cpp",
+  "NavigationObstacle3DEditorPlugin": "modules/navigation_3d/editor/navigation_obstacle_3d_editor_plugin.cpp",
+  "NavigationRegion2DEditorPlugin": "modules/navigation_2d/editor/navigation_region_2d_editor_plugin.cpp",
+  "NavigationRegion3DEditorPlugin": "modules/navigation_3d/editor/navigation_region_3d_editor_plugin.cpp",
+  "Node3DEditorPlugin": "editor/scene/3d/node_3d_editor_plugin.cpp",
+  "NoiseEditorPlugin": "modules/noise/editor/noise_editor_plugin.cpp",
+  "ObjectDBProfilerPlugin": "modules/objectdb_profiler/editor/objectdb_profiler_plugin.cpp",
+  "OccluderInstance3DEditorPlugin": "editor/scene/3d/occluder_instance_3d_editor_plugin.cpp",
+  "PackedSceneEditorPlugin": "editor/scene/packed_scene_editor_plugin.cpp",
+  "ParallaxBackgroundEditorPlugin": "editor/scene/2d/parallax_background_editor_plugin.cpp",
+  "Path2DEditorPlugin": "editor/scene/2d/path_2d_editor_plugin.cpp",
+  "Path3DEditorPlugin": "editor/scene/3d/path_3d_editor_plugin.cpp",
+  "PhysicalBone3DEditorPlugin": "editor/scene/3d/physics/physical_bone_3d_editor_plugin.cpp",
+  "Polygon2DEditorPlugin": "editor/scene/2d/polygon_2d_editor_plugin.cpp",
+  "Polygon3DEditorPlugin": "editor/scene/3d/polygon_3d_editor_plugin.cpp",
+  "ResourcePreloaderEditorPlugin": "editor/scene/resource_preloader_editor_plugin.cpp",
+  "SceneExporterGLTFPlugin": "modules/gltf/editor/editor_scene_exporter_gltf_plugin.cpp",
+  "ScenePaint2DEditorPlugin": "editor/scene/2d/scene_paint_2d_editor_plugin.cpp",
+  "ScriptEditorPlugin": "editor/script/script_editor_plugin.cpp",
+  "ShaderEditorPlugin": "editor/shader/shader_editor_plugin.cpp",
+  "ShaderFileEditorPlugin": "editor/shader/shader_file_editor_plugin.cpp",
+  "Skeleton2DEditorPlugin": "editor/scene/2d/skeleton_2d_editor_plugin.cpp",
+  "Skeleton3DEditorPlugin": "editor/scene/3d/skeleton_3d_editor_plugin.cpp",
+  "SkeletonIK3DEditorPlugin": "editor/scene/3d/skeleton_ik_3d_editor_plugin.cpp",
+  "Sprite2DEditorPlugin": "editor/scene/2d/sprite_2d_editor_plugin.cpp",
+  "SpriteFramesEditorPlugin": "editor/scene/sprite_frames_editor_plugin.cpp",
+  "StyleBoxEditorPlugin": "editor/scene/gui/style_box_editor_plugin.cpp",
+  "SubViewportPreviewEditorPlugin": "editor/inspector/sub_viewport_preview_editor_plugin.cpp",
+  "Texture3DEditorPlugin": "editor/scene/texture/texture_3d_editor_plugin.cpp",
+  "TextureEditorPlugin": "editor/scene/texture/texture_editor_plugin.cpp",
+  "TextureLayeredEditorPlugin": "editor/scene/texture/texture_layered_editor_plugin.cpp",
+  "TextureRegionEditorPlugin": "editor/scene/texture/texture_region_editor_plugin.cpp",
+  "ThemeEditorPlugin": "editor/scene/gui/theme_editor_plugin.cpp",
+  "TileMapEditorPlugin": "modules/tilemap/editor/tiles_editor_plugin.cpp",
+  "TileSetEditorPlugin": "modules/tilemap/editor/tiles_editor_plugin.cpp",
+  "ToolButtonEditorPlugin": "editor/inspector/tool_button_editor_plugin.cpp",
+  "VirtualJoystickEditorPlugin": "editor/scene/gui/virtual_joystick_editor_plugin.cpp",
+  "VoxelGIEditorPlugin": "editor/scene/3d/voxel_gi_editor_plugin.cpp"
+ },
+ "shortcuts": {
+  "animation_bezier_editor/deselect_all_keys": {
+   "name": "Deselect All Keys",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::A",
+   "mac": "",
+   "file": "editor/animation/animation_bezier_editor.cpp"
+  },
+  "animation_bezier_editor/focus": {
+   "name": "Focus",
+   "keys": "Key::F",
+   "mac": "",
+   "file": "editor/animation/animation_bezier_editor.cpp"
+  },
+  "animation_bezier_editor/select_all_keys": {
+   "name": "Select All Keys",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::A",
+   "mac": "",
+   "file": "editor/animation/animation_bezier_editor.cpp"
+  },
+  "animation_editor/add_reset_value": {
+   "name": "Add tracks to RESET",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/apply_reset": {
+   "name": "Apply RESET",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/auto_fit": {
+   "name": "Fit to panel",
+   "keys": "KeyModifierMask::ALT | Key::F",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/copy_selected_keys": {
+   "name": "Copy Selected Keys",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::C",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/cut_selected_keys": {
+   "name": "Cut Selected Keys",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::X",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/delete_selection": {
+   "name": "Delete Selection",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/duplicate_selected_keys": {
+   "name": "Duplicate Selected Keys",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::D",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/go_to_next_keyframe": {
+   "name": "Go to Next Keyframe",
+   "keys": "KeyModifierMask::SHIFT | KeyModifierMask::ALT | Key::D",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/go_to_previous_keyframe": {
+   "name": "Go to Previous Keyframe",
+   "keys": "KeyModifierMask::SHIFT | KeyModifierMask::ALT | Key::A",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/goto_next_step": {
+   "name": "Go to Next Step",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::RIGHT",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/goto_prev_step": {
+   "name": "Go to Previous Step",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::LEFT",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/move_first_selected_key_to_cursor": {
+   "name": "Move First Selected Key to Cursor",
+   "keys": "Key::BRACKETLEFT",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/move_last_selected_key_to_cursor": {
+   "name": "Move Last Selected Key to Cursor",
+   "keys": "Key::BRACKETRIGHT",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/paste_keys": {
+   "name": "Paste Keys",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::V",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/play_animation": {
+   "name": "Play Animation",
+   "keys": "Key::D, true",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_editor/play_animation_backwards": {
+   "name": "Play Animation Backwards",
+   "keys": "Key::A, true",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_editor/play_animation_from_end": {
+   "name": "Play Animation Backwards from End",
+   "keys": "KeyModifierMask::SHIFT + Key::A, true",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_editor/play_animation_from_start": {
+   "name": "Play Animation from Start",
+   "keys": "KeyModifierMask::SHIFT + Key::D, true",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_editor/set_end_offset": {
+   "name": "Set End Offset (Audio)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::BRACKETRIGHT",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/set_start_offset": {
+   "name": "Set Start Offset (Audio)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::BRACKETLEFT",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_editor/stop_animation": {
+   "name": "Pause/Stop Animation",
+   "keys": "Key::S, true",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_editor/toggle_function_names": {
+   "name": "Toggle method names",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_marker_edit/delete_selection": {
+   "name": "Delete Marker(s)",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_marker_edit/rename_marker": {
+   "name": "Rename Marker",
+   "keys": "Key::R",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_marker_edit/toggle_marker_names": {
+   "name": "Show All Marker Names",
+   "keys": "Key::M",
+   "mac": "",
+   "file": "editor/animation/animation_track_editor.cpp"
+  },
+  "animation_player_editor/animation_libraries": {
+   "name": "Manage Animations...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_player_editor/duplicate_animation": {
+   "name": "Duplicate...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_player_editor/edit_transitions": {
+   "name": "Edit Transitions...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_player_editor/new_animation": {
+   "name": "New...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_player_editor/open_animation_in_inspector": {
+   "name": "Open in Inspector",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_player_editor/remove_animation": {
+   "name": "Remove",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "animation_player_editor/rename_animation": {
+   "name": "Rename...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "audio_bus_editor/delete_selected_bus": {
+   "name": "Delete Bus",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/audio/editor_audio_buses.cpp"
+  },
+  "audio_bus_editor/duplicate_selected_bus": {
+   "name": "Duplicate Bus",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::D",
+   "mac": "",
+   "file": "editor/audio/editor_audio_buses.cpp"
+  },
+  "audio_stream_editor/audio_preview_play_pause": {
+   "name": "Audio Preview Play/Pause",
+   "keys": "Key::SPACE",
+   "mac": "",
+   "file": "editor/audio/audio_stream_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_animation_bottom_panel": {
+   "name": "Toggle Animation Dock",
+   "keys": "KeyModifierMask::ALT | Key::N",
+   "mac": "",
+   "file": "editor/animation/animation_player_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_animation_tree_bottom_panel": {
+   "name": "Toggle AnimationTree Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/animation/animation_tree_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_audio_bottom_panel": {
+   "name": "Toggle Audio Dock",
+   "keys": "KeyModifierMask::ALT | Key::A",
+   "mac": "",
+   "file": "editor/audio/editor_audio_buses.cpp"
+  },
+  "bottom_panels/toggle_debugger_bottom_panel": {
+   "name": "Toggle Debugger Dock",
+   "keys": "KeyModifierMask::ALT | Key::D",
+   "mac": "",
+   "file": "editor/debugger/editor_debugger_node.cpp"
+  },
+  "bottom_panels/toggle_grid_map_bottom_panel": {
+   "name": "Toggle GridMap Dock",
+   "keys": "",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_openxr_action_map_bottom_panel": {
+   "name": "Toggle OpenXR Action Map Dock",
+   "keys": "",
+   "mac": "",
+   "file": "modules/openxr/editor/openxr_action_map_editor.cpp"
+  },
+  "bottom_panels/toggle_output_bottom_panel": {
+   "name": "Toggle Output Dock",
+   "keys": "KeyModifierMask::ALT | Key::O",
+   "mac": "",
+   "file": "editor/editor_log.cpp"
+  },
+  "bottom_panels/toggle_polygon_2d_bottom_panel": {
+   "name": "Toggle Polygon Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/2d/polygon_2d_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_replication_bottom_panel": {
+   "name": "Toggle Replication Dock",
+   "keys": "",
+   "mac": "",
+   "file": "modules/multiplayer/editor/replication_editor.cpp"
+  },
+  "bottom_panels/toggle_resource_preloader_bottom_panel": {
+   "name": "Toggle ResourcePreloader Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/resource_preloader_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_search_results_bottom_panel": {
+   "name": "Toggle Find in Files Bottom Panel",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/find_in_files.cpp"
+  },
+  "bottom_panels/toggle_shader_editor_bottom_panel": {
+   "name": "Toggle Shader Editor Dock",
+   "keys": "KeyModifierMask::ALT | Key::S",
+   "mac": "",
+   "file": "editor/shader/shader_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_shader_file_bottom_panel": {
+   "name": "Toggle ShaderFile Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/shader/shader_file_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_sprite_frames_bottom_panel": {
+   "name": "Open SpriteFrames Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_theme_bottom_panel": {
+   "name": "Toggle Theme Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/gui/theme_editor_plugin.cpp"
+  },
+  "bottom_panels/toggle_tile_map_bottom_panel": {
+   "name": "Open TileMap Dock",
+   "keys": "",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "bottom_panels/toggle_tile_set_bottom_panel": {
+   "name": "Open TileSet Dock",
+   "keys": "",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_set_editor.cpp"
+  },
+  "bottom_panels/toggle_version_control_bottom_panel": {
+   "name": "Toggle Version Control Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/version_control/version_control_editor_plugin.cpp"
+  },
+  "canvas_item_editor/anim_auto_insert_key": {
+   "name": "Auto Insert Key",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/anim_clear_pose": {
+   "name": "Clear Pose",
+   "keys": "KeyModifierMask::SHIFT | Key::K",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/anim_copy_pose": {
+   "name": "Copy Pose",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/anim_insert_key": {
+   "name": "Insert Key",
+   "keys": "Key::INSERT",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/anim_insert_key_existing_tracks": {
+   "name": "Insert Key (Existing Tracks)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::INSERT",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/anim_paste_pose": {
+   "name": "Paste Pose",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/auto_resample_canvas_items": {
+   "name": "Auto Resample CanvasItems",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/cancel_transform": {
+   "name": "Cancel Transformation",
+   "keys": "Key::ESCAPE",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/center_selection": {
+   "name": "Center Selection",
+   "keys": "Key::F",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/clear_guides": {
+   "name": "Clear Guides",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/configure_snap": {
+   "name": "Configure Snap...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/divide_grid_step": {
+   "name": "Divide grid step by 2",
+   "keys": "Key::KP_DIVIDE",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/frame_selection": {
+   "name": "Frame Selection",
+   "keys": "KeyModifierMask::SHIFT | Key::F",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/move_mode": {
+   "name": "Move Mode",
+   "keys": "Key::W, true",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/multiply_grid_step": {
+   "name": "Multiply grid step by 2",
+   "keys": "Key::KP_MULTIPLY",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/pan_mode": {
+   "name": "Pan Mode",
+   "keys": "Key::G",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/pan_view": {
+   "name": "Pan View",
+   "keys": "Key::SPACE",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "canvas_item_editor/preview_canvas_scale": {
+   "name": "Preview Canvas Scale",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/reset_transform_position": {
+   "name": "Reset Position",
+   "keys": "KeyModifierMask::ALT + Key::W",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/reset_transform_rotation": {
+   "name": "Reset Rotation",
+   "keys": "KeyModifierMask::ALT + Key::E",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/reset_transform_scale": {
+   "name": "Reset Scale",
+   "keys": "KeyModifierMask::ALT + Key::R",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/resize_region_rect": {
+   "name": "Drag to Resize Region Rect",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::R",
+   "mac": "",
+   "file": "editor/scene/2d/sprite_2d_editor_plugin.cpp"
+  },
+  "canvas_item_editor/rotate_mode": {
+   "name": "Rotate Mode",
+   "keys": "Key::E, true",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/ruler_mode": {
+   "name": "Ruler Mode",
+   "keys": "Key::M",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/scale_mode": {
+   "name": "Scale Mode",
+   "keys": "Key::R, true",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/scene_paint_mode": {
+   "name": "Scene Paint Mode",
+   "keys": "Key::B, true",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/select_mode": {
+   "name": "Select Mode",
+   "keys": "Key::Q, true",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_frame_time": {
+   "name": "Show Frame Time",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_group_gizmos": {
+   "name": "Group",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_guides": {
+   "name": "Show Guides",
+   "keys": "Key::Y",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_helpers": {
+   "name": "Show Helpers",
+   "keys": "KeyModifierMask::SHIFT | Key::H",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_information": {
+   "name": "Show Information",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_lock_gizmos": {
+   "name": "Lock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_origin": {
+   "name": "Show Origin",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_position_gizmos": {
+   "name": "Position",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_rulers": {
+   "name": "Show Rulers",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_transformation_gizmos": {
+   "name": "Transformation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/show_viewport": {
+   "name": "Show Viewport",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/skeleton_make_bones": {
+   "name": "Make Bone2D Node(s) from Node(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::B",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/skeleton_show_bones": {
+   "name": "Show Bones",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_guides": {
+   "name": "Snap to Guides",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_node_anchors": {
+   "name": "Snap to Node Anchor",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_node_center": {
+   "name": "Snap to Node Center",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_node_parent": {
+   "name": "Snap to Parent",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_node_sides": {
+   "name": "Snap to Node Sides",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_other_nodes": {
+   "name": "Snap to Other Nodes",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/snap_relative": {
+   "name": "Snap Relative",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/toggle_grid": {
+   "name": "Toggle Grid",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::APOSTROPHE",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/use_grid_snap": {
+   "name": "Use Grid Snap",
+   "keys": "KeyModifierMask::SHIFT | Key::G",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/use_local_space": {
+   "name": "Use Local Space",
+   "keys": "Key::T",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/use_pixel_snap": {
+   "name": "Use Pixel Snap",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/use_rotation_snap": {
+   "name": "Use Rotation Snap",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/use_scale_snap": {
+   "name": "Use Scale Snap",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/use_smart_snap": {
+   "name": "Use Smart Snap",
+   "keys": "KeyModifierMask::SHIFT | Key::S",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_100_percent": {
+   "name": "Zoom to 100%",
+   "keys": "{ int32_t(Key::KEY_1), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KEY_0), int32_t(Key::KP_1), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_0) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_12.5_percent": {
+   "name": "Zoom to 12.5%",
+   "keys": "{ int32_t(KeyModifierMask::SHIFT | Key::KEY_3), int32_t(KeyModifierMask::SHIFT | Key::KP_3) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_1600_percent": {
+   "name": "Zoom to 1600%",
+   "keys": "{ int32_t(Key::KEY_5), int32_t(Key::KP_5) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_200_percent": {
+   "name": "Zoom to 200%",
+   "keys": "{ int32_t(Key::KEY_2), int32_t(Key::KP_2) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_25_percent": {
+   "name": "Zoom to 25%",
+   "keys": "{ int32_t(KeyModifierMask::SHIFT | Key::KEY_2), int32_t(KeyModifierMask::SHIFT | Key::KP_2) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_3.125_percent": {
+   "name": "Zoom to 3.125%",
+   "keys": "{ int32_t(KeyModifierMask::SHIFT | Key::KEY_5), int32_t(KeyModifierMask::SHIFT | Key::KP_5) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_400_percent": {
+   "name": "Zoom to 400%",
+   "keys": "{ int32_t(Key::KEY_3), int32_t(Key::KP_3) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_50_percent": {
+   "name": "Zoom to 50%",
+   "keys": "{ int32_t(KeyModifierMask::SHIFT | Key::KEY_1), int32_t(KeyModifierMask::SHIFT | Key::KP_1) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_6.25_percent": {
+   "name": "Zoom to 6.25%",
+   "keys": "{ int32_t(KeyModifierMask::SHIFT | Key::KEY_4), int32_t(KeyModifierMask::SHIFT | Key::KP_4) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_800_percent": {
+   "name": "Zoom to 800%",
+   "keys": "{ int32_t(Key::KEY_4), int32_t(Key::KP_4) }",
+   "mac": "",
+   "file": "editor/scene/canvas_item_editor_plugin.cpp"
+  },
+  "canvas_item_editor/zoom_minus": {
+   "name": "Zoom Out",
+   "keys": "{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::MINUS), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_SUBTRACT) }",
+   "mac": "",
+   "file": "editor/gui/editor_zoom_widget.cpp"
+  },
+  "canvas_item_editor/zoom_plus": {
+   "name": "Zoom In",
+   "keys": "{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::EQUAL), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_ADD) }",
+   "mac": "",
+   "file": "editor/gui/editor_zoom_widget.cpp"
+  },
+  "connections_editor/disconnect": {
+   "name": "Disconnect",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/scene/connections_dialog.cpp"
+  },
+  "debugger/break": {
+   "name": "Break",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "debugger/continue": {
+   "name": "Continue",
+   "keys": "Key::F12",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "debugger/debug_with_external_editor": {
+   "name": "Debug with External Editor",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "debugger/step_into": {
+   "name": "Step Into",
+   "keys": "Key::F11",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "debugger/step_out": {
+   "name": "Step Out",
+   "keys": "KeyModifierMask::ALT | Key::F11",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "debugger/step_over": {
+   "name": "Step Over",
+   "keys": "Key::F10",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "docks/open_filesystem": {
+   "name": "Open FileSystem Dock",
+   "keys": "KeyModifierMask::ALT | Key::F",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "docks/open_groups": {
+   "name": "Open Groups Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/groups_dock.cpp"
+  },
+  "docks/open_history": {
+   "name": "Open History Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/history_dock.cpp"
+  },
+  "docks/open_import": {
+   "name": "Open Import Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/import_dock.cpp"
+  },
+  "docks/open_inspector": {
+   "name": "Open Inspector Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "docks/open_scene": {
+   "name": "Open Scene Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "docks/open_signals": {
+   "name": "Open Signals Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/signals_dock.cpp"
+  },
+  "docks/open_version_control": {
+   "name": "Open Version Control Dock",
+   "keys": "",
+   "mac": "",
+   "file": "editor/version_control/version_control_editor_plugin.cpp"
+  },
+  "editor/about": {
+   "name": "About Godot...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/bottom_panel_expand": {
+   "name": "Expand Bottom Panel",
+   "keys": "KeyModifierMask::SHIFT | Key::F12",
+   "mac": "",
+   "file": "editor/gui/editor_bottom_panel.cpp"
+  },
+  "editor/clear_output": {
+   "name": "Clear Output",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::K",
+   "mac": "",
+   "file": "editor/editor_log.cpp"
+  },
+  "editor/clear_project_cache": {
+   "name": "Clear Project Cache...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/clear_recent": {
+   "name": "Clear Recent Scenes",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/close_all_scenes": {
+   "name": "Close All Scenes",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/close_scene": {
+   "name": "Close Scene",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + Key::W",
+   "mac": "KeyModifierMask::CMD_OR_CTRL + Key::W",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/command_palette": {
+   "name": "Command Palette...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::P",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/community": {
+   "name": "Community",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/copy_system_info": {
+   "name": "Copy System Info",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/deploy_with_remote_debug": {
+   "name": "Deploy with Remote Debug",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/distraction_free_mode": {
+   "name": "Distraction Free Mode",
+   "keys": "KeyModifierMask::CTRL | KeyModifierMask::SHIFT | Key::F11",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::D",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/download_project_source": {
+   "name": "Download Project",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_2d": {
+   "name": "Open 2D Workspace",
+   "keys": "KeyModifierMask::CTRL | Key::F1",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::KEY_1",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_3d": {
+   "name": "Open 3D Workspace",
+   "keys": "KeyModifierMask::CTRL | Key::F2",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::KEY_2",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_asset_store": {
+   "name": "Open Asset Store",
+   "keys": "KeyModifierMask::CTRL | Key::F5",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::KEY_5",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_game": {
+   "name": "Open Game View",
+   "keys": "KeyModifierMask::CTRL | Key::F4",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::KEY_4",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_help": {
+   "name": "Search Help...",
+   "keys": "Key::F1",
+   "mac": "KeyModifierMask::ALT | Key::SPACE",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_next": {
+   "name": "Open the next Editor",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_prev": {
+   "name": "Open the previous Editor",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_script": {
+   "name": "Open Script Editor",
+   "keys": "KeyModifierMask::CTRL | Key::F3",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::KEY_3",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/editor_settings": {
+   "name": "Editor Settings...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::COMMA",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/engine_compilation_configuration_editor": {
+   "name": "Engine Compilation Configuration Editor...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/export": {
+   "name": "Export...",
+   "keys": "Key::NONE, TTRC(\"Export\")",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/export_as_mesh_library": {
+   "name": "MeshLibrary...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/file_quit": {
+   "name": "Quit",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::Q",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/filter_files": {
+   "name": "Focus FileSystem Filter",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::ALT + Key::P",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/find_in_files": {
+   "name": "Find in Files...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::F",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/forum": {
+   "name": "Forum",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/fullscreen_mode": {
+   "name": "Toggle Fullscreen",
+   "keys": "KeyModifierMask::SHIFT | Key::F11",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::F",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/group_selected_nodes": {
+   "name": "Group Selected Node(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::G",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/keep_server_open": {
+   "name": "Keep Debug Server Open",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/lock_selected_nodes": {
+   "name": "Lock Selected Node(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::L",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/new_inherited_scene": {
+   "name": "New Inherited Scene...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + Key::N",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/new_scene": {
+   "name": "New Scene",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::N",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/next_frame_embedded_project": {
+   "name": "Next Frame",
+   "keys": "Key::F10",
+   "mac": "",
+   "file": "editor/run/game_view_plugin.cpp"
+  },
+  "editor/next_tab": {
+   "name": "Next Scene Tab",
+   "keys": "KeyModifierMask::CTRL + Key::TAB",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/online_docs": {
+   "name": "Online Documentation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/open_scene": {
+   "name": "Open Scene...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::O",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/open_search": {
+   "name": "Focus Search/Filter Bar",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::F",
+   "mac": "",
+   "file": "editor/settings/editor_settings.cpp"
+  },
+  "editor/orphan_resource_explorer": {
+   "name": "Orphan Resource Explorer...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/pause_running_project": {
+   "name": "Pause Running Project",
+   "keys": "Key::F7",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::Y",
+   "file": "editor/run/editor_run_bar.cpp"
+  },
+  "editor/prev_tab": {
+   "name": "Previous Scene Tab",
+   "keys": "KeyModifierMask::CTRL + KeyModifierMask::SHIFT + Key::TAB",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/project_settings": {
+   "name": "Project Settings...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + Key::COMMA, TTRC(\"Project Settings\")",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/quick_open": {
+   "name": "Quick Open...",
+   "keys": "{ int32_t(KeyModifierMask::SHIFT + KeyModifierMask::ALT + Key::O), int32_t(KeyModifierMask::CMD_OR_CTRL + Key::P) }",
+   "mac": "{ int32_t(KeyModifierMask::META + KeyModifierMask::CTRL + Key::O), int32_t(KeyModifierMask::CMD_OR_CTRL + Key::P) }",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/quick_open_scene": {
+   "name": "Quick Open Scene...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + Key::O",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/quick_open_script": {
+   "name": "Quick Open Script...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::ALT + Key::O",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/quit_to_project_list": {
+   "name": "Quit to Project List",
+   "keys": "KeyModifierMask::CTRL + KeyModifierMask::SHIFT + Key::Q",
+   "mac": "KeyModifierMask::META + KeyModifierMask::CTRL + KeyModifierMask::ALT + Key::Q",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/reload_current_project": {
+   "name": "Reload Current Project",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/reload_saved_scene": {
+   "name": "Reload Saved Scene",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/reopen_closed_scene": {
+   "name": "Reopen Closed Scene",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + Key::T",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/replace_in_files": {
+   "name": "Replace in Files...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::R",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/report_a_bug": {
+   "name": "Report a Bug",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/run_current_scene": {
+   "name": "Run Current Scene",
+   "keys": "Key::F6",
+   "mac": "KeyModifierMask::META | Key::R",
+   "file": "editor/run/editor_run_bar.cpp"
+  },
+  "editor/run_project": {
+   "name": "Run Project",
+   "keys": "Key::F5",
+   "mac": "KeyModifierMask::META | Key::B",
+   "file": "editor/run/editor_run_bar.cpp"
+  },
+  "editor/run_specific_scene": {
+   "name": "Run Specific Scene",
+   "keys": "KeyModifierMask::CTRL | KeyModifierMask::SHIFT | Key::F5",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::R",
+   "file": "editor/run/editor_run_bar.cpp"
+  },
+  "editor/save_all_scenes": {
+   "name": "Save All Scenes",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + KeyModifierMask::ALT + Key::S",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/save_scene": {
+   "name": "Save Scene",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::S",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/save_scene_as": {
+   "name": "Save Scene As...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + KeyModifierMask::SHIFT + Key::S",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/send_docs_feedback": {
+   "name": "Send Docs Feedback",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/show_opened_scenes_list": {
+   "name": "Show Opened Scenes List",
+   "keys": "KeyModifierMask::ALT | Key::T",
+   "mac": "",
+   "file": "editor/scene/editor_scene_tabs.cpp"
+  },
+  "editor/small_deploy_with_network_fs": {
+   "name": "Small Deploy with Network Filesystem",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/stop_running_project": {
+   "name": "Stop Running Project",
+   "keys": "Key::F8",
+   "mac": "KeyModifierMask::META | Key::PERIOD",
+   "file": "editor/run/editor_run_bar.cpp"
+  },
+  "editor/suggest_a_feature": {
+   "name": "Suggest a Feature",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/support_development": {
+   "name": "Support Godot Development",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/suspend_resume_embedded_project": {
+   "name": "Suspend/Resume Embedded Game",
+   "keys": "Key::F9",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::B",
+   "file": "editor/run/game_view_plugin.cpp"
+  },
+  "editor/sync_scene_changes": {
+   "name": "Synchronize Scene Changes",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/sync_script_changes": {
+   "name": "Synchronize Script Changes",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/take_screenshot": {
+   "name": "Take Screenshot",
+   "keys": "KeyModifierMask::CTRL | Key::F12",
+   "mac": "KeyModifierMask::META | Key::F12",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/toggle_last_opened_bottom_panel": {
+   "name": "Toggle Last Opened Bottom Panel",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::J",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/toggle_selected_nodes_visibility": {
+   "name": "Toggle Selected Node(s) Visibility",
+   "keys": "Key::H",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/ungroup_selected_nodes": {
+   "name": "Ungroup Selected Node(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::G",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/unlock_selected_nodes": {
+   "name": "Unlock Selected Node(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::L",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/upgrade_project": {
+   "name": "Upgrade Project Files...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "editor/visible_avoidance": {
+   "name": "Visible Avoidance",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/visible_canvas_redraw": {
+   "name": "Debug CanvasItem Redraws",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/visible_collision_shapes": {
+   "name": "Visible Collision Shapes",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/visible_navigation": {
+   "name": "Visible Navigation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "editor/visible_paths": {
+   "name": "Visible Paths",
+   "keys": "",
+   "mac": "",
+   "file": "editor/debugger/debugger_editor_plugin.cpp"
+  },
+  "filesystem_dock/copy_absolute_path": {
+   "name": "Copy Absolute Path",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::C",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/copy_path": {
+   "name": "Copy Path",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::C",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/copy_uid": {
+   "name": "Copy UID",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | KeyModifierMask::SHIFT | Key::C",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/delete": {
+   "name": "Delete",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/download_source": {
+   "name": "Download File(s)",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/duplicate": {
+   "name": "Duplicate...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::D",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/focus_path": {
+   "name": "Focus Path",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::L",
+   "mac": "{ int32_t(KeyModifierMask::META | Key::L), int32_t(KeyModifierMask::META | KeyModifierMask::SHIFT | Key::G) }",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/new_folder": {
+   "name": "New Folder...",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/new_resource": {
+   "name": "New Resource...",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/new_scene": {
+   "name": "New Scene...",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/new_script": {
+   "name": "New Script...",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/new_textfile": {
+   "name": "New TextFile...",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/open_in_external_program": {
+   "name": "Open in External Program",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::E",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/open_in_terminal": {
+   "name": "Open in Terminal",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::T",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/rename": {
+   "name": "Rename...",
+   "keys": "Key::F2",
+   "mac": "Key::ENTER",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "filesystem_dock/show_in_explorer": {
+   "name": "",
+   "keys": "OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::R",
+   "mac": "",
+   "file": "editor/docks/filesystem_dock.cpp"
+  },
+  "grid_map/clear_rotation": {
+   "name": "Clear Rotation",
+   "keys": "KeyModifierMask::ALT | Key::G, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/cursor_rotate_x": {
+   "name": "Cursor Rotate X",
+   "keys": "Key::A, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/cursor_rotate_y": {
+   "name": "Cursor Rotate Y",
+   "keys": "Key::S, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/cursor_rotate_z": {
+   "name": "Cursor Rotate Z",
+   "keys": "Key::D, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/delete_tool": {
+   "name": "Delete",
+   "keys": "Key::V, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/duplicate_tool": {
+   "name": "Duplicate",
+   "keys": "Key::C, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/edit_x_axis": {
+   "name": "Edit X Axis",
+   "keys": "KeyModifierMask::SHIFT + Key::Z, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/edit_y_axis": {
+   "name": "Edit Y Axis",
+   "keys": "KeyModifierMask::SHIFT + Key::X, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/edit_z_axis": {
+   "name": "Edit Z Axis",
+   "keys": "KeyModifierMask::SHIFT + Key::C, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/erase_tool": {
+   "name": "Erase",
+   "keys": "Key::W, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/fill_tool": {
+   "name": "Fill",
+   "keys": "Key::Z, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/keep_selected": {
+   "name": "Keep Selection",
+   "keys": "",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/move_tool": {
+   "name": "Move",
+   "keys": "Key::X, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/next_floor": {
+   "name": "Next Floor",
+   "keys": "Key::KEY_3, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/paint_tool": {
+   "name": "Paint",
+   "keys": "Key::E, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/pick_tool": {
+   "name": "Pick",
+   "keys": "Key::R, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/previous_floor": {
+   "name": "Previous Floor",
+   "keys": "Key::KEY_1, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/selection_tool": {
+   "name": "Selection",
+   "keys": "Key::Q, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "grid_map/transform_tool": {
+   "name": "Transform",
+   "keys": "Key::T, true",
+   "mac": "",
+   "file": "modules/gridmap/editor/grid_map_editor_plugin.cpp"
+  },
+  "groups_editor/delete": {
+   "name": "Delete",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/docks/groups_editor.cpp"
+  },
+  "groups_editor/rename": {
+   "name": "Rename",
+   "keys": "Key::F2",
+   "mac": "Key::ENTER",
+   "file": "editor/docks/groups_editor.cpp"
+  },
+  "layout/default": {
+   "name": "",
+   "keys": "overridden_default_layout ? TTRC(\"Default (Overridden)\") : TTRC(\"Default\")",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "layout/delete": {
+   "name": "Delete Layout...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "layout/save": {
+   "name": "Save Layout...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/editor_node.cpp"
+  },
+  "particles/restart_emission": {
+   "name": "Restart Emission",
+   "keys": "KeyModifierMask::CTRL | Key::R",
+   "mac": "",
+   "file": "editor/scene/particles_editor_plugin.cpp"
+  },
+  "project_manager/edit_project": {
+   "name": "Edit Project",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::E",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/import_project": {
+   "name": "Import Project",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::I",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/new_project": {
+   "name": "New Project",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::N",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/project_tags": {
+   "name": "Manage Tags",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::T",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/remove_project": {
+   "name": "Remove Project",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/rename_project": {
+   "name": "Rename Project",
+   "keys": "Key::F2",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/run_project": {
+   "name": "Run Project",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::R",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "project_manager/scan_projects": {
+   "name": "Scan Projects",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::S",
+   "mac": "",
+   "file": "editor/project_manager/project_manager.cpp"
+  },
+  "property_editor/collapse_all": {
+   "name": "Collapse All",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/copy_params": {
+   "name": "Copy Properties",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/copy_property_path": {
+   "name": "Copy Property Path",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::C",
+   "mac": "",
+   "file": "editor/inspector/editor_inspector.cpp"
+  },
+  "property_editor/copy_resource": {
+   "name": "Copy Resource",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/copy_value": {
+   "name": "Copy Value",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::C",
+   "mac": "",
+   "file": "editor/inspector/editor_inspector.cpp"
+  },
+  "property_editor/expand_all": {
+   "name": "Expand All",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/expand_revertable": {
+   "name": "Expand Non-Default",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/load_resource": {
+   "name": "Load Resource...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/make_subresources_unique": {
+   "name": "Make Sub-Resources Unique",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/new_resource": {
+   "name": "New Resource",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/open_docs": {
+   "name": "Open Documentation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/paste_params": {
+   "name": "Paste Properties",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/paste_resource": {
+   "name": "Edit Resource from Clipboard",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/paste_value": {
+   "name": "Paste Value",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::V",
+   "mac": "",
+   "file": "editor/inspector/editor_inspector.cpp"
+  },
+  "property_editor/save_resource": {
+   "name": "Save Resource",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/save_resource_as": {
+   "name": "Save Resource As...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/show_in_filesystem": {
+   "name": "Show in FileSystem",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "property_editor/unref_resource": {
+   "name": "Make Resource Built-In",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/inspector_dock.cpp"
+  },
+  "remote_deploy/deploy_to_device_1": {
+   "name": "Deploy to First Device in List",
+   "keys": "KeyModifierMask::SHIFT | Key::F5",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::B",
+   "file": "editor/run/editor_run_native.cpp"
+  },
+  "remote_deploy/deploy_to_device_2": {
+   "name": "Deploy to Second Device in List",
+   "keys": "",
+   "mac": "",
+   "file": "editor/run/editor_run_native.cpp"
+  },
+  "remote_deploy/deploy_to_device_3": {
+   "name": "Deploy to Third Device in List",
+   "keys": "",
+   "mac": "",
+   "file": "editor/run/editor_run_native.cpp"
+  },
+  "remote_deploy/deploy_to_device_4": {
+   "name": "Deploy to Fourth Device in List",
+   "keys": "",
+   "mac": "",
+   "file": "editor/run/editor_run_native.cpp"
+  },
+  "scene_import_settings/play_selected_animation": {
+   "name": "Selected Animation Play/Pause",
+   "keys": "Key::SPACE",
+   "mac": "",
+   "file": "editor/import/3d/scene_import_settings.cpp"
+  },
+  "scene_painter/edit_properties": {
+   "name": "Edit Properties",
+   "keys": "Key::O",
+   "mac": "",
+   "file": "editor/scene/2d/scene_paint_2d_editor_plugin.cpp"
+  },
+  "scene_painter/pin_node": {
+   "name": "Pin Node",
+   "keys": "Key::P",
+   "mac": "",
+   "file": "editor/scene/2d/scene_paint_2d_editor_plugin.cpp"
+  },
+  "scene_painter/scene_picker": {
+   "name": "Scene Picker",
+   "keys": "Key::I",
+   "mac": "",
+   "file": "editor/scene/2d/scene_paint_2d_editor_plugin.cpp"
+  },
+  "scene_tree/add_child_node": {
+   "name": "Add Child Node...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::A",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/attach_script": {
+   "name": "Attach Script...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/batch_rename": {
+   "name": "Batch Rename...",
+   "keys": "KeyModifierMask::SHIFT | Key::F2",
+   "mac": "KeyModifierMask::SHIFT | Key::ENTER",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/change_node_type": {
+   "name": "Change Type...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/copy_node": {
+   "name": "Copy",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::C",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/copy_node_path": {
+   "name": "Copy Node Path",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::C",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/cut_node": {
+   "name": "Cut",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::X",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/delete": {
+   "name": "Delete",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/delete_no_confirm": {
+   "name": "Delete (No Confirm)",
+   "keys": "KeyModifierMask::SHIFT | Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/detach_script": {
+   "name": "Detach Script",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/duplicate": {
+   "name": "Duplicate",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::D",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/expand_collapse_all": {
+   "name": "Expand/Collapse Branch",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/extend_script": {
+   "name": "Extend Script...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/instantiate_scene": {
+   "name": "Instantiate Child Scene...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::A",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/make_root": {
+   "name": "Make Scene Root",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/move_down": {
+   "name": "Move Down",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::DOWN",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/move_up": {
+   "name": "Move Up",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::UP",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/open_scene_in_editor": {
+   "name": "Open Scene in Editor",
+   "keys": "{ int32_t(Key::SLASH), int32_t(KeyModifierMask::SHIFT | Key::COLON) }",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/paste_node": {
+   "name": "Paste (as Child)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::V",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/paste_node_as_replacement": {
+   "name": "Paste as Replacement",
+   "keys": "KeyModifierMask::ALT | Key::V",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/paste_node_as_sibling": {
+   "name": "Paste as Sibling",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::V",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/rename": {
+   "name": "Rename",
+   "keys": "Key::F2",
+   "mac": "Key::ENTER",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/reparent": {
+   "name": "Reparent...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/reparent_to_new_node": {
+   "name": "Reparent to New Node...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/save_branch_as_scene": {
+   "name": "Save Branch as Scene...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/show_in_file_system": {
+   "name": "Show in FileSystem",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/toggle_editable_children": {
+   "name": "Toggle Editable Children",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "scene_tree/toggle_unique_name": {
+   "name": "Toggle Access as Unique Name",
+   "keys": "",
+   "mac": "",
+   "file": "editor/docks/scene_tree_dock.cpp"
+  },
+  "script_editor/clear_recent": {
+   "name": "Clear Recent Scripts",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/close_all": {
+   "name": "Close All",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/close_docs": {
+   "name": "Close Docs",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/close_file": {
+   "name": "Close",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::W",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/close_other_tabs": {
+   "name": "Close Other Tabs",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/close_tabs_below": {
+   "name": "Close Tabs Below",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/copy_path": {
+   "name": "Copy File Path",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/copy_uid": {
+   "name": "Copy File UID",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/find": {
+   "name": "Find...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::F",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/find_next": {
+   "name": "Find Next",
+   "keys": "Key::F3",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/find_previous": {
+   "name": "Find Previous",
+   "keys": "KeyModifierMask::SHIFT | Key::F3",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/history_next": {
+   "name": "History Next",
+   "keys": "{ int32_t(KeyModifierMask::ALT | Key::RIGHT), int32_t(Key::FORWARD) }",
+   "mac": "KeyModifierMask::ALT | KeyModifierMask::META | Key::RIGHT",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/history_previous": {
+   "name": "History Previous",
+   "keys": "{ int32_t(KeyModifierMask::ALT | Key::LEFT), int32_t(Key::BACK) }",
+   "mac": "KeyModifierMask::ALT | KeyModifierMask::META | Key::LEFT",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/import_theme": {
+   "name": "Import Theme...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/inspect_native_code": {
+   "name": "Inspect Native Shader Code...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/make_floating": {
+   "name": "Make Floating",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/move_document_down": {
+   "name": "Move Document Down",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/move_document_up": {
+   "name": "Move Document Up",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/new_include": {
+   "name": "New Shader Include...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::N",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/new_script": {
+   "name": "New Script...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::N",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/new_shader": {
+   "name": "New Shader...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::N",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/new_textfile": {
+   "name": "New Text File...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::N",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/next_script": {
+   "name": "Next Script",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::PERIOD",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/open": {
+   "name": "Open...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/open_in_inspector": {
+   "name": "Open File in Inspector",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/open_include": {
+   "name": "Load Shader Include File...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::O",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/open_shader": {
+   "name": "Load Shader File...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::O",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/prev_script": {
+   "name": "Previous Script",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::COMMA",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/reload_script_soft": {
+   "name": "Soft Reload Tool Script",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::R",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/reload_theme": {
+   "name": "Reload Theme",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/reopen_closed_script": {
+   "name": "Reopen Closed Script",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::T",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/reset_zoom": {
+   "name": "Reset Zoom",
+   "keys": "{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KEY_0), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_0) }",
+   "mac": "",
+   "file": "editor/gui/code_editor.cpp"
+  },
+  "script_editor/run_file": {
+   "name": "Run",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::X",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/save": {
+   "name": "Save",
+   "keys": "KeyModifierMask::ALT | KeyModifierMask::CMD_OR_CTRL | Key::S",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/save_all": {
+   "name": "Save All",
+   "keys": "KeyModifierMask::SHIFT | KeyModifierMask::ALT | Key::S",
+   "mac": "KeyModifierMask::META | KeyModifierMask::CTRL | Key::S",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/save_as": {
+   "name": "Save As...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/save_theme_as": {
+   "name": "Save Theme As...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/show_in_file_system": {
+   "name": "Show in FileSystem",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/sort_documents": {
+   "name": "Sort Documents",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/toggle_files_panel": {
+   "name": "Toggle Files Panel",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::BACKSLASH",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_editor/zoom_in": {
+   "name": "Zoom In",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::EQUAL",
+   "mac": "",
+   "file": "editor/gui/code_editor.cpp"
+  },
+  "script_editor/zoom_out": {
+   "name": "Zoom Out",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::MINUS",
+   "mac": "",
+   "file": "editor/gui/code_editor.cpp"
+  },
+  "script_text_editor/auto_indent": {
+   "name": "Auto Indent",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::I",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/capitalize": {
+   "name": "Capitalize",
+   "keys": "KeyModifierMask::SHIFT | Key::F6",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_text_editor/contextual_help": {
+   "name": "Contextual Help",
+   "keys": "KeyModifierMask::ALT | Key::F1",
+   "mac": "KeyModifierMask::ALT | KeyModifierMask::SHIFT | Key::SPACE",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/convert_indent_to_spaces": {
+   "name": "Convert Indent to Spaces",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::Y",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/convert_indent_to_tabs": {
+   "name": "Convert Indent to Tabs",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::I",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/convert_to_lowercase": {
+   "name": "Lowercase",
+   "keys": "KeyModifierMask::SHIFT | Key::F5",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_text_editor/convert_to_uppercase": {
+   "name": "Uppercase",
+   "keys": "KeyModifierMask::SHIFT | Key::F4",
+   "mac": "",
+   "file": "editor/script/script_editor_plugin.cpp"
+  },
+  "script_text_editor/create_code_region": {
+   "name": "Create Code Region",
+   "keys": "KeyModifierMask::ALT | Key::R",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/delete_line": {
+   "name": "Delete Line",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::K",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/duplicate_lines": {
+   "name": "Duplicate Lines",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::DOWN",
+   "mac": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::DOWN",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/duplicate_selection": {
+   "name": "Duplicate Selection",
+   "keys": "KeyModifierMask::SHIFT | KeyModifierMask::CTRL | Key::D",
+   "mac": "KeyModifierMask::SHIFT | KeyModifierMask::META | Key::C",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/evaluate_selection": {
+   "name": "Evaluate Selection",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::E",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/find": {
+   "name": "Find...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::F",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/find_next": {
+   "name": "Find Next",
+   "keys": "Key::F3",
+   "mac": "KeyModifierMask::META | Key::G",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/find_previous": {
+   "name": "Find Previous",
+   "keys": "KeyModifierMask::SHIFT | Key::F3",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::G",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/fold_all_lines": {
+   "name": "Fold All Lines",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_function": {
+   "name": "Go to Function...",
+   "keys": "KeyModifierMask::ALT | KeyModifierMask::CTRL | Key::F",
+   "mac": "KeyModifierMask::CTRL | KeyModifierMask::META | Key::J",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_line": {
+   "name": "Go to Line...",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::G",
+   "mac": "KeyModifierMask::CMD_OR_CTRL | Key::L",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_next_bookmark": {
+   "name": "Go to Next Bookmark",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::B",
+   "mac": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | KeyModifierMask::ALT | Key::B",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_next_breakpoint": {
+   "name": "Go to Next Breakpoint",
+   "keys": "KeyModifierMask::CTRL | Key::PERIOD",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_previous_bookmark": {
+   "name": "Go to Previous Bookmark",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::B",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_previous_breakpoint": {
+   "name": "Go to Previous Breakpoint",
+   "keys": "KeyModifierMask::CTRL | Key::COMMA",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/goto_symbol": {
+   "name": "Lookup Symbol",
+   "keys": "",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/indent": {
+   "name": "Indent",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/join_lines": {
+   "name": "Join Lines",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::J",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/move_down": {
+   "name": "Move Down",
+   "keys": "KeyModifierMask::ALT | Key::DOWN",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/move_up": {
+   "name": "Move Up",
+   "keys": "KeyModifierMask::ALT | Key::UP",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/remove_all_bookmarks": {
+   "name": "Remove All Bookmarks",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/remove_all_breakpoints": {
+   "name": "Remove All Breakpoints",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::F9",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/rename_symbol": {
+   "name": "Rename Symbol",
+   "keys": "Key::F2",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/replace": {
+   "name": "Replace...",
+   "keys": "KeyModifierMask::CTRL | Key::R",
+   "mac": "KeyModifierMask::ALT | KeyModifierMask::META | Key::F",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/show_tooltip": {
+   "name": "Show Tooltip",
+   "keys": "KeyModifierMask::ALT | Key::SLASH, true",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/toggle_bookmark": {
+   "name": "Toggle Bookmark",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::B",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/toggle_breakpoint": {
+   "name": "Toggle Breakpoint",
+   "keys": "Key::F9",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::B",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/toggle_comment": {
+   "name": "Toggle Comment",
+   "keys": "{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::K), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::SLASH), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_DIVIDE), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::NUMBERSIGN) }",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/toggle_fold_line": {
+   "name": "Fold/Unfold Line",
+   "keys": "KeyModifierMask::ALT | Key::F",
+   "mac": "KeyModifierMask::CTRL | KeyModifierMask::META | Key::F",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/toggle_word_wrap": {
+   "name": "Toggle Word Wrap",
+   "keys": "KeyModifierMask::ALT | Key::Z",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/trim_final_newlines": {
+   "name": "Trim Final Newlines",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/trim_trailing_whitespace": {
+   "name": "Trim Trailing Whitespace",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::ALT | Key::T",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/unfold_all_lines": {
+   "name": "Unfold All Lines",
+   "keys": "Key::NONE",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "script_text_editor/unindent": {
+   "name": "Unindent",
+   "keys": "KeyModifierMask::SHIFT | Key::TAB",
+   "mac": "",
+   "file": "editor/script/script_text_editor.cpp"
+  },
+  "shader_editor/make_floating": {
+   "name": "Make Floating",
+   "keys": "",
+   "mac": "",
+   "file": "editor/shader/shader_editor_plugin.cpp"
+  },
+  "shader_text_editor/goto_next_shader_preview": {
+   "name": "Go to Next Shader Preview",
+   "keys": "KeyModifierMask::CTRL | Key::PERIOD",
+   "mac": "",
+   "file": "editor/shader/shader_text_editor.cpp"
+  },
+  "shader_text_editor/goto_previous_shader_preview": {
+   "name": "Go to Previous Shader Preview",
+   "keys": "KeyModifierMask::CTRL | Key::COMMA",
+   "mac": "",
+   "file": "editor/shader/shader_text_editor.cpp"
+  },
+  "shader_text_editor/remove_all_shader_previews": {
+   "name": "Remove All Shader Previews",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::F9",
+   "mac": "",
+   "file": "editor/shader/shader_text_editor.cpp"
+  },
+  "shader_text_editor/toggle_shader_preview": {
+   "name": "Toggle Shader Preview",
+   "keys": "Key::F9",
+   "mac": "KeyModifierMask::META | KeyModifierMask::SHIFT | Key::B",
+   "file": "editor/shader/shader_text_editor.cpp"
+  },
+  "skeleton_3d_editor/all_poses_to_rests": {
+   "name": "Apply All Poses to Rests",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/insert_key_of_all_bones": {
+   "name": "Insert Key (All Bones)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::INSERT",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/insert_key_to_existing_tracks": {
+   "name": "Insert Key (Existing Tracks)",
+   "keys": "Key::INSERT",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/reset_all_poses": {
+   "name": "Reset All Bone Poses",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/reset_all_poses_and_skin_scales": {
+   "name": "Reset All Bone Poses & Skin Scales",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/reset_selected_poses": {
+   "name": "Reset Selected Poses",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/reset_selected_poses_and_skin_scales": {
+   "name": "Reset Selected Poses & Skin Scales",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "skeleton_3d_editor/selected_poses_to_rests": {
+   "name": "Apply Selected Poses to Rests",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/skeleton_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/1_viewport": {
+   "name": "1 Viewport",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::KEY_1, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/2_viewports": {
+   "name": "2 Viewports",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::KEY_2, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/2_viewports_alt": {
+   "name": "2 Viewports (Alt)",
+   "keys": "KeyModifierMask::ALT + KeyModifierMask::CMD_OR_CTRL + Key::KEY_2, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/3_viewports": {
+   "name": "3 Viewports",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::KEY_3, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/3_viewports_alt": {
+   "name": "3 Viewports (Alt)",
+   "keys": "KeyModifierMask::ALT + KeyModifierMask::CMD_OR_CTRL + Key::KEY_3, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/4_viewports": {
+   "name": "4 Viewports",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::KEY_4, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/align_rotation_with_view": {
+   "name": "Align Rotation with View",
+   "keys": "KeyModifierMask::ALT + KeyModifierMask::CMD_OR_CTRL + Key::F",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/align_transform_with_view": {
+   "name": "Align Transform with View",
+   "keys": "{ int32_t(KeyModifierMask::ALT | KeyModifierMask::CTRL | Key::KP_0), int32_t(KeyModifierMask::ALT | KeyModifierMask::CTRL | Key::M), int32_t(KeyModifierMask::ALT | KeyModifierMask::CTRL | Key::G) }",
+   "mac": "{ int32_t(KeyModifierMask::ALT | KeyModifierMask::META | Key::KP_0), int32_t(KeyModifierMask::ALT | KeyModifierMask::META | Key::G) }",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/bottom_view": {
+   "name": "Bottom View",
+   "keys": "KeyModifierMask::ALT + Key::KP_7",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/cancel_transform": {
+   "name": "Cancel Transformation",
+   "keys": "Key::ESCAPE",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/collision_reposition": {
+   "name": "Reposition Using Collisions",
+   "keys": "KeyModifierMask::SHIFT | Key::G",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/configure_snap": {
+   "name": "Configure Snap...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/decrease_fov": {
+   "name": "Decrease Field of View",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::EQUAL",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/focus_aabb": {
+   "name": "Focus and Frame Selection",
+   "keys": "Key::F",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/focus_origin": {
+   "name": "Focus Origin",
+   "keys": "Key::O",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/focus_selection": {
+   "name": "Focus Selection",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::F",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/freelook_toggle": {
+   "name": "Toggle Freelook",
+   "keys": "KeyModifierMask::SHIFT + Key::F",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/front_view": {
+   "name": "Front View",
+   "keys": "Key::KP_1",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/increase_fov": {
+   "name": "Increase Field of View",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::MINUS",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/insert_anim_key": {
+   "name": "Insert Animation Key",
+   "keys": "Key::K",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/instant_rotate": {
+   "name": "Begin Rotate Transformation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/instant_scale": {
+   "name": "Begin Scale Transformation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/instant_translate": {
+   "name": "Begin Translate Transformation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/left_view": {
+   "name": "Left View",
+   "keys": "KeyModifierMask::ALT + Key::KP_3",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/local_coords": {
+   "name": "Use Local Space",
+   "keys": "Key::T",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/lock_transform_x": {
+   "name": "Lock Transformation to X axis",
+   "keys": "Key::X",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/lock_transform_xy": {
+   "name": "Lock Transformation to XY plane",
+   "keys": "KeyModifierMask::SHIFT | Key::Z",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/lock_transform_xz": {
+   "name": "Lock Transformation to XZ plane",
+   "keys": "KeyModifierMask::SHIFT | Key::Y",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/lock_transform_y": {
+   "name": "Lock Transformation to Y axis",
+   "keys": "Key::Y",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/lock_transform_yz": {
+   "name": "Lock Transformation to YZ plane",
+   "keys": "KeyModifierMask::SHIFT | Key::X",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/lock_transform_z": {
+   "name": "Lock Transformation to Z axis",
+   "keys": "Key::Z",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/measure": {
+   "name": "Ruler Mode",
+   "keys": "Key::M",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/orbit_view_180": {
+   "name": "Orbit View 180",
+   "keys": "Key::KP_9",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/orbit_view_down": {
+   "name": "Orbit View Down",
+   "keys": "Key::KP_2",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/orbit_view_left": {
+   "name": "Orbit View Left",
+   "keys": "Key::KP_4",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/orbit_view_right": {
+   "name": "Orbit View Right",
+   "keys": "Key::KP_6",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/orbit_view_up": {
+   "name": "Orbit View Up",
+   "keys": "Key::KP_8",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/preserve_children_transform": {
+   "name": "Preserve Children Transform",
+   "keys": "Key::P",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/rear_view": {
+   "name": "Rear View",
+   "keys": "KeyModifierMask::ALT + Key::KP_1",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/reset_fov": {
+   "name": "Reset Field of View to Default",
+   "keys": "KeyModifierMask::CMD_OR_CTRL + Key::KEY_0",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/reset_transform_position": {
+   "name": "Reset Position",
+   "keys": "KeyModifierMask::ALT + Key::W",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/reset_transform_rotation": {
+   "name": "Reset Rotation",
+   "keys": "KeyModifierMask::ALT + Key::E",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/reset_transform_scale": {
+   "name": "Reset Scale",
+   "keys": "KeyModifierMask::ALT + Key::R",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/right_view": {
+   "name": "Right View",
+   "keys": "Key::KP_3",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/settings": {
+   "name": "Settings...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/snap": {
+   "name": "Use Snap",
+   "keys": "Key::Y",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/snap_to_floor": {
+   "name": "Snap Object to Floor",
+   "keys": "Key::PAGEDOWN",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/switch_perspective_orthogonal": {
+   "name": "Switch Perspective/Orthogonal View",
+   "keys": "Key::KP_5",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/toggle_camera_preview": {
+   "name": "Toggle Camera Preview",
+   "keys": "KeyModifierMask::CTRL | Key::P",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/toggle_pilot_preview": {
+   "name": "Toggle Pilot Mode in Preview",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/tool_move": {
+   "name": "Move Mode",
+   "keys": "Key::W, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/tool_rotate": {
+   "name": "Rotate Mode",
+   "keys": "Key::E, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/tool_scale": {
+   "name": "Scale Mode",
+   "keys": "Key::R, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/tool_select": {
+   "name": "Select Mode",
+   "keys": "Key::V, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/tool_transform": {
+   "name": "Transform Mode",
+   "keys": "Key::Q, true",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/top_view": {
+   "name": "Top View",
+   "keys": "Key::KP_7",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/trackball": {
+   "name": "Use Trackball",
+   "keys": "Key::U",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/transform_dialog": {
+   "name": "Transform Dialog...",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/vertex_snap": {
+   "name": "Vertex Snap",
+   "keys": "Key::B",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/view_audio_doppler": {
+   "name": "Enable Doppler",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_audio_listener": {
+   "name": "Audio Listener",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_cinematic_preview": {
+   "name": "Cinematic Preview",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_display_lighting": {
+   "name": "Display Lighting",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_display_normal": {
+   "name": "Display Normal",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_display_overdraw": {
+   "name": "Display Overdraw",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_display_unshaded": {
+   "name": "Display Unshaded",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_display_wireframe": {
+   "name": "Display Wireframe",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_environment": {
+   "name": "View Environment",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_fps": {
+   "name": "View Frame Time",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_gizmos": {
+   "name": "View Gizmos",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_grid": {
+   "name": "View Grid",
+   "keys": "Key::NUMBERSIGN",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/view_grid_lines": {
+   "name": "View Grid",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_half_resolution": {
+   "name": "Half Resolution",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_information": {
+   "name": "View Information",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_lock_rotation": {
+   "name": "Lock View Rotation",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "spatial_editor/view_origin": {
+   "name": "View Origin",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_plugin.cpp"
+  },
+  "spatial_editor/view_transform_gizmo": {
+   "name": "View Transform Gizmo",
+   "keys": "",
+   "mac": "",
+   "file": "editor/scene/3d/node_3d_editor_viewport.cpp"
+  },
+  "sprite_frames/copy": {
+   "name": "Copy Frame(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::C",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/copy_animation": {
+   "name": "Copy Animation",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::C",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/cut_animation": {
+   "name": "Cut Animation",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::X",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/delete": {
+   "name": "Delete Frame",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/delete_animation": {
+   "name": "Delete Animation",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/duplicate_animation": {
+   "name": "Duplicate Animation",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::D",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/empty_after": {
+   "name": "Insert Empty (After Selected)",
+   "keys": "KeyModifierMask::ALT | Key::RIGHT",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/empty_before": {
+   "name": "Insert Empty (Before Selected)",
+   "keys": "KeyModifierMask::ALT | Key::LEFT",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/load_from_file": {
+   "name": "Add Frame from File",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::O",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/load_from_sheet": {
+   "name": "Add Frames from Sprite Sheet",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::O",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/move_left": {
+   "name": "Move Frame Left",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::LEFT",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/move_right": {
+   "name": "Move Frame Right",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::RIGHT",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/new_animation": {
+   "name": "Add Animation",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::N",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/paste": {
+   "name": "Paste Frame(s)",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::V",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/paste_animation": {
+   "name": "Paste Animation",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::V",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/play_animation": {
+   "name": "Play Animation",
+   "keys": "Key::D",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/play_animation_backwards": {
+   "name": "Play Animation Backwards",
+   "keys": "Key::A",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/play_animation_from_end": {
+   "name": "Play Animation Backwards from End",
+   "keys": "KeyModifierMask::SHIFT + Key::A",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/play_animation_from_start": {
+   "name": "Play Animation from Start",
+   "keys": "KeyModifierMask::SHIFT + Key::D",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/stop_animation": {
+   "name": "Pause/Stop Animation",
+   "keys": "Key::S",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/zoom_in": {
+   "name": "Zoom In",
+   "keys": "{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::EQUAL), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_ADD) }",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "sprite_frames/zoom_out": {
+   "name": "Zoom Out",
+   "keys": "{ int32_t(KeyModifierMask::CMD_OR_CTRL | Key::MINUS), int32_t(KeyModifierMask::CMD_OR_CTRL | Key::KP_SUBTRACT) }",
+   "mac": "",
+   "file": "editor/scene/sprite_frames_editor_plugin.cpp"
+  },
+  "tiles_editor/bucket_tool": {
+   "name": "Bucket Tool",
+   "keys": "Key::B",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/cancel": {
+   "name": "Cancel",
+   "keys": "Key::ESCAPE",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/copy": {
+   "name": "Copy",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::C",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/cut": {
+   "name": "Cut",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::X",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/delete": {
+   "name": "Delete",
+   "keys": "Key::KEY_DELETE",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/eraser": {
+   "name": "Eraser Tool",
+   "keys": "Key::E",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/flip_tile_horizontal": {
+   "name": "Flip Tile Horizontally",
+   "keys": "Key::C",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "tiles_editor/flip_tile_vertical": {
+   "name": "Flip Tile Vertically",
+   "keys": "Key::V",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "tiles_editor/line_tool": {
+   "name": "Line Tool",
+   "keys": "Key::L",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/paint_tool": {
+   "name": "Paint Tool",
+   "keys": "Key::D",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/paste": {
+   "name": "Paste",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::V",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/picker": {
+   "name": "Picker Tool",
+   "keys": "Key::P",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/rect_tool": {
+   "name": "Rect Tool",
+   "keys": "Key::R",
+   "mac": "",
+   "file": "modules/tilemap/editor/tiles_editor_plugin.cpp"
+  },
+  "tiles_editor/rotate_tile_left": {
+   "name": "Rotate Tile Left",
+   "keys": "Key::Z",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "tiles_editor/rotate_tile_right": {
+   "name": "Rotate Tile Right",
+   "keys": "Key::X",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "tiles_editor/select_next_layer": {
+   "name": "Select Next Tile Map Layer",
+   "keys": "Key::PAGEDOWN",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "tiles_editor/select_previous_layer": {
+   "name": "Select Previous Tile Map Layer",
+   "keys": "Key::PAGEUP",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "tiles_editor/selection_tool": {
+   "name": "Selection Tool",
+   "keys": "Key::S",
+   "mac": "",
+   "file": "modules/tilemap/editor/tile_map_layer_editor.cpp"
+  },
+  "version_control/commit": {
+   "name": "Commit",
+   "keys": "KeyModifierMask::CMD_OR_CTRL | Key::ENTER",
+   "mac": "",
+   "file": "editor/version_control/version_control_editor_plugin.cpp"
+  }
+ }
+}

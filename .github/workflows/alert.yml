@@ -17,6 +17,8 @@ on:
       - godot-sync
       - upstream-api-coverage
       - upstream-migration-e2e
+      - workbench
+      - workbench godot tools
       - Cache cleanup
       - Nightly
       - Cut release

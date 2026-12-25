@@ -1,0 +1,540 @@
+# Limites à reprendre
+
+Cette page rassemble les limites connues de GDSuite Workbench, pour pouvoir les reprendre un jour. Chaque étape y ajoute les siennes, et on raye une limite quand elle est levée. Le [README de l’éditeur](../README.md) décrit le comportement actuel en détail. La [feuille de route](feuille-de-route.md) décrit les étapes à venir.
+
+## Par où commencer
+
+L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. Le détail de chacune est dans sa section, plus bas.
+
+1. **Travail perdu ou image fausse.** À corriger avant toute nouvelle fonction. Les quatre connues sont levées : aperçu bloqué, scène supprimée du disque, réglages d’import perdus à la fermeture, lumière fausse à l’ouverture.
+2. **Gestes de tous les jours qui manquent.** Dans l’ordre :
+   1. ~~enregistrer sous et tout enregistrer ;~~ levée ;
+   2. ~~copier, couper et coller des nœuds, les monter et les descendre ;~~ levée ;
+   3. ~~ouverture rapide d’un fichier ;~~ levée ;
+   4. ~~mise à jour des scripts quand un nœud change de parent ;~~ levée ;
+   5. ~~nouvelle classe globale (`class_name`) connue sans rouvrir le projet ;~~ levée ;
+   6. ~~variable `@export` ajoutée à un script et enregistrée ici, visible aussitôt dans l’inspecteur ;~~ levée ;
+   7. ~~aperçu dans le moteur de rendu du projet, Mobile ou Compatibilité ;~~ levée ;
+   8. ~~magnétisme au clavier, calques en grille, menu « Perspective ».~~ levée.
+3. **Confort et cas rares.** Le reste, au fil des besoins.
+4. **Acceptées.** Ce que Godot fait aussi, ou ce qui protège l’éditeur, comme les scripts du projet qui ne s’exécutent pas dans l’aperçu.
+
+## Plateforme et aperçu
+
+- macOS sur Apple Silicon seulement. Linux et Windows restent à faire (L6).
+- ~~Scènes 3D seulement.~~ Levée : voir **Vue 2D**.
+- ~~L’aperçu utilise toujours Forward+.~~ Levée (moteur de rendu de l’aperçu).
+- L’aperçu garde un éclairage de travail pour les scènes sans environnement. Il peut différer du jeu.
+- L’image partagée reste en RGBA8 SDR, y compris pour un jeu dont la fenêtre utilise le HDR. *(moteur de rendu de l’aperçu)*
+- En Compatibilité, et quand Godot utilise Vulkan, chaque image redessinée est lue par le processeur avant son transfert vers l’IOSurface. Cela peut ralentir la navigation dans les grandes vues. *(moteur de rendu de l’aperçu)*
+- En Compatibilité OpenGL, Godot 4.8 signale deux textures encore allouées à la fermeture après le redémarrage du test de grille du Platformer. Les comparaisons de pixels de la grille passent avant ce diagnostic. *(moteur de rendu de l’aperçu)*
+- Les scripts du projet ne s’exécutent pas dans l’aperçu. Pour cette raison, les propriétés des scripts n’apparaissent pas dans **Autre propriété…** des pistes d’animation.
+- Comme dans Godot, les `AnimationPlayer`, les `AnimationTree` et la physique restent immobiles dans la vue 3D, et les sons ne se lancent pas.
+
+## Scène et nœuds
+
+- Les nœuds à l’intérieur d’une instance restent en lecture seule tant que ses enfants ne sont pas modifiables. Ceux d’une instance plus profonde le restent toujours.
+- La racine, les nœuds hérités restent en lecture seule pour renommer, déplacer dans l’arbre ou supprimer. Un nœud à nom unique peut être renommé, mais ni déplacé ni supprimé.
+- ~~Déplacer ou renommer un nœud ne met pas à jour les références dans les fichiers externes.~~ Levée pour les scripts et les autres scènes, pas pour les ressources `.tres`.
+- Coller ne garde que les connexions entre les nœuds copiés. Un chemin vers un nœud resté dans l’autre scène garde son texte, et ne mène alors nulle part. *(gestes de tous les jours)*
+- On ne colle pas les nœuds d’une autre fenêtre de Workbench, ni de Godot. *(gestes de tous les jours)*
+- Un nœud copié en 3D garde sa position locale : sous un autre parent, il peut changer de place dans la vue, comme dans Godot. *(gestes de tous les jours)*
+- L’ordre des nœuds ne se change que dans le même parent, au clavier ou par le menu, pas à la souris. *(gestes de tous les jours)*
+- Couper, copier et coller sont dans le menu **Nœud** de l’arbre, pas au clic droit : ce menu ne tiendrait plus dans un petit panneau. *(gestes de tous les jours)*
+- Les bases cisaillées ou singulières sont en lecture seule pour la rotation et l’échelle.
+
+## Ressources et inspecteur
+
+- Une ressource dans un tableau reste en lecture seule.
+- Les ressources intégrées d’un fichier `.res` ou importé restent en lecture seule.
+
+## Animation
+
+- ~~Les pistes de méthode et d’audio sont listées en grisé et ne sont pas jouées.~~ Levée : les deux se modifient, et les sons s’entendent pendant la lecture. Une piste d’animation reste en grisé et ne se modifie pas. *(méthodes et sons)*
+- Une valeur sans champ numérique, comme une ressource, s’affiche en lecture seule. ~~Un appel de méthode aussi.~~ Levée. *(méthodes et sons)*
+- L’aperçu n’appelle aucune méthode, pour éviter tout effet de bord. *(méthodes et sons)*
+- Les arguments d’une méthode se tapent comme Godot les écrit, sans champ par type. Leur nombre est vérifié, pas leur type. *(méthodes et sons)*
+- Un son s’entend au volume et à la hauteur de son lecteur, mais sans sa position, son bus ni ses effets. La boucle ping-pong se lit toujours à l’endroit. *(méthodes et sons)*
+- La règle montre la durée d’un son, pas sa forme d’onde, et ses coupes se tapent sans se glisser. *(méthodes et sons)*
+- Le choix d’un son liste les fichiers `wav`, `ogg` et `mp3`. Un son enregistré en `.tres` ou créé dans la scène ne s’y choisit pas. *(méthodes et sons)*
+- Un fichier que le projet n’a jamais importé reçoit dans la scène l’identifiant de la copie d’aperçu. Godot affiche un avertissement et retrouve le fichier par son chemin. *(méthodes et sons)*
+- Renommer une animation ne met pas à jour les références dans un `AnimationTree` ou dans les scripts.
+
+## Scripts (L3)
+
+- ~~Un seul script ouvert à la fois.~~ Levée : un onglet par script. *(partie 1)*
+- ~~Les onglets des scripts ne se réordonnent pas à la souris, et n’ont pas la liste de filtre de Godot.~~ Levée dans l’interface Godot, qui a sa liste. Les onglets de l’interface Workbench ne se réordonnent toujours pas. *(Plusieurs scripts, éditeur de scripts de Godot)*
+- Les erreurs d’un script qu’on ne voit pas ne sont cherchées qu’à son retour. L’analyse des autres scripts lit sa version enregistrée. *(Plusieurs scripts)*
+- Le défilement horizontal des lignes longues n’est pas encore vérifié avec l’éditeur de gpui-component. *(partie 1)*
+- ~~Le repli du code et le renvoi des lignes longues à la ligne sont désactivés.~~ Levée. Leurs commandes et le renvoi à la ligne ne sont que dans l’interface Godot. *(partie 1, éditeur de scripts de Godot)*
+- ~~Sur un script de 5 000 lignes, une frappe pendant que la complétion est ouverte prend parfois jusqu’à 40 ms : la coloration relit tout le texte et la complétion tourne sur le fil principal.~~ Levée : gdanalyzer tourne dans son propre fil et la coloration ne relit que la déclaration modifiée. *(partie 1, complétion rapide)*
+- Une chaîne ouverte et pas encore fermée fait recolorer tout le script à chaque frappe, comme avant (environ 18 ms sur 5 000 lignes). *(complétion rapide)*
+- **Aller à la définition** attend encore gdanalyzer : juste après un enregistrement, le projet est relu avant la réponse. *(complétion rapide)*
+- La police est Menlo, alors que Godot utilise JetBrains Mono. *(partie 1)*
+- Un script créé par **Attacher un script** n’a pas encore d’`uid` dans la scène. Godot l’ajoute au prochain enregistrement de la scène dans Godot, et le chargement fonctionne sans lui. *(partie 1)*
+- Juste après une modification, comme un formatage, les marques de l’analyse précédente restent environ 0,3 seconde, jusqu’à la nouvelle analyse. *(partie 2)*
+- Les règles de style de `gdtidy lint` ne sont pas encore affichées. Seuls les erreurs et avertissements de Godot, trouvés par gdanalyzer, le sont. *(partie 2)*
+- La barre **Chercher** d’un script ne connaît ni les mots entiers ni les expressions régulières, et une recherche tient sur une ligne. *(partie 3)*
+- ~~Pas de recherche dans tous les fichiers du projet, comme **Chercher dans les fichiers** de Godot.~~ Levée : panneau **Recherche** (**⇧⌘F**). *(partie 3)*
+- La recherche dans les fichiers couvre les scripts et les shaders, comme celle de Godot par défaut, mais pas les scènes ni les ressources. Elle s’arrête à 5 000 lignes et ne connaît pas les expressions régulières. *(Chercher dans les fichiers)*
+- **Annuler le remplacement** ne garde que le dernier remplacement, jusqu’à la fermeture de Workbench. *(Chercher dans les fichiers)*
+- Les champs de la barre de recherche ne gèrent ni curseur ni sélection : on tape et on efface à la fin. *(partie 3)*
+- ~~Pas de liste des fonctions à gauche du script, comme dans Godot : seulement **Aller à la fonction** (**⌃⌘J**).~~ Levée dans l’interface Godot. *(partie 3, éditeur de scripts de Godot)*
+- **Aller à la définition** ne va pas dans la documentation du moteur pour ses classes et fonctions, comme le fait Godot. *(partie 3)*
+- ~~**Aller à la définition** ne trouve rien si le script a une erreur.~~ Levée avec GDSuite : l’analyseur récupère ce qu’il peut du texte, mais une erreur de syntaxe peut encore cacher une partie du code autour. *(partie 3)*
+- Un autoload s’ouvre au début de son fichier. *(partie 3, GDSuite)*
+- ~~**Revenir** n’a pas son contraire **Avancer**.~~ Levée dans l’interface Godot, par ses deux flèches. *(partie 3, éditeur de scripts de Godot)*
+- La complétion ne montre ni les arguments ni la documentation d’une méthode, et n’a pas d’icônes de type comme Godot. Elle ne propose pas les noms d’animations, de groupes ou de fichiers dans les chaînes. ~~Ni les chemins de nœuds après `$`, ni les noms d’actions.~~ Levée. *(partie 3, noms des scènes)*
+- Après `$`, `%` ou `get_node("`, les nœuds viennent des scènes où un nœud porte ce script. Un script sans scène, ou dont seul un script héritier est dans une scène, n’a pas de proposition. Les nœuds qu’un script ajoute pendant le jeu ne sont pas connus. *(noms des scènes)*
+- Les nœuds d’une scène ouverte mais cachée, dans un autre onglet, sont lus dans le fichier enregistré. *(noms des scènes)*
+- Une action n’est proposée que dans les méthodes de Godot qui en attendent une, pas dans une fonction du projet ni dans une constante. *(noms des scènes)*
+- ~~Au renommage d’un nœud, seuls les scripts changent. Une autre scène qui modifie ce nœud, ou un nœud placé dessous, garde l’ancien chemin : Sortie dit où.~~ Levée. *(renommage, autres scènes)*
+- Les autres scènes ne suivent qu’à l’enregistrement, et leurs fichiers sont écrits sans question. **⌘Z** seul ne les remet pas : il faut annuler, puis enregistrer. *(autres scènes)*
+- Dans une autre scène, une piste d’animation, un chemin absolu ou un nom unique (`%Nom`) qui cite le nœud n’est pas changé : Sortie dit où. Pareil si la scène a déjà un nœud à la nouvelle place. *(autres scènes)*
+- Après un plantage, un renommage retrouvé mais pas encore enregistré n’est plus suivi par les autres scènes. *(autres scènes)*
+- Un nœud supprimé laisse ses modifications dans les autres scènes. Godot les ignore avec un avertissement. *(autres scènes)*
+- Un chemin construit pendant le jeu, ou pris depuis un nœud que les scènes ne disent pas (`autre.get_node("Nom")`), n’est pas changé : il est signalé dans Sortie. ~~Changer le parent d’un nœud ne met pas encore les scripts à jour.~~ Levée. *(renommage)*
+- Quand un nœud change de parent, ce qui utilise le parent lui-même (`get_parent()`, `$".."`) n’est pas changé : le parent n’est plus le même, et Sortie le signale. Un script partagé par des nœuds qui demanderaient des chemins différents est laissé et signalé aussi. *(changement de parent)*
+- Un enfant pris par sa place, comme `get_child(0)`, n’est ni changé ni signalé quand un nœud change de parent ou d’ordre. *(changement de parent)*
+- ~~Seul le glisser-déposer dans l’arbre fait suivre les scripts : couper puis coller un nœud ne les change pas.~~ Levée. *(changement de parent, autres scènes)*
+- Un nœud coupé puis collé perd les connexions et les propriétés qui le liaient au reste de la scène, comme dans Godot. Collé dans une autre scène, aucun script ne le suit. *(autres scènes)*
+- Fermer une scène sans enregistrer son renommage laisse les scripts modifiés dans leurs onglets : fermez-les aussi, ou annulez avec **⌘Z**. *(renommage)*
+- L’annulation d’un renommage rend le texte exact du script, sauf si on l’a modifié entre-temps : le nom peut alors revenir entre guillemets (`$"Nom"`), ce qui revient au même pour Godot. *(gestes de tous les jours)*
+- ~~Le renommage et le changement de parent nécessitent une version de GDSuite qui a `gdanalyzer::rename::node::move_node`.~~ Levée : l’éditeur est dans le dépôt de GDSuite et utilise ses crates. *(renommage, changement de parent, GDSuite)*
+- ~~La complétion trouve les variables locales en lisant les lignes de la fonction : une variable d’un bloc déjà fermé est encore proposée. Les arguments des méthodes d’un script ne sont pas connus.~~ Levée avec GDSuite, qui connaît les blocs et les arguments. La PR GDSuite #233 corrige aussi ce cas en fin de fichier sans retour à la ligne final. *(partie 3, GDSuite)*
+- La complétion ne garde que les noms qui commencent par les lettres tapées, avec la même casse. Godot propose aussi ceux qui les contiennent. *(partie 3, GDSuite)*
+- ~~La complétion et la définition nécessitent une version de GDSuite incluant les PR #231 et #233.~~ Levée, de la même façon. *(partie 3, GDSuite)*
+- Après un point, la complétion ne propose rien si gdanalyzer ne connaît pas le type de la valeur. Une erreur de syntaxe ailleurs peut aussi lui cacher le contexte. *(partie 3)*
+- ~~Les avertissements ne sont pas listés dans un panneau à part, comme dans Godot.~~ Levée dans l’interface Godot. Dans l’interface Workbench, la barre sous le script montre le message d’une seule ligne, et la Sortie les reçoit tous à l’enregistrement. *(partie 2)*
+
+## Signaux (L3)
+
+- La cible doit avoir un fichier `.gd` dans le projet. La liste propose les fonctions déclarées dans ce fichier et filtre selon le nombre d’arguments. Les types des arguments, les fonctions héritées et les options avancées de connexion (liaisons d’arguments, différé, appel unique) ne sont pas proposés.
+- Les connexions stockées dans la scène ouverte peuvent être supprimées. Les connexions héritées d’une autre scène se modifient dans leur scène d’origine.
+- Le callback généré et la connexion sont enregistrés ensemble avec la scène. Enregistrez la scène avant d’ouvrir le script généré dans le panneau Script.
+
+## Shaders (L4)
+
+- Seuls les shaders `spatial`, `canvas_item` et `sky` sont vérifiés pendant la frappe. Les shaders `particles` et `fog`, et les fichiers `.gdshaderinc`, ne montrent leurs erreurs qu’à l’enregistrement, si la scène les utilise. *(partie 1)*
+- Godot donne une erreur à la fois, sans colonne : la ligne entière est soulignée. *(partie 1)*
+- Pas de complétion, de formatage ni d’aller à la définition pour les shaders. Pas d’éditeur visuel (`VisualShader`). *(partie 1)*
+- Les couleurs suivent les rôles de l’éditeur de shaders de Godot, mais les noms intégrés sont reconnus à leurs majuscules (`ALBEDO`, `TIME`), pas d’après la liste de Godot. *(partie 1)*
+- Un shader intégré à une scène ou à un matériau (`Shader` en sous-ressource) ne s’ouvre pas encore : seulement les fichiers. *(partie 1)*
+- Après une erreur, la compilation suivante fait écrire à Godot des messages « Attempted to free invalid ID » dans le journal de l’aperçu. Ils restent hors de Sortie. *(partie 1)*
+
+## Éditeur de scripts dans l’interface Godot
+
+- Absents des menus : **Nouveau fichier texte**, **Enregistrer le thème** et les thèmes, **Recharger le script d’outil**, **Lancer** un `EditorScript`, **Évaluer la sélection**, **Indentation automatique**, **Afficher l’infobulle** et **Coloration syntaxique**. Les fichiers texte, JSON et CFG ne s’ouvrent pas. *(éditeur de scripts de Godot)*
+- L’aide de Godot n’est pas intégrée : **Aide sur le mot** et **Rechercher dans l’aide** ouvrent la documentation en ligne, et le mot sous le curseur est envoyé au site de Godot. *(éditeur de scripts de Godot)*
+- La liste des avertissements montre leur message et leur ligne, sans le lien **Ignorer** de Godot, qui ajoute `@warning_ignore`. *(éditeur de scripts de Godot)*
+- La flèche bleue des méthodes redéfinies et celle des connexions, à côté des numéros de ligne, manquent. *(éditeur de scripts de Godot)*
+- Une région créée s’appelle « Nouvelle région », nom sélectionné. Les régions n’ont pas la couleur de fond de Godot. *(éditeur de scripts de Godot)*
+- **⇧⌘B** ajoute un point d’arrêt. Godot écrit la même touche pour **Signet précédent** : ici, cette entrée n’a pas de raccourci. *(éditeur de scripts de Godot)*
+- Les flèches **<** et **>** se souviennent des lieux de l’éditeur en main, scripts ou shaders, jusqu’à sa fermeture. *(éditeur de scripts de Godot)*
+- Dans une zone de moins de 580 points, le nom du fichier et la documentation disparaissent, puis les flèches sous 450. *(éditeur de scripts de Godot)*
+
+## Éditeur de shader
+
+- ~~Les shaders ouverts sont en onglets au-dessus du texte. Godot les met dans une liste à gauche.~~ Levée : l’interface Godot a la liste, les menus, la minicarte et la barre d’état de Godot. *(éditeur de shader de Godot)*
+- Le panneau ne se détache pas dans sa propre fenêtre. *(éditeur de shader)*
+- La barre Chercher ne se voit que dans l’éditeur qui a le clavier, Script ou Éditeur de shader. *(éditeur de shader)*
+- Changer d’interface referme le panneau, comme les autres panneaux du bas. Les shaders restent ouverts. *(éditeur de shader)*
+- Dans une petite fenêtre, il ne reste que quelques lignes de texte : agrandissez le panneau en tirant son bord du haut. *(éditeur de shader)*
+- ~~L’éditeur de scripts garde ses onglets et son menu : seul celui des shaders a la disposition de Godot.~~ Levée : voir **Éditeur de scripts dans l’interface Godot**. *(éditeur de shader de Godot)*
+- Absents des menus : **Thème**, **Coloration syntaxique**, **Aperçus de shader**, la complétion, **Ouvrir dans l’inspecteur** et **Inspecter le code natif du shader**. *(éditeur de shader de Godot)*
+- Les menus restent dans le panneau, car la vue 3D les cacherait : s’il est bas, ils défilent. Un sous-menu remplace le menu ouvert. *(éditeur de shader de Godot)*
+- Les flèches de repli n’apparaissent qu’au survol des numéros et sur la ligne du curseur. Dans Godot, elles se voient toujours. *(éditeur de shader de Godot)*
+- Les symboles de tabulation que Godot dessine dans le texte manquent. *(éditeur de shader de Godot)*
+- Un signet teinte sa ligne en bleu, sans l’icône de Godot à côté du numéro. Les signets, les fichiers récents et le zoom se perdent à la fermeture de l’éditeur. *(éditeur de shader de Godot)*
+- **Fermer tout**, **Fermer les autres** et **Fermer ceux du dessous** gardent ouverts les shaders modifiés, au lieu de demander quoi en faire. *(éditeur de shader de Godot)*
+- Les blocs se replient d’après leurs accolades seulement, pas d’après leurs commentaires. *(éditeur de shader de Godot)*
+- Un nouveau shader demande son nom dans **Fichiers**, sans la fenêtre de Godot qui choisit le type et le modèle. *(éditeur de shader de Godot)*
+- Dans une zone de moins de 480 points, la minicarte, le nom du fichier, la documentation et les flèches disparaissent. *(éditeur de shader de Godot)*
+
+## Audio
+
+- ~~Les niveaux sonores en direct ne s’affichent pas.~~ Levée : les vumètres suivent l’aperçu, comme dans Godot. Ceux du jeu lancé ne s’affichent pas, dans Godot non plus. *(audio)*
+- ~~Les bus et les effets changent de place avec des flèches.~~ Levée : ils se glissent, et un effet peut passer sur un autre bus. *(panneau Audio de Godot)*
+- ~~Pas de **Charger**, d’**Enregistrer sous** ni de disposition par défaut.~~ Levée : menu **⋮** du panneau. *(panneau Audio de Godot)*
+- Une disposition chargée reste celle du panneau jusqu’à la fermeture du projet, sans devenir celle du projet : c’est aussi le cas dans Godot. Elle se change dans les réglages du projet. *(panneau Audio de Godot)*
+- Seules les dispositions `.tres` s’ouvrent, pas les `.res`. *(panneau Audio de Godot)*
+- Un bus n’est proposé comme destination que s’il est placé à gauche, car Godot mélange de la droite vers la gauche. Un envoi vers un bus déplacé ensuite à droite reste écrit, mais le panneau affiche **Master**, là où va le son. *(audio)*
+- Renommer un bus corrige les envois des autres bus, mais pas les nœuds, les scripts ni les scènes qui utilisent l’ancien nom, comme dans Godot. Leur son passe alors par Master. *(audio)*
+- Les graphes de Godot pour certains effets, comme l’égaliseur ou le spectre, n’existent pas : leurs réglages sont des nombres. *(audio)*
+- Les gestes sont enregistrés tout de suite dans le fichier. Leur annulation se vide à la fermeture du projet, ou quand une autre disposition s’ouvre. *(audio)*
+- Les menus du panneau restent dans le panneau : s’il est bas, la liste des effets défile. *(panneau Audio de Godot)*
+- Le raccourci **⌥A** de Godot, qui ouvre et ferme le panneau, manque. *(panneau Audio de Godot)*
+
+## Aperçus des ressources (L4)
+
+- Seuls les matériaux, les meshs et les textures ont une image. Pas d’image pour une scène, un environnement, un son ou une police, contrairement à Godot. *(partie 2)*
+- Un matériau se montre toujours sur une sphère éclairée. Un `ShaderMaterial` dont le shader est `canvas_item`, `sky`, `particles` ou `fog` ne s’y dessine pas comme dans Godot. *(partie 2)*
+- Les images se redessinent toutes après chaque modification listée par l’inspecteur, même celles qui n’ont pas changé, et chacune demande une image à l’aperçu. *(partie 2)*
+- ~~**Fichiers** montre l’image à la taille d’une ligne (18 px). Pas de vue en grandes vignettes, comme le mode grille de Godot.~~ Levée : **Fichiers** a une grille. *(partie 2)*
+- Un fichier modifié hors de GDSuite Workbench garde son ancienne image jusqu’à la prochaine modification dans l’inspecteur. *(partie 2)*
+
+## Paramètres de shader, dégradés et courbes (L4)
+
+- ~~Une valeur se tape au clavier : pas de curseur pour un `hint_range`, et la valeur n’est pas ramenée dans ses bornes. Une couleur se tape en `#RRGGBB`, sans sélecteur, et sa transparence ne se modifie pas.~~ Levée pour tout l’inspecteur : voir **Valeurs de l’inspecteur**. *(partie 3)*
+- ~~Pas de bouton pour remettre un paramètre à la valeur par défaut du shader.~~ Levée. *(partie 3)*
+- Les paramètres de type matrice restent en lecture seule. *(partie 3)*
+- Modifier un paramètre n’écrit que sa ligne. Godot ajoute celles des autres paramètres à son prochain enregistrement, et enlève celles qui n’existent plus dans le shader. *(partie 3)*
+- Un nouveau shader part du modèle par défaut de Godot, sans choix du type : il suit le nœud ou l’emplacement (`spatial`, `canvas_item`, `sky`, `particles`, `fog`). Il n’a pas d’`uid` avant d’être vu par l’éditeur Godot. *(partie 3)*
+- Annuler la création d’un shader le retire du matériau, mais laisse son fichier dans le projet. *(partie 3)*
+- ~~La vue 3D ne suit pas un point pendant qu’on le glisse, seulement quand on le lâche.~~ Levée. *(partie 3)*
+- Cmd ou Ctrl accroche à une grille de dix pas, sans réglage du nombre de pas. Pas de duplication d’un point avec Alt, contrairement à Godot. *(partie 3)*
+- Dans un fichier écrit à la main dont les points d’un dégradé ne sont pas dans l’ordre, l’éditeur peut refuser la modification : Godot les trie en mémoire, et le fichier ne correspond plus. *(partie 3)*
+- ~~`Curve2D` et `Curve3D`, les tracés des `Path2D` et `Path3D`, n’ont pas de dessin.~~ Levée : voir **Placement dans la vue 3D**. *(partie 3)*
+
+## Valeurs de l’inspecteur (L4)
+
+- La vue ne suit pas un glissement sur une variable exportée d’un script, un élément de tableau ou de dictionnaire, ou une ancre de `Control` : elle change quand on lâche. *(valeurs)*
+- L’image d’un matériau dans l’inspecteur et dans Fichiers change aussi seulement quand on lâche. *(valeurs)*
+- Un glissement est linéaire, même si la propriété demande une échelle exponentielle (`exp`). Une valeur tapée est ramenée dans ses bornes, mais pas arrondie au pas. ~~Un angle enregistré en radians s’affiche en radians, alors que Godot l’affiche en degrés.~~ Levée. *(valeurs)*
+- Un calcul connaît `+ - * / % **`, les parenthèses, `PI`, `TAU` et les fonctions d’un seul nombre (`sqrt`, `sin`, `cos`, `tan`, `abs`, `floor`, `ceil`, `round`, `deg_to_rad`, `rad_to_deg`), pas toutes celles de Godot. Il s’arrête à 64 caractères. *(calculs et degrés)*
+- Une courbe de Bézier d’une rotation reste en radians, sur le graphe comme dans la barre de sa clé, comme dans Godot. Dans un tableau ou un dictionnaire, un angle est un nombre ordinaire. *(calculs et degrés)*
+- ~~Un champ de nombre ne calcule pas une formule tapée comme `2*3`, contrairement à Godot.~~ Levée : voir les calculs, plus haut. *(valeurs)*
+- Le sélecteur de couleur a un carré, une bande de teinte et une bande de transparence. Pas de pipette, de couleurs enregistrées, d’autres formes, ni de valeur au-dessus de 1 : y toucher ramène une couleur plus lumineuse à 1. *(valeurs)*
+- Le sélecteur s’ouvre dans la liste des propriétés de Godot, pas dans la section **Lumière** en haut de l’inspecteur ni dans les pistes d’animation, où une couleur se tape encore. *(valeurs)*
+- Pas de retour à la valeur par défaut pour un élément de tableau, un point de dégradé, une ressource (qui se vide avec **×**), ou une variable de nœud dont la scène instanciée donne déjà une valeur. *(valeurs)*
+
+## Vue 2D (L4)
+
+- La racine doit être un `Node2D` ou un `Control` pour ouvrir la vue 2D. ~~Les gestes agissent sur un nœud local à la fois.~~ Levée : un cadre ou **⇧** prend plusieurs nœuds, et les gestes les modifient ensemble, en une étape de l’historique. Les conteneurs gardent la gestion de la disposition de leurs enfants. Les nouvelles instances 2D se déposent sur un parent dans l’arbre de scène.
+- L’outil **Ancres** déplace le coin haut gauche ou bas droit du rectangle d’ancres. Les quatre côtés se règlent aussi séparément dans l’inspecteur. Le bouton **Disposition** propose les préréglages pour un `Control` local hors conteneur.
+- ~~Le clic dans la vue utilise les rectangles des `Control` et sprites, les boîtes des polygones et les origines des autres nœuds 2D. La sélection suit l’ordre inverse de l’arbre. Pour les superpositions complexes, utilisez l’arbre de scène.~~ Levée : le clic suit les pixels d’un sprite et la forme d’un polygone, d’une ligne, d’un tracé ou d’une collision, puis la couche, le `z_index` et l’ordre de l’arbre. Un clic dans une instance choisit l’instance. *(vue 2D)*
+- **⌥** et un clic droit n’affichent pas la liste des nœuds sous le pointeur. **⌘**, **⌥** et **⌘⌥** avec un glissement ne tournent, ne déplacent ni ne redimensionnent pas la sélection. *(vue 2D)*
+- Pas de poignées de redimensionnement autour d’un sprite, ni de flèches X et Y sur le gizmo. L’échelle d’un `Node2D` change toujours de la même façon sur les deux axes. *(vue 2D)*
+- Pas de règles, de guides, de pivot temporaire, d’outil **Mesurer**, de mode panoramique, ni de déplacement avec les flèches du clavier. Les verrous et les groupes de Godot sont respectés mais ne se posent pas ici. *(vue 2D)*
+- Les réglages du magnétisme sont dans une barre sous les outils, et non dans un menu et une fenêtre : la vue cacherait un menu. Ils valent pour tous les projets. Le déplacement ne s’aimante qu’aux côtés et à l’origine des autres nœuds, comme dans Godot, et pas aux guides. *(vue 2D)*
+- L’outil **Ancres** ne suit pas la grille : **⇧** l’aimante par pas de 5 %. *(vue 2D)*
+- **⌘'**, qui affiche la grille dans Godot, n’est pas repris : sur un clavier français, c’est aussi **⌘4**. Ici, **#** l’affiche, comme en 3D. *(vue 2D)*
+- Une propriété ne se modifie pas pour plusieurs nœuds 2D à la fois dans l’inspecteur : passez par **Modifier en lot**. *(vue 2D)*
+- ~~Une scène d’interface se disposait dans un écran de 64 × 64 pixels, la taille de la fenêtre cachée de l’aperçu, au lieu de celle du jeu.~~ Levée. *(vue 2D)*
+- Les caméras 2D restent désactivées dans l’aperçu d’édition. Le cadrage automatique utilise le canvas principal.
+
+## TileMap et GridMap (L4)
+
+- L’ancienne classe `TileMap`, avec ses couches, ne se peint pas : seulement `TileMapLayer`, qui la remplace dans Godot. *(cellules)*
+- ~~Pas d’éditeur de `TileSet`. Si on en modifie un pendant que la palette est ouverte, il faut parfois la rouvrir.~~ Levée. Pas d’éditeur de `MeshLibrary` : elle doit déjà exister. *(cellules)*
+- ~~Pas de terrains (raccords automatiques).~~ Levée. Pas de motifs enregistrés, ni de pose au hasard. *(cellules)*
+- Le panneau **TileSet** suit le `TileMapLayer` sélectionné. Un `TileSet` ne s’ouvre pas depuis **Fichiers**. *(tuiles)*
+- Un `TileSet` venu d’une scène instanciée ou d’un fichier binaire `.res` se lit seulement, comme une source enregistrée dans un autre fichier que lui. *(tuiles)*
+- Les ombres, la navigation, le matériau d’une tuile et les remplacements de tuiles (*tile proxies*) ne se modifient pas. Ceux du fichier restent. *(tuiles)*
+- Une donnée de tuile prend un des cinq types courants : texte, entier, nombre, oui ou non, couleur. Les autres types gardent leur valeur, sans s’afficher comme dans Godot. *(tuiles)*
+- Les images d’une animation de tuile ont toutes la même durée : seule celle de la première se règle. *(tuiles)*
+- Avec plusieurs tuiles choisies, les champs montrent les valeurs de la première, et la collision écrite est la même pour toutes. *(tuiles)*
+- Un terrain se pose sur 16 384 cellules au plus à la fois. *(tuiles)*
+- Chaque modification recopie la source : environ 0,7 s pour un atlas de 4 096 tuiles. *(tuiles)*
+- Les cellules isométriques et hexagonales, les scènes comme tuiles et le retrait d’une couche n’ont pas de test de bout en bout. *(tuiles)*
+- Pas d’outil ligne, ni de sélection, copie ou déplacement de cellules. *(cellules)*
+- Le clic droit déplace la vue, alors qu’il efface dans l’éditeur de tuiles de Godot. La gomme est sur **E**. *(cellules)*
+- Un rectangle ou un remplissage s’arrête à 65 536 cellules. *(cellules)*
+- Sur une grille isométrique ou hexagonale, un rectangle suit les coordonnées des cellules, pas l’écran. Ces formes n’ont pas de test de bout en bout. *(cellules)*
+- Une `GridMap` se peint sur des étages horizontaux seulement, pas sur les plans X et Z. Le choix de l’étage n’a pas de raccourci clavier. *(cellules)*
+- Les meshes précalculés d’une `GridMap` (`baked_meshes`) ne sont pas mis à jour. *(cellules)*
+- Une `GridMap` se sélectionne dans l’arbre, pas d’un clic dans la vue 3D. *(cellules)*
+- Dans la palette, un mesh à une seule face tournée vers le bas, comme `Ceiling` du Platformer, a une image vide. *(cellules)*
+- Annuler ou rétablir recharge toute la scène dans l’aperçu, ce qui peut se sentir sur une grande carte. Ce délai n’est pas mesuré. *(cellules)*
+- Un fichier passé en `format=4` y reste si on gomme presque tout, alors que Godot revient à `format=3`. Il le corrige à son prochain enregistrement. *(cellules)*
+
+## Réglages du projet (L5)
+
+- La vue 3D garde les réglages qu’avait le projet à l’ouverture. Il faut rouvrir Workbench pour qu’elle suive un changement de rendu ou un nouvel autoload. *(projet)*
+- Seuls les réglages que Godot connaît sans éditeur sont listés, avec ceux que le fichier contient. Un réglage ajouté par une extension apparaît seulement s’il est dans le fichier, sans ses choix. *(projet)*
+- On ne peut pas créer un réglage personnel, ni une valeur propre à une plateforme (`.mobile`, `.web`…). Ceux du fichier se modifient. *(projet)*
+- Les noms des réglages sont en anglais, sans leur description. La recherche ne connaît donc que l’anglais. *(projet)*
+- Une description sur plusieurs lignes se modifie dans un champ d’une seule ligne : on ne peut pas y taper de retour à la ligne. *(projet)*
+- Les traductions, les variables globales de shader, les groupes globaux, les extensions et les réglages d’import par défaut n’ont pas d’onglet. *(projet)*
+- Une touche est toujours enregistrée par sa place sur le clavier, pour tous les appareils. Pas de choix entre place, lettre et caractère, ni d’appareil précis. *(projet)*
+- La capture d’une touche par sa place et celle de Maj, Ctrl, Option ou Cmd seules n’ont pas de test de bout en bout : les tests simulent le nom de la touche. *(projet)*
+- Un bouton de manette se choisit dans une liste : appuyer sur la manette ne l’ajoute pas. *(projet)*
+- Un ancien projet peut contenir des codes de touches de Godot 3. Ils s’affichent « Touche inconnue », et Godot 4 ne les reconnaît pas non plus. *(projet)*
+- Les actions ne se réordonnent pas. *(projet)*
+- Un autoload est enregistré par son chemin `res://`, pas par son identifiant `uid://` : renommer son fichier casse le lien. *(projet)*
+- L’annulation du panneau s’arrête si un autre programme change `project.godot`. Elle se perd à la fermeture. *(projet)*
+
+## Ouvrir et créer un projet (L5)
+
+- Les projets ne se retirent pas de la liste, et n’ont ni favoris ni étiquettes. Pas de renommage, de copie ni de suppression d’un projet. *(ouverture)*
+- Un projet enregistré par une autre version de Godot est seulement signalé par sa couleur : rien ne le convertit, et ses scènes modifiées ici prennent le format de Godot 4.8. *(ouverture)*
+- Un projet créé par Workbench n’est pas ajouté à la liste de Godot : il faut l’y importer. *(ouverture)*
+- Ouvrir un projet laisse l’ancien ouvert dans sa fenêtre, comme les scènes ouvertes dans une autre fenêtre. Rien n’empêche d’ouvrir deux fois le même projet. *(ouverture)*
+- Pas de projet à partir d’un modèle, d’un fichier ZIP ou de la bibliothèque de Godot. *(ouverture)*
+- La première scène est vide : ni caméra, ni lumière. *(ouverture)*
+- Seules les scènes `.tscn` s’ouvrent. Si la scène principale est un `.scn`, une autre scène est choisie. *(ouverture)*
+- Le choix d’un dossier par la fenêtre de macOS, le double-clic, la création de la première scène d’un projet qui n’en a pas et le message d’un lancement qui échoue n’ont pas de test de bout en bout. *(ouverture)*
+- Les journaux de `~/Library/Logs/GDSuite Workbench` ne sont jamais effacés. *(ouverture)*
+
+## Vitesse d’ouverture (import gardé)
+
+- La toute première ouverture d’un projet n’est pas plus rapide : Godot importe tout. *(ouverture rapide)*
+- Dès qu’un fichier doit être importé, Godot relance son éditeur sans fenêtre et relit tout le projet : environ 3,5 s, même pour une seule image. Ajouter ou supprimer un script suffit. *(ouverture rapide)*
+- Le premier affichage d’une scène aux matériaux lourds peut rester long, le temps que macOS compile les shaders : 76 s mesurées une fois sur `material_testers`, 8 s ensuite. L’import gardé n’y change rien. *(ouverture rapide)*
+- Un import fait depuis le panneau **Import** n’est pas gardé : la prochaine ouverture le refait. *(ouverture rapide)*
+- Après un import des seuls changements, **Sortie** peut ne plus montrer les avertissements d’import des fichiers inchangés. *(ouverture rapide)*
+- Un module d’import ajouté par une extension qui lirait des fichiers `.txt`, `.md`, `.html`, `.css` ou `.json` ne serait pas relancé quand ils changent. *(ouverture rapide)*
+- L’import gardé prend de la place : autant que le dossier `.godot` de chacun des 12 derniers projets. *(ouverture rapide)*
+
+## Survivre à un plantage
+
+- ~~Un aperçu bloqué mais toujours en vie n’est pas détecté : il faut choisir **Relancer l’aperçu** dans le menu.~~ Levée : après dix secondes de silence, un bandeau propose d’attendre ou de relancer. *(plantage)*
+- Un aperçu qui prépare longtemps ses shaders fait aussi apparaître le bandeau « ne répond plus » : Workbench ne peut pas distinguer les deux cas. *(limites prioritaires)*
+- La modification en cours de calcul quand Godot s’arrête est perdue. *(plantage)*
+- Une vue qui regardait par une caméra de la scène revient à la vue libre. L’image d’une animation en cours d’aperçu ne revient pas non plus. *(plantage)*
+- La copie de secours a jusqu’à une seconde de retard sur le travail. *(plantage)*
+- Seuls les textes reviennent après un plantage de Workbench : l’historique et la sélection d’avant sont perdus. *(plantage)*
+- Un script ouvert hors du projet n’est pas gardé. *(plantage)*
+- Si plusieurs fenêtres du même projet ont planté, la copie la plus récente est proposée d’abord, les autres aux ouvertures suivantes. *(plantage)*
+- Un projet déplacé ou renommé ne retrouve pas sa copie de secours. *(plantage)*
+- Si une scène a disparu du disque, son travail ne revient pas dans l’éditeur. Sa copie reste dans `recovery/`. *(plantage)*
+- Le bandeau de récupération ne montre pas les différences avec le disque. Si un fichier a changé entre-temps, Workbench le dit et **⌘Z** montre cette version. *(plantage)*
+
+## Suivre les changements extérieurs
+
+- **Enregistrer sous** crée seulement des scènes `.tscn` du projet. La fenêtre de macOS où choisir le nom n’a pas de test de bout en bout. *(gestes de tous les jours)*
+- L’ouverture rapide montre huit résultats, sans image ni historique des derniers fichiers ouverts, contrairement à Godot. *(gestes de tous les jours)*
+- Le disque n’est regardé qu’au retour dans la fenêtre, à l’ouverture et avant un enregistrement. Un changement fait pendant que Workbench est devant attend. Godot fait de même. *(changements extérieurs)*
+- ~~Une scène ouverte puis supprimée du disque reste ouverte, comme dans Godot, mais Workbench ne sait pas la réenregistrer.~~ Levée : **⌘S** la recrée, avec son dossier. Une ressource `.tres` supprimée ne se recrée pas. *(changements extérieurs)*
+- Il n’y a ni comparaison ni fusion des deux versions, et le choix vaut pour tous les fichiers nommés. Godot n’en propose pas non plus. *(changements extérieurs)*
+- Un changement de `project.godot` ne pose pas de question, contrairement à Godot : le panneau **Projet** relit le fichier, car Workbench n’y garde rien de non enregistré. Un réglage de rendu ne change l’aperçu qu’à la prochaine ouverture. *(changements extérieurs)*
+- ~~Une nouvelle classe globale (`class_name`) n’est connue de l’aperçu qu’à la prochaine ouverture.~~ Levée. Une extension modifiée n’est pas rechargée. *(changements extérieurs)*
+- Pour connaître une classe ajoutée, déplacée ou supprimée, l’aperçu redémarre : environ 2,5 s sur le projet de démo, pendant lesquelles la scène ne se modifie pas. Comme après un arrêt, la vue par une caméra se ferme et les autres onglets retrouvent leur cadrage de départ. *(classes)*
+- Les classes d’un script C# ou d’une extension ne sont pas relues : il faut rouvrir le projet. *(classes)*
+- Une classe qui hérite d’une classe interne d’un autre script par son chemin, `extends "a.gd".B`, est donnée comme héritant de `RefCounted`. *(classes)*
+- ~~Un script enregistré dans Workbench n’est pas relu par l’aperçu si ses classes ne changent pas : une variable `@export` ajoutée n’apparaît dans l’inspecteur qu’après un redémarrage de l’aperçu.~~ Levée. Un script modifié par un autre programme ne l’était pas non plus, contrairement à ce qui était écrit ici. *(classes, variables exportées)*
+- Quand les variables `@export` d’un script de la scène changent, la scène est rechargée en entier. Cela attend la fin d’un geste ou d’une saisie. *(variables exportées)*
+- Un script enregistré avec une erreur garde ses anciennes variables dans l’inspecteur jusqu’à sa correction, sans que l’inspecteur le dise. *(variables exportées)*
+- Une variable `@export` change dans l’inspecteur à l’enregistrement du script, pas pendant la frappe. *(variables exportées)*
+- ~~**⌘Q** pendant le chargement d’une scène était ignoré.~~ Levée : la fenêtre se ferme dès la fin du chargement. *(variables exportées)*
+- Un nouveau script ou shader ne reçoit pas son fichier `.uid` : Godot le crée à sa prochaine ouverture. *(changements extérieurs)*
+- Le retour réel du focus n’a pas de test de bout en bout : en test, la fenêtre reste derrière et le mode appelle la même vérification. *(changements extérieurs)*
+
+## Gérer les fichiers (L5)
+
+- ~~Un renommage ou un déplacement ne s’annule pas avec ⌘Z : il faut faire le chemin inverse.~~ Levée : ⌘Z après un clic dans **Fichiers**. *(fichiers)*
+- ⌘Z ne reprend ni une création ni une mise à la corbeille : la corbeille de macOS garde les fichiers. Les déplacements annulables sont oubliés à la fermeture. *(plusieurs fichiers)*
+- Les scènes et les scripts modifiés doivent aussi être enregistrés avant d’annuler un déplacement. *(plusieurs fichiers)*
+- Les scènes n’ont pas d’image dans la grille, seulement leur icône. La taille des vignettes ne se règle pas. *(plusieurs fichiers)*
+- Une liste ne défile pas quand on glisse un fichier vers son bord : le dossier visé doit être visible. *(plusieurs fichiers)*
+- Les scènes et le script modifiés doivent être enregistrés avant de déplacer ou de supprimer. *(fichiers)*
+- Une scène ouverte dont un lien change perd son historique d’annulation. *(fichiers)*
+- Dans un script, seuls les chemins `res://` écrits entiers entre guillemets suivent. Un chemin relatif, comme `preload("pièce.tscn")`, ou construit par morceaux ne suit pas. *(fichiers)*
+- Les liens dans les fichiers binaires (`.scn`, `.res`) ne sont pas réécrits. Godot les retrouve par leur identifiant quand ils en ont un. *(fichiers)*
+- ~~Après le déplacement d’un script qui a un `class_name`, l’aperçu garde l’ancien chemin de la classe : il faut rouvrir le projet.~~ Levée. *(fichiers, classes)*
+- Un fichier ajouté depuis l’ouverture par un autre programme se déplace, mais l’aperçu ne le connaît pas avant de rouvrir le projet, ou de l’importer depuis le panneau **Import**. *(fichiers)*
+- Avant une suppression, un script utilisé seulement par son `class_name` n’est pas signalé. *(fichiers)*
+- Une scène ouverte, ou un fichier nommé par une scène ouverte, ne se supprime pas. *(fichiers)*
+- ~~Un seul fichier à la fois.~~ Levée pour déplacer et supprimer ; les réglages d’import restent pour un seul fichier. Pas de copie, ni de création d’une ressource `.tres` depuis ce panneau. *(fichiers)*
+- Le menu n’indique que des commandes de fichier : pas d’ouverture dans le Finder. *(fichiers)*
+- La vraie corbeille de macOS n’a pas de test : les tests en utilisent une à eux. *(fichiers)*
+
+## Réglages d’import (L5)
+
+- Un seul fichier à la fois. *(import)*
+- Le type d’import ne se change pas : une image reste une texture, sans devenir une cubemap ou un `BitMap`. *(import)*
+- ~~La fenêtre d’import avancée de Godot manque pour les modèles.~~ Levée par **Contenu du modèle**. Celle des polices manque encore : variations, langues et caractères préparés. Ce que Godot y a enregistré reste dans le fichier. *(import)*
+- Les polices de remplacement et les couleurs échangées d’un SVG se lisent, sans se modifier. *(import)*
+- La liste des réglages vient du code de Godot 4.8. Un réglage inconnu, d’une extension par exemple, s’affiche selon sa valeur, sans choix ni limites. *(import)*
+- ~~Les modifications non réimportées sont perdues à la fermeture, sans avertissement.~~ Levée : la fermeture prévient. La question de macOS n’a pas de test de bout en bout. *(import)*
+- L’import se fait dans l’aperçu, puis Godot le refait dans le projet à sa prochaine ouverture, ou au lancement du jeu avec F5. ~~Les fichiers qu’un modèle extrait n’arrivent dans le projet qu’à ce moment.~~ Levée : ils y sont copiés après la réimportation. *(import)*
+- Godot cherche les changements dans tout le projet à chaque réimportation : sur un gros projet, elle peut être plus longue que l’import du fichier seul. *(import)*
+- Une texture utilisée en 3D ne change pas de réglages toute seule, comme le fait l’éditeur Godot. *(import)*
+- Les fichiers `.blend` et `.fbx` n’ont pas de test. *(import)*
+- Les sons ne s’écoutent pas dans le panneau. *(import)*
+- Le contenu d’un modèle n’a pas d’aperçu à lui : pas de forme de collision dessinée, de maillage isolé ni d’animation jouée avant la réimportation. *(contenu d’un modèle)*
+- Un `BoneMap` se choisit parmi les fichiers du projet. Il ne se crée pas ici, et celui que Godot a mis dans le `.import` se lit sans se modifier. *(contenu d’un modèle)*
+- Les avertissements de Godot sur la pose de repos d’un squelette ne s’affichent pas, et la liste des os à ne pas corriger se lit seulement. *(contenu d’un modèle)*
+- Le contenu d’un `.blend` ou d’un `.dae` vient de son dernier import : un nœud écarté n’y est plus, et il faut l’importer une première fois. Seuls les `.glb` ont un test. *(contenu d’un modèle)*
+- La lecture d’un très gros modèle peut figer la vue 3D un instant, la première fois. *(contenu d’un modèle)*
+- **Enregistrer à part** met les fichiers à côté du modèle, sans choix du dossier. Pour extraire tous les matériaux, il faut le réglage **Extract** du modèle. *(contenu d’un modèle)*
+- Annuler un réglage n’efface pas le fichier qu’une réimportation a déjà créé. *(contenu d’un modèle)*
+
+## Débogueur (L5)
+
+- ~~Les valeurs se lisent, sans se modifier.~~ Levée pour les propriétés d’un nœud du jeu. Une variable locale se lit seulement : Godot ne permet pas de la changer. *(débogueur)*
+- ~~Pas de calcul d’expression.~~ Levée. Pas de point d’arrêt avec une condition. *(débogueur)*
+- ~~L’arbre de scène du jeu en cours et le profileur ne sont pas repris.~~ Levée. Le profileur visuel, les courbes des moniteurs, la liste de la mémoire vidéo et les messages réseau de Godot ne le sont pas. *(débogueur)*
+- Une valeur changée dans **Scène du jeu** ne vaut que pour la partie en cours : elle n’est pas écrite dans la scène, et ⌘Z ne l’annule pas. *(jeu en cours)*
+- Les ressources, les transformations, les tableaux et les dictionnaires d’un nœud du jeu se lisent sans se modifier. Un choix se tape par son nom ou son numéro, sans liste. *(jeu en cours)*
+- Une expression ne se calcule que pendant un arrêt, comme dans Godot. Une expression fausse donne `null`, et son erreur va dans **Sortie**. *(jeu en cours)*
+- Le profileur garde les 600 dernières images et, pour chacune, les 64 fonctions les plus lentes. *(jeu en cours)*
+- Un clic dans la fenêtre du jeu ne choisit pas un nœud : il se choisit dans l’arbre. *(jeu en cours)*
+- Les erreurs qui n’arrêtent pas le jeu et les avertissements vont dans **Sortie**, sans liste à part. *(débogueur)*
+- Pas de réglage pour ignorer les erreurs : une erreur de script arrête toujours le jeu, comme par défaut dans Godot. **F12** le fait continuer. *(débogueur)*
+- Un point d’arrêt sur une ligne vide ou un commentaire est accepté, mais le jeu ne s’y arrête pas. *(débogueur)*
+- Un script intégré à une scène ne s’ouvre pas à l’arrêt : seuls son nom et sa ligne s’affichent. *(débogueur)*
+- Les scripts C# n’ont pas de débogueur. *(débogueur)*
+- Entre une modification et son enregistrement, les lignes du jeu en cours et celles du script ne correspondent plus. *(débogueur)*
+- Si un autre programme modifie un script fermé, ses points d’arrêt gardent leur ancien numéro de ligne. *(débogueur)*
+- Quand plusieurs fils du jeu s’arrêtent, le panneau montre le dernier. Les autres apparaissent un par un en continuant. *(débogueur)*
+- Un long tableau ne montre que ses 1 000 premiers éléments, et Godot n’envoie pas une valeur de plus de 1 Mo : elle s’affiche `null`. *(débogueur)*
+- Les tests lancés par le menu **Jeu** tournent sans débogueur. *(débogueur)*
+- Une seule partie à la fois : Godot peut en lancer plusieurs pour tester le réseau. *(débogueur)*
+- macOS réserve parfois **F11** pour afficher le bureau. Le bouton du panneau et le menu **Jeu** restent utilisables. *(débogueur)*
+- L’arrêt de plusieurs fils et le passage de la fenêtre au premier plan n’ont pas de test de bout en bout. *(débogueur)*
+
+## Export (L5)
+
+- Les modèles d’export ne se téléchargent pas depuis Workbench : il ouvre la page de Godot, puis installe le fichier `.tpz` choisi. *(export)*
+- Les mots de passe, les clés de signature et la clé de chiffrement se règlent dans Godot. Le panneau montre seulement leur nom, sauf la clé de chiffrement. *(export)*
+- Un texte sur plusieurs lignes, comme les scripts SSH ou les droits macOS supplémentaires, se lit sans se modifier. *(export)*
+- La liste des scènes ou des ressources à exporter se remplit en tapant les chemins, sans cases à cocher ni glisser-déposer. Le détail fichier par fichier d’un serveur dédié se lit seulement. *(export)*
+- Les avertissements de Godot sur un préréglage, comme un identifiant invalide, n’apparaissent qu’au moment de l’export, dans la Sortie. *(export)*
+- Pas de bouton pour exporter tous les préréglages, pour choisir l’ordre de la liste, ni pour créer un pack de correctif. Les réglages d’un correctif se modifient. *(export)*
+- Pas de lancement direct sur un téléphone, dans un navigateur ou par SSH. *(export)*
+- Le modèle Android pour Gradle s’installe dans Godot. *(export)*
+- Les options ajoutées par une extension apparaissent une fois écrites dans le fichier, avec le type de leur valeur, sans liste de choix. *(export)*
+- Les options viennent de Godot 4.8 sur macOS. Une autre version demande de relancer `tests/export_options.sh`. *(export)*
+- Un export commence par enregistrer la scène et le script, et ne tourne pas en même temps qu’un jeu lancé. *(export)*
+- Vérifié : Linux avec de faux modèles, le pack, et une fois macOS à la main avec l’éditeur Godot comme modèle. Windows, Web, Android, iOS et visionOS n’ont pas été exportés. *(export)*
+- Les fenêtres de macOS pour choisir un fichier n’ont pas de test de bout en bout. *(export)*
+
+## Vérifications automatiques (outillage)
+
+- `check.sh e2e` compte comme avertissement toute ligne contenant `WARNING` ou `ERROR`. Les erreurs que le mode `shader` provoque exprès y comptent aussi (11). *(check.sh)*
+- Pendant les tests, les fenêtres s’ouvrent juste derrière la fenêtre active, sans prendre le clavier. Elles passent donc devant les fenêtres des autres applications, et se voient là où la fenêtre active ne les couvre pas. *(check.sh)*
+- Une fenêtre de test cachée se dessine toutes les 50 ms, qu’elle ait changé ou non : gpui ne dit pas si elle doit être redessinée. *(check.sh)*
+- Le mode `profiles` a besoin de la version démo : `check.sh` la compile en plus quand ce mode est demandé. *(check.sh)*
+- Au-delà de quatre tests à la fois, le gain est nul sur un Mac à 8 cœurs. *(check.sh)*
+
+## Code du host (découpage)
+
+- `animation.rs` (2 438 lignes) et `document.rs` (2 147 lignes) restent à découper. *(découpage)*
+- `startup.rs` garde `open` d’un seul bloc, environ 520 lignes : le lancement de Godot, la lecture du socket et l’état de départ. *(découpage)*
+- Les nouveaux modules importent tout le crate avec `use crate::*;`. C’est court, mais on ne voit pas d’un coup d’œil ce qu’un module utilise. *(découpage)*
+- `verify/reload.rs` (1 260 lignes) rassemble les contrôles de tous les tests après un rechargement. Ils iraient mieux à côté de chaque test. *(découpage)*
+- Les tests de bout en bout gardent des drapeaux dans le code de l’éditeur (`self.modes.…`), là où un test doit intervenir. *(découpage)*
+
+## Icônes
+
+- Toutes les apparences utilisent les icônes de Godot. Aucun menu ne permet encore de choisir un autre jeu. *(icônes)*
+- Une icône de bouton se dessine d’une seule couleur. Celles de Godot qui en ont plusieurs, comme **Disposition** ou les courbes de Bézier, perdent leurs couleurs. *(icônes)*
+- Une classe sans icône prend celle de `Control`, `Node2D`, `Node3D` ou `Node`, alors que Godot remonte à la classe parente la plus proche. L’icône personnalisée d’un script (`@icon`) n’est pas lue. *(icônes)*
+- L’icône d’un fichier vient de son extension. Un `.tres` montre donc une icône générique tant qu’il n’a pas d’aperçu. *(icônes)*
+- Restent en texte : **Tests**, **Diagnostics**, **Unique**, **Enregistrer…**, la gestion des animations et les modes d’une piste. *(icônes)*
+- Les GIF des démos, sauf ceux des interfaces et de la page [Différences](differences.md), montrent encore les anciens boutons. *(icônes)*
+
+## Comparer deux versions d’une scène
+
+- La comparaison se lit seulement : elle ne remet pas une ancienne valeur dans la scène. *(comparaison)*
+- Elle va toujours d’un commit à la scène ouverte, pas d’un commit à un autre. Les 200 derniers commits de la scène sont proposés. *(comparaison)*
+- Un changement dans une scène instanciée ou dans un fichier `.tres` ne se voit pas : seul le fichier de la scène ouverte est comparé. La vue dessine l’ancienne scène avec les fichiers d’aujourd’hui. *(comparaison)*
+- Un fichier supprimé depuis manque dans l’ancienne scène dessinée. Une instance d’une scène supprimée n’y est qu’un petit cube. *(comparaison)*
+- Une valeur qui n’a pas de place dans la vue, comme une couleur ou un script, entoure seulement le nœud en orange. *(comparaison)*
+- Les formes CSG, les `MultiMesh`, les particules et les `GridMap` déplacées ne montrent que leur boîte, pas leur ancienne image. *(comparaison)*
+- Sans `unique_id`, dans les scènes d’avant Godot 4.6, un nœud à la fois renommé et modifié apparaît comme supprimé puis ajouté. *(comparaison)*
+- Une liste ou un dictionnaire modifié s’affiche en entier, coupé à 64 caractères. *(comparaison)*
+
+## Magnétisme
+
+- ~~Le magnétisme ne concerne que la vue 3D. La vue 2D garde ses pas fixes de 8 pixels, 15° et 10 %, avec **⇧**.~~ Levée : voir **Vue 2D**. *(magnétisme, vue 2D)*
+- L’état et les pas sont les mêmes pour tous les projets. Godot les garde par projet. *(magnétisme)*
+- Appuyer sur **⌘** ou **⇧** sans bouger la souris ne change le geste qu’au prochain mouvement. *(magnétisme)*
+- ~~Coller un objet au sol (**Page suivante**) et accrocher un sommet à un autre (**B**) manquent.~~ Levée : voir **Placement dans la vue 3D**. *(magnétisme)*
+
+## Placement dans la vue 3D
+
+- Les points d’un `Path2D` ou d’un `Path3D` se voient, mais ne se déplacent pas dans la vue. On ne peut pas non plus en ajouter, en enlever, ni régler l’inclinaison. *(placement)*
+- Les points n’apparaissent que dans la vue active, et pour un seul nœud sélectionné. Un clic sur la courbe d’un `Path3D` ne le sélectionne pas : il faut passer par l’arbre. *(placement)*
+- Une vue qui regarde par une caméra de la scène montre aussi les courbes, alors que le jeu ne les a pas. *(placement)*
+- Le menu ne propose pas les choix de Godot « origine ou sommet » et « maillage ou collision ». L’origine sert seulement quand la sélection n’a pas de sommet, et **⇧** passe aux formes de collision. *(placement)*
+- **B** cherche les sommets des `MeshInstance3D`, des formes CSG et des `CollisionShape3D`, pas ceux des `MultiMesh`, des `GridMap` ou des sprites. Un maillage déformé par un squelette garde ses sommets au repos. *(placement)*
+- Sur un très gros maillage, la marque jaune peut suivre le pointeur avec du retard : tous ses sommets sont comparés. Ce délai n’a pas été mesuré. *(placement)*
+
+## Menu « Perspective »
+
+- Le menu est dans l’en-tête du panneau, et non dans un coin de la vue. Avec plusieurs vues, il agit sur la vue active. *(menu Perspective)*
+- Il n’a pas les modes d’affichage de Godot (fil de fer, sans éclairage…), ni le verrou de rotation, la demi-résolution, les informations ou l’alignement d’un nœud sur la vue. *(menu Perspective)*
+- Depuis une vue **Orthogonale**, choisir un côté puis tourner la vue passe en perspective. Dans Godot, elle reste orthogonale. *(menu Perspective)*
+- Les six côtés n’ont pas de raccourci : ceux de Godot sont sur le pavé numérique, que GPUI ne distingue pas. *(menu Perspective)*
+
+## Calques en grille
+
+- Un clic droit sur une case ouvre tout de suite le champ du nom. Godot passe par un menu d’une seule entrée, **Rename Layer**. *(calques en grille)*
+- Le nom d’un calque s’enregistre aussitôt dans `project.godot`, comme dans Godot. L’annuler se fait dans le panneau **Projet**, pas dans la scène. *(calques en grille)*
+- Un nom changé hors de Workbench apparaît quand l’inspecteur relit un nœud. *(calques en grille)*
+- Le panneau **TileSet** écrit encore ses calques comme une liste de numéros, et **Nœuds du projet** comme un nombre. *(calques en grille)*
+- Un calque ne se tape plus comme un nombre dans l’inspecteur. Godot ne le permet pas non plus. *(calques en grille)*
+
+## Nœuds du projet
+
+- Seuls les nombres, les textes, les booléens, les vecteurs et les couleurs se modifient en lot. Les ressources, les tableaux et les dictionnaires se cherchent seulement. *(modifier en lot)*
+- `position`, `rotation` et `scale` d’un `Node3D` ne se cherchent pas : la scène les enregistre ensemble dans `transform`. *(modifier en lot)*
+- Une valeur à l’intérieur d’une ressource intégrée se cherche (`mesh›size=…`), sans ses valeurs par défaut, et ne se modifie pas. *(modifier en lot)*
+- Une scène fermée est écrite tout de suite sur le disque. Une scène ouverte est modifiée dans son onglet, sans être enregistrée. *(modifier en lot)*
+- L’annulation d’un lot se perd à la fermeture de Workbench. Une scène modifiée depuis reste telle quelle, et le message la nomme. *(modifier en lot)*
+- Les nœuds créés par un script pendant le jeu n’apparaissent pas. *(modifier en lot)*
+- La liste s’arrête à 5 000 nœuds. *(modifier en lot)*
+- Le résultat ne se met pas à jour seul si une scène change ensuite : relancez la recherche avec **Entrée**. *(modifier en lot)*
+
+## Interfaces Zones, Duo, Documents et Autour de l’objet
+
+- Chaque éditeur n’est affiché qu’une fois. Dans **Zones**, choisir un éditeur déjà affiché échange les deux zones, et on ne peut pas montrer deux fichiers de code ou deux arbres côte à côte. *(quatre interfaces)*
+- ~~La vue 3D est une couche native : aucun menu ne peut flotter dessus.~~ Levée pour le menu des dispositions, celui d’un panneau et les dialogues : la vue est découpée à leur place. Les menus **Vue**, **Ajouter** et **Objet** s’ouvrent encore en bande sous l’en-tête et poussent le contenu. *(quatre interfaces, panneaux et nouvelle scène)*
+- Les lignes qui restent en haut s’arrêtent à cinq. Pour un script, elles suivent les retraits : un bloc écrit sur une seule ligne n’en crée pas. *(quatre interfaces)*
+- Dans **Autour de l’objet**, le code suit le nœud choisi, mais pas une sélection de plusieurs nœuds. *(quatre interfaces)*
+- Passer le pointeur sur `$Nœud` dans le code ne montre pas encore ce nœud dans la vue. *(quatre interfaces)*
+- Une scène ou une ressource ouverte comme texte n’est pas vérifiée avant l’écriture. Si elle est aussi ouverte dans la vue, Workbench demande laquelle garder, comme pour un changement extérieur. *(quatre interfaces)*
+- Un fichier qui n’est pas en UTF-8 ne s’ouvre pas dans l’éditeur de code. *(quatre interfaces)*
+- Les interfaces **Godot** et **Workbench** gardent leur éditeur de code d’avant, sans chemin ni lignes qui restent. *(quatre interfaces)*
+
+## Apparence
+
+- Les icônes viennent toujours de Godot, même avec le style Blender : celles de Blender ont une autre licence. *(apparence)*
+- ~~Le code a deux jeux de couleurs, un sombre et un clair, tous deux de Godot.~~ Levée : Blender, Linear et Catppuccin ont les leurs. Linear n’a pas d’éditeur de code : ses couleurs de code sont tirées de sa palette. *(apparence, panneaux et nouvelle scène)*
+- Le style change les coins, les espaces, les hauteurs, les boutons, les onglets et les champs. La disposition **Godot** garde plusieurs tailles fixes, comme la barre du haut et les onglets des panneaux. *(apparence)*
+- La vue 3D, sa grille et ses poignées sont les mêmes dans tous les styles et tous les modes. *(apparence)*
+- Les couleurs Linear et Catppuccin s’inspirent des originaux ; certaines sont ajustées pour rester lisibles. *(apparence)*
+- On ne crée pas ses propres couleurs ou son propre style depuis l’application. *(apparence)*
+- Seule la police du style Linear et du style Godot est fournie (Inter). La taille du texte et la densité ne se règlent pas. *(panneaux et nouvelle scène)*
+
+## Panneaux et nouvelle scène
+
+- Un panneau se place à côté d’un autre ou à un bord de la fenêtre. Il ne se détache pas dans sa propre fenêtre, comme Godot le permet. *(panneaux et nouvelle scène)*
+- Les boutons de côté rouvrent la gauche et la droite. Un panneau du bas fermé en glissant se rouvre par sa poignée, au bord de la fenêtre, ou par le menu des dispositions. *(panneaux et nouvelle scène)*
+- La racine d’une nouvelle scène doit être un `Node2D`, un `Node3D`, un `Control` ou une de leurs classes : l’aperçu n’ouvre pas une scène dont la racine est un simple `Node`, un `CanvasLayer` ou une `Window`. *(panneaux et nouvelle scène)*
+- Une scène jamais enregistrée ne revient pas à l’ouverture suivante, et la lancer demande d’abord un nom : il faut relancer après l’enregistrement. *(panneaux et nouvelle scène)*
+- Dans **Créer un nouveau Node**, les descriptions sont celles de Godot 4.8. 28 classes sur 289 restent en anglais, car Godot ne les a pas traduites. *(panneaux et nouvelle scène)*
+- Les favoris et les récents de ce dialogue sont ceux de Workbench, pas ceux de l’éditeur Godot. Il n’a pas non plus le bouton de filtres de Godot. *(panneaux et nouvelle scène)*
+- Dans l’aperçu, un autoload est connu par son nom et ses membres, mais ses valeurs restent celles de départ : son code ne tourne pas. *(panneaux et nouvelle scène)*
+
+## Suivi des outils de Godot
+
+La liste des outils absents ou partiels est dans [Couverture de Godot](couverture.md), écrite à partir de Godot lui-même.
+
+- Le classement de chaque outil est un jugement, écrit à la main. Le contrôle vérifie qu’aucun outil de Godot n’est oublié et que les commandes et les tests cités existent, pas que notre outil se comporte comme celui de Godot. *(suivi des outils)*
+- Le contenu des fenêtres, comme les réglages de l’éditeur ou du projet, et les gestes à la souris sans bouton ne sont pas dans la liste. *(suivi des outils)*
+- Deux types de ressource font planter l’éditeur Godot 4.8 quand on les ouvre vides, `ScriptExtension` et `OpenXRDpadBindingModifier` : ils sont sautés. *(suivi des outils)*
+- Le contrôle hebdomadaire ne suit que les versions stables de Godot, pas ses versions de test. *(suivi des outils)*
+
+## Interface Godot
+
+- Raccourcis de Godot sans équivalent, car la fonction manque : ~~enregistrer sous (**⇧⌘S**) et tout enregistrer (**⌥⇧⌘S**), ouverture rapide (**⌘P**, **⇧⌘O**),~~ trois vues (**⌘3**), outils Transformer et Sélectionner (**Q**, **V**), règle, verrou et groupe (**⌘L**, **⌘G**), ~~magnétisme (**Y**), copier et coller des nœuds, monter ou descendre un nœud (**⌘↑**, **⌘↓**),~~ coller en remplacement (**⌥V**), aide intégrée. *(interface Godot)*
+- Les vues de face, de côté et de dessus au pavé numérique manquent aussi. La bibliothèque GPUI ne distingue pas ce pavé des autres chiffres. *(interface Godot)*
+- La barre d’outils n’a pas les outils propres à la 2D, ni les réglages du soleil et de l’environnement d’aperçu. La vue n’a pas de boussole. ~~Elle n’avait ni grille, ni axes du monde, ni menu « Perspective ».~~ *(interface Godot)*
+- Les couleurs, la taille et le pas de la grille sont ceux de Godot par défaut. Ils ne se règlent pas, et les réglages de la grille faits dans Godot ne sont pas lus. *(grille et axes)*
+- En perspective, seule la grille du sol existe, comme dans Godot par défaut. *(grille et axes)*
+- Dans une vue de dessus, de face ou de droite cadrée sur un objet qui est de l’autre côté de l’origine, la grille et les axes passent devant tous les objets. *(grille et axes)*
+- ~~La lumière des sondes de réflexion se calcule au fil des images dessinées. Juste après l’ouverture, une scène qui en contient paraît plus claire jusqu’aux premières actions dans la vue.~~ Levée : l’aperçu dessine tout seul les images qui manquent. *(grille et axes)*
+- Juste après l’ouverture, la vue passe encore un court instant par une lumière fausse, claire puis sombre, le temps que les reflets se calculent. *(gestes de tous les jours)*
+- Dans une scène qui a des sondes de réflexion, chaque action redessine jusqu’à 240 images avant que l’aperçu se repose. Le nombre d’images nécessaires est estimé, car Godot ne dit pas quand elles sont finies. *(limites prioritaires)*
+- Absents : la bibliothèque d’assets, le mode film, **Lancer une scène personnalisée**. ~~L’**Éditeur de shader** et le panneau **Audio** manquaient aussi.~~ Levée : voir **Éditeur de shader** et **Audio**. *(interface Godot)*
+- Dans une fenêtre étroite, les noms de la barre du bas sont coupés ; le nom entier est dans l’infobulle. Godot les fait défiler. *(audio)*
+- **Jeu** ouvre le débogueur : le jeu garde sa propre fenêtre. **⌘,** ouvre les dispositions, car il n’y a pas de fenêtre de réglages de l’éditeur. ~~**⌘N** crée tout de suite le fichier de la scène.~~ Levée : une nouvelle scène est vide et propose sa racine, comme dans Godot. *(interface Godot, panneaux et nouvelle scène)*
+- ~~Les fichiers n’ont ni favoris, ni tri, ni historique.~~ Levée. Sous l’arbre, une ligne d’actions apparaît pour le fichier choisi. *(interface Godot, favoris)*
+- Un favori marqué pendant que l’éditeur Godot est ouvert sur le même projet peut être perdu : Godot garde sa liste en mémoire et récrit le fichier entier. *(favoris)*
+- Un favori ne se glisse pas pour changer l’ordre, ni vers l’inspecteur ou un dossier : glissez le fichier depuis l’arbre. Le dossier `res://` ne peut pas être un favori. *(favoris)*
+- Le tri par type compare les extensions, pas le type que Godot donne à une ressource `.tres`. *(favoris)*
+- ~~Les calques s’écrivent comme un nombre et non comme une grille de cases.~~ Levée : voir **Calques en grille**. *(interface Godot)*
+- ~~Les tests existants tournent dans l’interface Workbench. L’interface Godot a son propre mode, `interface`, qui ne refait pas chaque test.~~ Levée pour les gestes courants : 28 modes tournent aussi dans l’interface Godot, sous le nom `godot-<mode>`. *(interface Godot, tests de l’interface Godot)*
+- `inspector`, `files` et `tabs` ne tournent que dans l’interface Workbench : ils cliquent sur les boutons **+** et **−**, la liste de fichiers et la croix d’un onglet inactif, que l’interface Godot n’a pas. Fermer une scène modifiée depuis son onglet n’est donc pas testé dans l’interface Godot. *(tests de l’interface Godot)*
+- Dans l’interface Godot, les tests ouvrent d’un coup toutes les sections de l’inspecteur. Seul `interface` les ouvre d’un clic. *(tests de l’interface Godot)*
+- Les modes qui ne touchent que la vue (`gizmos`, `group`, `box`…) et quelques modes d’animation ne sont pas refaits dans l’interface Godot, pour garder une suite courte. *(tests de l’interface Godot)*
+
+## Dépôt et distribution
+
+- Les tests de bout en bout demandent une fenêtre et un processeur graphique : GitHub ne lance que la compilation, les tests unitaires et Clippy. *(entrée dans GDSuite)*
+- Aucune version n’est distribuée : il faut compiler l’éditeur. Il n’est ni signé, ni notarisé. *(entrée dans GDSuite)*
+- Les réglages et les onglets de Scene Workbench, l’ancien nom, sont repris au premier lancement, mais pas ses copies de secours : rouvrez l’ancienne version pour les récupérer. *(entrée dans GDSuite)*
+- Les démos sont dans une release de GitHub et non dans Git : une ancienne version de la page montre donc les démos d’aujourd’hui. *(entrée dans GDSuite)*

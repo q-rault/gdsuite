@@ -1,0 +1,248 @@
+"""Keeps what Godot imported between two openings of a project.
+
+    preview_cache.py copy PROJECT SCRATCH CACHE KEY
+        Copies the project to SCRATCH/project with the import of the last
+        opening, and prints what is left to do: "ready" for nothing, "update"
+        when Godot must import the changes, "new" without a usable import.
+    preview_cache.py save PROJECT SCRATCH CACHE KEY
+        Keeps the import that just succeeded, before the editor changes it.
+    preview_cache.py forget PROJECT CACHE
+        Drops the import of this project: the next opening starts afresh.
+
+An entry is only written here, between the import and the editor: a session
+works on its own copy (an APFS clone), so it cannot damage the entry. KEY names
+the Godot version and the preview's own files.
+"""
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+KEPT = 12
+SKIPPED = {".git", ".godot", ".build"}
+# Godot's import reads nothing from these.
+INERT = {".md", ".txt", ".html", ".css"}
+# From these, it only keeps what `identity` returns, and their paths.
+SOURCES = {".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc", ".json"}
+# The import writes these next to the project's files.
+GENERATED = {".import", ".uid"}
+CLASS_LINE = re.compile(rb"class_name|extends|@tool|@icon|@abstract")
+UID = re.compile(rb'\buid="[^"]*"')
+
+
+def suffix(path):
+    return os.path.splitext(path)[1].lower()
+
+
+def signatures(root):
+    """Each file Godot may import, with what changes when it is written."""
+    found = {}
+    for folder, folders, files in os.walk(root):
+        relative = os.path.relpath(folder, root)
+        if ".gdignore" in files:
+            # Godot skips this folder, but not the file that says so.
+            folders.clear()
+            files = [".gdignore"]
+        folders[:] = [name for name in folders if not name.startswith(".")]
+        for name in files:
+            if name == ".DS_Store":
+                continue
+            path = os.path.normpath(os.path.join(relative, name))
+            try:
+                info = os.lstat(os.path.join(folder, name))
+            except FileNotFoundError:
+                continue
+            found[path] = [info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+    return found
+
+
+def identity(path):
+    """What the lists of classes and of UIDs take from a source file."""
+    kind = suffix(path)
+    if kind == ".gd":
+        lines = [line for line in path.read_bytes().splitlines() if CLASS_LINE.search(line)]
+        return hashlib.sha1(b"\n".join(lines)).hexdigest()
+    if kind in {".tscn", ".tres"}:
+        with path.open("rb") as file:
+            uid = UID.search(file.readline())
+        return uid.group().decode(errors="replace") if uid else ""
+    return ""
+
+
+def needs_import(before, after, identities, project):
+    for path in before.keys() | after.keys():
+        if before.get(path) == after.get(path) or suffix(path) in INERT:
+            continue
+        if path not in before or path not in after or suffix(path) not in SOURCES:
+            return True
+        if identities.get(path) != identity(project / path):
+            return True
+    return False
+
+
+def clone(*sources, target):
+    # -c clones on APFS: no data is copied. -p keeps the dates Godot compares.
+    subprocess.run(["cp", "-cRp", *sources, target], check=True)
+
+
+def copy_project(project, target):
+    target.mkdir()
+    try:
+        clone(*(project / name for name in os.listdir(project) if name not in SKIPPED), target=target)
+    except subprocess.CalledProcessError:
+        # cp stops on what it cannot copy, like a socket.
+        excluded = [f"--exclude={name}" for name in sorted(SKIPPED)]
+        subprocess.run(["rsync", "-a", "--safe-links", *excluded, f"{project}/", f"{target}/"], check=True)
+    for folder, folders, files in os.walk(target):
+        for name in SKIPPED.intersection(folders):
+            shutil.rmtree(os.path.join(folder, name))
+            folders.remove(name)
+        for name in folders + files:
+            path = os.path.join(folder, name)
+            info = os.lstat(path)
+            if info.st_flags & stat.UF_IMMUTABLE:
+                # A file locked in the Finder: the copy must stay writable.
+                os.chflags(path, info.st_flags & ~stat.UF_IMMUTABLE, follow_symlinks=False)
+            if stat.S_ISLNK(info.st_mode) and leaves(target, path):
+                os.unlink(path)
+
+
+def leaves(root, link):
+    """Whether a link leads out of the copy, where a write would reach the user's files."""
+    to = os.readlink(link)
+    inside = os.path.normpath(os.path.join(os.path.dirname(link), to))
+    return os.path.isabs(to) or os.path.commonpath([root, inside]) != str(root)
+
+
+@contextmanager
+def locked(root):
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def entry_of(root, project):
+    return root / hashlib.sha1(os.fsencode(project)).hexdigest()[:20]
+
+
+def read_entry(entry, key):
+    try:
+        state = json.loads((entry / "state.json").read_text())
+        return state if state["key"] == key else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def copy(project, scratch, root, key):
+    # Before the copy: a file written meanwhile differs again at the next opening.
+    now = signatures(project)
+    (scratch / "signatures.json").write_text(json.dumps(now))
+    target = scratch / "project"
+    copy_project(project, target)
+    with locked(root):
+        entry = entry_of(root, project)
+        state = read_entry(entry, key)
+        if state is None:
+            return "new"
+        try:
+            before = state["files"]
+            clone(entry / "godot", target=target / ".godot")
+            for path in state["generated"]:
+                # Godot's version of a file the project has not changed since.
+                if before.get(path) == now.get(path) and os.path.splitext(path)[0] in now:
+                    shutil.copy2(entry / "generated" / path, target / path)
+            os.utime(entry)
+            if needs_import(before, now, state["identities"], target):
+                return "update"
+            shutil.copy2(entry / "project.godot", target / "project.godot")
+            shutil.copy2(entry / "import-output.log", scratch / "import-output.log")
+            return "ready"
+        except (OSError, KeyError, subprocess.CalledProcessError) as error:
+            print(f"Import gardé illisible : {error}", file=sys.stderr)
+            shutil.rmtree(target / ".godot", ignore_errors=True)
+            shutil.rmtree(entry, ignore_errors=True)
+            return "new"
+
+
+def save(project, scratch, root, key):
+    target = scratch / "project"
+    files = json.loads((scratch / "signatures.json").read_text())
+    with locked(root):
+        draft = Path(tempfile.mkdtemp(prefix="draft.", dir=root))
+        try:
+            clone(target / ".godot", target=draft / "godot")
+            shutil.copy2(target / "project.godot", draft / "project.godot")
+            shutil.copy2(scratch / "import-output.log", draft / "import-output.log")
+            generated = []
+            for path in signatures(target):
+                if suffix(path) not in GENERATED or path.startswith("__workbench/"):
+                    continue
+                source, made = project / path, target / path
+                if not source.is_file() or source.read_bytes() != made.read_bytes():
+                    kept = draft / "generated" / path
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(made, kept)
+                    generated.append(path)
+            identities = {
+                path: identity(target / path)
+                for path in files
+                if suffix(path) in SOURCES and (target / path).is_file()
+            }
+            state = {"key": key, "project": str(project), "files": files, "identities": identities, "generated": generated}
+            (draft / "state.json").write_text(json.dumps(state))
+            entry = entry_of(root, project)
+            shutil.rmtree(entry, ignore_errors=True)
+            draft.rename(entry)
+        except BaseException:
+            shutil.rmtree(draft, ignore_errors=True)
+            raise
+        prune(root)
+
+
+def prune(root):
+    """Drops the imports of the projects that are gone, then the oldest ones."""
+    entries = []
+    for entry in root.iterdir():
+        if not entry.is_dir():
+            continue
+        try:
+            project = Path(json.loads((entry / "state.json").read_text())["project"])
+            gone = not (project / "project.godot").is_file()
+        except (OSError, ValueError, KeyError):
+            gone = True
+        if gone:
+            shutil.rmtree(entry, ignore_errors=True)
+        else:
+            entries.append(entry)
+    entries.sort(key=lambda entry: entry.stat().st_mtime, reverse=True)
+    for entry in entries[KEPT:]:
+        shutil.rmtree(entry, ignore_errors=True)
+
+
+def main(command, project, *rest):
+    project = Path(project)
+    if command == "copy":
+        scratch, root, key = rest
+        print(copy(project, Path(scratch), Path(root), key))
+    elif command == "save":
+        scratch, root, key = rest
+        save(project, Path(scratch), Path(root), key)
+    elif command == "forget":
+        (root,) = map(Path, rest)
+        with locked(root):
+            shutil.rmtree(entry_of(root, project), ignore_errors=True)
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
