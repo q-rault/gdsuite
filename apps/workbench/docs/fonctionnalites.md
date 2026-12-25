@@ -94,6 +94,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Cellules | Tracer une ligne de tuiles, choisir des cellules, les déplacer, les copier d’une couche à l’autre, poser des tuiles au hasard | ✅ | [cells-edit](#sélection-de-tuiles) | `cells-edit` + tests unitaires |
 | Cellules | Modifier un `TileSet` : images, tuiles, versions, terrains, collisions, données. Poser un terrain qui se raccorde | ✅ | [tileset](#tileset) | `tileset` + tests unitaires |
 | Sprites | Animer un `AnimatedSprite2D` ou 3D : images, planche découpée, ordre, durées, vitesse, répétition, lecture automatique, copier et coller | ✅ | [sprites](#spriteframes) | `sprites` + tests unitaires |
+| Particules | Voir les particules 2D bouger dans la vue, les relancer, calculer leur zone visible, les faire partir des pixels d’une image, les convertir entre GPU et CPU | ✅ | [particles](#particules-2d) | `particles` + tests unitaires |
 | Sprites | Choisir la région d’une texture sur son image, avec une grille ou d’après ses dessins ; marges d’un `NinePatchRect` | ✅ | [region](#région-dune-texture) | `region` + tests unitaires |
 | Cellules | Peindre une `GridMap` : meshes de la bibliothèque, rotations, étages | ✅ | [cells](#tilemap-et-gridmap) | `cells` |
 | Comparaison | Comparer la scène ouverte avec un commit Git, dans une liste, dans l’arbre et dans la vue 2D ou 3D | ✅ | [compare](#comparer-avec-git) | `compare` + tests unitaires |
@@ -501,6 +502,12 @@ Le test crée un `SpriteFrames`, puis y glisse une planche avec **⌘** : une fe
 Le test trace une région sur l’image d’un sprite, déplace son coin, l’annule et tape une largeur. Il prend ensuite un dessin d’un clic, avec son contour exact. Sur un `NinePatchRect`, il suit une grille et déplace une marge.
 
 ![Région d’une texture](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/texture-region.gif)
+
+### Particules 2D
+
+Le test donne un matériau à des particules, qui se mettent à tomber dans la vue, et calcule leur zone visible. Il glisse ensuite une image : les particules partent du bord du dessin, vers l’extérieur, avec ses couleurs.
+
+![Particules 2D](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/particles-2d.gif)
 
 ### Comparer avec Git
 

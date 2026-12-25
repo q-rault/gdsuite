@@ -50,6 +50,8 @@ pub(crate) enum InputTarget {
     Sprite(crate::sprites::Field),
     /// How many cells stay empty when the tiles are drawn at random.
     Scattering,
+    /// How long to look for the area of particles.
+    ParticleSeconds,
     /// The filters of the Scene and Inspector docks.
     NodeFilter,
     PropertyFilter,
@@ -243,6 +245,10 @@ impl Workbench {
                     InputTarget::Scattering => {
                         let text = input.text.clone();
                         self.finish_scattering(&text)
+                    }
+                    InputTarget::ParticleSeconds => {
+                        let text = input.text.clone();
+                        if untouched { Ok(()) } else { self.finish_particle_seconds(&text) }
                     }
                     InputTarget::Sprite(field) => {
                         let text = input.text.clone();

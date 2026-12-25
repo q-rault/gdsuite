@@ -223,6 +223,16 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - La fenêtre qui découpe réduit une image de plus de 4096 pixels : ses pixels ne se voient plus un par un, mais la région écrite reste juste. *(SpriteFrames)*
 - La région d’un sprite ne se redimensionne pas dans la vue 2D, et celle d’un `Sprite3D` se choisit seulement dans la fenêtre. *(SpriteFrames)*
 
+## Particules 2D
+
+- Les particules bougent dans la vue quand leur nœud, ou un de ses parents, est sélectionné. Dans Godot, elles bougent toujours. *(particules 2D)*
+- Chaque modification recharge la scène : les particules repartent de zéro. *(particules 2D)*
+- La vue ne dessine ni la forme d’émission, ni la zone visible. *(particules 2D)*
+- Un masque a 2048 × 2048 pixels au plus. La vue s’arrête pendant qu’il se lit. *(particules 2D)*
+- Le masque ne va que dans un `ParticleProcessMaterial` de la scène ou d’un fichier `.tres`, pas dans un shader de particules. *(particules 2D)*
+- Un nœud hérité, venu d’une instance ou qui porte un script ne se convertit pas. *(particules 2D)*
+- Les particules 3D n’ont pas ces outils et restent immobiles dans la vue. *(particules 2D)*
+
 ## TileMap et GridMap (L4)
 
 - L’ancienne classe `TileMap`, avec ses couches, ne se peint pas : seulement `TileMapLayer`, qui la remplace dans Godot. *(cellules)*

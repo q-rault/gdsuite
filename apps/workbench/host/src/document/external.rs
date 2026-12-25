@@ -213,7 +213,8 @@ fn line_end(text: &str, offset: usize) -> usize {
 
 /// Where Godot meets a reference when it saves the scene: nodes in order, and a
 /// resource the scene embeds where its own first use is. None when unused.
-/// In a resource file, its `[resource]` plays the part of the nodes.
+/// In a resource file, its `[resource]` plays the part of the nodes. Godot
+/// goes through the properties of a resource by name, not as it writes them.
 pub(super) fn first_use(text: &str, sections: &[Section], reference: &str, depth: usize) -> Option<Vec<usize>> {
     if depth > 32 {
         return None;
@@ -221,12 +222,18 @@ pub(super) fn first_use(text: &str, sections: &[Section], reference: &str, depth
     text.match_indices(reference)
         .filter_map(|(at, _)| {
             let section = sections.iter().find(|section| span(*section).contains(&at))?;
+            let by_name = || {
+                let entry = section.properties().find(|entry| span(entry).contains(&at))?;
+                let name = entry.key().to_owned();
+                Some([section.properties().filter(|other| other.key() < name).count(), at])
+            };
             match section.name().as_deref() {
-                Some("node" | "resource") => Some(vec![at]),
+                Some("node") => Some(vec![at]),
+                Some("resource") => Some(by_name()?.to_vec()),
                 Some("sub_resource") => {
                     let id = section.field_str("id")?;
                     let mut key = first_use(text, sections, &format!("SubResource(\"{id}\")"), depth + 1)?;
-                    key.push(at);
+                    key.extend(by_name()?);
                     Some(key)
                 }
                 _ => None,
@@ -370,6 +377,14 @@ mod tests {
         let placed = place_sub_resource(scene.to_owned(), "T").unwrap();
         let at = |id: &str| placed.find(&format!("id=\"{id}\"")).unwrap();
         assert!(at("A") < at("T") && at("T") < at("B"), "{placed}");
+    }
+
+    #[test]
+    fn resources_of_a_resource_go_by_the_name_of_their_property() {
+        let scene = |first: &str, second: &str| format!("[gd_scene format=3]\n\n{first}{second}[sub_resource type=\"StandardMaterial3D\" id=\"M\"]\nroughness_texture = SubResource(\"R\")\nalbedo_texture = SubResource(\"A\")\n\n[node name=\"N\" type=\"MeshInstance3D\"]\nmaterial = SubResource(\"M\")\n");
+        let block = |id: &str| format!("[sub_resource type=\"GradientTexture1D\" id=\"{id}\"]\n\n");
+        assert_eq!(place_sub_resource(scene(&block("R"), &block("A")), "R").unwrap(), scene(&block("A"), &block("R")));
+        assert_eq!(place_sub_resource(scene(&block("A"), &block("R")), "R").unwrap(), scene(&block("A"), &block("R")));
     }
 
     #[test]

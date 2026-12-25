@@ -30,7 +30,7 @@ impl Test<'_> {
         self.look(500);
     }
 
-    fn look(&mut self, time: u32) {
+    pub(super) fn look(&mut self, time: u32) {
         self.window.draw(self.cx).clear(self.cx);
         if demo::recording() {
             demo::frame(self.window, time, None);
@@ -52,8 +52,8 @@ impl Test<'_> {
     }
 
     /// Drags a file of Fichiers on a point of the panel.
-    fn drop_file(&mut self, file: &str, name: &str, modifiers: Modifiers) {
-        self.with(|this| this.files.open_folder(Path::new("sprites")));
+    pub(super) fn drop_file(&mut self, folder: &str, file: &str, name: &str, modifiers: Modifiers) {
+        self.with(|this| this.files.open_folder(Path::new(folder)));
         let from = self.file_place(file);
         self.window.draw(self.cx).clear(self.cx);
         let to = self.with(|this| *this.properties.verify_points.get(name).unwrap_or_else(|| panic!("{name} was not drawn")));
@@ -68,7 +68,7 @@ impl Test<'_> {
     }
 
     #[track_caller]
-    fn sprite_lacks(&mut self, line: &str) {
+    pub(super) fn sprite_lacks(&mut self, line: &str) {
         let text = self.text();
         assert!(!text.contains(line), "{line} should be gone: {text}");
     }
@@ -97,7 +97,7 @@ impl Test<'_> {
             3 => {
                 self.holds("\"name\": &\"saut\"");
                 self.holds("animation = &\"saut\"\n");
-                self.drop_file("slime.png", "sprites:drop", Modifiers::command());
+                self.drop_file("sprites", "slime.png", "sprites:drop", Modifiers::command());
             }
             4 => {
                 if self.with(|this| this.sprites.cutter.is_none()) {
@@ -150,11 +150,11 @@ impl Test<'_> {
             }
             10 => {
                 self.shows_clip("repos", 0, &[]);
-                self.drop_file("star.png", "sprites:drop", Modifiers::default());
+                self.drop_file("sprites", "star.png", "sprites:drop", Modifiers::default());
             }
             11 => {
                 self.shows_clip("repos", 1, &[0]);
-                self.drop_file("slime.png", "sprites:frame:0", Modifiers::command());
+                self.drop_file("sprites", "slime.png", "sprites:frame:0", Modifiers::command());
             }
             12 => {
                 if self.with(|this| this.sprites.cutter.is_none()) {

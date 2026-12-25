@@ -203,6 +203,11 @@ impl Workbench {
                     self.test.step = 2;
                     return Some(TestInput::CellsEdit);
                 }
+            } else if self.test.selection_ack && self.modes.particles {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Particles);
+                }
             } else if self.test.selection_ack && self.modes.tile_set {
                 if self.test.step == 1 {
                     self.test.step = 2;

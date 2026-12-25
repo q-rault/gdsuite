@@ -195,6 +195,10 @@ impl Render for Workbench {
                     cx.notify();
                     return;
                 }
+                if key.key == "r" && key.modifiers.control && !key.modifiers.platform && this.restart_particles() {
+                    cx.notify();
+                    return;
+                }
                 if key.key == "escape" && this.canvas_presets {
                     this.canvas_presets = false;
                     cx.notify();

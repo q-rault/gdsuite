@@ -365,6 +365,10 @@ impl Workbench {
                                     verify::cells_edit::verify(&entity, window, cx);
                                     return;
                                 }
+                                TestInput::Particles => {
+                                    verify::particles::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::TileSet => {
                                     verify::tile_set::verify(&entity, window, cx);
                                     return;
@@ -670,6 +674,7 @@ impl Workbench {
             cells: Default::default(),
             tile_sets: Default::default(),
             sprites: Default::default(),
+            particles: Default::default(),
             project: Default::default(),
             imports: Default::default(),
             exports: Default::default(),

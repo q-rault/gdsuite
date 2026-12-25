@@ -571,8 +571,11 @@ godot = ["plugin:Sprite2DEditorPlugin", "dock:2D > Sprite2D*", "plugin:Camera2DE
 [[tool]]
 name = "Particules 2D"
 domain = "Nœuds 2D"
-state = "missing"
+state = "partial"
 godot = ["plugin:CPUParticles2DEditorPlugin", "plugin:GPUParticles2DEditorPlugin", "dock:2D > CPUParticles2D*", "dock:2D > GPUParticles2D*"]
+tests = ["particles"]
+lacks = "Le contour de la forme d’émission et de la zone visible dans la vue"
+sources = ["editor/scene/2d/particles_2d_editor_plugin.cpp", "editor/scene/particles_editor_plugin.cpp"]
 
 [[tool]]
 name = "Squelettes 2D"

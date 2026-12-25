@@ -2,7 +2,7 @@
 
 <!-- Page écrite par tools/godot_tools.py. Modifiez godot-tools.toml. -->
 
-GDSuite Workbench a **564 des 1420 éléments** de l’éditeur de Godot, soit **40 %**. Ils sont rangés en 113 outils : 20 faits, 48 partiels et 45 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
+GDSuite Workbench a **575 des 1420 éléments** de l’éditeur de Godot, soit **40 %**. Ils sont rangés en 113 outils : 20 faits, 49 partiels et 44 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
 
 Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).
 
@@ -22,7 +22,7 @@ Ce que ce chiffre ne dit pas :
 | Vue 3D | 204 | 55 | 27 % |
 | Nœuds 3D | 79 | 11 | 14 % |
 | Vue 2D | 128 | 32 | 25 % |
-| Nœuds 2D | 113 | 45 | 40 % |
+| Nœuds 2D | 113 | 56 | 50 % |
 | Interface du jeu | 39 | 2 | 5 % |
 | Animation | 160 | 29 | 18 % |
 | Scripts | 131 | 105 | 80 % |
@@ -137,8 +137,8 @@ Ce que ce chiffre ne dit pas :
 | ✅ | SpriteFrames : animations image par image | 30 / 30 |  | `sprites` |
 | 🟡 | Polygones 2D : collision, occulteur, ligne, texture | 6 / 33 | Panneau Polygone (UV, os, couleurs), centre de gravité | `handles` |
 | 🟡 | Points d’un Path2D | 7 / 11 | Vider la courbe, options des tangentes (⌥ les sépare) | `handles` |
+| 🟡 | Particules 2D | 11 / 11 | Le contour de la forme d’émission et de la zone visible dans la vue | `particles` |
 | ⬜ | Conversions d’un Sprite2D, limites d’une caméra, parallaxe | 0 / 12 |  |  |
-| ⬜ | Particules 2D | 0 / 11 |  |  |
 | ⬜ | Squelettes 2D | 0 / 9 |  |  |
 | ⬜ | Navigation 2D | 0 / 5 |  |  |
 

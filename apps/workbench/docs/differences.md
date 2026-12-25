@@ -192,6 +192,15 @@ Ces fonctions existent aussi dans Godot 4.8. On les a parce qu’elles sont util
 | Erreurs d’un script ou d’un shader pendant la frappe | Oui |
 | Modifier l’arbre du jeu en cours, calculer une expression | Oui |
 
+### Convertir des particules sans perdre leur masque
+
+Passer de `GPUParticles2D` à `CPUParticles2D`, ou l’inverse, garde les points d’où partent les particules, leurs directions et leurs couleurs.
+
+![Convertir des particules](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/particles-convert.gif)
+
+- **Dans Godot** : la conversion recopie la forme d’émission et ses rayons, mais pas les points. La forme reste « Points », sans aucun point. [`CPUParticles2D::convert_from_particles`](https://github.com/godotengine/godot/blob/6b1d9928d/scene/2d/cpu_particles_2d.cpp#L1400) et [`GPUParticles2D::convert_from_particles`](https://github.com/godotengine/godot/blob/6b1d9928d/scene/2d/gpu_particles_2d.cpp#L524).
+- **Autrement** : recharger le masque après la conversion.
+
 ### Changer de moteur de rendu en gardant la scène ouverte
 
 Quand le réglage change, Workbench relance le processus d’aperçu. La scène non enregistrée, sa sélection et son historique restent dans l’éditeur. *(Idée 4)*

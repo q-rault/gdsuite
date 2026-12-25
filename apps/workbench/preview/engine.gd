@@ -13,6 +13,7 @@ const NumberRange = preload("number_range.gd")
 const CellPainter = preload("cell_painter.gd")
 const TileSetEditor = preload("tile_set_editor.gd")
 const SpriteFramesView = preload("sprite_frames.gd")
+const Particles = preload("particles.gd")
 const AnimationCalls = preload("animation_calls.gd")
 const ProjectSettingsEditor = preload("project_settings.gd")
 const AudioBuses = preload("audio_buses.gd")
@@ -78,6 +79,7 @@ var metal_copy := false
 var world: Node
 var canvas := CanvasPreview.new()
 var painter := CellPainter.new()
+var particles := Particles.new()
 ## The sounds of the animation being previewed.
 var sounds := AnimationCalls.new()
 var control_characters := RegEx.create_from_string("[\\x01-\\x1f]")
@@ -361,6 +363,9 @@ func _detach_scripts(node: Node) -> void:
 	# Like Godot's editor, the preview stays silent.
 	if node is AudioStreamPlayer or node is AudioStreamPlayer2D or node is AudioStreamPlayer3D:
 		node.set("autoplay", false)
+	if Particles.handles(node):
+		# A burst that ends turns it off, but the scene still has it on.
+		node.set_meta(&"__workbench_emitting", node.get("emitting"))
 	if node is AnimatedSprite2D or node is AnimatedSprite3D:
 		# It starts to play once ready: it then goes back to the frame of its scene.
 		node.ready.connect(_still_sprite.bind(node, node.get("animation"), node.get("frame"), node.get("frame_progress")), CONNECT_ONE_SHOT)
@@ -550,6 +555,7 @@ func _reload_scene(payload: Variant) -> void:
 	_set_selection([], false)
 	canvas.clear_selection()
 	painter.attach(null)
+	particles.forget()
 	_free_scene(world)
 	world = candidate
 	_read_inheritance(packed)
@@ -772,13 +778,15 @@ func _optics(node: Node) -> Variant:
 		}
 	return null
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_tell_view()
+	if world is CanvasItem:
+		particles.follow(world, canvas.selected)
 	sounds.settle()
 	var levels: Variant = audio_buses.levels()
 	if levels != null:
 		_report({"kind": "audio_levels", "levels": levels})
-	for line: String in bridge.wait_input(35 if unfinished == 0 else 4):
+	for line: String in bridge.wait_input(4 if unfinished > 0 else 12 if particles.live() else 35):
 		var split := line.find(" ")
 		var kind := line if split < 0 else line.left(split)
 		var tail := "" if split < 0 else line.substr(split + 1)
@@ -881,6 +889,19 @@ func _process(_delta: float) -> void:
 					if not cancelled:
 						canvas.move_gesture(Vector2(float(part[1]), float(part[2])), int(part[3]))
 					_canvas_end(cancelled)
+			"particles_pause":
+				particles.pause(part[0] == "1")
+			"particles_restart":
+				var emitter := world.get_node_or_null(NodePath(str(JSON.parse_string(tail)))) if world else null
+				if Particles.handles(emitter):
+					particles.restart(emitter)
+			"particles_area":
+				# It answers later, once the particles have gone their way.
+				_measure_particles(JSON.parse_string(tail))
+			"particles_mask":
+				_answer(kind, tail, _mask_particles)
+			"particles_convert":
+				_answer(kind, tail, _convert_particles)
 			"cells_start":
 				_start_cells(JSON.parse_string(tail))
 			"cells_stop":
@@ -1210,6 +1231,12 @@ func _process(_delta: float) -> void:
 	if unfinished > 0 and not draw_queued:
 		unfinished -= 1
 		dirty = true
+	if world is CanvasItem and particles.live():
+		dirty = true
+		var seen := particles.look(delta)
+		if not seen.is_empty():
+			seen.kind = "particles_area"
+			_report(seen)
 	if dirty and targets and world and not draw_queued:
 		dirty = false
 		draw_queued = true
@@ -1264,7 +1291,8 @@ func _draw_frame() -> void:
 		effect.target = targets[slot]
 	for picture: Dictionary in previews.before_draw():
 		_report_preview(picture)
-	RenderingServer.force_draw(false)
+	# Particles of the graphics card move by the time of a draw.
+	RenderingServer.force_draw(false, get_process_delta_time() if world is CanvasItem and particles.live() else 0.0)
 	if previews.busy():
 		RenderingServer.force_sync()
 		for picture: Dictionary in previews.after_draw():
@@ -2107,6 +2135,78 @@ func _describe_region(payload: Variant) -> void:
 	if reply.has("texture"):
 		reply.pictures = SpriteFramesView.pictures([reply.texture], payload.pictures)
 		reply.erase("texture")
+	_report(reply)
+
+## Finds the particles of a request, which this scene must hold.
+func _particles_of(payload: Variant, reply: Dictionary) -> Node2D:
+	var node := world.get_node_or_null(NodePath(str(payload.path))) as Node2D if world else null
+	if not Particles.handles(node):
+		reply.error = "Ces particules ne sont plus dans la scène."
+		return null
+	return node
+
+## Looks for some seconds where particles go. The answer comes at the end.
+func _measure_particles(payload: Variant) -> void:
+	var reply := {"kind": "particles_area", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
+	var node := _particles_of(payload, reply) as GPUParticles2D
+	if node:
+		particles.begin_measure(reply.request, node, clampf(float(payload.seconds), 0.1, 25.0))
+	else:
+		_report(reply)
+
+## Makes the particles start from the pixels of an image: the lines of the node,
+## or a scene whose only node has a material with the new textures.
+func _mask_particles(payload: Variant) -> void:
+	var reply := {"kind": "particles_mask", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
+	var node := _particles_of(payload, reply)
+	var material := (node as GPUParticles2D).process_material as ParticleProcessMaterial if node is GPUParticles2D else null
+	if node is GPUParticles2D and not material:
+		reply.error = "Ces particules n’ont pas de ParticleProcessMaterial."
+	elif node:
+		reply.merge(Particles.mask(payload))
+	if reply.has("error"):
+		_report(reply)
+		return
+	var changes := Particles.cpu_changes(reply) if not material else Particles.gpu_changes(reply)
+	for key: String in ["points", "normals", "colors"]:
+		reply.erase(key)
+	if not material:
+		var copy := node.duplicate(0) as Node2D
+		var lines := []
+		for name: String in changes:
+			var before: Variant = node.get(name)
+			copy.set(name, changes[name])
+			lines.append({"name": name, "before": _scene_text(before, node),
+				"after": null if _same_value(changes[name], _property_default(node, name)) else _scene_text(changes[name], node)})
+		reply.node = {"path": str(payload.path), "changes": lines, "order": _stored_order(copy, "", null)}
+		copy.free()
+	else:
+		reply.resource = _embedded_id(material)
+		reply.file = _resource_file(material) if str(reply.resource).is_empty() else ""
+		if str(reply.resource).is_empty() and str(reply.file).is_empty():
+			reply.error = "Ce matériau vient d’une scène instanciée ou d’un fichier binaire. Il se lit seulement."
+		else:
+			var donor := GPUParticles2D.new()
+			donor.process_material = ParticleProcessMaterial.new()
+			var whole := material.duplicate() as ParticleProcessMaterial
+			for name: String in changes:
+				donor.process_material.set(name, changes[name])
+				whole.set(name, changes[name])
+			reply.donor = Particles.text_of(donor)
+			reply.names = changes.keys()
+			reply.order = _stored_order(whole, "", null)
+			donor.free()
+	_report(reply)
+
+## The same particles on the other processor, in a scene of their own.
+func _convert_particles(payload: Variant) -> void:
+	var reply := {"kind": "particles_convert", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
+	var node := _particles_of(payload, reply)
+	if node:
+		var copy := Particles.converted(node, _scene_value)
+		reply.path = str(payload.path)
+		reply.donor = Particles.text_of(copy)
+		copy.free()
 	_report(reply)
 
 ## Answers a stroke with the line of its cells before and after, for the host to write.
@@ -3337,6 +3437,8 @@ func _scene_value(object: Object, property: String) -> Variant:
 		return painted[mesh]
 	if property == "enabled" and object is Camera2D and object.has_meta(&"__workbench_camera_enabled"):
 		return object.get_meta(&"__workbench_camera_enabled")
+	if property == "emitting" and object.has_meta(&"__workbench_emitting"):
+		return object.get_meta(&"__workbench_emitting")
 	return object.get(property)
 
 ## Inspector names reach into embedded resources: material_override›albedo_color.

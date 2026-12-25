@@ -411,6 +411,17 @@ Pour poser un terrain, ouvrez la palette des cellules et choisissez **Terrains**
 
 Le `TileSet` se modifie dans la scène ou dans son propre fichier `.tres`, avec l’historique et l’enregistrement de la scène ouverte.
 
+## Régler des particules 2D
+
+Sélectionnez un `GPUParticles2D` ou un `CPUParticles2D` : ses particules bougent dans la vue. Le bouton des particules, dans l’en-tête de la vue, ouvre leurs outils.
+
+- **Pause** et **Relancer** (**⌃R**).
+- **Calculer la zone visible** suit les particules d’un `GPUParticles2D` pendant la durée indiquée, puis écrit `visibility_rect`. Godot ne dessine plus les particules quand cette zone sort de l’écran.
+- **Émettre depuis une image** : glissez une image depuis **Fichiers**, ou cliquez pour la choisir. Les particules partent de tous ses pixels opaques, ou seulement du **bord**. Elles peuvent aller **vers l’extérieur** du dessin, ou suivre les directions **d’une image** (rouge et vert). **Couleurs de l’image** leur donne la couleur de leur pixel.
+- **Convertir** change la classe du nœud, qui garde son nom, ses enfants, ses groupes et son masque.
+
+Un `GPUParticles2D` sans matériau ne bouge pas : un bouton lui en crée un.
+
 ## Animer un sprite image par image
 
 Sélectionnez un `AnimatedSprite2D` ou un `AnimatedSprite3D`, puis cliquez sur **SpriteFrames** dans la barre du bas. S’il n’en a pas encore, **Créer un SpriteFrames** l’ajoute.
@@ -728,6 +739,8 @@ Le mode `compare` crée un dépôt Git de deux commits et change deux scènes. A
 Le mode `tileset` part d’un `TileMapLayer` vide. Avec de vrais clics, il crée un `TileSet`, y glisse une image depuis **Fichiers**, règle ses couches, peint un terrain sur ses tuiles, dessine et déforme une collision, modifie une tuile, sa version en miroir et une grande tuile. Il modifie ensuite un `TileSet` enregistré dans son propre fichier et pose son terrain sur une carte. Godot réenregistre enfin les deux scènes et le `TileSet` : les lignes doivent être les mêmes.
 
 Le mode `sprites` crée les animations d’un sprite à partir d’une planche et d’une image, les joue, les réordonne, les copie et les renomme, puis modifie un `SpriteFrames` enregistré dans son propre fichier. Le mode `region` trace, tape et annule la région d’un sprite, prend un dessin d’un clic, puis règle les marges d’un `NinePatchRect` et la région d’un `AtlasTexture`. Dans les deux, Godot réenregistre les fichiers : les lignes doivent être les mêmes.
+
+Le mode `particles` crée un matériau de particules, calcule leur zone visible pendant qu’elles bougent, les fait partir du bord d’une image, puis convertit chaque sorte dans l’autre. Il écrit aussi un masque dans le fichier d’un matériau. Godot réenregistre la scène et ce fichier : les lignes doivent être les mêmes.
 
 Le mode `cells-edit` trace des lignes, choisit, déplace, coupe et colle des cellules sur deux couches, pose des tuiles au hasard, remplit partout et prend un motif dans la vue. Godot réenregistre la scène : les lignes doivent être les mêmes.
 

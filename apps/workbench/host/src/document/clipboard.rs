@@ -49,7 +49,7 @@ fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
 }
 
 /// `text` with the ids of the resources it names replaced.
-fn rename_references(text: &str, ids: &HashMap<(String, String), String>) -> String {
+pub(super) fn rename_references(text: &str, ids: &HashMap<(String, String), String>) -> String {
     let mut output = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((at, kind)) = ["ExtResource", "SubResource"].iter().filter_map(|kind| Some((rest.find(&format!("{kind}(\""))?, *kind))).min() {
@@ -61,6 +61,84 @@ fn rename_references(text: &str, ids: &HashMap<(String, String), String>) -> Str
         rest = &rest[start + length..];
     }
     output + rest
+}
+
+/// A scene or a resource file with resources of another one.
+pub(super) struct Brought {
+    pub(super) text: String,
+    /// The new id of each one, by its kind and the id it had.
+    pub(super) ids: HashMap<(String, String), String>,
+    /// The files it did not declare before, to put where Godot does.
+    pub(super) added: Vec<String>,
+}
+
+/// Brings the resources that `used` names, and in turn those of the embedded
+/// ones, from `source_text` to the text of `scene`: before the embedded
+/// resource `user`, or before the nodes when it is empty.
+pub(super) fn bring_resources(text: String, source_text: &str, source: &[Section], used: Vec<(&str, String)>, scene: &str, user: &str) -> Result<Brought, String> {
+    let mut pending: Vec<(String, String)> = used.into_iter().map(|(kind, id)| (kind.to_owned(), id)).collect();
+    let mut used: HashSet<(String, String)> = HashSet::new();
+    while let Some(reference) = pending.pop() {
+        if reference.0 == "SubResource"
+            && !used.contains(&reference)
+            && let Some(section) = source.iter().find(|section| named(section, "sub_resource") && section.field_str("id").as_ref() == Some(&reference.1))
+        {
+            pending.extend(references(&source_text[span(section)]).into_iter().map(|(kind, id)| (kind.to_owned(), id)));
+        }
+        used.insert(reference);
+    }
+
+    let gap = if text.contains("\r\n") { "\r\n" } else { "\n" }.repeat(2);
+    let mut output = text;
+    let mut ids = HashMap::new();
+    let mut added = Vec::new();
+    for section in source.iter().filter(|section| named(section, "ext_resource")) {
+        let Some(id) = section.field_str("id") else { continue };
+        let key = ("ExtResource".to_owned(), id);
+        if !used.contains(&key) {
+            continue;
+        }
+        let [kind, uid, path] = ["type", "uid", "path"].map(|field| section.field_str(field).unwrap_or_default());
+        if path == scene {
+            return Err("Une scène ne peut pas s’instancier elle-même.".into());
+        }
+        let (declared, id, new) = declare(&output, &ExternalFile { kind: &kind, uid: &uid, path: &path })?;
+        output = declared;
+        if new {
+            added.push(id.clone());
+        }
+        ids.insert(key, id);
+    }
+    for section in source.iter().filter(|section| named(section, "sub_resource")) {
+        let Some(id) = section.field_str("id") else { continue };
+        let key = ("SubResource".to_owned(), id.clone());
+        if !used.contains(&key) {
+            continue;
+        }
+        let block = rename_references(&copy_block(source_text, span(section), Vec::new()), &ids);
+        let parsed = resource::parse(&output);
+        let sections: Vec<Section> = parsed.file().sections().collect();
+        // In the scene they come from, copies share their resources, as in Godot.
+        let known = sections.iter().find(|section| named(section, "sub_resource") && section.field_str("id").as_ref() == Some(&id));
+        let new = match known {
+            Some(known) if output[span(known)].trim_end() == block => {
+                ids.insert(key, id);
+                continue;
+            }
+            Some(_) => new_id(&sections, &section.field_str("type").unwrap_or_default(), &format!("{scene}/{id}")),
+            None => id.clone(),
+        };
+        let mut edits = Vec::new();
+        replace_string_field(section, "id", &new, &mut edits);
+        let block = rename_references(&copy_block(source_text, span(section), edits), &ids);
+        let first = sections.iter().find(|section| match user {
+            "" => named(section, "node") || named(section, "resource"),
+            user => named(section, "sub_resource") && section.field_str("id").as_deref() == Some(user),
+        }).ok_or("La scène n’a pas de nœud.")?;
+        output.insert_str(span(first).start, &format!("{block}{gap}"));
+        ids.insert(key, new);
+    }
+    Ok(Brought { text: output, ids, added })
 }
 
 impl Clip {
@@ -188,67 +266,9 @@ impl Clip {
             }
         }
 
-        // The resources of the nodes, and in turn those of the embedded ones.
-        let mut used: HashSet<(String, String)> = HashSet::new();
-        let mut pending: Vec<(String, String)> = blocks.iter().chain(&connections).flat_map(|block| references(block)).map(|(kind, id)| (kind.to_owned(), id)).collect();
-        while let Some(reference) = pending.pop() {
-            if reference.0 == "SubResource"
-                && !used.contains(&reference)
-                && let Some(section) = source.iter().find(|section| named(section, "sub_resource") && section.field_str("id").as_ref() == Some(&reference.1))
-            {
-                pending.extend(references(&self.text[span(section)]).into_iter().map(|(kind, id)| (kind.to_owned(), id)));
-            }
-            used.insert(reference);
-        }
-
-        let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-        let gap = newline.repeat(2);
-        let mut output = text.to_owned();
-        let mut ids = HashMap::new();
-        let mut added = Vec::new();
-        for section in source.iter().filter(|section| named(section, "ext_resource")) {
-            let Some(id) = section.field_str("id") else { continue };
-            let key = ("ExtResource".to_owned(), id);
-            if !used.contains(&key) {
-                continue;
-            }
-            let [kind, uid, path] = ["type", "uid", "path"].map(|field| section.field_str(field).unwrap_or_default());
-            if path == scene {
-                return Err("Une scène ne peut pas s’instancier elle-même.".into());
-            }
-            let (declared, id, new) = declare(&output, &ExternalFile { kind: &kind, uid: &uid, path: &path })?;
-            output = declared;
-            if new {
-                added.push(id.clone());
-            }
-            ids.insert(key, id);
-        }
-        for section in source.iter().filter(|section| named(section, "sub_resource")) {
-            let Some(id) = section.field_str("id") else { continue };
-            let key = ("SubResource".to_owned(), id.clone());
-            if !used.contains(&key) {
-                continue;
-            }
-            let block = rename_references(&copy_block(&self.text, span(section), Vec::new()), &ids);
-            let parsed = resource::parse(&output);
-            let sections: Vec<Section> = parsed.file().sections().collect();
-            // In the scene they come from, copies share their resources, as in Godot.
-            let known = sections.iter().find(|section| named(section, "sub_resource") && section.field_str("id").as_ref() == Some(&id));
-            let new = match known {
-                Some(known) if output[span(known)].trim_end() == block => {
-                    ids.insert(key, id);
-                    continue;
-                }
-                Some(_) => new_id(&sections, &section.field_str("type").unwrap_or_default(), &format!("{scene}/{id}")),
-                None => id.clone(),
-            };
-            let mut edits = Vec::new();
-            replace_string_field(section, "id", &new, &mut edits);
-            let block = rename_references(&copy_block(&self.text, span(section), edits), &ids);
-            let first = sections.iter().find(|section| named(section, "node")).ok_or("La scène n’a pas de nœud.")?;
-            output.insert_str(span(first).start, &format!("{block}{gap}"));
-            ids.insert(key, new);
-        }
+        let used = blocks.iter().chain(&connections).flat_map(|block| references(block)).collect();
+        let gap = if text.contains("\r\n") { "\r\n" } else { "\n" }.repeat(2);
+        let Brought { text: mut output, ids, added } = bring_resources(text.to_owned(), &self.text, &source, used, scene, "")?;
 
         for (kind, before, blocks) in [("node", None, &blocks), ("connection", Some("node"), &connections), ("editable", Some("connection"), &editable)] {
             if blocks.is_empty() {

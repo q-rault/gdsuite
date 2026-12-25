@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -57,6 +57,7 @@ case "$mode" in
   tileset) target=tileset:Ground ;;
   sprites) target=sprites:Slime ;;
   region) target=region:Gem ;;
+  particles) target=particles:Fire ;;
   compare) target=compare:Tower ;;
   batch) target=batch:Hero ;;
   interface) target=interface:ExtraFloor1 ;;
@@ -112,6 +113,7 @@ case "$mode" in
   tileset) scene=tileset/first.tscn ;;
   sprites) scene=sprites/level.tscn ;;
   region) scene=sprites/parts.tscn ;;
+  particles) scene=particles/night.tscn ;;
   compare) scene=compare/yard.tscn ;;
   batch) scene=batch/arena.tscn ;;
   calls) scene=calls/level.tscn ;;
@@ -825,6 +827,60 @@ scale = Vector2(2, 2)
 texture = SubResource("AtlasTexture_icon")
 """)
 PY_SPRITES
+fi
+if [ "$mode" = particles ]; then
+  mkdir -p "$tmp/project/particles"
+  # A ring whose left is red and right is yellow, a fire without a material,
+  # smoke of the processor with a child, and coal whose material has its file.
+  python3 - "$tmp/project/particles" <<'PY_PARTICLES'
+from pathlib import Path
+import struct, sys, zlib
+folder = Path(sys.argv[1])
+def pixel(x, y):
+    far = ((x - 23.5) ** 2 + (y - 23.5) ** 2) ** 0.5
+    return (0, 0, 0, 0) if not 12 < far < 23 else (240, 80, 50, 255) if x < 24 else (250, 200, 70, 255)
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+def glow(x, y):
+    return (255, 255, 255, max(0, int(255 * (1 - ((x - 3.5) ** 2 + (y - 3.5) ** 2) ** 0.5 / 4))))
+for name, side, color in (("ring.png", 48, pixel), ("spark.png", 8, glow)):
+    rows = b"".join(b"\0" + b"".join(bytes(color(x, y)) for x in range(side)) for y in range(side))
+    (folder / name).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+(folder / "coal.tres").write_text("""[gd_resource type="ParticleProcessMaterial" format=3 uid="uid://c8particlesco"]
+
+[resource]
+gravity = Vector3(0, 98, 0)
+""")
+(folder / "night.tscn").write_text("""[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://particles/spark.png" id="1_spark"]
+[ext_resource type="Material" uid="uid://c8particlesco" path="res://particles/coal.tres" id="2_coal"]
+
+[node name="Night" type="Node2D" unique_id=1]
+
+[node name="Sky" type="Polygon2D" parent="." unique_id=6]
+color = Color(0.1, 0.12, 0.2, 1)
+polygon = PackedVector2Array(-120, -80, 120, -80, 120, 80, -120, 80)
+
+[node name="Fire" type="GPUParticles2D" parent="." unique_id=2]
+scale = Vector2(1.6, 1.6)
+amount = 160
+texture = ExtResource("1_spark")
+
+[node name="Smoke" type="CPUParticles2D" parent="." unique_id=3 groups=["weather"]]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.5)
+position = Vector2(80, 0)
+amount = 12
+gravity = Vector2(0, -40)
+
+[node name="Under" type="Node2D" parent="Smoke" unique_id=4]
+
+[node name="Coal" type="GPUParticles2D" parent="." unique_id=5]
+position = Vector2(-80, 0)
+process_material = ExtResource("2_coal")
+""")
+PY_PARTICLES
 fi
 if [ "$mode" = tileset ]; then
   mkdir -p "$tmp/project/tileset"
@@ -1912,6 +1968,30 @@ if ours != godot:
     sys.exit(1)
 print("CELLS-EDIT FILE PASS the scene is line for line what Godot writes")
 PY_CELLS
+  exit 0
+fi
+if [ "$mode" = particles ]; then
+  if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
+  for step in AREA MASK CONVERT FILE; do
+    grep -q "^PARTICLES $step PASS" "$log" || { echo "missing PARTICLES $step PASS"; exit 1; }
+  done
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
+  mkdir -p "$tmp/particles"
+  perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$tmp/import.log" 2>&1 || { cat "$tmp/import.log"; exit 1; }
+  perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_particles.gd" -- "$tmp/particles" > "$tmp/particles.log" 2>&1 || { cat "$tmp/particles.log"; exit 1; }
+  grep '^PARTICLES GODOT PASS' "$tmp/particles.log" || { cat "$tmp/particles.log"; exit 1; }
+  python3 - "$tmp/project/particles" "$tmp/particles" <<'PY_PARTICLES'
+from pathlib import Path
+import difflib, re, sys
+# Godot names the resources again when it saves elsewhere, and adds their uids.
+ids = re.compile(r'((?:Ext|Sub)Resource\()"[^"]*"| id="[^"]*"| uid="[^"]*"')
+for name in ("night.tscn", "coal.tres"):
+    ours, godot = ([ids.sub(lambda found: "" if " uid=" in found[0] else (found[1] or "") + "#", line) for line in (Path(folder) / name).read_text().splitlines()] for folder in sys.argv[1:])
+    if ours != godot:
+        print("\n".join(line[:200] for line in difflib.unified_diff(ours, godot, "workbench", "godot", lineterm="")))
+        sys.exit(1)
+print("PARTICLES FILE PASS the scene and the material are line for line what Godot writes")
+PY_PARTICLES
   exit 0
 fi
 if [ "$mode" = tileset ]; then

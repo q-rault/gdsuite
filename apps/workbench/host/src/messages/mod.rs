@@ -87,6 +87,9 @@ pub(crate) enum Message {
     CellsPalette(payload::CellsPalette),
     CellsEnd(payload::CellsEnd),
     CellsChosen(payload::CellsChosen),
+    ParticlesArea(crate::particles::Area),
+    ParticlesMask(crate::particles::Masked),
+    ParticlesConvert(crate::particles::Converted),
     TileSet(crate::tile_set::Shown),
     /// The TileSet is the one already shown.
     TileSetSame,
@@ -275,6 +278,9 @@ impl Workbench {
                     Message::CellsPalette(message) => self.on_cells_palette(message, cx),
                     Message::CellsEnd(message) => self.on_cells_end(message, cx),
                     Message::CellsChosen(message) => self.on_cells_chosen(message),
+                    Message::ParticlesArea(message) => self.on_particles_area(message, cx),
+                    Message::ParticlesMask(message) => self.on_particles_mask(message, cx),
+                    Message::ParticlesConvert(message) => self.on_particles_converted(message, cx),
                     Message::NodeClasses { classes } => {
                         self.node_classes.took(classes);
                         cx.notify();

@@ -6,6 +6,7 @@ use crate::*;
 pub(crate) mod canvas;
 pub(crate) mod cells;
 pub(crate) mod cells_edit;
+pub(crate) mod particles;
 pub(crate) mod sprites;
 pub(crate) mod tile_set;
 pub(crate) mod compare;
@@ -126,6 +127,8 @@ pub(crate) struct Modes {
     pub(crate) cells: bool,
     /// A TileSet, its terrains and collisions, then a terrain on the map.
     pub(crate) tile_set: bool,
+    /// The tools of 2D particles.
+    pub(crate) particles: bool,
     /// Cells selected, moved and pasted.
     pub(crate) cells_edit: bool,
     /// The animations of a sprite, made from images.
@@ -237,6 +240,7 @@ impl Modes {
                 | "sliders"
                 | "cells"
                 | "tileset"
+                | "particles"
                 | "cells-edit"
                 | "sprites"
                 | "region"
@@ -318,6 +322,7 @@ impl Modes {
         modes.sliders = mode == "sliders";
         modes.cells = mode == "cells";
         modes.tile_set = mode == "tileset";
+        modes.particles = mode == "particles";
         modes.cells_edit = mode == "cells-edit";
         modes.sprites = mode == "sprites";
         modes.region = mode == "region";
@@ -366,6 +371,7 @@ impl Modes {
             && !modes.sliders
             && !modes.cells
             && !modes.tile_set
+            && !modes.particles
             && !modes.cells_edit
             && !modes.sprites
             && !modes.region
