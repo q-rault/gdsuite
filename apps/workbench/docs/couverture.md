@@ -2,7 +2,7 @@
 
 <!-- Page écrite par tools/godot_tools.py. Modifiez godot-tools.toml. -->
 
-GDSuite Workbench a **575 des 1420 éléments** de l’éditeur de Godot, soit **40 %**. Ils sont rangés en 113 outils : 20 faits, 49 partiels et 44 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
+GDSuite Workbench a **576 des 1420 éléments** de l’éditeur de Godot, soit **41 %**. Ils sont rangés en 113 outils : 21 faits, 48 partiels et 44 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
 
 Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).
 
@@ -18,7 +18,7 @@ Ce que ce chiffre ne dit pas :
 | Scènes et fichiers | 75 | 50 | 67 % |
 | Fenêtre | 53 | 37 | 70 % |
 | Arbre de scène | 72 | 51 | 71 % |
-| Inspecteur | 52 | 20 | 38 % |
+| Inspecteur | 52 | 21 | 40 % |
 | Vue 3D | 204 | 55 | 27 % |
 | Nœuds 3D | 79 | 11 | 14 % |
 | Vue 2D | 128 | 32 | 25 % |
@@ -79,10 +79,10 @@ Ce que ce chiffre ne dit pas :
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
 | ✅ | Dégradés et courbes | 2 / 2 |  | `materials` |
+| ✅ | Région d’une texture | 2 / 2 |  | `region`, `resize` |
 | 🟡 | Inspecteur | 2 / 13 | Copier et coller une valeur, aller à l’objet précédent, ouvrir la documentation d’une propriété, tout déplier | `properties`, `collections`, `layers`, `sliders`, `interface` |
 | 🟡 | Ressources : créer, ouvrir, rendre unique, enregistrer | 12 / 20 | Copier et coller une ressource, la montrer dans les fichiers, une nouvelle ressource sans nœud | `resources`, `materials` |
 | 🟡 | Aperçu des matériaux, meshs et textures | 3 / 3 | Tourner l’objet, changer sa forme ou son éclairage | `previews` |
-| 🟡 | Région d’une texture | 1 / 2 | Redimensionner la région depuis la vue 2D | `region` |
 | ⬜ | Aperçus et poignées d’autres ressources | 0 / 7 |  |  |
 | ⬜ | Préchargement de ressources | 0 / 5 |  |  |
 | ➖ | Boutons d’un script d’outil (@export_tool_button) | 1 | Workbench n’exécute pas les scripts du projet dans l’éditeur |  |
@@ -122,7 +122,7 @@ Ce que ce chiffre ne dit pas :
 
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
-| 🟡 | Sélectionner, déplacer, tourner, mettre à l’échelle en 2D | 6 / 17 | Pivot, mode panoramique, liste des nœuds sous le pointeur, poignées autour d’un sprite, remise à zéro au clavier | `canvas`, `canvas-edit` |
+| 🟡 | Sélectionner, déplacer, tourner, mettre à l’échelle en 2D | 6 / 17 | Pivot, mode panoramique, liste des nœuds sous le pointeur, déplacer ou agrandir sur un seul axe, remise à zéro au clavier | `canvas`, `canvas-edit`, `resize` |
 | 🟡 | Grille et magnétisme 2D | 23 / 32 | S’aimanter aux guides, au centre ou aux ancres d’un nœud, changer le pas au clavier | `canvas-edit` |
 | 🟡 | Cadrage et zoom 2D | 3 / 19 | Les zooms fixes au clavier, centrer sans changer le zoom | `canvas` |
 | ⬜ | Règles, guides et repères 2D | 0 / 33 |  |  |

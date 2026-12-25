@@ -204,7 +204,10 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - L’outil **Ancres** déplace le coin haut gauche ou bas droit du rectangle d’ancres. Les quatre côtés se règlent aussi séparément dans l’inspecteur. Le bouton **Disposition** propose les préréglages pour un `Control` local hors conteneur.
 - ~~Le clic dans la vue utilise les rectangles des `Control` et sprites, les boîtes des polygones et les origines des autres nœuds 2D. La sélection suit l’ordre inverse de l’arbre. Pour les superpositions complexes, utilisez l’arbre de scène.~~ Levée : le clic suit les pixels d’un sprite et la forme d’un polygone, d’une ligne, d’un tracé ou d’une collision, puis la couche, le `z_index` et l’ordre de l’arbre. Un clic dans une instance choisit l’instance. *(vue 2D)*
 - **⌥** et un clic droit n’affichent pas la liste des nœuds sous le pointeur. **⌘**, **⌥** et **⌘⌥** avec un glissement ne tournent, ne déplacent ni ne redimensionnent pas la sélection. *(vue 2D)*
-- Pas de poignées de redimensionnement autour d’un sprite, ni de flèches X et Y sur le gizmo. L’échelle d’un `Node2D` change toujours de la même façon sur les deux axes. *(vue 2D)*
+- ~~Pas de poignées de redimensionnement autour d’un sprite.~~ Levée : huit poignées autour du nœud choisi. Pas de flèches X et Y sur le gizmo : avec l’outil **Échelle**, un `Node2D` change toujours de la même façon sur les deux axes. *(vue 2D, poignées de redimensionnement)*
+- Les poignées de redimensionnement ne servent qu’à un seul nœud à la fois, comme dans Godot. Un nœud qui a des points à déplacer, comme un `Polygon2D` ou une `CollisionShape2D`, garde seulement ceux-là. *(poignées de redimensionnement)*
+- Le pointeur ne change pas de forme au-dessus d’une poignée, et la taille ne s’affiche pas pendant le geste. *(poignées de redimensionnement)*
+- Le bouton qui fait suivre la région n’a pas de raccourci : **⌘R** lance la scène, comme dans Godot. *(poignées de redimensionnement)*
 - Pas de règles, de guides, de pivot temporaire, d’outil **Mesurer**, de mode panoramique, ni de déplacement avec les flèches du clavier. ~~Les verrous et les groupes de Godot sont respectés mais ne se posent pas ici.~~ Levée : **⌘L** et **⌘G**. *(vue 2D, groupes et verrou)*
 - Les réglages du magnétisme sont dans une barre sous les outils, et non dans un menu et une fenêtre : la vue cacherait un menu. Ils valent pour tous les projets. Le déplacement ne s’aimante qu’aux côtés et à l’origine des autres nœuds, comme dans Godot, et pas aux guides. *(vue 2D)*
 - L’outil **Ancres** ne suit pas la grille : **⇧** l’aimante par pas de 5 %. *(vue 2D)*
@@ -221,7 +224,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Coller dans une autre scène ne garde que les fichiers et leurs parties. Une image qui n’existe que dans la première scène, ou un `AtlasTexture` avec une marge, n’est pas collé. *(SpriteFrames)*
 - **⌘O**, **⌘⇧O** et les touches du zoom des images de Godot ne sont pas repris : passez par les boutons. *(SpriteFrames)*
 - La fenêtre qui découpe réduit une image de plus de 4096 pixels : ses pixels ne se voient plus un par un, mais la région écrite reste juste. *(SpriteFrames)*
-- La région d’un sprite ne se redimensionne pas dans la vue 2D, et celle d’un `Sprite3D` se choisit seulement dans la fenêtre. *(SpriteFrames)*
+- ~~La région d’un sprite ne se redimensionne pas dans la vue 2D.~~ Levée. Celle d’un `Sprite3D` se choisit seulement dans la fenêtre. *(SpriteFrames, poignées de redimensionnement)*
 
 ## Particules 2D
 

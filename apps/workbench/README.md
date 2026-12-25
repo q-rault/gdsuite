@@ -397,6 +397,12 @@ Sélectionnez un `Control` local hors conteneur, puis **Ancres**. Les deux poign
 
 **Disposition** propose les seize préréglages Godot pour un `Control` local hors conteneur. Les alignements conservent sa taille. Les préréglages étirés l’ajustent sur les axes concernés, et **Plein cadre** remplit le parent. Un seul **⌘Z** annule chaque préréglage.
 
+### Redimensionner
+
+Avec l’outil **Déplacer**, un sprite ou un `Control` seul dans la sélection a huit poignées. Un coin change deux côtés, un côté n’en change qu’un, et le côté opposé reste en place. **⇧** garde les proportions, **⌥** garde le centre, et **Échap** abandonne. Les bords suivent la grille et le magnétisme, comme un déplacement.
+
+Un `Sprite2D` dont la région est active a un bouton de plus dans l’en-tête de la vue. Il fait changer la région au lieu de l’échelle : tirer un côté montre plus ou moins de l’image, par pixels entiers.
+
 ## Modifier un TileSet
 
 Sélectionnez un `TileMapLayer`, puis cliquez sur **TileSet** dans la barre du bas. S’il n’en a pas encore, **Créer un TileSet** l’ajoute à la scène. Le bouton d’agrandissement du panneau donne toute la fenêtre à l’image.
@@ -739,6 +745,8 @@ Le mode `compare` crée un dépôt Git de deux commits et change deux scènes. A
 Le mode `tileset` part d’un `TileMapLayer` vide. Avec de vrais clics, il crée un `TileSet`, y glisse une image depuis **Fichiers**, règle ses couches, peint un terrain sur ses tuiles, dessine et déforme une collision, modifie une tuile, sa version en miroir et une grande tuile. Il modifie ensuite un `TileSet` enregistré dans son propre fichier et pose son terrain sur une carte. Godot réenregistre enfin les deux scènes et le `TileSet` : les lignes doivent être les mêmes.
 
 Le mode `sprites` crée les animations d’un sprite à partir d’une planche et d’une image, les joue, les réordonne, les copie et les renomme, puis modifie un `SpriteFrames` enregistré dans son propre fichier. Le mode `region` trace, tape et annule la région d’un sprite, prend un dessin d’un clic, puis règle les marges d’un `NinePatchRect` et la région d’un `AtlasTexture`. Dans les deux, Godot réenregistre les fichiers : les lignes doivent être les mêmes.
+
+Le mode `resize` tire les poignées d’un sprite, d’un sprite tourné et d’un `ColorRect`, avec **⇧**, **⌥** et **Échap**, puis celles d’une région. Godot réenregistre la scène : les lignes doivent être les mêmes.
 
 Le mode `particles` crée un matériau de particules, calcule leur zone visible pendant qu’elles bougent, les fait partir du bord d’une image, puis convertit chaque sorte dans l’autre. Il écrit aussi un masque dans le fichier d’un matériau. Godot réenregistre la scène et ce fichier : les lignes doivent être les mêmes.
 

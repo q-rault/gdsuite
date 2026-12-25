@@ -17,8 +17,11 @@ const COMMAND: Modifiers = Modifiers { platform: true, ..FREE };
 impl Interface<'_> {
     /// Where a point of the scene is in the window, once the whole scene is framed.
     fn place(&mut self, x: f32, y: f32) -> Point<Pixels> {
-        // What the nodes of the scene hold, and the zoom of `frame()`.
-        let (left, top, right, bottom) = (-5., -5., 380., 300.);
+        self.place_in((-5., -5., 380., 300.), x, y)
+    }
+
+    /// The same for a scene whose nodes hold these sides, with the zoom of `frame()`.
+    pub(super) fn place_in(&mut self, (left, top, right, bottom): (f32, f32, f32, f32), x: f32, y: f32) -> Point<Pixels> {
         let scale = self.window.scale_factor();
         self.with(|this| {
             let size = this.view.size;
@@ -29,7 +32,7 @@ impl Interface<'_> {
     }
 
     /// A drag in the window, with the keys held at its press, then during it.
-    fn mouse(&mut self, from: Point<Pixels>, to: Point<Pixels>, press: Modifiers, during: Modifiers) {
+    pub(super) fn mouse(&mut self, from: Point<Pixels>, to: Point<Pixels>, press: Modifiers, during: Modifiers) {
         let button = MouseButton::Left;
         self.window.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button, position: from, modifiers: press, click_count: 1, ..Default::default() }), self.cx);
         if from != to {

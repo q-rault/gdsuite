@@ -97,6 +97,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Particules | Voir les particules 2D bouger dans la vue, les relancer, calculer leur zone visible, les faire partir des pixels d’une image, les convertir entre GPU et CPU | ✅ | [particles](#particules-2d) | `particles` + tests unitaires |
 | Sprites | Choisir la région d’une texture sur son image, avec une grille ou d’après ses dessins ; marges d’un `NinePatchRect` | ✅ | [region](#région-dune-texture) | `region` + tests unitaires |
 | Cellules | Peindre une `GridMap` : meshes de la bibliothèque, rotations, étages | ✅ | [cells](#tilemap-et-gridmap) | `cells` |
+| Vue 2D | Redimensionner un sprite ou un `Control` par ses huit poignées, avec **⇧** et **⌥**, ou changer la région d’un sprite | ✅ | [resize](#redimensionner-en-2d) | `resize` |
 | Comparaison | Comparer la scène ouverte avec un commit Git, dans une liste, dans l’arbre et dans la vue 2D ou 3D | ✅ | [compare](#comparer-avec-git) | `compare` + tests unitaires |
 | Projet | Chercher des nœuds dans toutes les scènes, voir l’effet d’une nouvelle valeur, l’écrire partout et tout annuler d’un seul ⌘Z | ✅ | [batch](#nœuds-du-projet) | `batch` + tests unitaires |
 | Instances | Instancier une scène en la glissant depuis Fichiers dans la vue 3D ou sur un parent dans l’arbre | ✅ | [instances](#instances) | `instances` + tests unitaires |
@@ -448,6 +449,12 @@ Le test ouvre un script depuis les fichiers, va à une méthode par sa liste et 
 Le test clique dans un triangle, puis à côté de lui dans sa boîte : c’est le carré derrière qui est choisi. Il prend trois nœuds dans un cadre et les déplace d’un geste, d’abord au pixel, puis le long de la grille, puis avec un pas de 20 tapé dans les réglages. Il approche ensuite un carré du bord d’un autre : une ligne rouge montre où il s’aligne, et **⌘** l’en empêche. Il tourne enfin deux nœuds de 45° et les agrandit de moitié. Chaque geste s’annule en une fois.
 
 ![Éditer en 2D](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/canvas-edit.gif)
+
+### Redimensionner en 2D
+
+Le test tire un sprite par un côté, puis par un coin avec **⇧** pour garder ses proportions, puis avec **⌥** pour garder son centre. Il fait de même avec un sprite tourné et un `ColorRect`. Il active enfin le bouton de région : le côté tiré montre une plus grande partie de l’image, sans l’étirer.
+
+![Redimensionner en 2D](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/resize-2d.gif)
 
 ### Éditeur de shader
 

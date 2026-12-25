@@ -287,12 +287,10 @@ godot = ["plugin:BitMapEditorPlugin", "plugin:FontEditorPlugin", "plugin:Gradien
 [[tool]]
 name = "Région d’une texture"
 domain = "Inspecteur"
-state = "partial"
+state = "done"
 godot = ["plugin:TextureRegionEditorPlugin", "shortcut:canvas_item_editor/resize_region_rect"]
-without = ["shortcut:canvas_item_editor/resize_region_rect"]
-tests = ["region"]
-lacks = "Redimensionner la région depuis la vue 2D"
-sources = ["editor/scene/texture/texture_region_editor_plugin.cpp"]
+tests = ["region", "resize"]
+sources = ["editor/scene/texture/texture_region_editor_plugin.cpp", "scene/2d/sprite_2d.cpp"]
 
 [[tool]]
 name = "Boutons d’un script d’outil (@export_tool_button)"
@@ -486,8 +484,9 @@ state = "partial"
 godot = ["plugin:CanvasItemEditorPlugin", "dock:2D > Shift: Scale proportionally.", "dock:2D > Ctrl+Drag: Rotate*", "dock:2D > Alt+RMB*", "dock:2D > Show list of selectable*", "dock:2D > Click to change object's pivot.", "dock:2D > You can also use Pan View*", "shortcut:canvas_item_editor/*_mode", "shortcut:canvas_item_editor/cancel_transform", "shortcut:canvas_item_editor/reset_transform_*", "shortcut:canvas_item_editor/use_local_space"]
 without = ["dock:2D > Alt+RMB*", "dock:2D > Click to change object's pivot.", "dock:2D > Ctrl+Drag*", "dock:2D > Show list*", "dock:2D > You can also use Pan View*", "shortcut:canvas_item_editor/pan_mode", "shortcut:canvas_item_editor/select_mode", "shortcut:canvas_item_editor/reset_transform_*", "shortcut:canvas_item_editor/use_local_space"]
 commands = ["Tool"]
-tests = ["canvas", "canvas-edit"]
-lacks = "Pivot, mode panoramique, liste des nœuds sous le pointeur, poignées autour d’un sprite, remise à zéro au clavier"
+tests = ["canvas", "canvas-edit", "resize"]
+lacks = "Pivot, mode panoramique, liste des nœuds sous le pointeur, déplacer ou agrandir sur un seul axe, remise à zéro au clavier"
+sources = ["scene/debugger/canvas_item_manipulator.cpp"]
 
 [[tool]]
 name = "Grille et magnétisme 2D"

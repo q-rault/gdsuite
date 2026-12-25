@@ -1399,6 +1399,7 @@ func _refresh_gizmo() -> void:
 	var held: Node = canvas.single() if world is CanvasItem else (selected if selected_nodes.size() == 1 else null)
 	handles.scale_ui = ui_scale
 	handles.refresh(held, camera, canvas if world is CanvasItem else null, held != null and not _locked(held) and (not world is CanvasItem or canvas.tool == "position"))
+	canvas.shaped = not handles.handles.is_empty()
 	if selected_nodes.size() > 1:
 		var ready := not group.snapshots.is_empty() or (gizmo_enabled and group.configure(_unlocked(), group_proxy, gizmo_global_axes))
 		gizmo.refresh(camera, group_proxy, gizmo_mode, gizmo_global_axes, ready)
@@ -1927,6 +1928,11 @@ func _canvas_down(id: int, point: Vector2, toggle: bool, pixel_scale: float) -> 
 	canvas.pixel_scale = pixel_scale
 	_refresh_gizmo()
 	if _handle_down(id, point, toggle, true):
+		return
+	# ⇧ and ⌥ also change what these handles do.
+	var side := canvas.hit_side(point)
+	if side >= 0:
+		canvas.start_resize(point, side)
 		return
 	var handle := canvas.hit_handle(point) if not toggle else -1
 	if handle >= 0:

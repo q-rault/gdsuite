@@ -32,6 +32,7 @@ pub(crate) enum TestInput {
     Sliders,
     Cells,
     TileSet,
+    Resize,
     Particles,
     CellsEdit,
     /// The SpriteFrames panel, or the regions of textures.
@@ -173,6 +174,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Sliders
         | TestInput::Cells
         | TestInput::TileSet
+        | TestInput::Resize
         | TestInput::Particles
         | TestInput::CellsEdit
         | TestInput::Sprites(_)

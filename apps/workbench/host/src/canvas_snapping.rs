@@ -176,6 +176,7 @@ impl Workbench {
         let snapping = self.layout.canvas_snapping();
         let mut payload = serde_json::to_value(snapping).expect("numbers and switches");
         payload["pixel"] = snapping.on(Switch::Pixel, interface).into();
+        payload["region"] = self.resizes_region.into();
         payload["visible"] = snapping.grid_visible().into();
         // ⇧ keeps one axis in Godot, and snaps in the Workbench.
         payload["godot"] = (interface == ProfileId::Godot).into();

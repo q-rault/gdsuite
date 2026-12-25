@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -39,6 +39,7 @@ case "$mode" in
   launch) target=launch:Probe ;;
   canvas) target=canvas:Tile ;;
   canvas-edit) target=canvas-edit:Left ;;
+  resize) target=resize:Hero ;;
   follow) target=follow:Body ;;
   file-places) target=file-places:ExtraFloor1 ;;
   presets) target=presets:ExtraFloor1 ;;
@@ -98,6 +99,7 @@ case "$mode" in
   export) scene=export/main.tscn ;;
   canvas) scene=canvas/world.tscn ;;
   canvas-edit) scene=canvas/yard.tscn ;;
+  resize) scene=resize/room.tscn ;;
   placing) scene=placing/yard.tscn ;;
   follow) scene=follow/coin.tscn ;;
   shader|shader-editor) scene=shader/demo.tscn ;;
@@ -301,6 +303,63 @@ point_count = 3
 curve = SubResource("Curve2D_road")
 TSCN_MAP
   cp "$tmp/project/placing/yard.tscn" "$tmp/placing-before.tscn"
+fi
+if [ "$mode" = resize ]; then
+  mkdir -p "$tmp/project/resize"
+  # Two drawings of 32 pixels in one image, in a room of 400 by 300.
+  python3 - "$tmp/project/resize" <<'PY_RESIZE'
+from pathlib import Path
+import struct, sys, zlib
+folder = Path(sys.argv[1])
+def pixel(x, y):
+    first, px, py = x < 32, x % 32, y
+    edge = min(px, py, 31 - px, 31 - py) < 2
+    if edge:
+        return (40, 44, 60, 255)
+    if first:
+        return (250, 206, 74, 255) if abs(px - 15.5) + abs(py - 15.5) < 11 else (74, 120, 200, 255)
+    return (226, 74, 96, 255) if (px - 15.5) ** 2 + (py - 15.5) ** 2 < 90 else (90, 170, 110, 255)
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+for name, width in (("strip.png", 64), ("hero.png", 32)):
+    rows = b"".join(b"\0" + b"".join(bytes(pixel(x, y)) for x in range(width)) for y in range(32))
+    (folder / name).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, 32, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+(folder / "room.tscn").write_text("""[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://resize/hero.png" id="1_hero"]
+[ext_resource type="Texture2D" path="res://resize/strip.png" id="2_strip"]
+
+[node name="Room" type="Node2D" unique_id=1]
+texture_filter = 1
+
+[node name="Floor" type="Polygon2D" parent="." unique_id=2]
+color = Color(0.16, 0.2, 0.27, 1)
+polygon = PackedVector2Array(0, 0, 400, 0, 400, 300, 0, 300)
+
+[node name="Hero" type="Sprite2D" parent="." unique_id=3]
+position = Vector2(100, 100)
+scale = Vector2(2, 2)
+texture = ExtResource("1_hero")
+
+[node name="Turned" type="Sprite2D" parent="." unique_id=4]
+position = Vector2(300, 100)
+rotation = 1.5707964
+texture = ExtResource("1_hero")
+
+[node name="Panel" type="ColorRect" parent="." unique_id=5]
+offset_left = 60.0
+offset_top = 200.0
+offset_right = 140.0
+offset_bottom = 240.0
+color = Color(0.55, 0.4, 0.75, 1)
+
+[node name="Strip" type="Sprite2D" parent="." unique_id=6]
+position = Vector2(300, 220)
+texture = ExtResource("2_strip")
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 32)
+""")
+PY_RESIZE
 fi
 if [ "$mode" = canvas-edit ]; then
   mkdir -p "$tmp/project/canvas"
@@ -1639,7 +1698,7 @@ if [ "$mode" = profiles ] && [ -z "${WORKBENCH_DEMO_DIR:-}" ]; then
   mkdir -p "$WORKBENCH_DEMO_DIR"
 fi
 # These start in Godot's interface; the other tests start in the Workbench one.
-case "$mode" in profiles|interface|grid|magnet|perspective|layers|groups|handles|daylight|shader-editor|script-editor|canvas-edit|follow|file-places|placing|audio) export WORKBENCH_INTERFACE=godot ;; esac
+case "$mode" in profiles|interface|grid|magnet|perspective|layers|groups|handles|daylight|shader-editor|script-editor|canvas-edit|resize|follow|file-places|placing|audio) export WORKBENCH_INTERFACE=godot ;; esac
 if [ "$mode" = start ]; then
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the test never lists nor shows the user's projects.
@@ -2347,6 +2406,29 @@ if [ "$mode" = follow ]; then
   for file in coin.gd coin.tscn room.tscn gold.tscn; do
     cmp "$tmp/follow-before/$file" "$tmp/project/follow/$file" || { echo "undo should give $file back"; exit 1; }
   done
+  exit 0
+fi
+if [ "$mode" = resize ]; then
+  if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
+  for step in SPRITE TURNED CONTROL REGION; do
+    grep -q "^RESIZE $step PASS" "$log" || { echo "missing RESIZE $step PASS"; exit 1; }
+  done
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
+  mkdir -p "$tmp/resize"
+  perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$tmp/import.log" 2>&1 || { cat "$tmp/import.log"; exit 1; }
+  perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_resize.gd" -- "$tmp/resize" > "$tmp/resize.log" 2>&1 || { cat "$tmp/resize.log"; exit 1; }
+  grep '^RESIZE GODOT PASS' "$tmp/resize.log" || { cat "$tmp/resize.log"; exit 1; }
+  python3 - "$tmp/project/resize/room.tscn" "$tmp/resize/room.tscn" <<'PY_RESIZE'
+from pathlib import Path
+import difflib, re, sys
+# Godot names the resources again when it saves a scene elsewhere, and adds their uids.
+ids = re.compile(r'((?:Ext|Sub)Resource\()"[^"]*"| id="[^"]*"| uid="[^"]*"')
+ours, godot = ([ids.sub(lambda found: "" if " uid=" in found[0] else (found[1] or "") + "#", line) for line in Path(file).read_text().splitlines()] for file in sys.argv[1:])
+if ours != godot:
+    print("\n".join(difflib.unified_diff(ours, godot, "workbench", "godot", lineterm="")))
+    sys.exit(1)
+print("RESIZE FILE PASS the scene is line for line what Godot writes")
+PY_RESIZE
   exit 0
 fi
 if [ "$mode" = canvas-edit ]; then

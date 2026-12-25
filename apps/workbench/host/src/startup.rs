@@ -369,6 +369,10 @@ impl Workbench {
                                     verify::particles::verify(&entity, window, cx);
                                     return;
                                 }
+                                TestInput::Resize => {
+                                    verify::resize::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::TileSet => {
                                     verify::tile_set::verify(&entity, window, cx);
                                     return;
@@ -658,6 +662,7 @@ impl Workbench {
             structural_editable: false,
             canvas_anchors: false,
             canvas_presets: false,
+            resizes_region: false,
             snapping_shown: false,
             daylight_shown: false,
             own: Default::default(),

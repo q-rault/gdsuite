@@ -1,4 +1,4 @@
-use crate::{Workbench, theme};
+use crate::{Workbench, theme, transform::Component};
 use gpui::{Context, Div, MouseButton, div, prelude::*, rgb};
 
 // The IDs are Godot's Control.LayoutPreset values.
@@ -24,6 +24,26 @@ const STRETCH: [(u8, &str); 7] = [
 ];
 
 impl Workbench {
+    /// Whether the handles around a sprite change its region, for one that has a region.
+    pub(super) fn region_control(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let on = |name: &str| self.find_property(name).is_some_and(|property| property.value.as_bool() == Some(true));
+        (self.canvas_scene() && !self.painting() && self.component == Component::Position && on("region_enabled")).then(|| {
+            theme::icon_control("KeepAspect", self.resizes_region)
+                .id("resize-region")
+                .relative()
+                .children(self.point_of("canvas:region".into(), cx))
+                .tooltip(theme::hint("Les poignées changent la région de l’image, au lieu de l’échelle"))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.resizes_region = !this.resizes_region;
+                        this.send_canvas_snapping();
+                        cx.notify();
+                    }),
+                )
+        })
+    }
+
     pub(super) fn canvas_presets_panel(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex()

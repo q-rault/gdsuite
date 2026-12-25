@@ -348,6 +348,8 @@ struct Workbench {
     structural_editable: bool,
     canvas_anchors: bool,
     canvas_presets: bool,
+    /// The handles around a sprite change its region.
+    resizes_region: bool,
     /// The steps of the snapping show under the header of the 3D view.
     snapping_shown: bool,
     daylight_shown: bool,

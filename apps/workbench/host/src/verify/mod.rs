@@ -7,6 +7,7 @@ pub(crate) mod canvas;
 pub(crate) mod cells;
 pub(crate) mod cells_edit;
 pub(crate) mod particles;
+pub(crate) mod resize;
 pub(crate) mod sprites;
 pub(crate) mod tile_set;
 pub(crate) mod compare;
@@ -127,6 +128,8 @@ pub(crate) struct Modes {
     pub(crate) cells: bool,
     /// A TileSet, its terrains and collisions, then a terrain on the map.
     pub(crate) tile_set: bool,
+    /// The handles around the nodes of the 2D view.
+    pub(crate) resize: bool,
     /// The tools of 2D particles.
     pub(crate) particles: bool,
     /// Cells selected, moved and pasted.
@@ -240,6 +243,7 @@ impl Modes {
                 | "sliders"
                 | "cells"
                 | "tileset"
+                | "resize"
                 | "particles"
                 | "cells-edit"
                 | "sprites"
@@ -322,6 +326,7 @@ impl Modes {
         modes.sliders = mode == "sliders";
         modes.cells = mode == "cells";
         modes.tile_set = mode == "tileset";
+        modes.resize = mode == "resize";
         modes.particles = mode == "particles";
         modes.cells_edit = mode == "cells-edit";
         modes.sprites = mode == "sprites";
@@ -371,6 +376,7 @@ impl Modes {
             && !modes.sliders
             && !modes.cells
             && !modes.tile_set
+            && !modes.resize
             && !modes.particles
             && !modes.cells_edit
             && !modes.sprites

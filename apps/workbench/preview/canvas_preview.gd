@@ -10,6 +10,8 @@ var frame_on_resize := false
 var tool := "position"
 ## The cells of the selected node are being painted: its handles are away.
 var painting := false
+## The selected node has points to drag, such as a shape: it keeps those only.
+var shaped := false
 var pixel_scale := 2.0
 var inherited: Dictionary = {}
 var inherited_root := false
@@ -35,6 +37,10 @@ const MARQUEE_COLOR := Color(0.48, 0.75, 1.0)
 ## The keys of a gesture.
 const COMMAND := 1
 const SHIFT := 2
+const ALT := 4
+## The sides a resize handle holds on each axis, from the top left, clockwise: 0, 1, or -1 for none.
+const HELD: Array[Vector2i] = [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(0, -1)]
+const HANDLE := 5.0
 
 func open(view: SubViewport, root: Node, state: Variant) -> void:
 	viewport = view
@@ -284,6 +290,111 @@ func hit_handle(point: Vector2) -> int:
 			return index
 	return -1
 
+## The node with handles around it: alone in the selection, with a rectangle of its own.
+func _resizable() -> CanvasItem:
+	if tool != "position" or shaped or selected.size() != 1:
+		return null
+	var items := _movable()
+	return items[0] if not items.is_empty() and items[0]._edit_use_rect() and items[0]._edit_get_rect().has_area() else null
+
+## The handles around a node, outside its corners and its sides, as Godot places them.
+func _side_handles(item: CanvasItem) -> PackedVector2Array:
+	var places := PackedVector2Array()
+	if item:
+		var corners := _corners(item)
+		for index in 4:
+			var corner := corners[index]
+			var next := corners[(index + 1) % 4]
+			var out := ((corner - corners[(index + 3) % 4]).normalized() + (corner - next).normalized()).normalized()
+			places.append(corner + out * HANDLE * pixel_scale)
+			# Out of the node, even when it is mirrored.
+			var side := (corner + next) / 2.0
+			var away := (next - corner).orthogonal().normalized()
+			if away.dot(side - (corners[0] + corners[2]) / 2.0) < 0.0:
+				away = -away
+			places.append(side + away * HANDLE * pixel_scale)
+	return places
+
+## The handle around the selected node under a point, or -1.
+func hit_side(point: Vector2) -> int:
+	var places := _side_handles(_resizable())
+	for index in places.size():
+		if point.distance_to(places[index]) < HANDLE * 1.5 * pixel_scale:
+			return index
+	return -1
+
+func start_resize(point: Vector2, handle: int) -> void:
+	var item := _resizable()
+	var names: Array = OFFSETS if item is Control else ["position", "scale"]
+	if item is Sprite2D and changes_region(item):
+		names = ["position", "region_rect"]
+	var values := {}
+	for name: String in names:
+		values[name] = item.get(name)
+	var canvas := _to_canvas(item)
+	gesture = {"items": [{"item": item, "before": values, "canvas": canvas, "rect": item._edit_get_rect()}], "tool": "resize", "start": point,
+		"handle": handle, "moved": false, "from": canvas * item._edit_get_rect().position}
+
+## Whether the handles change the region of a sprite instead of its scale. As in
+## Godot, one cut in frames keeps its region.
+func changes_region(item: Sprite2D) -> bool:
+	return snap.get("region", false) and item.region_enabled and item.hframes == 1 and item.vframes == 1
+
+## The rectangle of the node follows the pointer by one side or two. ⇧ keeps its shape, ⌥ its middle.
+func _resize_item(delta: Vector2, keys: int) -> void:
+	var kept: Dictionary = gesture.items[0]
+	var item: CanvasItem = kept.item
+	var canvas: Transform2D = kept.canvas
+	var rect: Rect2 = kept.rect
+	var held := HELD[gesture.handle]
+	for name: String in kept.before:
+		item.set(name, kept.before[name])
+	var least: Vector2 = item.get_combined_minimum_size() if item is Control else rect.size * 0.01
+	var sides: Array[Vector2] = [rect.position, rect.end]
+	var middle := rect.get_center()
+	var control := item as Control
+	for side in 2:
+		if held.x != side and held.y != side:
+			continue
+		# ⇧ has another meaning here than the steps of a move.
+		var to: Vector2 = canvas.affine_inverse() * _snapped(canvas * sides[side] + delta, keys & ~SHIFT, control)
+		for axis in 2:
+			if held[axis] == side:
+				var room := least[axis] / 2.0 if keys & ALT else least[axis]
+				var still: float = middle[axis] if keys & ALT else sides[1 - side][axis]
+				to[axis] = maxf(to[axis], still + room) if side == 1 else minf(to[axis], still - room)
+				sides[side][axis] = to[axis]
+	if keys & SHIFT:
+		var shares := (sides[1] - sides[0]) / rect.size
+		# A corner follows its longer side; a side takes the other along.
+		var share: float = shares.x if held.y < 0 or (held.x >= 0 and rect.size.x >= rect.size.y) else shares.y
+		for axis in 2:
+			var length := rect.size[axis] * share
+			if held[axis] == 0:
+				sides[0][axis] = sides[1][axis] - length
+			else:
+				sides[1][axis] = sides[0][axis] + length
+	if keys & ALT:
+		for axis in 2:
+			if held[axis] >= 0:
+				sides[1 - held[axis]][axis] = 2.0 * middle[axis] - sides[held[axis]][axis]
+	var wanted := Rect2(sides[0], sides[1] - sides[0])
+	if kept.before.has("region_rect"):
+		_resize_region(item, rect, wanted, held)
+	else:
+		item._edit_set_rect(wanted)
+
+## The region grows from its corner, by whole pixels, and the sprite moves to
+## keep the other side in place.
+func _resize_region(sprite: Sprite2D, rect: Rect2, wanted: Rect2, held: Vector2i) -> void:
+	var size := wanted.size.round().max(Vector2.ONE)
+	var place := wanted.position
+	for axis in 2:
+		if held[axis] == 0 and is_equal_approx(wanted.end[axis], rect.end[axis]):
+			place[axis] = rect.end[axis] - size[axis]
+	sprite.region_rect = Rect2(sprite.region_rect.position, size)
+	sprite.position += sprite.get_transform().basis_xform(place - sprite._edit_get_rect().position)
+
 func start_gesture(point: Vector2, handle: int) -> void:
 	var items := _movable()
 	if items.is_empty() or (tool == "anchors" and not items[0] is Control):
@@ -340,6 +451,8 @@ func move_gesture(point: Vector2, keys: int) -> void:
 			_turn_items((to_canvas * start - gesture.pivot).angle_to(to_canvas * point - gesture.pivot), keys)
 		"scale":
 			_scale_items(to_canvas * start, delta, keys)
+		"resize":
+			_resize_item(delta, keys)
 		"anchors":
 			var kept: Dictionary = gesture.items[0]
 			_move_anchors(kept, kept.parent.affine_inverse().basis_xform(delta), keys & SHIFT != 0)
@@ -509,7 +622,17 @@ func restore_gesture() -> void:
 	snap_lines = [null, null]
 	queue_redraw()
 
+## A disc with a white edge, as Godot's. The region has another color.
+func _draw_side_handles() -> void:
+	var item := _resizable()
+	var color := ANCHOR_COLOR if item is Sprite2D and changes_region(item) else Color("ff5f5f")
+	for place in _side_handles(item):
+		draw_circle(place, HANDLE * pixel_scale, Color(0, 0, 0, 0.3), true, -1.0, true)
+		draw_circle(place, 4.0 * pixel_scale, Color.WHITE, true, -1.0, true)
+		draw_circle(place, 3.0 * pixel_scale, color, true, -1.0, true)
+
 func _draw_handles() -> void:
+	_draw_side_handles()
 	var item := _selected_item()
 	var handles := _handles(item)
 	if handles.is_empty():

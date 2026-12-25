@@ -79,6 +79,7 @@ impl Workbench {
                 .children(self.cells_button(cx))
                 .children(self.particles_button(cx))
                 .children(self.point_tools(cx))
+                .children(self.region_control(cx))
         };
         let navigation = if two_d {
             theme::tool_group().children(layout.then(|| theme::icon_control(icons::LAYOUT, self.canvas_presets)
