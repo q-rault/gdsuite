@@ -215,7 +215,7 @@ impl Workbench {
                                         this.begin_pointer(
                                             event.position,
                                             scale,
-                                            event.modifiers.shift,
+                                            event.modifiers,
                                         );
                                         cx.notify();
                                     },

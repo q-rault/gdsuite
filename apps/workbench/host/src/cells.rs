@@ -2,6 +2,8 @@
 //! the view. Godot paints the live node and answers each stroke with its cells
 //! before and after: the scene is written without loading it again.
 
+use crate::commands::Command;
+use crate::inspector::InputTarget;
 use crate::messages::{Flow, payload};
 use crate::previews::decode_base64;
 use crate::{Workbench, icons, theme};
@@ -23,8 +25,12 @@ const FLAGS: i64 = FLIP_H | FLIP_V | TRANSPOSE;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Tool {
+    /// Only for tiles: a selection, to copy or to move.
+    Select,
     #[default]
     Paint,
+    /// Only for tiles.
+    Line,
     Rect,
     Fill,
     Pick,
@@ -32,12 +38,18 @@ pub(crate) enum Tool {
 
 impl Tool {
     /// Its name for the preview, Godot's icon, its label and Godot's key.
-    const ALL: [(Self, &'static str, &'static str, &'static str, &'static str); 4] = [
+    const ALL: [(Self, &'static str, &'static str, &'static str, &'static str); 6] = [
+        (Self::Select, "select", icons::SELECT, "Sélection", "s"),
         (Self::Paint, "paint", icons::PAINT, "Peindre", "d"),
+        (Self::Line, "line", icons::LINE, "Ligne", "l"),
         (Self::Rect, "rect", icons::RECTANGLE, "Rectangle", "r"),
         (Self::Fill, "fill", icons::BUCKET, "Remplir", "b"),
         (Self::Pick, "pick", icons::PICKER, "Pipette", "p"),
     ];
+
+    fn only_tiles(self) -> bool {
+        matches!(self, Self::Select | Self::Line)
+    }
 
     fn name(self) -> &'static str {
         Self::ALL.iter().find(|tool| tool.0 == self).expect("every tool").1
@@ -83,12 +95,23 @@ impl Turn {
     }
 }
 
-/// A tile of the palette: its source, its place in the atlas, its alternative.
+/// A tile of the brush: its source, its place in the atlas, its alternative.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Tile {
     source: i64,
     at: [i64; 2],
     alternative: i64,
+    /// How it already lies, for a tile taken from the scene.
+    lies: Turn,
+    /// Its place in the pattern.
+    place: [i64; 2],
+}
+
+impl Tile {
+    /// A tile of the palette: a pattern has the places of the atlas.
+    fn new(source: i64, at: [i64; 2], alternative: i64) -> Self {
+        Self { source, at, alternative, lies: Turn::default(), place: at }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -146,6 +169,17 @@ pub(crate) struct Cells {
     source: usize,
     tool: Tool,
     erasing: bool,
+    /// Whether each cell takes one tile of the brush at random, and how many
+    /// cells then stay empty for one that does not.
+    random: bool,
+    scattering: f64,
+    /// Whether a fill also replaces the same tiles farther away.
+    everywhere: bool,
+    /// How many cells are selected, and whether a click puts the copied ones.
+    chosen: usize,
+    pasting: bool,
+    /// The layer that the palette follows once it is selected.
+    next: Option<String>,
     tiles: Vec<Tile>,
     turn: Turn,
     item: Option<i64>,
@@ -158,7 +192,7 @@ pub(crate) struct Cells {
 impl Cells {
     /// The brush for the preview: each tile with its place in the pattern.
     fn brush(&self) -> serde_json::Value {
-        let places: Vec<[i64; 2]> = self.tiles.iter().map(|tile| self.turn.apply(tile.at)).collect();
+        let places: Vec<[i64; 2]> = self.tiles.iter().map(|tile| self.turn.apply(tile.place)).collect();
         let low = |axis: usize| places.iter().map(|place| place[axis]).min().unwrap_or(0);
         let corner = [low(0), low(1)];
         let tiles: Vec<[i64; 6]> = self
@@ -168,12 +202,13 @@ impl Cells {
             .map(|(tile, place)| {
                 // A scene of a collection has no flips.
                 let flags =
-                    if self.sources.iter().any(|source| source.id == tile.source && !source.scenes.is_empty()) { 0 } else { self.turn.flags() };
+                    if self.sources.iter().any(|source| source.id == tile.source && !source.scenes.is_empty()) { 0 } else { tile.lies.then(self.turn).flags() };
                 [tile.source, tile.at[0], tile.at[1], tile.alternative | flags, place[0] - corner[0], place[1] - corner[1]]
             })
             .collect();
         serde_json::json!({ "tool": self.tool.name(), "erase": self.erasing, "tiles": tiles, "item": self.item.unwrap_or(-1), "floor": self.floor,
-            "terrain": self.terrain.filter(|_| self.joining), "along": self.along })
+            "terrain": self.terrain.filter(|_| self.joining), "along": self.along,
+            "random": self.random, "scattering": self.scattering, "contiguous": !self.everywhere })
     }
 
     /// The points a pixel of this source's texture takes in the palette.
@@ -206,8 +241,41 @@ impl Cells {
             .tiles
             .iter()
             .filter(|tile| within(0, tile.at[0]) && within(1, tile.at[1]))
-            .map(|tile| Tile { source: source.id, at: tile.at, alternative: 0 })
+            .map(|tile| Tile::new(source.id, tile.at, 0))
             .collect();
+    }
+
+    /// Adds a tile of the shown source to the brush, or takes it away.
+    fn add(&mut self, at: [i64; 2]) {
+        let Some(source) = self.sources.get(self.source).map(|source| source.id) else { return };
+        // Tiles taken from the scene have other places than the atlas gives.
+        self.tiles.retain(|tile| tile.source == source && tile.place == tile.at);
+        match self.tiles.iter().position(|tile| tile.at == at) {
+            Some(chosen) if self.tiles.len() > 1 => _ = self.tiles.remove(chosen),
+            Some(_) => {}
+            None => self.tiles.push(Tile::new(source, at, 0)),
+        }
+    }
+
+    /// Takes cells of the scene as a pattern: each keeps the way it lies.
+    fn take(&mut self, cells: &[[i64; 6]]) {
+        self.joining = false;
+        self.turn = Turn::default();
+        self.tiles = cells
+            .iter()
+            .map(|&[source, x, y, alternative, column, row]| {
+                // The number of a scene has no flips.
+                let scene = self.sources.iter().any(|other| other.id == source && !other.scenes.is_empty());
+                let (alternative, lies) = if scene { (alternative, Turn::default()) } else { (alternative & !FLAGS, Turn::from_flags(alternative)) };
+                Tile { source, at: [x, y], alternative, lies, place: [column, row] }
+            })
+            .collect();
+        // The palette shows their source, unless they have several.
+        if let Some(first) = self.tiles.first()
+            && self.tiles.iter().all(|tile| tile.source == first.source)
+        {
+            self.source = self.sources.iter().position(|other| other.id == first.source).unwrap_or(self.source);
+        }
     }
 
     /// The brush keeps its terrain while the TileSet has it.
@@ -250,8 +318,8 @@ impl Cells {
             .sources
             .get(self.source)
             .and_then(|source| {
-                let tile = source.tiles.first().map(|tile| Tile { source: source.id, at: tile.at, alternative: 0 });
-                tile.or_else(|| source.scenes.first().map(|scene| Tile { source: source.id, at: [0, 0], alternative: scene.id }))
+                let tile = source.tiles.first().map(|tile| Tile::new(source.id, tile.at, 0));
+                tile.or_else(|| source.scenes.first().map(|scene| Tile::new(source.id, [0, 0], scene.id)))
             })
             .into_iter()
             .collect();
@@ -324,6 +392,13 @@ impl Workbench {
         if self.cells.path.is_none() {
             return;
         }
+        if self.cells.next.as_ref() == Some(&self.selection) && self.paintable() {
+            // The same brush goes on, on another layer.
+            let Cells { next, tool, erasing, random, scattering, everywhere, along, joining, terrain, tiles, turn, source, .. } = std::mem::take(&mut self.cells);
+            self.cells = Cells { path: next, tool, erasing, random, scattering, everywhere, along, joining, terrain, tiles, turn, source, ..Default::default() };
+            self.request_palette();
+            return;
+        }
         if self.cells.path.as_ref() == Some(&self.selection) && self.paintable() {
             self.request_palette();
         } else {
@@ -353,7 +428,15 @@ impl Workbench {
         }
         if key.key == "escape" {
             // A stroke in progress is dropped first.
-            return self.viewport_drag.is_none() && self.stop_cells();
+            if self.viewport_drag.is_some() {
+                return false;
+            }
+            // Then the cells to paste, then the selection.
+            if self.cells.pasting || self.cells.tool == Tool::Select && self.cells.chosen > 0 {
+                self.act_on_cells("clear");
+                return true;
+            }
+            return self.stop_cells();
         }
         if self.viewport_drag.is_some() {
             return false;
@@ -365,11 +448,13 @@ impl Workbench {
             "x" if tiles => self.cells.turn = self.cells.turn.then(Turn::RIGHT),
             "c" if tiles => self.cells.turn = self.cells.turn.then(Turn::MIRROR_X),
             "v" if tiles => self.cells.turn = self.cells.turn.then(Turn::MIRROR_Y),
+            "pageup" if tiles => return self.next_layer(false),
+            "pagedown" if tiles => return self.next_layer(true),
             "s" if !tiles => {
                 self.send("cells_turn 1");
                 return true;
             }
-            other => match Tool::ALL.iter().find(|tool| tool.4 == other) {
+            other => match Tool::ALL.iter().find(|tool| tool.4 == other && (tiles || !tool.0.only_tiles())) {
                 Some(tool) => self.cells.tool = tool.0,
                 None => return false,
             },
@@ -392,23 +477,21 @@ impl Workbench {
     }
 
     pub(crate) fn on_cells_end(&mut self, message: payload::CellsEnd, cx: &mut Context<Self>) -> Flow {
-        let payload::CellsEnd { id, error, path, property, before, after, order, picked } = message;
+        let payload::CellsEnd { id, error, path, property, before, after, order, picked, chosen, pasting } = message;
         if self.viewport_drag.as_ref().is_none_or(|drag| drag.id != id) {
             return Flow::Break(None);
         }
         self.viewport_drag = None;
+        (self.cells.chosen, self.cells.pasting) = (chosen, pasting);
         if let Some(picked) = picked {
             match picked {
-                payload::Picked::Tile([source, x, y, alternative]) => {
-                    self.cells.joining = false;
-                    self.cells.source = self.cells.sources.iter().position(|other| other.id == source).unwrap_or(self.cells.source);
-                    self.cells.turn = Turn::from_flags(alternative);
-                    self.cells.tiles = vec![Tile { source, at: [x, y], alternative: alternative & !FLAGS }];
-                }
+                payload::Picked::Tiles(tiles) => self.cells.take(&tiles),
                 payload::Picked::Item(item) => self.cells.item = Some(item),
             }
-            // As in Godot, the picker gives way to the brush.
-            self.cells.tool = Tool::Paint;
+            // As in Godot, the picker gives way to the brush. A selection stays one.
+            if self.cells.tool == Tool::Pick {
+                self.cells.tool = Tool::Paint;
+            }
             self.cells.erasing = false;
             self.send_brush();
         }
@@ -431,6 +514,78 @@ impl Workbench {
         }
         cx.notify();
         Flow::Continue(())
+    }
+
+    pub(crate) fn on_cells_chosen(&mut self, message: payload::CellsChosen) -> Flow {
+        if self.cells.path.as_ref() == Some(&message.path) {
+            self.cells.chosen = message.count;
+        }
+        Flow::Break(None)
+    }
+
+    /// Asks for something about the selected cells. It ends as a stroke does.
+    fn act_on_cells(&mut self, action: &str) {
+        if self.busy() {
+            return;
+        }
+        self.gesture_id += 1;
+        let id = self.gesture_id;
+        match self.send_command(&format!("cells_act {id} {action}")) {
+            Ok(()) => self.viewport_drag = Some(crate::ViewportDrag { id, component: self.component, started: None, ending: true, modal: None }),
+            Err(error) => self.status = format!("Le viewport Godot est indisponible. {error}"),
+        }
+    }
+
+    /// Whether a command of the scene means the selected tiles, while painting.
+    pub(crate) fn cells_command(&mut self, command: Command) -> bool {
+        if !self.painting() || !self.cells.items.is_empty() || self.typing() || self.tile_sets.active || self.sprites.active {
+            return false;
+        }
+        let action = match command {
+            Command::CopyNodes => "copy",
+            Command::CutNodes => "cut",
+            Command::PasteNodes => "hold",
+            Command::Delete if self.cells.tool == Tool::Select => "delete",
+            _ => return false,
+        };
+        self.act_on_cells(action);
+        true
+    }
+
+    /// The other layers of the scene, in the order of the tree.
+    fn cell_layers(&self) -> Vec<&str> {
+        self.nodes.iter().filter(|row| row.class == "TileMapLayer" && (row.local || row.inherited || row.editable)).map(|row| row.path.as_str()).collect()
+    }
+
+    /// Goes to another layer with the same brush.
+    fn next_layer(&mut self, down: bool) -> bool {
+        let layers = self.cell_layers();
+        let Some(at) = layers.iter().position(|layer| Some(*layer) == self.cells.path.as_deref()) else { return false };
+        let next = layers[(at + if down { 1 } else { layers.len() - 1 }) % layers.len()].to_owned();
+        if self.cells.path.as_ref() != Some(&next) && !self.busy() {
+            self.select(&next, false);
+            self.status = format!("Couche : {next}");
+            self.cells.next = Some(next);
+        }
+        true
+    }
+
+    pub(crate) fn finish_scattering(&mut self, text: &str) -> Result<(), String> {
+        let value = crate::numbers::evaluate(text).filter(|value| (0. ..=1000.).contains(value)).ok_or("Entrez un nombre positif, comme 0,5.")?;
+        self.cells.scattering = value;
+        self.send_brush();
+        Ok(())
+    }
+
+    /// What the pointer does now, for the status bar.
+    pub(crate) fn cells_hint(&self) -> &'static str {
+        match self.cells.tool {
+            _ if self.cells.pasting => "Clic  Coller ici     Échap  Abandonner",
+            Tool::Select if self.cells.chosen > 0 => "Glisser la sélection  Déplacer     ⌘C  Copier     ⌘X  Couper     Suppr  Effacer",
+            Tool::Select => "Glisser  Choisir des cellules     ⇧  Ajouter     ⌘  Retirer",
+            Tool::Paint if self.cells.items.is_empty() => "Clic  Peindre     ⇧  Ligne     ⌘⇧  Rectangle     ⌘  Pipette     Échap  Finir",
+            _ => "Clic  Peindre     Clic droit  Se déplacer     Échap  Finir",
+        }
     }
 
     /// The button of the view's header, for a node with cells.
@@ -475,8 +630,13 @@ impl Workbench {
         // Each group stays whole; a narrow view puts them on several lines.
         let mut tools = div().flex().flex_wrap().items_center().gap_1().min_w_0();
         for (tool, name, icon, label, key) in Tool::ALL {
+            if meshes && tool.only_tiles() {
+                continue;
+            }
             let set: fn(&mut Self) = match tool {
+                Tool::Select => |this| this.choose_tool(Tool::Select),
                 Tool::Paint => |this| this.choose_tool(Tool::Paint),
+                Tool::Line => |this| this.choose_tool(Tool::Line),
                 Tool::Rect => |this| this.choose_tool(Tool::Rect),
                 Tool::Fill => |this| this.choose_tool(Tool::Fill),
                 Tool::Pick => |this| this.choose_tool(Tool::Pick),
@@ -513,6 +673,48 @@ impl Workbench {
                 .child(button("turn-right", icons::ROTATE_RIGHT, "Tourner à droite · X".into(), false, cx, |this| this.turn_brush(Turn::RIGHT)))
                 .child(button("mirror-x", icons::MIRROR_X, "Miroir horizontal · C".into(), false, cx, |this| this.turn_brush(Turn::MIRROR_X)))
                 .child(button("mirror-y", icons::MIRROR_Y, "Miroir vertical · V".into(), false, cx, |this| this.turn_brush(Turn::MIRROR_Y)));
+            tools = tools.child(theme::separator()).child(button("random", icons::RANDOM, "Tuiles au hasard : une tuile du motif par cellule".into(), cells.random, cx, |this| {
+                this.cells.random = !this.cells.random;
+                this.send_brush();
+            }));
+            if cells.random {
+                tools = tools.child(
+                    div()
+                        .id("cells-scattering")
+                        .flex()
+                        .w(px(theme::wide(96.)))
+                        .tooltip(theme::hint("Combien de cellules restent vides pour une cellule posée"))
+                        .child(self.property_field(InputTarget::Scattering, "Vide", crate::properties::short(cells.scattering), true, "cells:scattering".into(), cx)),
+                );
+            }
+            if cells.tool == Tool::Fill {
+                tools = tools.child(
+                    theme::control("Partout", cells.everywhere)
+                        .id("cells-everywhere")
+                        .h(theme::tall(22.))
+                        .relative()
+                        .text_size(theme::text(11.))
+                        .tooltip(theme::hint("Remplit aussi les mêmes tuiles qui ne se touchent pas"))
+                        .children(self.property_point("cells:everywhere".into(), cx))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                this.cells.everywhere = !this.cells.everywhere;
+                                this.send_brush();
+                                cx.notify();
+                            }),
+                        ),
+                );
+            }
+            if self.cell_layers().len() > 1 {
+                let name = cells.path.as_deref().and_then(|path| path.rsplit('/').next()).unwrap_or_default().to_owned();
+                tools = tools.child(theme::separator()).child(
+                    theme::tool_group()
+                        .child(button("layer-up", icons::PREVIOUS, "Couche précédente · Page ↑".into(), false, cx, |this| _ = this.next_layer(false)))
+                        .child(div().max_w(px(120.)).truncate().text_size(theme::text(11.)).child(name))
+                        .child(button("layer-down", icons::NEXT, "Couche suivante · Page ↓".into(), false, cx, |this| _ = this.next_layer(true))),
+                );
+            }
         }
         let bar = div().flex().flex_wrap().items_center().gap_2().child(tools).children((cells.sources.len() > 1 || cells.terrain.is_some()).then(|| self.source_tabs(cx)));
         let palette = if meshes {
@@ -690,7 +892,11 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(|this, event: &MouseDownEvent, window, cx| {
                             window.focus(&this.focus, cx);
-                            if let Some(tile) = this.cells.tile_at(event.position) {
+                            if let Some(tile) = this.cells.tile_at(event.position).filter(|_| event.modifiers.shift || event.modifiers.platform) {
+                                // Another tile for the pattern, or for chance to draw.
+                                this.cells.add(tile);
+                                this.start_painting();
+                            } else if let Some(tile) = this.cells.tile_at(event.position) {
                                 this.cells.selecting = Some(tile);
                                 this.cells.turn = Turn::default();
                                 this.cells.select(tile, tile);
@@ -717,7 +923,7 @@ impl Workbench {
     /// Choosing in the palette goes back to painting, as in Godot.
     fn start_painting(&mut self) {
         self.cells.erasing = false;
-        if self.cells.tool == Tool::Pick {
+        if matches!(self.cells.tool, Tool::Pick | Tool::Select) {
             self.cells.tool = Tool::Paint;
         }
         self.send_brush();
@@ -727,7 +933,7 @@ impl Workbench {
         let id = source.id;
         div().id("cells-scenes").max_h(px(PALETTE_HEIGHT)).overflow_y_scroll().flex().flex_wrap().gap_1().children(source.scenes.iter().map(
             |scene| {
-                let tile = Tile { source: id, at: [0, 0], alternative: scene.id };
+                let tile = Tile::new(id, [0, 0], scene.id);
                 theme::control(scene.name.clone(), self.cells.tiles.contains(&tile)).h(theme::tall(24.)).text_size(theme::text(11.)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
@@ -784,6 +990,15 @@ impl Workbench {
         let [left, top, width, height] = source.tiles.iter().find(|tile| tile.at == at).expect("a tile of the source").region;
         let zoom = Cells::zoom(source);
         self.cells.atlas.origin + point(px((left + width / 2.) * zoom), px((top + height / 2.) * zoom))
+    }
+
+    /// The layer being painted and how many of its cells are selected, for the tests.
+    pub(crate) fn painted(&self) -> &str {
+        self.cells.path.as_deref().unwrap_or_default()
+    }
+
+    pub(crate) fn cells_chosen(&self) -> usize {
+        self.cells.chosen
     }
 
     /// Whether the palette is here, for the tests.
@@ -845,12 +1060,21 @@ mod tests {
     }
 
     #[test]
+    fn cells_of_the_scene_keep_the_way_they_lie() {
+        let mut cells = Cells { sources: vec![atlas()], ..Default::default() };
+        cells.take(&[[3, 1, 1, FLIP_H, 0, 0], [3, 1, 1, 0, 2, 0]]);
+        assert_eq!(cells.brush()["tiles"], serde_json::json!([[3, 1, 1, FLIP_H, 0, 0], [3, 1, 1, 0, 2, 0]]), "with the hole between them");
+        cells.turn = Turn::MIRROR_X;
+        assert_eq!(cells.brush()["tiles"], serde_json::json!([[3, 1, 1, 0, 2, 0], [3, 1, 1, FLIP_H, 0, 0]]), "the pattern and its tiles are mirrored");
+    }
+
+    #[test]
     fn a_new_palette_keeps_only_the_tiles_it_has() {
-        let mut cells = Cells { tiles: vec![Tile { source: 9, at: [0, 0], alternative: 0 }], ..Default::default() };
+        let mut cells = Cells { tiles: vec![Tile::new(9, [0, 0], 0)], ..Default::default() };
         cells.receive("tiles.tres".into(), vec![atlas()], vec![]);
-        assert_eq!(cells.tiles, [Tile { source: 3, at: [0, 0], alternative: 0 }], "the first tile instead");
+        assert_eq!(cells.tiles, [Tile::new(3, [0, 0], 0)], "the first tile instead");
         cells.select([1, 1], [1, 1]);
         cells.receive("tiles.tres".into(), vec![atlas()], vec![]);
-        assert_eq!(cells.tiles, [Tile { source: 3, at: [1, 1], alternative: 0 }]);
+        assert_eq!(cells.tiles, [Tile::new(3, [1, 1], 0)]);
     }
 }

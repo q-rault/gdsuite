@@ -361,6 +361,10 @@ impl Workbench {
                                     verify::sprites::verify(&entity, window, cx, region);
                                     return;
                                 }
+                                TestInput::CellsEdit => {
+                                    verify::cells_edit::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::TileSet => {
                                     verify::tile_set::verify(&entity, window, cx);
                                     return;

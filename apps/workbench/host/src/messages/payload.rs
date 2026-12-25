@@ -178,11 +178,12 @@ pub(crate) struct TileSetEdit {
     pub(crate) steps: Vec<document::Step>,
 }
 
-/// What the picker found: a source, a place in its atlas and an alternative, or a mesh.
+/// What the picker or a selection found: cells, each with its source, its place
+/// in the atlas, its alternative and its place in the pattern, or a mesh.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Picked {
-    Tile([i64; 4]),
+    Tiles(Vec<[i64; 6]>),
     Item(i64),
 }
 
@@ -204,6 +205,18 @@ pub(crate) struct CellsEnd {
     pub(crate) order: Vec<String>,
     #[serde(default)]
     pub(crate) picked: Option<Picked>,
+    /// How many cells are selected.
+    #[serde(default)]
+    pub(crate) chosen: usize,
+    /// Whether the next click puts the copied cells.
+    #[serde(default)]
+    pub(crate) pasting: bool,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct CellsChosen {
+    pub(crate) path: String,
+    pub(crate) count: usize,
 }
 
 #[derive(Deserialize)]

@@ -14,6 +14,27 @@ pub(super) type Cell = [i64; 6];
 /// x, y, z, mesh, orientation.
 type Block = [i64; 5];
 
+/// The cells written in a text, by place.
+pub(super) fn cells_of(text: &str) -> Vec<Cell> {
+    let Some((_, value)) = text.split_once("tile_map_data = PackedByteArray(") else {
+        return Vec::new();
+    };
+    let value = value.split(')').next().unwrap();
+    let bytes: Vec<u8> = match value.strip_prefix('"') {
+        Some(packed) => decode_base64(packed.trim_end_matches('"')).expect("base64"),
+        None => value.split(", ").map(|byte| byte.parse().expect("a byte")).collect(),
+    };
+    let mut cells: Vec<Cell> = bytes[2..]
+        .chunks(12)
+        .map(|cell| {
+            let word = |index: usize| u16::from_le_bytes([cell[index * 2], cell[index * 2 + 1]]);
+            [i64::from(word(0) as i16), i64::from(word(1) as i16), word(2).into(), word(3).into(), word(4).into(), word(5).into()]
+        })
+        .collect();
+    cells.sort();
+    cells
+}
+
 const QUARTER_TURN: i64 = 16384 | 4096;
 
 impl Test<'_> {
@@ -26,7 +47,7 @@ impl Test<'_> {
         run_test_input(TestInput::Click(at), self.window, self.cx);
     }
 
-    fn choose_tiles(&mut self, from: [i64; 2], to: [i64; 2]) {
+    pub(super) fn choose_tiles(&mut self, from: [i64; 2], to: [i64; 2]) {
         self.window.draw(self.cx).clear(self.cx);
         let (start, end) = self.with(|this| (this.palette_tile(from), this.palette_tile(to)));
         if from == to {
@@ -37,7 +58,7 @@ impl Test<'_> {
     }
 
     /// The pixel of a cell. The framed view shows the first cell at its center, twice as large.
-    fn cell(&mut self, x: i64, y: i64) -> Point<Pixels> {
+    pub(super) fn cell(&mut self, x: i64, y: i64) -> Point<Pixels> {
         self.window.draw(self.cx).clear(self.cx);
         let scale = self.window.scale_factor();
         self.with(|this| this.view.center()) + point(px(x as f32 * 32. / scale), px(y as f32 * 32. / scale))
@@ -53,24 +74,7 @@ impl Test<'_> {
     }
 
     pub(super) fn tiles(&mut self) -> Vec<Cell> {
-        let text = self.text();
-        let Some((_, value)) = text.split_once("tile_map_data = PackedByteArray(") else {
-            return Vec::new();
-        };
-        let value = value.split(')').next().unwrap();
-        let bytes: Vec<u8> = match value.strip_prefix('"') {
-            Some(packed) => decode_base64(packed.trim_end_matches('"')).expect("base64"),
-            None => value.split(", ").map(|byte| byte.parse().expect("a byte")).collect(),
-        };
-        let mut cells: Vec<Cell> = bytes[2..]
-            .chunks(12)
-            .map(|cell| {
-                let word = |index: usize| u16::from_le_bytes([cell[index * 2], cell[index * 2 + 1]]);
-                [i64::from(word(0) as i16), i64::from(word(1) as i16), word(2).into(), word(3).into(), word(4).into(), word(5).into()]
-            })
-            .collect();
-        cells.sort();
-        cells
+        cells_of(&self.text())
     }
 
     /// The tiles on some rows, as (x, y, atlas x, atlas y, alternative).

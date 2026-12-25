@@ -463,14 +463,22 @@ Dans la palette, un clic choisit une tuile, et un glissement en choisit plusieur
 
 | Touche | Effet |
 | --- | --- |
+| **S** | Choisir des cellules d’un `TileMapLayer`, ou tourner le mesh d’une `GridMap` autour de Y |
 | **D** | Peindre, au clic ou en glissant |
+| **L** | Tracer une ligne de tuiles |
 | **R** | Remplir un rectangle |
 | **B** | Remplir les cellules voisines identiques, sans sortir de la zone déjà peinte |
-| **P** | Prendre la tuile ou le mesh d’une cellule |
+| **P** | Prendre la tuile ou le mesh d’une cellule, ou un motif de tuiles en glissant |
 | **E** | Gomme, avec chacun des outils |
 | **Z**, **X** | Tourner les tuiles à gauche, à droite |
 | **C**, **V** | Miroir horizontal, vertical |
-| **S** | Tourner le mesh autour de Y |
+| **Page ↑**, **Page ↓** | Passer à une autre couche avec le même pinceau |
+
+Avec **Peindre**, **⇧** trace une ligne, **⌘⇧** un rectangle et **⌘** prend les tuiles.
+
+Avec **Sélection**, un glissement choisit des cellules ; **⇧** en ajoute, **⌘** en retire. Glissez la sélection pour la déplacer. **⌘C**, **⌘X**, **⌘V** et **Suppr** agissent sur elle : après **⌘V**, un clic pose les cellules copiées, sur la même couche ou sur une autre. La sélection devient aussi le pinceau.
+
+Le dé pose **au hasard** une des tuiles choisies dans chaque cellule, selon la probabilité que lui donne le `TileSet`. **Vide** règle combien de cellules restent libres pour une cellule posée. **⇧** ou **⌘** et un clic ajoutent une tuile au choix. Avec **Remplir**, **Partout** change aussi les mêmes tuiles qui ne se touchent pas.
 
 Pour une `GridMap`, la barre d’outils tourne aussi le mesh autour de X ou de Z, et choisit l’étage. Une grille montre l’étage dans la vue.
 
@@ -720,6 +728,8 @@ Le mode `compare` crée un dépôt Git de deux commits et change deux scènes. A
 Le mode `tileset` part d’un `TileMapLayer` vide. Avec de vrais clics, il crée un `TileSet`, y glisse une image depuis **Fichiers**, règle ses couches, peint un terrain sur ses tuiles, dessine et déforme une collision, modifie une tuile, sa version en miroir et une grande tuile. Il modifie ensuite un `TileSet` enregistré dans son propre fichier et pose son terrain sur une carte. Godot réenregistre enfin les deux scènes et le `TileSet` : les lignes doivent être les mêmes.
 
 Le mode `sprites` crée les animations d’un sprite à partir d’une planche et d’une image, les joue, les réordonne, les copie et les renomme, puis modifie un `SpriteFrames` enregistré dans son propre fichier. Le mode `region` trace, tape et annule la région d’un sprite, prend un dessin d’un clic, puis règle les marges d’un `NinePatchRect` et la région d’un `AtlasTexture`. Dans les deux, Godot réenregistre les fichiers : les lignes doivent être les mêmes.
+
+Le mode `cells-edit` trace des lignes, choisit, déplace, coupe et colle des cellules sur deux couches, pose des tuiles au hasard, remplit partout et prend un motif dans la vue. Godot réenregistre la scène : les lignes doivent être les mêmes.
 
 Le mode `cells` ouvre une scène avec un `TileMapLayer`, puis une autre avec une `GridMap` du Platformer. Avec de vrais clics, il peint, remplit, gomme, pose un motif, le tourne et prend une tuile dans la vue, puis pose des meshes sur deux étages. Godot rouvre les deux scènes, compte les cellules et les enregistre à nouveau : les fichiers doivent être les mêmes, ligne pour ligne.
 

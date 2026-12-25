@@ -909,7 +909,14 @@ func _process(_delta: float) -> void:
 					var down := Vector2(float(part[1]), float(part[2]))
 					_activate_view(_view_at(down))
 					painter.camera = camera
-					painter.begin(int(part[0]), _local(down))
+					painter.begin(int(part[0]), _local(down), int(part[3]))
+				else:
+					_report({"kind": "cells_end", "id": int(part[0])})
+			"cells_act":
+				# What a key asks of the selected cells ends as a stroke does.
+				if painter.active():
+					painter.act(int(part[0]), str(part[1]))
+					_end_cells(int(part[0]), false)
 				else:
 					_report({"kind": "cells_end", "id": int(part[0])})
 			"cells_move":
@@ -1958,6 +1965,8 @@ func _start_cells(payload: Dictionary) -> void:
 	if not palette.is_empty():
 		palette["kind"] = "cells_palette"
 		_report(palette)
+	# An undo may have brought another selection back.
+	_report({"kind": "cells_chosen", "path": painter.path, "count": painter.chosen.size()})
 
 ## Shows the TileSet of a layer. `signature` is the one the host has: the same
 ## is only said to be so, and a picture goes only once.
@@ -2104,7 +2113,7 @@ func _describe_region(payload: Variant) -> void:
 func _end_cells(id: int, cancelled: bool) -> void:
 	var result := painter.finish(cancelled)
 	var reply := {"kind": "cells_end", "id": id, "path": painter.path, "property": painter.property()}
-	for key: String in ["error", "picked"]:
+	for key: String in ["error", "picked", "chosen", "pasting"]:
 		if result.has(key):
 			reply[key] = result[key]
 	if result.has("after"):

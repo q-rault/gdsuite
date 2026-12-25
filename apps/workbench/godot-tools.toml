@@ -790,9 +790,9 @@ name = "Peindre un TileMapLayer"
 domain = "Tuiles"
 state = "partial"
 godot = ["dock:TileMap*", "plugin:TileMapEditorPlugin", "shortcut:tiles_editor/*"]
-without = ["dock:TileMap > Advanced settings.*", "dock:TileMap > Alternatively use RMB*", "dock:TileMap > Center View", "dock:TileMap > Contiguous", "dock:TileMap > Highlight*", "dock:TileMap > Place Random Tile", "dock:TileMap > Select *", "dock:TileMap > Shift: Draw line.", "dock:TileMap > Sort sources*", "dock:TileMap > TileMap Layers", "dock:TileMap > Toggle grid visibility.", "shortcut:tiles_editor/copy", "shortcut:tiles_editor/cut", "shortcut:tiles_editor/delete", "shortcut:tiles_editor/paste", "shortcut:tiles_editor/line_tool", "shortcut:tiles_editor/select*"]
-tests = ["cells", "tileset"]
-lacks = "Ligne, sélection, copie et déplacement de cellules, tuiles au hasard, motifs enregistrés, changer de couche au clavier"
+without = ["dock:TileMap > Advanced settings.*", "dock:TileMap > Alternatively use RMB*", "dock:TileMap > Center View", "dock:TileMap > Highlight*", "dock:TileMap > Sort sources*", "dock:TileMap > TileMap Layers", "dock:TileMap > Toggle grid visibility."]
+tests = ["cells", "cells-edit", "tileset"]
+lacks = "Motifs enregistrés, effacer au clic droit, mettre la couche choisie en valeur, liste des couches"
 
 [[tool]]
 name = "TileSet"

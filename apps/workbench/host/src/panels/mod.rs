@@ -278,7 +278,7 @@ impl Render for Workbench {
                             .text_color(rgb(theme::get().muted))
                             .children(self.panel_shown(Panel::Viewport).then_some(
                                 if self.camera_view.is_some() { "Échap  Quitter l’aperçu caméra".to_owned() }
-                                else if self.painting() { "Clic  Peindre     Clic droit  Se déplacer     Échap  Finir".to_owned() }
+                                else if self.painting() { self.cells_hint().to_owned() }
                                 else {
                                     format!(
                                         "Clic droit  Orbiter     Molette  Zoomer     {}  Cadrer",

@@ -2,7 +2,7 @@
 
 <!-- Page écrite par tools/godot_tools.py. Modifiez godot-tools.toml. -->
 
-GDSuite Workbench a **550 des 1420 éléments** de l’éditeur de Godot, soit **39 %**. Ils sont rangés en 113 outils : 20 faits, 48 partiels et 45 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
+GDSuite Workbench a **564 des 1420 éléments** de l’éditeur de Godot, soit **40 %**. Ils sont rangés en 113 outils : 20 faits, 48 partiels et 45 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
 
 Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).
 
@@ -27,7 +27,7 @@ Ce que ce chiffre ne dit pas :
 | Animation | 160 | 29 | 18 % |
 | Scripts | 131 | 105 | 80 % |
 | Shaders | 39 | 22 | 56 % |
-| Tuiles | 97 | 28 | 29 % |
+| Tuiles | 97 | 42 | 43 % |
 | Son | 20 | 17 | 85 % |
 | Jeu et débogage | 104 | 28 | 27 % |
 | Projet | 45 | 10 | 22 % |
@@ -190,7 +190,7 @@ Ce que ce chiffre ne dit pas :
 
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
-| 🟡 | Peindre un TileMapLayer | 13 / 40 | Ligne, sélection, copie et déplacement de cellules, tuiles au hasard, motifs enregistrés, changer de couche au clavier | `cells`, `tileset` |
+| 🟡 | Peindre un TileMapLayer | 27 / 40 | Motifs enregistrés, effacer au clic droit, mettre la couche choisie en valeur, liste des couches | `cells`, `cells-edit`, `tileset` |
 | 🟡 | TileSet | 7 / 18 | Occlusion et navigation des tuiles, remplacements, fusion d’atlas, tri des sources | `tileset` |
 | 🟡 | GridMap | 8 / 29 | Peindre sur les plans X et Z, sélectionner, copier et remplir une zone | `cells` |
 | ⬜ | MeshLibrary | 0 / 10 |  |  |

@@ -16,7 +16,7 @@ const REGION: usize = 15;
 
 impl Test<'_> {
     /// Presses, goes through these places and lets go, with a key held or not.
-    fn glide(&mut self, places: &[Point<Pixels>], modifiers: Modifiers) {
+    pub(super) fn glide(&mut self, places: &[Point<Pixels>], modifiers: Modifiers) {
         let (button, first, last) = (MouseButton::Left, places[0], places[places.len() - 1]);
         self.window.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button, position: first, modifiers, click_count: 1, ..Default::default() }), self.cx);
         for position in places.iter().copied().chain([last]) {

@@ -91,6 +91,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Propriétés | Rendre unique une ressource partagée, enregistrer une ressource intégrée dans un fichier `.tres` | ✅ | [assets](#fichiers-du-projet-dans-linspecteur) | `assets` + tests unitaires |
 | Propriétés | Ouvrir et modifier une ressource du projet (`.tres`), y déposer un fichier ou y créer une ressource, enregistrée avec la scène | ✅ | [assets](#fichiers-du-projet-dans-linspecteur) | `assets` + tests unitaires |
 | Cellules | Peindre un `TileMapLayer` : pinceau, rectangle, remplissage, pipette, gomme, motifs, rotations et miroirs | ✅ | [cells](#tilemap-et-gridmap) | `cells` + tests unitaires |
+| Cellules | Tracer une ligne de tuiles, choisir des cellules, les déplacer, les copier d’une couche à l’autre, poser des tuiles au hasard | ✅ | [cells-edit](#sélection-de-tuiles) | `cells-edit` + tests unitaires |
 | Cellules | Modifier un `TileSet` : images, tuiles, versions, terrains, collisions, données. Poser un terrain qui se raccorde | ✅ | [tileset](#tileset) | `tileset` + tests unitaires |
 | Sprites | Animer un `AnimatedSprite2D` ou 3D : images, planche découpée, ordre, durées, vitesse, répétition, lecture automatique, copier et coller | ✅ | [sprites](#spriteframes) | `sprites` + tests unitaires |
 | Sprites | Choisir la région d’une texture sur son image, avec une grille ou d’après ses dessins ; marges d’un `NinePatchRect` | ✅ | [region](#région-dune-texture) | `region` + tests unitaires |
@@ -476,6 +477,12 @@ Le test glisse un paramètre de shader borné, puis un nombre sans bornes, et ta
 Le test pose une tuile, peint un trait rapide sans trou, l’annule et le rétablit. Il remplit un rectangle, change toutes ses tuiles d’un clic, en gomme deux dans le trait, puis pose un motif de quatre tuiles et un motif tourné. Il prend une tuile dans la vue et abandonne un trait avec Échap. Il ouvre ensuite une `GridMap`, pose un mesh, le même tourné d’un quart de tour, puis un rectangle à l’étage du dessus.
 
 ![TileMap et GridMap](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/cells.gif)
+
+### Sélection de tuiles
+
+Le test trace une ligne, puis une autre avec **⇧**. Il choisit des cellules, en ajoute et en retire, puis déplace la sélection et l’annule. Il coupe les cellules, les colle, passe à la couche suivante et les y colle encore.
+
+![Sélection de tuiles](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/tile-selection.gif)
 
 ### TileSet
 

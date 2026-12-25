@@ -48,6 +48,8 @@ pub(crate) enum InputTarget {
     TileSet(crate::tile_set::Field),
     /// A field of the SpriteFrames panel, or of the window that cuts an image.
     Sprite(crate::sprites::Field),
+    /// How many cells stay empty when the tiles are drawn at random.
+    Scattering,
     /// The filters of the Scene and Inspector docks.
     NodeFilter,
     PropertyFilter,
@@ -237,6 +239,10 @@ impl Workbench {
                     InputTarget::TileSet(field) => {
                         let text = input.text.clone();
                         if untouched { Ok(()) } else { self.finish_tile_field(field, &text) }
+                    }
+                    InputTarget::Scattering => {
+                        let text = input.text.clone();
+                        self.finish_scattering(&text)
                     }
                     InputTarget::Sprite(field) => {
                         let text = input.text.clone();

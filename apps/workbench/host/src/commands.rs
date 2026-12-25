@@ -1149,9 +1149,18 @@ impl Workbench {
             cx.propagate();
             return;
         }
+        if self.cells_command(command) {
+            cx.notify();
+            return;
+        }
         // While painting, Godot's keys of the tile editor come before the tools',
         // and a key never deletes the whole layer.
         if self.painting() && !(self.tile_sets.active && command == Command::Delete) && matches!(command, Command::Tool(_) | Command::Modal(_) | Command::Delete) {
+            cx.propagate();
+            return;
+        }
+        // The keys of the tile editor that are also commands of the scene.
+        if self.painting() && matches!(command, Command::PlayAnimation | Command::StopAnimation | Command::SnapToFloor) {
             cx.propagate();
             return;
         }

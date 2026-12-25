@@ -120,7 +120,7 @@ impl Workbench {
         }
     }
 
-    pub(crate) fn begin_pointer(&mut self, point: Point<Pixels>, scale: f32, toggle: bool) {
+    pub(crate) fn begin_pointer(&mut self, point: Point<Pixels>, scale: f32, keys: gpui::Modifiers) {
         // A view that looks through a scene camera takes no clicks, but another view does.
         if self.busy() || (self.camera_view.is_some() && self.view_index_at(point, scale) == Some(self.active_view)) {
             return;
@@ -160,7 +160,9 @@ impl Workbench {
         }
 
         let target = self.pointer_target();
-        match self.send_command(&format!("{target}_down {id} {x} {y} {} {scale}", u8::from(toggle))) {
+        // The brush also has gestures with ⌘.
+        let held = if self.painting() { Self::drag_keys(keys) } else { u8::from(keys.shift) };
+        match self.send_command(&format!("{target}_down {id} {x} {y} {held} {scale}")) {
             Ok(()) => {
                 self.viewport_drag = Some(ViewportDrag {
                     id,

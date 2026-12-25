@@ -573,6 +573,7 @@ fn main() {
             || options.modes.presets
             || options.modes.comfort
             || options.modes.sprites
+            || options.modes.cells_edit
             || options.modes.region
             || options.modes.grid
             || options.modes.tabs

@@ -86,6 +86,7 @@ pub(crate) enum Message {
     ExportEdit(export::ExportEdit),
     CellsPalette(payload::CellsPalette),
     CellsEnd(payload::CellsEnd),
+    CellsChosen(payload::CellsChosen),
     TileSet(crate::tile_set::Shown),
     /// The TileSet is the one already shown.
     TileSetSame,
@@ -273,6 +274,7 @@ impl Workbench {
                     }
                     Message::CellsPalette(message) => self.on_cells_palette(message, cx),
                     Message::CellsEnd(message) => self.on_cells_end(message, cx),
+                    Message::CellsChosen(message) => self.on_cells_chosen(message),
                     Message::NodeClasses { classes } => {
                         self.node_classes.took(classes);
                         cx.notify();

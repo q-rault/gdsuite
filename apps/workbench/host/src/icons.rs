@@ -68,6 +68,9 @@ pub const REVERSE: &str = "ReverseGradient";
 pub const LIST: &str = "GuiTabMenuHl";
 pub const PAINT: &str = "Paint";
 pub const RECTANGLE: &str = "Rectangle";
+pub const LINE: &str = "Line";
+pub const SELECT: &str = "ToolSelect";
+pub const RANDOM: &str = "RandomNumberGenerator";
 pub const BUCKET: &str = "Bucket";
 pub const PICKER: &str = "ColorPick";
 pub const ERASER: &str = "Eraser";
@@ -82,7 +85,7 @@ pub const ALL: &[&str] = &[
     ADD, DUPLICATE, REMOVE, UNDO, SAVE, MOVE, ROTATE, SCALE, LOCAL_SPACE, SNAP, FRAME, ANCHORS, LAYOUT, PANELS[0], PANELS[1],
     PANELS[2], PANELS[3], MAXIMIZE, PARENT_FOLDER, RELOAD, BACK, FORWARD, SORT, FAVORITES, FILE_LIST, FILE_PICTURES, REVERT, COPY, RENAME, CLEAR, PLAY, PAUSE, STOP,
     DEBUG_CONTINUE, DEBUG_OVER, DEBUG_INTO, DEBUG_OUT, SKIP_BREAKPOINTS, USE_BREAKPOINTS, BREAKPOINT, STOPPED_LINE,
-    PLAY_START, BEZIER, KEY, PREVIOUS, NEXT, MATCH_CASE, CLOSE, EDIT, CHECK, REVERSE, LIST, PAINT, RECTANGLE, BUCKET, PICKER, ERASER, ROTATE_LEFT, ROTATE_RIGHT, MIRROR_X, MIRROR_Y, "Folder", "PackedScene", "GDScript", "Shader", "Object", "ImageTexture", "AudioStream",
+    PLAY_START, BEZIER, KEY, PREVIOUS, NEXT, MATCH_CASE, CLOSE, EDIT, CHECK, REVERSE, LIST, PAINT, RECTANGLE, LINE, SELECT, RANDOM, BUCKET, PICKER, ERASER, ROTATE_LEFT, ROTATE_RIGHT, MIRROR_X, MIRROR_Y, "Folder", "PackedScene", "GDScript", "Shader", "Object", "ImageTexture", "AudioStream",
     "FontFile", "CSharpScript", "File", "Node", "Node2D", "Node3D", "Control",
     "DefaultProjectIcon",
 ];

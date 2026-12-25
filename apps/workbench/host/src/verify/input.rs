@@ -32,6 +32,7 @@ pub(crate) enum TestInput {
     Sliders,
     Cells,
     TileSet,
+    CellsEdit,
     /// The SpriteFrames panel, or the regions of textures.
     Sprites(bool),
     Compare,
@@ -171,6 +172,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Sliders
         | TestInput::Cells
         | TestInput::TileSet
+        | TestInput::CellsEdit
         | TestInput::Sprites(_)
         | TestInput::Compare
         | TestInput::Daily

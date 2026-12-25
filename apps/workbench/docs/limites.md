@@ -227,7 +227,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 - L’ancienne classe `TileMap`, avec ses couches, ne se peint pas : seulement `TileMapLayer`, qui la remplace dans Godot. *(cellules)*
 - ~~Pas d’éditeur de `TileSet`. Si on en modifie un pendant que la palette est ouverte, il faut parfois la rouvrir.~~ Levée. Pas d’éditeur de `MeshLibrary` : elle doit déjà exister. *(cellules)*
-- ~~Pas de terrains (raccords automatiques).~~ Levée. Pas de motifs enregistrés, ni de pose au hasard. *(cellules)*
+- ~~Pas de terrains (raccords automatiques).~~ Levée. ~~Ni de pose au hasard.~~ Levée. Pas de motifs enregistrés dans le `TileSet`. *(cellules)*
 - Le panneau **TileSet** suit le `TileMapLayer` sélectionné. Un `TileSet` ne s’ouvre pas depuis **Fichiers**. *(tuiles)*
 - Un `TileSet` venu d’une scène instanciée ou d’un fichier binaire `.res` se lit seulement, comme une source enregistrée dans un autre fichier que lui. *(tuiles)*
 - Les ombres, la navigation, le matériau d’une tuile et les remplacements de tuiles (*tile proxies*) ne se modifient pas. Ceux du fichier restent. *(tuiles)*
@@ -237,7 +237,12 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Un terrain se pose sur 16 384 cellules au plus à la fois. *(tuiles)*
 - Chaque modification recopie la source : environ 0,7 s pour un atlas de 4 096 tuiles. *(tuiles)*
 - Les cellules isométriques et hexagonales, les scènes comme tuiles et le retrait d’une couche n’ont pas de test de bout en bout. *(tuiles)*
-- Pas d’outil ligne, ni de sélection, copie ou déplacement de cellules. *(cellules)*
+- ~~Pas d’outil ligne, ni de sélection, copie ou déplacement de cellules.~~ Levée pour un `TileMapLayer`, pas pour une `GridMap`. *(cellules, sélection de tuiles)*
+- Pendant qu’on peint des tuiles, **⌘C**, **⌘X** et **⌘V** agissent sur les cellules, pas sur les nœuds. Les cellules copiées passent d’une couche ou d’une scène à l’autre, mais se perdent quand l’aperçu redémarre. *(sélection de tuiles)*
+- Choisir des cellules n’est pas une étape de l’historique, comme c’en est une dans Godot. Annuler un déplacement ou une coupe rend tout de même leur sélection. *(sélection de tuiles)*
+- Un motif pris dans la vue a 1 024 cellules au plus. Une sélection plus grande se déplace et se copie, sans devenir le pinceau. *(sélection de tuiles)*
+- Sur une grille isométrique ou hexagonale, une ligne passe par les cellules qu’elle traverse : elle peut différer d’une cellule de celle de Godot. *(sélection de tuiles)*
+- Le passage d’une couche à l’autre ne met pas la couche choisie en valeur, et la liste des couches est l’arbre de scène. *(sélection de tuiles)*
 - Le clic droit déplace la vue, alors qu’il efface dans l’éditeur de tuiles de Godot. La gomme est sur **E**. *(cellules)*
 - Un rectangle ou un remplissage s’arrête à 65 536 cellules. *(cellules)*
 - Sur une grille isométrique ou hexagonale, un rectangle suit les coordonnées des cellules, pas l’écran. Ces formes n’ont pas de test de bout en bout. *(cellules)*

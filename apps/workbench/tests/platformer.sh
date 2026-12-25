@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|tileset|sprites|region|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-tileset|godot-sprites|godot-region|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -53,6 +53,7 @@ case "$mode" in
   materials) target=materials:Box ;;
   sliders) target=sliders:Box ;;
   cells) target=cells:Ground ;;
+  cells-edit) target=cells-edit:Ground ;;
   tileset) target=tileset:Ground ;;
   sprites) target=sprites:Slime ;;
   region) target=region:Gem ;;
@@ -107,6 +108,7 @@ case "$mode" in
   handles) scene=handles/space.tscn ;;
   daylight) scene=daylight/dusk.tscn ;;
   cells) scene=cells/level.tscn ;;
+  cells-edit) scene=cells/layers.tscn ;;
   tileset) scene=tileset/first.tscn ;;
   sprites) scene=sprites/level.tscn ;;
   region) scene=sprites/parts.tscn ;;
@@ -483,7 +485,7 @@ path.write_text(text.replace("[physics]\n\n", "[physics]\n\n; The jumps depend o
 PY_PROJECT
   cp "$tmp/project/project.godot" "$tmp/project-before.godot"
 fi
-if [ "$mode" = cells ]; then
+if [ "$mode" = cells ] || [ "$mode" = cells-edit ]; then
   mkdir -p "$tmp/project/cells"
   # Four tiles of 16 pixels: red, green, blue and yellow, each with a dark corner to show how it is turned.
   python3 - "$tmp/project/cells/tiles.png" <<'PY_TILES'
@@ -521,6 +523,8 @@ sources/0 = SubResource("TileSetAtlasSource_tiles")
 tile_map_data = PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 tile_set = SubResource("TileSet_tiles")
 TSCN_LEVEL
+  # The same tiles, but the yellow one is never drawn at random, and a second layer.
+  { sed 's|^1:1/0 = 0$|&\n1:1/0/probability = 0.0|' "$tmp/project/cells/level.tscn"; printf '\n[node name="Deco" type="TileMapLayer" parent="." unique_id=3]\ntile_set = SubResource("TileSet_tiles")\n'; } > "$tmp/project/cells/layers.tscn"
   cat > "$tmp/project/cells/blocks.tscn" <<'TSCN_BLOCKS'
 [gd_scene format=3]
 
@@ -1885,6 +1889,29 @@ for name in ("parts.tscn",) if sys.argv[1] == "region" else ("level.tscn", "coin
         sys.exit(1)
 print("SPRITES FILE PASS the files are line for line what Godot writes")
 PY_SPRITES
+  exit 0
+fi
+if [ "$mode" = cells-edit ]; then
+  if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
+  for step in LINE MOVE PASTE RANDOM PATTERN; do
+    grep -q "^CELLS-EDIT $step PASS" "$log" || { echo "missing CELLS-EDIT $step PASS"; exit 1; }
+  done
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
+  mkdir -p "$tmp/cells"
+  perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$tmp/import.log" 2>&1 || { cat "$tmp/import.log"; exit 1; }
+  perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_cells_edit.gd" -- "$tmp/cells" > "$tmp/cells.log" 2>&1 || { cat "$tmp/cells.log"; exit 1; }
+  grep '^CELLS-EDIT GODOT PASS' "$tmp/cells.log" || { cat "$tmp/cells.log"; exit 1; }
+  python3 - "$tmp/project/cells/layers.tscn" "$tmp/cells/layers.tscn" <<'PY_CELLS'
+from pathlib import Path
+import difflib, re, sys
+# Godot names the resources again when it saves a scene elsewhere, and adds their uids.
+ids = re.compile(r'((?:Ext|Sub)Resource\()"[^"]*"| id="[^"]*"| uid="[^"]*"')
+ours, godot = ([ids.sub(lambda found: "" if " uid=" in found[0] else (found[1] or "") + "#", line) for line in Path(file).read_text().splitlines()] for file in sys.argv[1:])
+if ours != godot:
+    print("\n".join(difflib.unified_diff(ours, godot, "workbench", "godot", lineterm="")))
+    sys.exit(1)
+print("CELLS-EDIT FILE PASS the scene is line for line what Godot writes")
+PY_CELLS
   exit 0
 fi
 if [ "$mode" = tileset ]; then
