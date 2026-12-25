@@ -298,7 +298,7 @@ impl Workbench {
             .border_1()
             .border_color(rgb(palette.border))
             .child(self.cover(dimmed::Cover::Dialog, cx))
-            .child(div().text_size(px(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Des fichiers ont été modifiés en dehors de Workbench"))
+            .child(div().text_size(theme::text(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Des fichiers ont été modifiés en dehors de Workbench"))
             .child("Ces fichiers sont plus récents sur le disque :")
             .child(
                 div()
@@ -313,7 +313,7 @@ impl Workbench {
                     .children(files.iter().map(row)),
             )
             .child("Que voulez-vous faire ?")
-            .child(div().text_size(px(12.)).text_color(rgb(palette.muted)).child(if edited {
+            .child(div().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child(if edited {
                 "Recharger abandonne les modifications non enregistrées de ces fichiers. Ignorer écrit la version ouverte ici par-dessus celle du disque."
             } else {
                 "Ignorer écrit la version ouverte ici par-dessus celle du disque."

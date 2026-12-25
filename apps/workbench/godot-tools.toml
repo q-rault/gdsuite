@@ -123,9 +123,9 @@ name = "Réglages de l’éditeur"
 domain = "Fenêtre"
 state = "partial"
 godot = ["menu:Editor > Editor Settings...", "shortcut:editor/editor_settings"]
-commands = ["Layouts", "Style", "Colors", "Mode", "Keymap"]
-tests = ["presets", "profiles"]
-lacks = "Une fenêtre de réglages : seuls la disposition, le style, les couleurs et un des deux jeux de raccourcis se choisissent"
+commands = ["Layouts", "Style", "Colors", "Mode", "Keymap", "TextSize", "Density"]
+tests = ["presets", "profiles", "comfort"]
+lacks = "Une fenêtre de réglages : seuls la disposition, le style, les couleurs, la taille du texte, la densité et un des deux jeux de raccourcis se choisissent"
 sources = ["editor/settings/editor_settings_dialog.cpp"]
 
 [[tool]]
@@ -287,8 +287,12 @@ godot = ["plugin:BitMapEditorPlugin", "plugin:FontEditorPlugin", "plugin:Gradien
 [[tool]]
 name = "Région d’une texture"
 domain = "Inspecteur"
-state = "missing"
+state = "partial"
 godot = ["plugin:TextureRegionEditorPlugin", "shortcut:canvas_item_editor/resize_region_rect"]
+without = ["shortcut:canvas_item_editor/resize_region_rect"]
+tests = ["region"]
+lacks = "Redimensionner la région depuis la vue 2D"
+sources = ["editor/scene/texture/texture_region_editor_plugin.cpp"]
 
 [[tool]]
 name = "Boutons d’un script d’outil (@export_tool_button)"
@@ -553,8 +557,10 @@ lacks = "Vider la courbe, options des tangentes (⌥ les sépare)"
 [[tool]]
 name = "SpriteFrames : animations image par image"
 domain = "Nœuds 2D"
-state = "missing"
+state = "done"
 godot = ["dock:SpriteFrames*", "plugin:SpriteFramesEditorPlugin", "shortcut:sprite_frames/*", "shortcut:bottom_panels/toggle_sprite_frames_bottom_panel"]
+tests = ["sprites"]
+sources = ["editor/scene/sprite_frames_editor_plugin.cpp"]
 
 [[tool]]
 name = "Conversions d’un Sprite2D, limites d’une caméra, parallaxe"

@@ -98,14 +98,21 @@ impl Interface<'_> {
                 println!("FOLLOW BACK PASS undone and saved, every file is as before");
                 self.choose_node("Body/Lamp");
             }
-            9 => self.key("cmd-x"),
+            9 => {
+                if self.chosen() != ["Body/Lamp"] {
+                    return false;
+                }
+                self.key("cmd-x");
+            }
             10 => {
                 assert!(!self.live("Body/Lamp"), "{}", self.with(|this| this.status.clone()));
                 self.has_lines(SCRIPT, &["$Body/Lamp"]);
                 self.choose_node("Group");
             }
             11 => {
-                self.with(|this| assert_eq!(*this.selected_paths, ["Group"]));
+                if self.chosen() != ["Group"] {
+                    return false;
+                }
                 self.key("cmd-v");
             }
             12 => {
@@ -115,7 +122,12 @@ impl Interface<'_> {
                 // Again: a copy, that nothing follows.
                 self.choose_node("Group");
             }
-            13 => self.key("cmd-v"),
+            13 => {
+                if self.chosen() != ["Group"] {
+                    return false;
+                }
+                self.key("cmd-v");
+            }
             14 => {
                 assert!(self.live("Group/Lamp2"));
                 self.with(|this| assert!(!this.status.contains("suivi"), "{}", this.status));

@@ -12,6 +12,7 @@ const LiveValue = preload("live_value.gd")
 const NumberRange = preload("number_range.gd")
 const CellPainter = preload("cell_painter.gd")
 const TileSetEditor = preload("tile_set_editor.gd")
+const SpriteFramesView = preload("sprite_frames.gd")
 const AnimationCalls = preload("animation_calls.gd")
 const ProjectSettingsEditor = preload("project_settings.gd")
 const AudioBuses = preload("audio_buses.gd")
@@ -360,6 +361,9 @@ func _detach_scripts(node: Node) -> void:
 	# Like Godot's editor, the preview stays silent.
 	if node is AudioStreamPlayer or node is AudioStreamPlayer2D or node is AudioStreamPlayer3D:
 		node.set("autoplay", false)
+	if node is AnimatedSprite2D or node is AnimatedSprite3D:
+		# It starts to play once ready: it then goes back to the frame of its scene.
+		node.ready.connect(_still_sprite.bind(node, node.get("animation"), node.get("frame"), node.get("frame_progress")), CONNECT_ONE_SHOT)
 	for child in node.get_children():
 		_detach_scripts(child)
 
@@ -889,6 +893,14 @@ func _process(_delta: float) -> void:
 				_describe_tile_set(JSON.parse_string(tail))
 			"tile_set_edit":
 				_answer(kind, tail, _edit_tile_set)
+			"sprite_frames":
+				_describe_sprite_frames(JSON.parse_string(tail))
+			"sprite_show":
+				_show_sprite(JSON.parse_string(tail))
+			"picture_files":
+				_answer(kind, tail, _describe_picture_files)
+			"region":
+				_answer(kind, tail, _describe_region)
 			"cells_refused":
 				if painter.active() and painted_before != null:
 					painter.restore(painted_before)
@@ -2013,6 +2025,81 @@ func _edit_tile_set(payload: Variant) -> void:
 	reply.merge({"file": place.file, "set": id_of.call(set)})
 	_report(reply)
 
+## Shows the SpriteFrames of an animated sprite, in 2D or in 3D. An image goes only once.
+func _describe_sprite_frames(payload: Dictionary) -> void:
+	var path := str(payload.path)
+	var node := world.get_node_or_null(NodePath(path)) if world else null
+	var frames := node.get("sprite_frames") as SpriteFrames if node else null
+	var found := {"kind": "sprite_frames", "path": path, "present": frames != null, "readonly": "", "file": "", "set": "", "autoplay": "", "clips": []}
+	var textures := []
+	if frames:
+		var id := _embedded_id(frames)
+		found.file = _resource_file(frames) if id.is_empty() else ""
+		found.set = id
+		if id.is_empty() and found.file.is_empty():
+			found.readonly = "Ce SpriteFrames vient d’une scène instanciée ou d’un fichier binaire. Il se lit seulement."
+		elif not _properties_editable(node):
+			found.readonly = "Ce nœud vient d’une scène instanciée. Son SpriteFrames se lit seulement."
+		found.autoplay = str(node.get("autoplay"))
+		found.clips = SpriteFramesView.describe(frames, textures)
+	found.pictures = SpriteFramesView.pictures(textures, payload.pictures)
+	_report(found)
+
+## Stops a sprite that played by itself, as in Godot's editor.
+func _still_sprite(node: Node, clip: StringName, frame: int, progress: float) -> void:
+	if node.call("is_playing"):
+		node.call("pause")
+		node.set("animation", clip)
+		node.call("set_frame_and_progress", frame, progress)
+
+## Shows a frame while the host plays an animation; without one, the node is as its scene has it.
+func _show_sprite(payload: Dictionary) -> void:
+	var node := world.get_node_or_null(NodePath(str(payload.path))) if world else null
+	if not node or not "sprite_frames" in node:
+		return
+	if not node.has_meta(&"__workbench_sprite"):
+		node.set_meta(&"__workbench_sprite", [node.get("animation"), node.get("frame")])
+	var shown: Array = node.get_meta(&"__workbench_sprite")
+	var clip := StringName(str(payload.clip))
+	if clip.is_empty():
+		node.remove_meta(&"__workbench_sprite")
+	elif node.get("sprite_frames") and (node.get("sprite_frames") as SpriteFrames).has_animation(clip):
+		shown = [clip, int(payload.frame)]
+	node.set("animation", shown[0])
+	node.set("frame", shown[1])
+	dirty = true
+
+## The images of the project that go into frames: how a scene names them, and their pixels.
+func _describe_picture_files(payload: Variant) -> void:
+	var reply := {"kind": "picture_files", "request": int(payload.get("request", 0)) if payload is Dictionary else 0, "files": []}
+	var textures := []
+	for file: String in payload.files:
+		var texture := ResourceLoader.load(file) as Texture2D if ResourceLoader.exists(file) else null
+		if not texture:
+			reply.error = "%s n’est pas une image du projet." % file.get_file()
+			break
+		var uid := ResourceLoader.get_resource_uid(file)
+		textures.append(texture)
+		reply.files.append({"kind": _external_type(texture), "uid": ResourceUID.id_to_text(uid) if uid != ResourceUID.INVALID_ID else "", "path": file,
+			"picture": SpriteFramesView.key(texture)})
+	reply.pictures = SpriteFramesView.pictures(textures if payload.pixels else [], payload.pictures)
+	_report(reply)
+
+## Shows the region of the texture that a property of a node, or of one of its resources, holds.
+func _describe_region(payload: Variant) -> void:
+	var reply := {"kind": "region", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
+	var node := world.get_node_or_null(NodePath(str(payload.path))) if world else null
+	var target := _resolve(node, str(payload.property), true) if node else {}
+	var object: Object = target.get("object")
+	if object:
+		reply.merge(SpriteFramesView.describe_region(object, str(target.property)))
+	else:
+		reply.error = "Cette région n’est plus dans la scène."
+	if reply.has("texture"):
+		reply.pictures = SpriteFramesView.pictures([reply.texture], payload.pictures)
+		reply.erase("texture")
+	_report(reply)
+
 ## Answers a stroke with the line of its cells before and after, for the host to write.
 func _end_cells(id: int, cancelled: bool) -> void:
 	var result := painter.finish(cancelled)
@@ -2989,7 +3076,7 @@ func _inspector_hidden(node: Node, name: String) -> bool:
 
 const INSPECTOR_KINDS := {TYPE_BOOL: "bool", TYPE_INT: "int", TYPE_FLOAT: "float", TYPE_STRING: "string",
 	TYPE_STRING_NAME: "string", TYPE_VECTOR2: "vector2", TYPE_VECTOR3: "vector3", TYPE_COLOR: "color",
-	TYPE_VECTOR2I: "vector2", TYPE_VECTOR3I: "vector3", TYPE_VECTOR4: "vector4", TYPE_NODE_PATH: "nodepath"}
+	TYPE_VECTOR2I: "vector2", TYPE_VECTOR3I: "vector3", TYPE_VECTOR4: "vector4", TYPE_RECT2: "rect2", TYPE_NODE_PATH: "nodepath"}
 ## The element type of each packed array.
 const PACKED_ELEMENTS := {TYPE_PACKED_BYTE_ARRAY: TYPE_INT, TYPE_PACKED_INT32_ARRAY: TYPE_INT,
 	TYPE_PACKED_INT64_ARRAY: TYPE_INT, TYPE_PACKED_FLOAT32_ARRAY: TYPE_FLOAT, TYPE_PACKED_FLOAT64_ARRAY: TYPE_FLOAT,
@@ -3112,6 +3199,9 @@ func _field_value(type: int, raw: Variant, node: Node) -> Variant:
 		TYPE_VECTOR4:
 			var vector := Vector4(float(raw[0]), float(raw[1]), float(raw[2]), float(raw[3])) if raw is Array and raw.size() == 4 else Vector4.INF
 			return vector if vector.is_finite() else null
+		TYPE_RECT2:
+			var rect: Variant = _field_value(TYPE_VECTOR4, raw, node)
+			return Rect2(rect.x, rect.y, rect.z, rect.w) if rect != null else null
 		TYPE_COLOR:
 			if not raw is Array or raw.size() != 4:
 				return null
@@ -3436,6 +3526,8 @@ func _inspector_value(value: Variant) -> Variant:
 			return [value.x, value.y, value.z]
 		TYPE_VECTOR4:
 			return [value.x, value.y, value.z, value.w]
+		TYPE_RECT2:
+			return [value.position.x, value.position.y, value.size.x, value.size.y]
 		TYPE_COLOR:
 			return [value.r, value.g, value.b, value.a]
 		TYPE_STRING_NAME, TYPE_NODE_PATH:
@@ -3736,7 +3828,11 @@ func _compute_property_edit(payload: Variant) -> void:
 		return
 	var applied: Variant = wanted
 	var default: Variant = null
-	if script_info.is_empty():
+	if name == "autoplay" and (object is AnimatedSprite2D or object is AnimatedSprite3D):
+		# Godot takes it as it is, and warns when it changes in a running scene.
+		applied = str(wanted)
+		default = ""
+	elif script_info.is_empty():
 		var live: Variant = object.get(name)
 		object.set(name, wanted)
 		applied = object.get(name)

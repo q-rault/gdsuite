@@ -30,7 +30,7 @@ impl Workbench {
         let editing = if let Some(path) = self.camera_view.clone() {
             div().flex_none().child(
                 theme::control("Quitter l’aperçu caméra", true)
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .id("leave-camera-view")
                     .tooltip(move |_, cx| {
                         theme::tooltip(cx, format!("Vue depuis {path} · Échap pour quitter"))

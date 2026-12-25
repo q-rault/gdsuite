@@ -72,7 +72,7 @@ impl Workbench {
         }
         let Some(open) = open else {
             return panel_box.child(
-                div().p_3().text_size(px(12.)).text_color(rgb(palette.muted)).child("Double-cliquez sur un fichier texte dans Fichiers, ou cherchez-le avec ⌘P. Scripts, shaders, scènes et réglages s’ouvrent tous ici."),
+                div().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child("Double-cliquez sur un fichier texte dans Fichiers, ou cherchez-le avec ⌘P. Scripts, shaders, scènes et réglages s’ouvrent tous ici."),
             );
         };
         // The editor is created on the first render after the file opens.
@@ -100,7 +100,7 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap_1()
-                .h(px(24.))
+                .h(theme::tall(24.))
                 .px_1()
                 .rounded(crate::theme::medium())
                 .cursor_pointer()
@@ -127,7 +127,7 @@ impl Workbench {
             .items_center()
             .min_w_0()
             .overflow_hidden()
-            .text_size(px(12.))
+            .text_size(theme::text(12.))
             .children(folder.map(|folder| div().flex().flex_none().items_center().text_color(rgb(palette.muted)).child(folder).child(arrow())))
             .child(
                 part("trail:file", Trail::Files, cx)
@@ -156,7 +156,7 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap_2()
-                .h(px(24.))
+                .h(theme::tall(24.))
                 .px_2()
                 .cursor_pointer()
                 .when(chosen, |line| line.bg(rgb(palette.selected)))
@@ -173,7 +173,7 @@ impl Workbench {
                         .children(self.point_of(format!("trail:file:{name}"), cx))
                         .child(file_picture(&name))
                         .child(div().flex_none().child(name))
-                        .child(div().flex_1().min_w_0().truncate().text_size(px(11.)).text_color(rgb(palette.muted)).child(open.resource.clone()))
+                        .child(div().flex_1().min_w_0().truncate().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(open.resource.clone()))
                         .children(open.buffer.dirty().then(|| theme::dot(palette.warning)))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -186,7 +186,7 @@ impl Workbench {
                                 cx.notify();
                             }),
                         )
-                        .child(theme::icon_quiet(icons::CLOSE).size(px(18.)).on_mouse_down(
+                        .child(theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
@@ -208,7 +208,7 @@ impl Workbench {
                             .pl(px(8. + 14. * *depth as f32))
                             .children(self.point_of(format!("trail:symbol:{label}"), cx))
                             .child(div().flex_1().min_w_0().truncate().child(label.clone()))
-                            .child(div().flex_none().text_size(px(11.)).text_color(rgb(palette.muted)).child((row + 1).to_string()))
+                            .child(div().flex_none().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child((row + 1).to_string()))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
@@ -240,7 +240,7 @@ impl Workbench {
             .border_color(rgb(palette.border))
             .rounded(crate::theme::medium())
             .shadow_md()
-            .text_size(px(12.))
+            .text_size(theme::text(12.))
             .children(lines)
     }
 
@@ -412,12 +412,12 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap(px(6.))
-                .h(px(32.))
+                .h(theme::tall(32.))
                 .pl_2()
                 .pr_1()
                 .rounded_t(crate::theme::medium())
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if chosen { palette.text } else { palette.muted }))
                 .when(chosen, |tab| tab.bg(rgb(palette.panel)).border_t_2().border_color(rgb(palette.accent)))
                 .when(!chosen, |tab| tab.hover(|style| style.bg(rgb(palette.hover))))
@@ -426,7 +426,7 @@ impl Workbench {
                 .child(name)
                 .children(dirty.then(|| theme::dot(palette.warning)))
         };
-        let close = |id: String, cx: &mut Context<Self>| theme::icon_quiet(icons::CLOSE).size(px(18.)).id(SharedString::from(id.clone())).relative().children(self.point_of(id, cx));
+        let close = |id: String, cx: &mut Context<Self>| theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).id(SharedString::from(id.clone())).relative().children(self.point_of(id, cx));
         let mut tabs: Vec<Stateful<Div>> = Vec::new();
         let mut current = None;
         if panels.contains(&Panel::Viewport) {
@@ -488,7 +488,7 @@ impl Workbench {
         let apart = self.layout.dock.as_ref().is_some_and(|dock| dock.contains(Panel::Viewport) && dock.contains(Panel::Script)) && !together;
         let beside = (together || apart && panels.contains(&Panel::Script)).then(|| {
             theme::icon_control("Panels2Alt", apart)
-                .size(px(24.))
+                .size(theme::tall(24.))
                 .id("documents-beside")
                 .relative()
                 .children(self.point_of("documents:beside".into(), cx))
@@ -512,7 +512,7 @@ impl Workbench {
             .items_end()
             .gap(px(2.))
             .w_full()
-            .h(px(34.))
+            .h(theme::tall(34.))
             .px_1()
             .bg(rgb(palette.chrome))
             .border_b_1()
@@ -534,7 +534,7 @@ impl Workbench {
                 other => entries.push((other.label(), other.icon(), *other, false)),
             }
         }
-        div().flex().flex_none().items_center().gap_1().h(px(34.)).px_1().w_full().overflow_hidden().bg(rgb(palette.chrome)).children(entries.into_iter().map(|(label, icon, panel, on_signals)| {
+        div().flex().flex_none().items_center().gap_1().h(theme::tall(34.)).px_1().w_full().overflow_hidden().bg(rgb(palette.chrome)).children(entries.into_iter().map(|(label, icon, panel, on_signals)| {
             let chosen = panel == active && on_signals == signals;
             div()
                 .id(label)
@@ -543,11 +543,11 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap(px(6.))
-                .h(px(28.))
+                .h(theme::tall(28.))
                 .px_2()
                 .rounded(crate::theme::medium())
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if chosen { palette.text } else { palette.muted }))
                 .when(chosen, |tab| tab.bg(rgb(palette.selected)))
                 .hover(|style| style.bg(rgb(palette.hover)))

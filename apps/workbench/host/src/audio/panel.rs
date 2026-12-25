@@ -68,7 +68,7 @@ impl Workbench {
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(28.))
+            .size(theme::tall(28.))
             .border_b_3()
             .border_color(if on { rgb(colors.1) } else { gpui::rgba(0) })
             .cursor_pointer()
@@ -257,7 +257,7 @@ impl Workbench {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .h(px(24.))
+                    .h(theme::tall(24.))
                     .gap(px(6.))
                     .px(px(4.))
                     .rounded(px(4.))
@@ -316,7 +316,7 @@ impl Workbench {
             })
             .collect();
         let end = bus.effects.len();
-        let add = div().flex().flex_none().items_center().h(px(24.)).px(px(8.)).rounded(px(4.)).hover(|style| style.bg(rgb(palette.hover)));
+        let add = div().flex().flex_none().items_center().h(theme::tall(24.)).px(px(8.)).rounded(px(4.)).hover(|style| style.bg(rgb(palette.hover)));
         rows.push(
             self.menu_opener(add, format!("audio:choose:effect:{index}"), Menu::AddEffect(index), cx)
                 .child(div().flex_1().min_w_0().truncate().child("Ajouter effet"))
@@ -336,21 +336,21 @@ impl Workbench {
         let idle = self.properties.pending_edit.is_none();
         let focused = !master && self.audio.active && self.audio.focus.is_some_and(|(focus, _)| focus == index);
         let name = if master {
-            div().flex().flex_none().items_center().h(px(28.)).px(px(8.)).rounded(px(4.)).bg(rgb(palette.panel)).child(div().truncate().child(bus.name.clone()))
+            div().flex().flex_none().items_center().h(theme::tall(28.)).px(px(8.)).rounded(px(4.)).bg(rgb(palette.panel)).child(div().truncate().child(bus.name.clone()))
         } else {
-            self.property_field(InputTarget::Audio(Field::Name(index)), "", bus.name.clone(), idle, format!("audio:name:{index}"), cx).flex_none().h(px(28.)).px(px(8.)).text_size(px(14.))
+            self.property_field(InputTarget::Audio(Field::Name(index)), "", bus.name.clone(), idle, format!("audio:name:{index}"), cx).flex_none().h(theme::tall(28.)).px(px(8.)).text_size(theme::text(14.))
         };
         let typed = InputTarget::Audio(Field::Volume(index));
         let typing = self.number_input.as_ref().is_some_and(|input| input.target == typed);
         let buttons = if typing {
-            div().flex().flex_none().h(px(28.)).items_center().child(self.property_field(typed, "dB", shown_volume(self.audio.volume(index)), idle, format!("audio:volume:{index}"), cx))
+            div().flex().flex_none().h(theme::tall(28.)).items_center().child(self.property_field(typed, "dB", shown_volume(self.audio.volume(index)), idle, format!("audio:volume:{index}"), cx))
         } else {
             let options = theme::icon_quiet("GuiTabMenuHl");
             div()
                 .flex()
                 .flex_none()
                 .items_center()
-                .h(px(28.))
+                .h(theme::tall(28.))
                 .gap(px(4.))
                 .child(self.bus_switch("AudioBusSolo", SOLO, "Solo", "solo", index, bus.solo, cx))
                 .child(self.bus_switch("AudioBusMute", MUTE, "Rendre muet", "mute", index, bus.mute, cx))
@@ -366,7 +366,7 @@ impl Workbench {
             .flex()
             .flex_none()
             .items_center()
-            .h(px(32.))
+            .h(theme::tall(32.))
             .px(px(8.))
             .rounded(px(4.))
             .text_color(rgb(color))
@@ -538,7 +538,7 @@ impl Workbench {
                 .flex()
                 .items_center()
                 .gap(px(4.))
-                .h(px(32.))
+                .h(theme::tall(32.))
                 .px(px(8.))
                 .rounded(px(4.))
                 .cursor_pointer()
@@ -583,7 +583,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .bg(rgb(palette.panel))
-            .text_size(px(14.))
+            .text_size(theme::text(14.))
             // Before the controls inside: they may open a field or start an edit.
             .capture_any_mouse_down(cx.listener(|this, _, _, _| {
                 this.audio.active = true;
@@ -626,12 +626,12 @@ impl Workbench {
                     .flex_1()
                     .min_w_0()
                     .child(div().truncate().font_weight(gpui::FontWeight::SEMIBOLD).child(effect.name.clone()))
-                    .child(div().truncate().text_size(px(11.)).text_color(rgb(palette.muted)).child(format!("AudioEffect{} · bus {}", effect.class, bus.name))),
+                    .child(div().truncate().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(format!("AudioEffect{} · bus {}", effect.class, bus.name))),
             )
             .child(
                 theme::icon_quiet(icons::CLOSE)
                     .id("audio-effect-close")
-                    .size(px(24.))
+                    .size(theme::tall(24.))
                     .relative()
                     .tooltip(theme::hint("Revenir au nœud"))
                     .children(self.property_point("audio:close".into(), cx))

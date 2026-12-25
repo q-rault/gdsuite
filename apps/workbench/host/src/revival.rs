@@ -245,6 +245,7 @@ impl Workbench {
         self.add_palette = false;
         self.forget_tile_changes();
         (self.tile_sets.pending, self.tile_sets.asked) = (None, None);
+        self.drop_sprite_requests();
         self.pending_instance = None;
         self.pending_tree_instance = None;
         self.pending_reparent = None;

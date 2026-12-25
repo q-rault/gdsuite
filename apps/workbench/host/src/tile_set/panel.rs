@@ -95,15 +95,15 @@ impl Workbench {
             theme::control("TileSet", shown)
                 .relative()
                 .flex_none()
-                .h(px(23.))
-                .text_size(px(11.))
+                .h(theme::tall(23.))
+                .text_size(theme::text(11.))
                 .children(self.property_point("tileset:open".into(), cx))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.toggle_panel(Panel::TileSet, cx)))
         })
     }
 
     /// A button of the panel that takes one line of text.
-    pub(super) fn tile_button(
+    pub(crate) fn tile_button(
         &self,
         label: impl Into<gpui::SharedString>,
         point: String,
@@ -111,7 +111,7 @@ impl Workbench {
         cx: &mut Context<Self>,
         act: impl Fn(&mut Self) + 'static,
     ) -> Div {
-        theme::control(label, active).relative().flex_none().h(px(22.)).text_size(px(11.)).children(self.property_point(point, cx)).on_mouse_down(
+        theme::control(label, active).relative().flex_none().h(theme::tall(22.)).text_size(theme::text(11.)).children(self.property_point(point, cx)).on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, window, cx| {
                 window.focus(&this.focus, cx);
@@ -131,7 +131,7 @@ impl Workbench {
     ) -> gpui::Stateful<Div> {
         theme::icon_quiet(icon)
             .id(point.clone())
-            .size(px(20.))
+            .size(theme::tall(20.))
             .relative()
             .tooltip(theme::hint(hint))
             .children(self.property_point(point, cx))
@@ -160,7 +160,7 @@ impl Workbench {
         let zoom = theme::tool_group()
             .child(self.tile_button("−", "tileset:zoom:out".into(), false, cx, |this| this.zoom_tiles(0.5)))
             .child(self.tile_button("+", "tileset:zoom:in".into(), false, cx, |this| this.zoom_tiles(2.)));
-        let message = |text: &str| div().p_2().text_size(px(11.)).text_color(rgb(palette.muted)).child(text.to_owned());
+        let message = |text: &str| div().p_2().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(text.to_owned());
         let body = if sets.path.is_none() {
             message("Sélectionnez un TileMapLayer pour modifier son TileSet.")
         } else if !sets.present {
@@ -195,7 +195,7 @@ impl Workbench {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .text_size(px(11.))
+                        .text_size(theme::text(11.))
                         .children((!sets.readonly.is_empty()).then(|| div().text_color(rgb(palette.warning)).child(sets.readonly.clone())))
                         .children(self.tile_settings(cx)),
                 )
@@ -224,10 +224,10 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap_1()
-                .h(px(24.))
+                .h(theme::tall(24.))
                 .px_2()
                 .cursor_pointer()
-                .text_size(px(11.))
+                .text_size(theme::text(11.))
                 .bg(rgb(if self.tile_sets.source == Some(id) { palette.selected } else { palette.field }))
                 .hover(|style| style.bg(rgb(palette.hover)))
                 .children(self.property_point(format!("tileset:source:{id}"), cx))
@@ -277,7 +277,7 @@ impl Workbench {
                     .flex_1()
                     .min_h(px(48.))
                     .p_2()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(palette.muted))
                     .children(self.property_point("tileset:drop".into(), cx))
                     .child("Glissez ici une image ou une scène depuis Fichiers."),
@@ -292,7 +292,7 @@ impl Workbench {
         let Some((source, atlas)) = sets.shown().and_then(|source| Some((source, source.atlas.as_ref()?))) else {
             let scenes = sets.shown().map(|source| self.tile_scenes(source, cx));
             let empty = scenes.is_none().then_some("Ajoutez une image : ses tuiles se créent aussitôt.");
-            return pane.p_2().text_size(px(11.)).text_color(rgb(palette.muted)).children(empty).children(scenes);
+            return pane.p_2().text_size(theme::text(11.)).text_color(rgb(palette.muted)).children(empty).children(scenes);
         };
         let (picture, image) = sets.pictures.get(&source.picture).map_or((None, [0.; 2]), |(picture, size)| (Some(picture.clone()), *size));
         let scale = sets.scale();

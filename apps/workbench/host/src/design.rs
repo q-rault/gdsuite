@@ -38,6 +38,60 @@ impl StyleId {
     }
 }
 
+/// The size of the text of the interface. The code has its own.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextSize {
+    Small,
+    #[default]
+    Normal,
+    Large,
+    Larger,
+}
+
+impl TextSize {
+    pub const ALL: [Self; 4] = [Self::Small, Self::Normal, Self::Large, Self::Larger];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Small => "Petite",
+            Self::Normal => "Normale",
+            Self::Large => "Grande",
+            Self::Larger => "Très grande",
+        }
+    }
+
+    pub fn scale(self) -> f32 {
+        [0.92, 1., 1.15, 1.3][self as usize]
+    }
+}
+
+/// The room around the text: the height of rows and buttons, and the gaps.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Density {
+    Compact,
+    #[default]
+    Normal,
+    Airy,
+}
+
+impl Density {
+    pub const ALL: [Self; 3] = [Self::Compact, Self::Normal, Self::Airy];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Compact => "Compacte",
+            Self::Normal => "Normale",
+            Self::Airy => "Aérée",
+        }
+    }
+
+    pub fn scale(self) -> f32 {
+        [0.88, 1., 1.18][self as usize]
+    }
+}
+
 /// How the active tab of a row stands out.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tab {

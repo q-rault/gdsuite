@@ -53,7 +53,7 @@ impl Workbench {
         let palette = theme::get();
         let inside = |at: Pixels, start: Pixels, length: Pixels, size: f32| (at - start).min(length - px(size)).max(px(0.));
         let lines = entries.iter().filter(|entry| entry.line).count();
-        let height = (entries.len() as f32 * ROW + lines as f32 * LINE + 10.).min(f32::from(pane.size.height));
+        let height = (entries.len() as f32 * theme::scaled(ROW) + lines as f32 * LINE + 10.).min(f32::from(pane.size.height));
         let marks = entries.iter().any(|entry| entry.checked);
         let mut rows = Vec::new();
         for entry in entries {
@@ -71,7 +71,7 @@ impl Workbench {
                     .flex_none()
                     .items_center()
                     .gap_2()
-                    .h(px(ROW))
+                    .h(theme::tall(ROW))
                     .px_2()
                     .rounded(crate::theme::small())
                     .text_color(rgb(color))
@@ -97,9 +97,9 @@ impl Workbench {
         div()
             .id(id)
             .absolute()
-            .left(inside(at.x, pane.left(), pane.size.width, WIDTH))
+            .left(inside(at.x, pane.left(), pane.size.width, theme::wide(WIDTH)))
             .top(inside(at.y, pane.top(), pane.size.height, height))
-            .w(px(WIDTH))
+            .w(px(theme::wide(WIDTH)))
             .max_h(px(height))
             .overflow_y_scroll()
             .p(px(4.))
@@ -111,7 +111,7 @@ impl Workbench {
             .border_color(rgb(palette.border))
             .rounded(crate::theme::medium())
             .shadow_md()
-            .text_size(px(13.))
+            .text_size(theme::text(13.))
             .children(rows)
     }
 }

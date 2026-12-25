@@ -585,7 +585,7 @@ impl Workbench {
             let icon = if redo { format!("{}.mirrored", icons::UNDO) } else { icons::UNDO.to_owned() };
             theme::icon_action(&icon, enabled)
                 .id(if redo { "import-redo" } else { "import-undo" })
-                .size(px(24.))
+                .size(theme::tall(24.))
                 .relative()
                 .tooltip(theme::hint(if redo { "Rétablir un réglage d’import" } else { "Annuler un réglage d’import" }))
                 .children(point(if redo { "redo" } else { "undo" }, cx))
@@ -605,7 +605,7 @@ impl Workbench {
             // Before the controls inside: they may open a field or start an edit.
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.imports.active = true))
             .child(self.pane_header(Panel::Import, "", Some([history, theme::tool_group()]), cx));
-        let note = |text: String| div().p_2().text_size(px(12.)).text_color(rgb(theme::get().muted)).child(text);
+        let note = |text: String| div().p_2().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).child(text);
         let Some(file) = &imports.file else {
             return panel.child(note("Choisissez une image, un modèle ou un son dans Fichiers.".into()));
         };
@@ -624,13 +624,13 @@ impl Workbench {
                 .flex_wrap()
                 .items_center()
                 .gap_1()
-                .child(div().text_size(px(11.)).text_color(rgb(theme::get().muted)).child("Préréglage"))
+                .child(div().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child("Préréglage"))
                 .children([("2D", "2d"), ("3D", "3d"), ("Automatique", "auto")].map(|(label, preset)| {
                     theme::action(label, idle)
                         .relative()
-                        .h(px(20.))
+                        .h(theme::tall(20.))
                         .px_1()
-                        .text_size(px(11.))
+                        .text_size(theme::text(11.))
                         .children(point(preset, cx))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -653,11 +653,11 @@ impl Workbench {
             .py_1()
             .border_b_1()
             .border_color(rgb(theme::get().border))
-            .child(div().truncate().text_size(px(12.)).child(file.file_name().unwrap_or_default().to_string_lossy().into_owned()))
+            .child(div().truncate().text_size(theme::text(12.)).child(file.file_name().unwrap_or_default().to_string_lossy().into_owned()))
             .when(!imports.title.is_empty(), |head| {
                 head.child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(theme::text(11.))
                         .text_color(rgb(if edited { theme::get().warning } else { theme::get().muted }))
                         .child(format!("{title}{state}")),
                 )
@@ -672,7 +672,7 @@ impl Workbench {
             if property.group != heading {
                 heading.clone_from(&property.group);
                 rows = rows.children((!heading.is_empty()).then(|| {
-                    div().flex_none().px_1().pt_1().text_size(px(10.)).text_color(rgb(theme::get().disabled)).child(heading.clone())
+                    div().flex_none().px_1().pt_1().text_size(theme::text(10.)).text_color(rgb(theme::get().disabled)).child(heading.clone())
                 }));
             }
             rows = rows.child(self.property_row(IMPORT, index, depth, property, cx).flex_none());
@@ -703,7 +703,7 @@ impl Workbench {
         let imports = &self.imports;
         let palette = theme::get();
         let small = |label: &str, name: &'static str, cx: &mut Context<Self>| {
-            theme::action(label.to_owned(), idle).id(name).relative().flex_none().h(px(20.)).px_1().text_size(px(11.)).children(self.property_point(format!("import:{name}"), cx))
+            theme::action(label.to_owned(), idle).id(name).relative().flex_none().h(theme::tall(20.)).px_1().text_size(theme::text(11.)).children(self.property_point(format!("import:{name}"), cx))
         };
         let line = div().flex().flex_none().items_center().gap_1().px_1().py_1().border_b_1().border_color(rgb(palette.border));
         let way = |label: &str, shown: bool, cx: &mut Context<Self>| {
@@ -719,7 +719,7 @@ impl Workbench {
             return line.child(way("Contenu du modèle ›", true, cx).tooltip(theme::hint("Régler un nœud, un maillage, un matériau ou une animation du modèle")));
         }
         if let Some(part) = imports.parts.iter().find(|part| part.key == imports.part) {
-            let title = div().flex().min_w_0().flex_1().items_center().gap_1().text_size(px(12.)).child(theme::icon(part.icon(), palette.muted).size(px(14.)).flex_none());
+            let title = div().flex().min_w_0().flex_1().items_center().gap_1().text_size(theme::text(12.)).child(theme::icon(part.icon(), palette.muted).size(px(14.)).flex_none());
             return line.child(way("‹ Contenu", true, cx)).child(title.child(div().min_w_0().truncate().child(part.name.clone())));
         }
         let own = [("Maillages", "meshes"), ("Animations", "animations")].map(|(label, kind)| {
@@ -739,7 +739,7 @@ impl Workbench {
         let any = own.iter().any(Option::is_some);
         line.flex_wrap()
             .child(way("‹ Réglages du modèle", false, cx))
-            .children(any.then(|| div().pl_1().text_size(px(11.)).text_color(rgb(palette.muted)).child("Enregistrer à part :")))
+            .children(any.then(|| div().pl_1().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child("Enregistrer à part :")))
             .children(own.into_iter().flatten())
     }
 
@@ -765,10 +765,10 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap_1()
-                .h(px(20.))
+                .h(theme::tall(20.))
                 .px_1()
                 .pl(px(4. + part.depth as f32 * 12.))
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if dim { palette.disabled } else { palette.text }))
                 .children(note.map(theme::hint).map(|hint| div().id("note").absolute().inset_0().tooltip(hint)))
                 .children(self.property_point(format!("part:{key}"), cx))

@@ -175,7 +175,7 @@ impl NodeProperty {
             }
             "string" | "nodepath" => self.value.as_str().unwrap_or_default().to_owned(),
             "color" => hex(&self.components()),
-            "vector2" | "vector3" | "vector4" => self.components().into_iter().map(|value| self.typed(value)).collect::<Vec<_>>().join(" ; "),
+            "vector2" | "vector3" | "vector4" | "rect2" => self.components().into_iter().map(|value| self.typed(value)).collect::<Vec<_>>().join(" ; "),
             _ => self.text.clone(),
         }
     }
@@ -192,7 +192,7 @@ impl NodeProperty {
             "float" => Ok(serde_json::json!(number()?)),
             "string" => Ok(serde_json::json!(input)),
             "nodepath" => Ok(serde_json::json!(input.trim())),
-            "vector2" | "vector3" | "vector4" => {
+            "vector2" | "vector3" | "vector4" | "rect2" => {
                 let mut values = self.components();
                 *values.get_mut(component).ok_or("Ce champ n’existe pas.")? = number()?;
                 Ok(serde_json::json!(values))
@@ -247,6 +247,11 @@ pub struct Properties {
     pub verify_points: HashMap<String, Point<Pixels>>,
     /// Scrolls the inspector, which grows long with every class open.
     pub scroll: gpui::ScrollHandle,
+}
+
+/// A region of a texture: of a sprite or of a StyleBoxTexture, or the one of an AtlasTexture.
+fn cuts(property: &NodeProperty) -> bool {
+    property.kind == "rect2" && matches!(property.name.rsplit_once('›'), Some((_, "region" | "region_rect")) | None) && (property.name.contains('›') || property.name == "region_rect")
 }
 
 /// Godot's own name for a new resource file, next to the scene: stage/new_standard_material_3d.tres.
@@ -582,7 +587,7 @@ impl Workbench {
         let property = self.property(group, index).cloned().ok_or("Cette propriété n’existe plus.")?;
         // A field shows three decimals: left as it is, it keeps the others.
         let shown = match property.components().get(component) {
-            Some(value) if property.kind.starts_with("vector") => property.typed(*value),
+            Some(value) if property.kind.starts_with("vector") || property.kind == "rect2" => property.typed(*value),
             _ => property.display(),
         };
         if untouched && text == shown {
@@ -596,7 +601,7 @@ impl Workbench {
     }
 
     pub(crate) fn property_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        (self.modes.properties || self.modes.materials || self.modes.sliders || self.modes.cells || self.modes.tile_set || self.modes.compare || self.modes.batch || self.modes.project || self.modes.import || self.modes.model || self.modes.export || self.modes.scripts || self.modes.magnet || self.modes.layers || self.modes.groups || self.modes.daylight || self.modes.audio).then(|| {
+        (self.modes.properties || self.modes.materials || self.modes.sliders || self.modes.cells || self.modes.tile_set || self.modes.sprites || self.modes.region || self.modes.compare || self.modes.batch || self.modes.project || self.modes.import || self.modes.model || self.modes.export || self.modes.scripts || self.modes.magnet || self.modes.layers || self.modes.groups || self.modes.daylight || self.modes.audio || self.modes.comfort).then(|| {
             let entity = cx.entity();
             hit_point(move |point, cx| {
                 entity.update(cx, |this, _| {
@@ -731,11 +736,11 @@ impl Workbench {
                         .items_center()
                         .gap_1()
                         .px_1()
-                        .h(px(22.))
+                        .h(theme::tall(22.))
                         .rounded(crate::theme::small())
                         .cursor_pointer()
                         .hover(|style| style.bg(rgb(theme::get().control)))
-                        .text_size(px(12.))
+                        .text_size(theme::text(12.))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .children(self.property_point(format!("group:{name}"), cx))
                         .child(theme::fold_arrow(open))
@@ -743,7 +748,7 @@ impl Workbench {
                         .child(
                             div()
                                 .ml_auto()
-                                .text_size(px(11.))
+                                .text_size(theme::text(11.))
                                 .font_weight(gpui::FontWeight::NORMAL)
                                 .text_color(rgb(theme::get().disabled))
                                 .child(group.properties.len().to_string()),
@@ -772,7 +777,7 @@ impl Workbench {
                                     .px_1()
                                     .pl(px(4. + depth as f32 * 12.))
                                     .pt_1()
-                                    .text_size(px(10.))
+                                    .text_size(theme::text(10.))
                                     .text_color(rgb(theme::get().disabled))
                                     .child(property.group.clone()),
                             );
@@ -851,6 +856,7 @@ impl Workbench {
                         if theme::godot_style() && property.kind != "other" && property.layers.is_empty() { widget.flex_1().min_w_0().when(property.kind == "resource", |widget| widget.pl(px(4.))).rounded(px(3.)).bg(rgb(theme::get().field)) } else { widget }
                     })
                     .when(!property.script.is_empty(), |line| line.child(self.open_shader_button(property, cx)))
+                    .when(cuts(property) && editable, |line| line.child(self.region_button(&property.name, cx)))
                     .when(property.removable, |line| line.child(self.element_buttons(property, editable, cx)))
                     .when(property.droppable && !matches!(property.display().as_str(), "Vide" | ""), |line| line.child(self.clear_button(property, idle, cx))),
             )
@@ -863,7 +869,7 @@ impl Workbench {
                 row.child(
                     div()
                         .pl(px(118. - indent.min(60.)))
-                        .text_size(px(10.))
+                        .text_size(theme::text(10.))
                         .text_color(rgb(theme::get().disabled))
                         .child(format!("Modifie {}", property.file.trim_start_matches("res://"))),
                 )
@@ -1033,7 +1039,7 @@ impl Workbench {
             .id(format!("open-shader-{name}"))
             .relative()
             .flex_none()
-            .size(px(20.))
+            .size(theme::tall(20.))
             .tooltip(theme::hint("Ouvrir le shader"))
             .children(self.property_point(format!("edit:{name}"), cx))
             .on_mouse_down(
@@ -1045,13 +1051,33 @@ impl Workbench {
             )
     }
 
+    /// Opens the window that cuts the texture.
+    fn region_button(&self, name: &str, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let name = name.to_owned();
+        theme::icon_action("RegionEdit", true)
+            .id(format!("region-{name}"))
+            .relative()
+            .flex_none()
+            .size(theme::tall(20.))
+            .tooltip(theme::hint("Modifier la région dans l’image"))
+            .children(self.property_point(format!("region:{name}"), cx))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.open_region(&name);
+                    cx.notify();
+                }),
+            )
+    }
+
     /// Empties a resource slot, as Godot's inspector clears it.
     fn clear_button(&self, property: &NodeProperty, editable: bool, cx: &mut Context<Self>) -> Div {
         let name = property.name.clone();
         theme::icon_action(crate::icons::REMOVE, editable)
             .relative()
             .flex_none()
-            .size(px(20.))
+            .size(theme::tall(20.))
             .children(self.property_point(format!("clear:{name}"), cx))
             .when(editable, |button| {
                 button.on_mouse_down(
@@ -1072,7 +1098,7 @@ impl Workbench {
             let name = property.name.clone();
             theme::icon_action(icon, enabled)
                 .relative()
-                .size(px(20.))
+                .size(theme::tall(20.))
                 .children(self.property_point(format!("{action}:{name}"), cx))
                 .when(enabled, |button| {
                     button.on_mouse_down(
@@ -1222,19 +1248,19 @@ impl Workbench {
                 .gap_1()
                 .child(self.color_swatch(property, editable, cx))
                 .child(self.property_field(InputTarget::NodePropertyText(group, index), "", property.display(), editable, format!("prop:{name}"), cx)),
-            "vector2" | "vector3" | "vector4" => div().flex().flex_1().min_w_0().gap_1().when(property.kind == "vector4", |fields| fields.flex_wrap()).children(property.components().into_iter().enumerate().map(|(component, value)| {
+            "vector2" | "vector3" | "vector4" | "rect2" => div().flex().flex_1().min_w_0().gap_1().when(matches!(property.kind.as_str(), "vector4" | "rect2"), |fields| fields.flex_wrap()).children(property.components().into_iter().enumerate().map(|(component, value)| {
                 self.number_field(
                     property,
                     component,
                     InputTarget::NodeProperty(group, index, component),
-                    ["X", "Y", "Z", "W"][component.min(3)],
+                    (if property.kind == "rect2" { ["X", "Y", "L", "H"] } else { ["X", "Y", "Z", "W"] })[component.min(3)],
                     property.typed(value),
                     editable,
                     format!("prop:{name}:{component}"),
                     cx,
                 )
                 // Four fields take two lines in a narrow panel.
-                .when(property.kind == "vector4", |field| field.min_w(px(46.)))
+                .when(matches!(property.kind.as_str(), "vector4" | "rect2"), |field| field.min_w(px(46.)))
             })),
             _ => div()
                 .relative()

@@ -10,6 +10,8 @@ pub(crate) enum InputTarget {
     /// A step of the snapping.
     SnapStep(Component),
     Daylight(crate::daylight::Field),
+    /// One of the user's own colors.
+    Own(crate::own_colors::Slot),
     CanvasSnap(crate::canvas_snapping::Field),
     /// The time of the selected animation key.
     KeyTime,
@@ -44,6 +46,8 @@ pub(crate) enum InputTarget {
     Debugger(crate::debugger::Field),
     /// A field of the TileSet panel.
     TileSet(crate::tile_set::Field),
+    /// A field of the SpriteFrames panel, or of the window that cuts an image.
+    Sprite(crate::sprites::Field),
     /// The filters of the Scene and Inspector docks.
     NodeFilter,
     PropertyFilter,
@@ -88,7 +92,7 @@ fn godot_number(value: f64) -> String {
 
 impl NumberInput {
     fn insert(&mut self, text: &str) {
-        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) {
+        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) || matches!(self.target, InputTarget::Sprite(field) if field.text()) {
             if std::mem::take(&mut self.select_all) {
                 self.text.clear();
             }
@@ -99,7 +103,7 @@ impl NumberInput {
             return;
         }
         let text = text.trim();
-        let color = matches!(self.target, InputTarget::Optic(_, PropertyValue::Color(_))) || matches!(self.target, InputTarget::Daylight(field) if field.is_color());
+        let color = matches!(self.target, InputTarget::Optic(_, PropertyValue::Color(_))) || matches!(self.target, InputTarget::Own(_)) || matches!(self.target, InputTarget::Daylight(field) if field.is_color());
         let allowed = |c: char| {
             if color {
                 c.is_ascii_hexdigit() || c == '#'
@@ -154,7 +158,7 @@ impl Workbench {
         }
     }
 
-    pub(super) fn number_key(&mut self, key: &gpui::Keystroke, cx: &App) -> bool {
+    pub(super) fn number_key(&mut self, key: &gpui::Keystroke, cx: &mut App) -> bool {
         let Some(input) = &mut self.number_input else {
             return false;
         };
@@ -180,6 +184,10 @@ impl Workbench {
                     InputTarget::Daylight(field) => {
                         let text = input.text.clone();
                         self.finish_daylight(field, &text)
+                    }
+                    InputTarget::Own(slot) => {
+                        let text = input.text.clone();
+                        self.finish_own(slot, &text, cx)
                     }
                     InputTarget::CanvasSnap(field) => {
                         let text = input.text.clone();
@@ -229,6 +237,10 @@ impl Workbench {
                     InputTarget::TileSet(field) => {
                         let text = input.text.clone();
                         if untouched { Ok(()) } else { self.finish_tile_field(field, &text) }
+                    }
+                    InputTarget::Sprite(field) => {
+                        let text = input.text.clone();
+                        if untouched { Ok(()) } else { self.finish_sprite_field(field, &text) }
                     }
                     InputTarget::Audio(field) => {
                         let text = input.text.clone();
@@ -388,7 +400,7 @@ impl Workbench {
                     .px_1()
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(theme::text(12.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child(match optics {
                                 Optics::Light { .. } => "Lumière",
@@ -413,8 +425,8 @@ impl Workbench {
                     None => value.display(property),
                 };
                 let control = theme::action(label, editable)
-                    .h(px(23.))
-                    .text_size(px(11.))
+                    .h(theme::tall(23.))
+                    .text_size(theme::text(11.))
                     .when(input.is_some(), |control| control.bg(rgb(theme::get().selected)))
                     .id(property.key())
                     .relative()
@@ -476,7 +488,7 @@ impl Workbench {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
                             .child(property.label()),
                     )
@@ -497,8 +509,8 @@ impl Workbench {
     fn camera_view_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let active = self.camera_view.is_some();
         theme::control("Aperçu", active)
-            .h(px(23.))
-            .text_size(px(11.))
+            .h(theme::tall(23.))
+            .text_size(theme::text(11.))
             .id("inspect-camera-view")
             .relative()
             .tooltip(|_, cx| theme::tooltip(cx, "Voir depuis la caméra sélectionnée"))
@@ -555,7 +567,7 @@ impl Workbench {
                     )
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
                             .truncate()
                             .child(row.class.clone()),
@@ -563,7 +575,7 @@ impl Workbench {
             )
             .child(
                 theme::icon_quiet(crate::icons::COPY)
-                    .size(px(24.))
+                    .size(theme::tall(24.))
                     .id("copy-node-path")
                     .tooltip(move |_, cx| {
                         theme::tooltip(cx, format!("Copier le chemin du nœud ({path})"))
@@ -577,7 +589,7 @@ impl Workbench {
             )
             .children(rename.then(|| {
                 theme::icon_quiet(crate::icons::RENAME)
-                    .size(px(24.))
+                    .size(theme::tall(24.))
                     .id("rename-node")
                     .tooltip(theme::hint(self.tip("Renommer le nœud", crate::commands::Command::Rename)))
                     .on_mouse_down(
@@ -634,7 +646,7 @@ impl Workbench {
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(theme::text(11.))
                         .text_color(rgb(theme::get().muted))
                         .child(if self.canvas_scene() {
                             "Déplacez, tournez ou redimensionnez-les ensemble dans la vue."
@@ -791,11 +803,11 @@ impl Workbench {
             .items_center()
             .justify_between()
             .px_1()
-            .child(div().text_size(px(11.)).text_color(rgb(theme::get().muted)).child("Enfants modifiables"))
+            .child(div().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child("Enfants modifiables"))
             .child(
                 theme::action(if on { "Oui" } else { "Non" }, enabled)
-                    .text_size(px(11.))
-                    .h(px(21.))
+                    .text_size(theme::text(11.))
+                    .h(theme::tall(21.))
                     .relative()
                     .children(self.verify.is_some().then(|| {
                         let entity = cx.entity();
@@ -834,14 +846,14 @@ impl Workbench {
             .px_1()
             .child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child("Visibilité locale"),
             )
             .child(
                 theme::action(if visible { "Visible" } else { "Masqué" }, editable)
-                    .text_size(px(11.))
-                    .h(px(21.))
+                    .text_size(theme::text(11.))
+                    .h(theme::tall(21.))
                     .relative()
                     .children(verify.then(|| {
                         let entity = cx.entity();
@@ -898,12 +910,12 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .h(px(28.))
+                    .h(theme::tall(28.))
                     .pl(px(8.))
                     .child(label)
                     .children((editable && axes != Some(component.defaults())).then(|| {
                         theme::icon_quiet(crate::icons::REVERT)
-                            .size(px(24.))
+                            .size(theme::tall(24.))
                             .id(format!("reset-{}", component.key()))
                             .tooltip(move |_, cx| theme::tooltip(cx, format!("Réinitialiser la propriété {label}")))
                             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
@@ -947,7 +959,7 @@ impl Workbench {
             .rounded(crate::theme::medium())
             .child(
                 div()
-                    .h(px(24.))
+                    .h(theme::tall(24.))
                     .flex()
                     .items_center()
                     .gap_1()
@@ -962,8 +974,8 @@ impl Workbench {
                     )
                     .children(editable.then(|| {
                         theme::quiet(format!("Pas {step}{unit}"))
-                            .text_size(px(10.))
-                            .h(px(21.))
+                            .text_size(theme::text(10.))
+                            .h(theme::tall(21.))
                             .id(format!("step-{}", component.key()))
                             .tooltip(|_, cx| {
                                 theme::tooltip(cx, "Changer le pas des boutons − et +")
@@ -979,7 +991,7 @@ impl Workbench {
                     }))
                     .children((editable && axes != Some(component.defaults())).then(|| {
                         theme::icon_quiet(crate::icons::REVERT)
-                            .size(px(21.))
+                            .size(theme::tall(21.))
                             .id(format!("reset-{}", component.key()))
                             .tooltip(move |_, cx| {
                                 theme::tooltip(
@@ -1016,7 +1028,7 @@ impl Workbench {
                                 .child(
                                     theme::action("−", editable)
                                         .px_2()
-                                        .h(px(21.))
+                                        .h(theme::tall(21.))
                                         .on_mouse_down(
                                             MouseButton::Left,
                                             cx.listener(move |this, _, _, cx| {
@@ -1031,7 +1043,7 @@ impl Workbench {
                                 .child(
                                     theme::action("+", editable)
                                         .px_2()
-                                        .h(px(21.))
+                                        .h(theme::tall(21.))
                                         .relative()
                                         .children(verify.then(|| {
                                             let entity = cx.entity();
@@ -1068,7 +1080,7 @@ impl Workbench {
                 div()
                     .px_1()
                     .pb_1()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child("Cette base ne peut pas être décomposée.")
             }))

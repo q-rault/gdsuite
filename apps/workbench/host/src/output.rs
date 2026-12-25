@@ -1,6 +1,6 @@
 use crate::{Workbench, layout::Panel, theme};
 use gpui::{
-    ClipboardItem, Context, Div, MouseButton, UniformListScrollHandle, div, prelude::*, px, rgb,
+    ClipboardItem, Context, Div, MouseButton, UniformListScrollHandle, div, prelude::*, rgb,
     uniform_list,
 };
 use std::collections::VecDeque;
@@ -187,8 +187,8 @@ impl Workbench {
                 .inset_0()
             }))
             .flex_none()
-            .h(px(23.))
-            .text_size(px(11.))
+            .h(theme::tall(23.))
+            .text_size(theme::text(11.))
             .when(diagnostics > 0, |button| {
                 button.text_color(rgb(theme::get().warning))
             })
@@ -251,7 +251,7 @@ impl Workbench {
                 div()
                     .px_3()
                     .py_2()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .text_color(rgb(theme::get().muted))
                     .child(if self.output.diagnostics_only {
                         "Aucun avertissement ni erreur."
@@ -265,13 +265,13 @@ impl Workbench {
                         .map(|index| {
                             let line = &lines[index];
                             div()
-                                .h(px(22.))
+                                .h(theme::tall(22.))
                                 .w_full()
                                 .px_3()
                                 .flex()
                                 .items_center()
                                 .font_family("Menlo")
-                                .text_size(px(11.))
+                                .text_size(theme::text(11.))
                                 .text_color(rgb(match line.level {
                                     Level::Info | Level::Detail => theme::get().muted,
                                     Level::Warning => theme::get().warning,

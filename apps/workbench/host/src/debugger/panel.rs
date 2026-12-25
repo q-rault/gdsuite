@@ -37,7 +37,7 @@ impl Debugger {
 }
 
 pub(super) fn title(text: &str) -> Div {
-    div().flex_none().px_2().h(px(ROW)).flex().items_center().text_size(px(11.)).text_color(rgb(theme::get().muted)).child(text.to_owned())
+    div().flex_none().px_2().h(theme::tall(ROW)).flex().items_center().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child(text.to_owned())
 }
 
 pub(super) fn column() -> Div {
@@ -71,8 +71,8 @@ impl Workbench {
         let shown = self.panel_shown(Panel::Debugger);
         theme::control(if self.debugger.stopped() { "Débogueur · arrêté" } else { "Débogueur" }, shown)
             .flex_none()
-            .h(px(23.))
-            .text_size(px(11.))
+            .h(theme::tall(23.))
+            .text_size(theme::text(11.))
             .when(self.debugger.stopped(), |button| button.text_color(rgb(theme::get().warning)))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.toggle_panel(Panel::Debugger, cx)))
     }
@@ -123,7 +123,7 @@ impl Workbench {
                     .border_b_1()
                     .border_color(rgb(palette.border))
                     .child(self.debugger_views(cx))
-                    .child(div().min_w_0().truncate().text_size(px(12.)).text_color(rgb(color)).child(state)),
+                    .child(div().min_w_0().truncate().text_size(theme::text(12.)).text_color(rgb(color)).child(state)),
             )
             .child(match debugger.view {
                 View::Stop => self.stop_view(cx),
@@ -208,7 +208,7 @@ impl Workbench {
                 div()
                     .min_w_0()
                     .truncate()
-                    .when(line.depth > 0, |text| text.font_family("Menlo").text_size(px(11.)))
+                    .when(line.depth > 0, |text| text.font_family("Menlo").text_size(theme::text(11.)))
                     .text_color(rgb(palette.accent_text))
                     .child(line.text.clone())
             }))
@@ -242,7 +242,7 @@ impl Workbench {
         let palette = theme::get();
         let all: Vec<_> = self.debugger.breakpoints.all().map(|(script, line)| (script.to_owned(), line)).collect();
         let empty = all.is_empty().then(|| {
-            div().px_2().text_size(px(12.)).text_color(rgb(palette.disabled)).child("Cliquez à gauche d’un numéro de ligne dans le script.")
+            div().px_2().text_size(theme::text(12.)).text_color(rgb(palette.disabled)).child("Cliquez à gauche d’un numéro de ligne dans le script.")
         });
         div().id("debug-breakpoints").flex_1().min_h_0().overflow_y_scroll().children(empty).children(all.into_iter().enumerate().map(|(index, (script, line))| {
             let file = script.rsplit('/').next().unwrap_or(&script).to_owned();
@@ -259,7 +259,7 @@ impl Workbench {
                 .child(div().flex_1().min_w_0().truncate().child(format!("{file}:{}", line + 1)))
                 .child(
                     theme::icon_quiet(icons::CLOSE)
-                        .size(px(18.))
+                        .size(theme::tall(18.))
                         .relative()
                         .id("remove")
                         .tooltip(theme::hint("Retirer ce point d’arrêt"))
@@ -288,11 +288,11 @@ impl Workbench {
 pub(super) fn row(chosen: bool) -> Div {
     let palette = theme::get();
     div()
-        .h(px(ROW))
+        .h(theme::tall(ROW))
         .flex_none()
         .flex()
         .items_center()
-        .text_size(px(12.))
+        .text_size(theme::text(12.))
         .overflow_hidden()
         .when(chosen, |row| row.bg(rgb(palette.selected)))
         .when(!chosen, |row| row.hover(|row| row.bg(rgb(palette.hover))))

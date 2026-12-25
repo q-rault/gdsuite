@@ -20,7 +20,7 @@ const SHADES_HEIGHT: f32 = 96.;
 const STRIP_HEIGHT: f32 = 14.;
 
 /// Hue, saturation, value and alpha, from 0 to 1.
-type Hsva = [f64; 4];
+pub(crate) type Hsva = [f64; 4];
 
 /// The parts of the color picker.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -87,7 +87,7 @@ impl Values {
     }
 }
 
-fn to_hsva([r, g, b, a]: [f64; 4]) -> Hsva {
+pub(crate) fn to_hsva([r, g, b, a]: [f64; 4]) -> Hsva {
     let [r, g, b] = [r, g, b].map(|channel| channel.clamp(0., 1.));
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
     let span = max - min;
@@ -103,7 +103,7 @@ fn to_hsva([r, g, b, a]: [f64; 4]) -> Hsva {
     [hue / 6., if max == 0. { 0. } else { span / max }, max, a.clamp(0., 1.)]
 }
 
-fn to_rgba([h, s, v, a]: Hsva) -> [f64; 4] {
+pub(crate) fn to_rgba([h, s, v, a]: Hsva) -> [f64; 4] {
     let channel = |offset: f64| {
         let k = (offset + h * 6.).rem_euclid(6.);
         v - v * s * k.min(4. - k).clamp(0., 1.)
@@ -142,6 +142,17 @@ fn rgba([r, g, b, a]: [f64; 4]) -> Rgba {
 
 fn share(at: Pixels, start: Pixels, length: Pixels) -> f64 {
     f64::from(f32::from(at - start) / f32::from(length).max(1.)).clamp(0., 1.)
+}
+
+/// The color under the pointer, in a part of the picker.
+pub(crate) fn pick(part: Part, hsva: &mut Hsva, area: Bounds<Pixels>, at: Point<Pixels>) {
+    let across = share(at.x, area.origin.x, area.size.width);
+    match part {
+        Part::Shades => (hsva[1], hsva[2]) = (across, 1. - share(at.y, area.origin.y, area.size.height)),
+        // The right end is red again: stay just before it, so that the marker does not jump.
+        Part::Hue => hsva[0] = across.min(0.9999),
+        Part::Alpha => hsva[3] = across,
+    }
 }
 
 impl Workbench {
@@ -216,13 +227,7 @@ impl Workbench {
             }
             What::Color(part, hsva) => {
                 let Some(area) = self.values.parts.get(part) else { return false };
-                let across = share(at.x, area.origin.x, area.size.width);
-                match part {
-                    Part::Shades => (hsva[1], hsva[2]) = (across, 1. - share(at.y, area.origin.y, area.size.height)),
-                    // The right end is red again: stay just before it, so that the marker does not jump.
-                    Part::Hue => hsva[0] = across.min(0.9999),
-                    Part::Alpha => hsva[3] = across,
-                }
+                pick(*part, hsva, *area, at);
                 self.values.picked = *hsva;
                 json!(to_rgba(*hsva).map(tidy))
             }
@@ -370,7 +375,7 @@ impl Workbench {
             .id(format!("swatch-{name}"))
             .relative()
             .flex_none()
-            .size(px(18.))
+            .size(theme::tall(18.))
             .rounded(crate::theme::small())
             .border_1()
             .border_color(rgb(if open { theme::get().accent } else { theme::get().border }))
@@ -444,7 +449,7 @@ impl Workbench {
                 .id(format!("revert-{name}"))
                 .relative()
                 .flex_none()
-                .size(px(18.))
+                .size(theme::tall(18.))
                 .tooltip(theme::hint("Remettre la valeur par défaut"))
                 .children(self.property_point(format!("revert:{name}"), cx))
                 .when(enabled, |button| {
@@ -479,7 +484,7 @@ fn across(from: [f64; 4], to: [f64; 4]) -> Background {
     linear_gradient(90., linear_color_stop(rgba(from), 0.), linear_color_stop(rgba(to), 1.))
 }
 
-fn paint(area: Bounds<Pixels>, part: Part, hsva: Hsva, window: &mut Window) {
+pub(crate) fn paint(area: Bounds<Pixels>, part: Part, hsva: Hsva, window: &mut Window) {
     let [hue, saturation, value, alpha] = hsva;
     let marker = |x: f64, width: f32| {
         let left = area.origin.x + (area.size.width - px(width)) * x as f32;

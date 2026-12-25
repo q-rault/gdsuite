@@ -88,7 +88,7 @@ fn root_class(text: &str) -> &str {
 }
 
 fn button(icon: &str, enabled: bool) -> Div {
-    theme::icon_action(icon, enabled).w(px(BUTTON)).h(px(BUTTON)).rounded(px(4.))
+    theme::icon_action(icon, enabled).w(theme::tall(BUTTON)).h(theme::tall(BUTTON)).rounded(px(4.))
 }
 
 /// A search field, as Godot draws it: a hint or the text, then the loupe.
@@ -255,7 +255,7 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap(px(3.))
-                            .h(px(TAB_BAR))
+                            .h(theme::tall(TAB_BAR))
                             .px(px(9.5))
                             .rounded(px(4.))
                             .font_weight(gpui::FontWeight::BOLD)
@@ -281,7 +281,7 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap_1()
-                            .h(px(TAB_BAR))
+                            .h(theme::tall(TAB_BAR))
                             .px(px(9.5))
                             .cursor_pointer()
                             .font_weight(gpui::FontWeight::BOLD)
@@ -291,7 +291,7 @@ impl Workbench {
                                 cx.stop_propagation();
                                 this.reveal_panel(panel, cx);
                             }))
-                            .child(theme::icon_quiet(icons::CLOSE).size(px(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                            .child(theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.update_layout(cx, |layout| layout.toggle(panel));
                             })))
@@ -351,7 +351,7 @@ impl Workbench {
             .flex()
             .flex_none()
             .w_full()
-            .h(px(TAB_BAR))
+            .h(theme::tall(TAB_BAR))
             .bg(rgb(palette.window))
             // In a narrow dock the tabs scroll: its menu stays in reach.
             .child(
@@ -400,7 +400,7 @@ impl Workbench {
             )
             .child(
                 theme::icon_quiet("GuiTabMenuHl")
-                    .h(px(TAB_BAR))
+                    .h(theme::tall(TAB_BAR))
                     .flex_none()
                     .when(moving, |button| button.bg(rgb(palette.selected)))
                     .id(SharedString::from(format!("dock-menu-{active:?}")))
@@ -431,7 +431,7 @@ impl Workbench {
             .flex()
             .flex_none()
             .w_full()
-            .h(px(TAB_BAR))
+            .h(theme::tall(TAB_BAR))
             .bg(rgb(palette.window))
             .children((0..self.tabs.entries.len()).map(|index| {
                 let active = index == self.tabs.active;
@@ -467,7 +467,7 @@ impl Workbench {
                     })
                     .children((active && !(one && self.document.is_empty())).then(|| {
                         theme::icon_quiet(icons::CLOSE)
-                            .size(px(18.))
+                            .size(theme::tall(18.))
                             .id(("godot-scene-close", index))
                             .relative()
                             .children(self.point_of(format!("close:{scene}"), cx))
@@ -478,9 +478,9 @@ impl Workbench {
                             }))
                     }))
             }))
-            .child(self.command_button(icons::ADD, "Ajouter une nouvelle scène", Command::NewScene, true, cx).h(px(TAB_BAR)))
+            .child(self.command_button(icons::ADD, "Ajouter une nouvelle scène", Command::NewScene, true, cx).h(theme::tall(TAB_BAR)))
             .child(div().flex_1())
-            .child(self.command_button(icons::MAXIMIZE, "Activer/désactiver le mode sans distraction", Command::DistractionFree, true, cx).h(px(TAB_BAR)))
+            .child(self.command_button(icons::MAXIMIZE, "Activer/désactiver le mode sans distraction", Command::DistractionFree, true, cx).h(theme::tall(TAB_BAR)))
     }
 
     /// The names of the bottom panels, then what just happened and the version.
@@ -494,6 +494,7 @@ impl Workbench {
         let panels = first.into_iter().chain(others).filter(|panel| {
             first.contains(panel)
                 || *panel == Panel::TileSet && self.tile_layer().is_some()
+                || *panel == Panel::SpriteFrames && self.sprite_node().is_some()
                 // The other ones have a name here only while they are open.
                 || panel.bottom() && open(*panel)
         });
@@ -502,7 +503,7 @@ impl Workbench {
             .flex_none()
             .items_center()
             .w_full()
-            .h(px(BOTTOM_BAR))
+            .h(theme::tall(BOTTOM_BAR))
             .px(px(MARGIN))
             .rounded(px(4.))
             .bg(rgb(palette.panel))
@@ -522,7 +523,7 @@ impl Workbench {
                     .flex_shrink(1.)
                     .min_w_0()
                     .items_center()
-                    .h(px(32.))
+                    .h(theme::tall(32.))
                     .px(px(10.))
                     .tooltip(theme::hint(panel.godot_label()))
                     .rounded(px(4.))
@@ -541,13 +542,13 @@ impl Workbench {
                     .px_2()
                     .truncate()
                     .text_right()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .text_color(rgb(palette.muted))
                     .relative()
                     .children(self.point_of("godot:status".into(), cx))
                     .child(self.status.clone()),
             )
-            .child(div().flex_none().w(px(2.)).h(px(24.)).bg(rgb(palette.window)))
+            .child(div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(palette.window)))
             .child(div().flex_none().px_2().text_color(rgb(palette.muted)).child("4.8.stable"))
     }
 
@@ -597,7 +598,7 @@ impl Workbench {
             .min_w_0()
             .items_center()
             .gap_1()
-            .h(px(BUTTON))
+            .h(theme::tall(BUTTON))
             .px(px(8.))
             .rounded(px(4.))
             .bg(rgb(palette.field))
@@ -607,7 +608,7 @@ impl Workbench {
             .children(self.point_of(format!("filter:{hint}"), cx))
             .child(div().flex_1().min_w_0().truncate().child(text))
             .child(if filled && !value.is_empty() {
-                theme::icon_quiet(icons::CLOSE).size(px(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.set_filter(target, "");
                     this.number_input = None;
@@ -719,7 +720,7 @@ impl Workbench {
             .items_center()
             .justify_center()
             .gap(px(6.))
-            .h(px(30.))
+            .h(theme::tall(30.))
             .rounded(px(3.))
             .bg(rgb(theme::get().over_panel(CATEGORY)))
             .font_weight(gpui::FontWeight::BOLD)
@@ -739,7 +740,7 @@ impl Workbench {
             .flex_none()
             .items_center()
             .gap(px(3.))
-            .h(px(22.))
+            .h(theme::tall(22.))
             .rounded(px(3.))
             .cursor_pointer()
             .font_weight(gpui::FontWeight::BOLD)
@@ -768,7 +769,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .h(px(BUTTON))
+                    .h(theme::tall(BUTTON))
                     .pl(px(8.))
                     .font_weight(gpui::FontWeight::BOLD)
                     .children(row.map(|row| picture(if icons::path(&row.class).is_some() { &row.class } else { "Node" })))
@@ -833,19 +834,19 @@ impl RowMargin {
             .map(|depth| div().absolute().left(at(depth)).top_0().w(px(2.)).h_full().bg(rgb(theme::get().over_panel(BRANCH))).into_any_element())
             .collect();
         if let Some(depth) = self.branch.turn {
-            drawn.push(div().absolute().left(at(depth)).top_0().w(px(2.)).h(px(ROW / 2.)).bg(rgb(theme::get().over_panel(BRANCH))).into_any_element());
+            drawn.push(div().absolute().left(at(depth)).top_0().w(px(2.)).h(px(theme::scaled(ROW) / 2.)).bg(rgb(theme::get().over_panel(BRANCH))).into_any_element());
             let end = self.icon_at() - 4.;
             let start = 11. + 12. * depth as f32;
-            drawn.push(div().absolute().left(px(start)).top(px(ROW / 2. - 1.)).w(px((end - start).max(0.))).h(px(2.)).bg(rgb(theme::get().over_panel(BRANCH))).into_any_element());
+            drawn.push(div().absolute().left(px(start)).top(px(theme::scaled(ROW) / 2. - 1.)).w(px((end - start).max(0.))).h(px(2.)).bg(rgb(theme::get().over_panel(BRANCH))).into_any_element());
         }
         if let Some(family) = self.branch.family {
             let start = 11. + 12. * family.depth as f32;
-            let height = if family.last { px(ROW / 2.) } else { px(ROW) };
+            let height = if family.last { px(theme::scaled(ROW) / 2.) } else { px(theme::scaled(ROW)) };
             drawn.push(div().absolute().left(px(start)).top_0().w(px(1.)).h(height).bg(rgb(theme::get().over_panel(CHILDREN))).into_any_element());
             if family.child {
                 // An arrow stands on the way to the icon.
                 let end = self.icon_at() - if self.arrow.is_some() { 18. } else { 4. };
-                drawn.push(div().absolute().left(px(start)).top(px(ROW / 2.)).w(px((end - start).max(0.))).h(px(1.)).bg(rgb(theme::get().over_panel(CHILDREN))).into_any_element());
+                drawn.push(div().absolute().left(px(start)).top(px(theme::scaled(ROW) / 2.)).w(px((end - start).max(0.))).h(px(1.)).bg(rgb(theme::get().over_panel(CHILDREN))).into_any_element());
             }
         }
         if let Some(open) = self.arrow {
@@ -856,7 +857,7 @@ impl RowMargin {
                     .id(("tree-arrow", index))
                     .absolute()
                     .left(px(self.icon_at() - 18.))
-                    .top(px((ROW - 16.) / 2.))
+                    .top(px((theme::scaled(ROW) - 16.) / 2.))
                     .cursor_pointer()
                     .child(theme::icon(if open { "GuiTreeArrowDown" } else { "GuiTreeArrowRight" }, theme::get().muted))
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {

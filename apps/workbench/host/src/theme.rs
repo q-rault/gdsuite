@@ -3,7 +3,8 @@
 //! and the layout preferences keep them.
 
 pub use crate::colors::{ColorsId, Mode, Palette};
-pub use crate::design::{Style, StyleId, Tab};
+pub use crate::design::{Density, Style, StyleId, Tab, TextSize};
+use crate::own_colors::Own;
 
 use gpui::{App, Div, SharedString, Styled, Window, div, prelude::*, px, rgb};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -11,6 +12,9 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 static STYLE: AtomicU8 = AtomicU8::new(0);
 static MODE: AtomicU8 = AtomicU8::new(0);
+static TEXT: AtomicU8 = AtomicU8::new(TextSize::Normal as u8);
+static DENSITY: AtomicU8 = AtomicU8::new(Density::Normal as u8);
+static OWN: std::sync::Mutex<Option<Own>> = std::sync::Mutex::new(None);
 /// Whether macOS is dark, for `Mode::System`.
 static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
 
@@ -24,6 +28,50 @@ pub fn current() -> ColorsId {
 
 pub fn set(id: ColorsId) {
     CURRENT.store(id as u8, Ordering::Relaxed);
+}
+
+/// The colors the user made.
+pub fn own() -> Own {
+    OWN.lock().unwrap().unwrap_or_default()
+}
+
+pub fn set_own(own: Own) {
+    *OWN.lock().unwrap() = Some(own);
+}
+
+pub fn text_size() -> TextSize {
+    TextSize::ALL[TEXT.load(Ordering::Relaxed) as usize]
+}
+
+pub fn set_text_size(size: TextSize) {
+    TEXT.store(size as u8, Ordering::Relaxed);
+}
+
+pub fn density() -> Density {
+    Density::ALL[DENSITY.load(Ordering::Relaxed) as usize]
+}
+
+pub fn set_density(density: Density) {
+    DENSITY.store(density as u8, Ordering::Relaxed);
+}
+
+/// The size of a text drawn at `size` points when nothing is changed.
+pub fn text(size: f32) -> gpui::Pixels {
+    px((size * text_size().scale() * 2.).round() / 2.)
+}
+
+/// The height of a row or of a button, which holds a line of text.
+pub fn scaled(height: f32) -> f32 {
+    (height * text_size().scale() * density().scale()).round()
+}
+
+pub fn tall(height: f32) -> gpui::Pixels {
+    px(scaled(height))
+}
+
+/// The width of a menu, which follows its text.
+pub fn wide(width: f32) -> f32 {
+    (width * text_size().scale().max(1.)).round()
 }
 
 pub fn style_id() -> StyleId {
@@ -98,7 +146,8 @@ pub fn medium() -> gpui::Pixels {
 
 /// The height of a field, and the size of its text.
 pub fn field() -> (f32, f32) {
-    style().field
+    let (height, size) = style().field;
+    (scaled(height), f32::from(text(size)))
 }
 
 pub fn tool_group() -> Div {
@@ -119,7 +168,7 @@ fn button(label: impl Into<SharedString>) -> Div {
         .items_center()
         .justify_center()
         .px_2()
-        .h(px(style().button))
+        .h(tall(style().button))
         .rounded(medium())
         .cursor_pointer()
         .child(label.into())
@@ -157,7 +206,7 @@ fn icon_button(name: &str, color: u32) -> Div {
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(style().button))
+        .size(tall(style().button))
         .rounded(medium())
         .cursor_pointer()
         .child(icon(name, color))

@@ -52,7 +52,7 @@ impl Interface<'_> {
         self.sweep(at, at, keys, keys);
     }
 
-    fn chosen(&mut self) -> Vec<String> {
+    pub(super) fn chosen(&mut self) -> Vec<String> {
         self.with(|this| this.selected_paths.to_vec())
     }
 

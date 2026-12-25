@@ -459,7 +459,7 @@ impl Workbench {
         let button = |id: &'static str, icon: &'static str, hint: String, active: bool, cx: &mut Context<Self>, act: fn(&mut Self)| {
             theme::icon_control(icon, active)
                 .id(id)
-                .size(px(24.))
+                .size(theme::tall(24.))
                 .relative()
                 .tooltip(theme::hint(hint))
                 .children(self.property_point(format!("cells:{id}"), cx))
@@ -498,13 +498,13 @@ impl Workbench {
                 tools = tools.child(
                     theme::tool_group()
                         .child(button(id, icons::ROTATE_RIGHT, format!("Tourner autour de {axis}{key}"), false, cx, act))
-                        .child(div().text_size(px(10.)).text_color(rgb(theme::get().muted)).child(axis)),
+                        .child(div().text_size(theme::text(10.)).text_color(rgb(theme::get().muted)).child(axis)),
                 );
             }
             tools = tools.child(theme::separator()).child(
                 theme::tool_group()
                     .child(button("floor-down", icons::NEXT, "Étage au-dessous".into(), false, cx, |this| this.change_floor(-1)))
-                    .child(div().text_size(px(11.)).child(format!("Étage {}", cells.floor)))
+                    .child(div().text_size(theme::text(11.)).child(format!("Étage {}", cells.floor)))
                     .child(button("floor-up", icons::PREVIOUS, "Étage au-dessus".into(), false, cx, |this| this.change_floor(1))),
             );
         } else {
@@ -524,7 +524,7 @@ impl Workbench {
                 Some(source) if !source.scenes.is_empty() => self.scene_palette(source, cx).into_any_element(),
                 Some(source) => self.atlas_palette(source, cx).into_any_element(),
                 None => div()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child("Rien à peindre : donnez un TileSet ou une MeshLibrary à ce nœud dans l’inspecteur.")
                     .into_any_element(),
@@ -541,9 +541,9 @@ impl Workbench {
     fn source_tabs(&self, cx: &mut Context<Self>) -> Div {
         div().flex().flex_wrap().gap_1().children(self.cells.sources.iter().enumerate().map(|(index, source)| {
             theme::control(source.name.clone(), index == self.cells.source && !self.cells.joining)
-                .h(px(22.))
+                .h(theme::tall(22.))
                 .relative()
-                .text_size(px(11.))
+                .text_size(theme::text(11.))
                 .children(self.property_point(format!("cells:source:{}", source.id), cx))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -558,7 +558,7 @@ impl Workbench {
                 )
         }))
         .children(self.cells.terrain.map(|_| {
-            theme::control("Terrains", self.cells.joining).h(px(22.)).relative().text_size(px(11.)).children(self.property_point("cells:terrains".into(), cx)).on_mouse_down(
+            theme::control("Terrains", self.cells.joining).h(theme::tall(22.)).relative().text_size(theme::text(11.)).children(self.property_point("cells:terrains".into(), cx)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.cells.joining = true;
@@ -575,9 +575,9 @@ impl Workbench {
         let ways = ways.map(|(along, label, point, hint)| {
             theme::control(label, self.cells.along == along)
                 .id(point)
-                .h(px(22.))
+                .h(theme::tall(22.))
                 .relative()
-                .text_size(px(11.))
+                .text_size(theme::text(11.))
                 .tooltip(theme::hint(hint))
                 .children(self.property_point(point.into(), cx))
                 .on_mouse_down(
@@ -594,10 +594,10 @@ impl Workbench {
             .map(|(place, terrain)| {
                 let color = u32::from_str_radix(&terrain.color, 16).unwrap_or(0xffffff);
                 theme::control(terrain.name.clone(), self.cells.terrain == Some(place))
-                    .h(px(24.))
+                    .h(theme::tall(24.))
                     .gap_1()
                     .relative()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .border_l_4()
                     .border_color(rgb(color))
                     .children(self.property_point(format!("cells:terrain:{}:{}", place[0], place[1]), cx))
@@ -660,9 +660,9 @@ impl Workbench {
                 let current = chosen.map(|chosen| chosen.alternative);
                 div().flex().flex_none().flex_wrap().gap_1().children(tile.alternatives.iter().map(|&alternative| {
                     theme::control(if alternative == 0 { "Base".to_owned() } else { format!("Variante {alternative}") }, current == Some(alternative))
-                        .h(px(20.))
+                        .h(theme::tall(20.))
                         .relative()
-                        .text_size(px(10.))
+                        .text_size(theme::text(10.))
                         .children(self.property_point(format!("cells:alternative:{alternative}"), cx))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -728,7 +728,7 @@ impl Workbench {
         div().id("cells-scenes").max_h(px(PALETTE_HEIGHT)).overflow_y_scroll().flex().flex_wrap().gap_1().children(source.scenes.iter().map(
             |scene| {
                 let tile = Tile { source: id, at: [0, 0], alternative: scene.id };
-                theme::control(scene.name.clone(), self.cells.tiles.contains(&tile)).h(px(24.)).text_size(px(11.)).on_mouse_down(
+                theme::control(scene.name.clone(), self.cells.tiles.contains(&tile)).h(theme::tall(24.)).text_size(theme::text(11.)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
                         this.cells.tiles = vec![tile];
@@ -764,7 +764,7 @@ impl Workbench {
                         Some(picture) => div().child(gpui::img(picture).size(px(44.))),
                         None => div().size(px(44.)),
                     })
-                    .child(div().w_full().truncate().text_center().text_size(px(10.)).child(item.name.clone()))
+                    .child(div().w_full().truncate().text_center().text_size(theme::text(10.)).child(item.name.clone()))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, window, cx| {

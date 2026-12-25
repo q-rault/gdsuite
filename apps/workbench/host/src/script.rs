@@ -779,7 +779,7 @@ impl Workbench {
                     div()
                         .px_3()
                         .py_2()
-                        .text_size(px(12.))
+                        .text_size(theme::text(12.))
                         .text_color(rgb(palette.muted))
                         .child(if shaders {
                             "Double-cliquez sur un shader dans Fichiers, ou choisissez Nouveau shader… dans le menu Shader."
@@ -894,7 +894,7 @@ impl Workbench {
                         .cursor_pointer()
                         .when(index == completion.selected, |row| row.bg(rgba(palette.accent << 8 | 0x66)))
                         .child(div().flex_1().overflow_hidden().whitespace_nowrap().child(item.name.clone()))
-                        .child(div().text_size(px(11.)).text_color(rgb(palette.muted)).child(item.detail.clone().unwrap_or_else(|| item.kind.label().to_owned())))
+                        .child(div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(item.detail.clone().unwrap_or_else(|| item.kind.label().to_owned())))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.accept_completion(index);
                             cx.notify();
@@ -905,7 +905,7 @@ impl Workbench {
 
     /// The diagnostic of the cursor's line, or the first one. A click goes to it.
     fn script_diagnostic(&self, open: &OpenScript, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
-        div().id("script-diagnostic").flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(px(12.)).when_some(Self::shown_diagnostic(open).cloned(), |label, diagnostic| {
+        div().id("script-diagnostic").flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(theme::text(12.)).when_some(Self::shown_diagnostic(open).cloned(), |label, diagnostic| {
             let (line, column) = (diagnostic.line, diagnostic.column);
             label
                 .text_color(rgba(diagnostic.severity.color()))
@@ -939,7 +939,7 @@ impl Workbench {
             .gap_3()
             .border_t_1()
             .border_color(rgb(palette.border))
-            .text_size(px(12.))
+            .text_size(theme::text(12.))
             .child(self.script_diagnostic(open, cx))
             .child(tally(errors, "erreur", "erreurs", Severity::Error))
             .child(tally(warnings, "avertissement", "avertissements", Severity::Warning))

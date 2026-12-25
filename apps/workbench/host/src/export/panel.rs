@@ -7,7 +7,7 @@ use crate::{Workbench, icons, layout::Panel, theme};
 use gpui::{ClickEvent, Context, Div, MouseButton, Stateful, Window, div, prelude::*, px, rgb};
 
 fn note(text: impl Into<gpui::SharedString>) -> Div {
-    div().p_2().text_size(px(12.)).text_color(rgb(theme::get().muted)).child(text.into())
+    div().p_2().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).child(text.into())
 }
 
 impl Workbench {
@@ -28,7 +28,7 @@ impl Workbench {
         act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) -> Result<(), String> + 'static,
     ) -> Stateful<Div> {
         let button = if enabled { theme::control(label.to_owned(), false) } else { theme::action(label.to_owned(), false) };
-        button.id(id).relative().flex_none().h(px(22.)).text_size(px(11.)).children(self.property_point(format!("{PREFIX}{id}"), cx)).on_mouse_down(
+        button.id(id).relative().flex_none().h(theme::tall(22.)).text_size(theme::text(11.)).children(self.property_point(format!("{PREFIX}{id}"), cx)).on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, window, cx| {
                 if enabled {
@@ -49,7 +49,7 @@ impl Workbench {
             let icon = if redo { format!("{}.mirrored", icons::UNDO) } else { icons::UNDO.to_owned() };
             theme::icon_action(&icon, enabled)
                 .id(if redo { "export-redo" } else { "export-undo" })
-                .size(px(24.))
+                .size(theme::tall(24.))
                 .relative()
                 .tooltip(theme::hint(if redo { "Rétablir dans les préréglages" } else { "Annuler dans les préréglages" }))
                 .children(self.property_point(if redo { "export:redo" } else { "export:undo" }.into(), cx))
@@ -62,7 +62,7 @@ impl Workbench {
                 )
         };
         let history = theme::tool_group().child(step(false, !exports.past.is_empty(), cx)).child(step(true, !exports.future.is_empty(), cx)).child(
-            theme::icon_quiet(icons::RELOAD).id("export-reload").size(px(24.)).tooltip(theme::hint("Relire export_presets.cfg")).on_mouse_down(
+            theme::icon_quiet(icons::RELOAD).id("export-reload").size(theme::tall(24.)).tooltip(theme::hint("Relire export_presets.cfg")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.exports.pending.is_none() {
@@ -95,7 +95,7 @@ impl Workbench {
         let adding = exports.adding;
         let any = !exports.presets.is_empty();
         let idle = self.properties.pending_edit.is_none();
-        let add = theme::control("Ajouter", adding).gap_1().child(theme::menu_arrow()).relative().h(px(20.)).px_1().text_size(px(11.)).children(self.property_point("export:add".into(), cx)).on_mouse_down(
+        let add = theme::control("Ajouter", adding).gap_1().child(theme::menu_arrow()).relative().h(theme::tall(20.)).px_1().text_size(theme::text(11.)).children(self.property_point("export:add".into(), cx)).on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
                 this.exports.adding = !adding;
@@ -114,7 +114,7 @@ impl Workbench {
             .children(any.then(|| self.project_button(icons::REMOVE, "export:remove".into(), "Supprimer le préréglage", cx, Self::remove_preset)));
         let platforms = exports.platforms.iter().filter(|_| adding).map(|platform| {
             let name = platform.clone();
-            theme::control(platform.clone(), false).relative().flex_none().h(px(20.)).px_1().text_size(px(11.)).children(self.property_point(format!("export:add:{platform}"), cx)).on_mouse_down(
+            theme::control(platform.clone(), false).relative().flex_none().h(theme::tall(20.)).px_1().text_size(theme::text(11.)).children(self.property_point(format!("export:add:{platform}"), cx)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
                     if idle && let Err(error) = this.add_preset(&name) {
@@ -136,8 +136,8 @@ impl Workbench {
                 .when(active, |row| row.bg(rgb(theme::get().selected)))
                 .hover(|style| style.bg(rgb(theme::get().hover)))
                 .children(self.property_point(format!("export:preset:{index}"), cx))
-                .child(div().truncate().text_size(px(12.)).text_color(rgb(if active { theme::get().accent_text } else { theme::get().text })).child(preset.name.clone()))
-                .child(div().truncate().text_size(px(10.)).text_color(rgb(theme::get().muted)).child(if preset.runnable {
+                .child(div().truncate().text_size(theme::text(12.)).text_color(rgb(if active { theme::get().accent_text } else { theme::get().text })).child(preset.name.clone()))
+                .child(div().truncate().text_size(theme::text(10.)).text_color(rgb(theme::get().muted)).child(if preset.runnable {
                     format!("{} · lancé depuis Godot", preset.platform)
                 } else {
                     preset.platform.clone()
@@ -175,7 +175,7 @@ impl Workbench {
         let exports = &self.exports;
         let editable = self.properties.pending_edit.is_none();
         let clear = (!exports.search.is_empty()).then(|| {
-            theme::icon_quiet(icons::CLOSE).id("export-search-clear").size(px(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
+            theme::icon_quiet(icons::CLOSE).id("export-search-clear").size(theme::tall(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.exports.search.clear();
@@ -186,10 +186,10 @@ impl Workbench {
         });
         let toggle = theme::control("Avancés", exports.advanced)
             .id("export-advanced")
-            .h(px(20.))
+            .h(theme::tall(20.))
             .px_1()
             .relative()
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .tooltip(theme::hint("Montrer aussi les réglages avancés"))
             .children(self.property_point("export:advanced".into(), cx))
             .on_mouse_down(
@@ -218,12 +218,12 @@ impl Workbench {
             if depth == 0 && property.group != heading {
                 heading.clone_from(&property.group);
                 rows = rows.children((!heading.is_empty()).then(|| {
-                    div().flex_none().px_1().pt_1().text_size(px(10.)).text_color(rgb(theme::get().disabled)).child(heading.clone())
+                    div().flex_none().px_1().pt_1().text_size(theme::text(10.)).text_color(rgb(theme::get().disabled)).child(heading.clone())
                 }));
             }
             let row = self.property_row(EXPORT, index, depth, property, cx).flex_none();
             rows = rows.child(if property.name == "export:export_path" {
-                let choose = theme::icon_action("Folder", editable).id("export-path").size(px(20.)).flex_none().tooltip(theme::hint("Choisir le fichier exporté")).on_click(cx.listener(
+                let choose = theme::icon_action("Folder", editable).id("export-path").size(theme::tall(20.)).flex_none().tooltip(theme::hint("Choisir le fichier exporté")).on_click(cx.listener(
                     |this, _: &ClickEvent, window, cx| {
                         this.number_input = None;
                         this.choose_export_path(None, window, cx);
@@ -255,7 +255,7 @@ impl Workbench {
                 .p_2()
                 .border_t_1()
                 .border_color(rgb(theme::get().border))
-                .text_size(px(11.))
+                .text_size(theme::text(11.))
                 .child(div().text_color(rgb(theme::get().warning)).child(format!(
                     "Il manque les modèles d’export de Godot {}. Sans eux, seul le pack s’exporte.",
                     preset.version
@@ -278,7 +278,7 @@ impl Workbench {
         let bar = div().flex().flex_none().flex_wrap().items_center().gap_1().p_1().border_t_1().border_color(rgb(theme::get().border));
         if working {
             return bar
-                .child(div().px_1().text_size(px(11.)).text_color(rgb(theme::get().muted)).child(self.status.clone()))
+                .child(div().px_1().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child(self.status.clone()))
                 .child(div().flex_1())
                 .child(self.export_button("Arrêter", "stop", true, cx, |this, _, _| {
                     this.stop_export();

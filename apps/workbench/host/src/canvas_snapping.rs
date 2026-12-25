@@ -271,7 +271,7 @@ impl Workbench {
             .bg(rgb(palette.chrome))
             .border_b_1()
             .border_color(rgb(palette.border))
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .child(row().children(own))
             .child(row().child(div().text_color(rgb(palette.muted)).child("Magnétisme intelligent :")).children(smart))
             .child(row().children(fields))

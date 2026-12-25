@@ -22,7 +22,7 @@ fn note(text: impl Into<gpui::SharedString>) -> Div {
 
 /// A name on the left, its fields on the right.
 fn line(label: &str) -> Div {
-    div().flex().flex_none().items_center().gap_1().min_h(px(22.)).child(div().w(px(104.)).flex_none().truncate().text_color(rgb(theme::get().muted)).child(label.to_owned()))
+    div().flex().flex_none().items_center().gap_1().min_h(theme::tall(22.)).child(div().w(px(104.)).flex_none().truncate().text_color(rgb(theme::get().muted)).child(label.to_owned()))
 }
 
 /// A color without its opacity when it is full.
@@ -186,7 +186,7 @@ impl Workbench {
                     .gap_1()
                     .child(note("Peignez le centre et les bords des tuiles. Le clic droit efface.").flex_1().min_w_0())
                     .child(
-                        theme::icon_control(icons::ERASER, erasing).size(px(24.)).relative().children(self.property_point("tileset:erase".into(), cx)).on_mouse_down(
+                        theme::icon_control(icons::ERASER, erasing).size(theme::tall(24.)).relative().children(self.property_point("tileset:erase".into(), cx)).on_mouse_down(
                             gpui::MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
                                 this.tile_sets.erasing = !this.tile_sets.erasing;
@@ -225,7 +225,7 @@ impl Workbench {
                         .child(
                             div()
                                 .relative()
-                                .size(px(18.))
+                                .size(theme::tall(18.))
                                 .flex_none()
                                 .rounded(crate::theme::small())
                                 .border_1()

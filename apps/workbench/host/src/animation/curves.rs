@@ -486,7 +486,7 @@ impl Workbench {
                 .w_full()
                 .px_3()
                 .py_2()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(theme::get().muted))
                 .child("Aucune courbe de Bézier dans cette animation. + Piste puis Courbe de Bézier en ajoute une.");
         }
@@ -497,14 +497,14 @@ impl Workbench {
             let path = clip.tracks[index].path.clone();
             div()
                 .relative()
-                .h(px(ROW))
+                .h(theme::tall(ROW))
                 .w_full()
                 .flex_none()
                 .px_2()
                 .flex()
                 .items_center()
                 .gap_2()
-                .text_size(px(11.))
+                .text_size(theme::text(11.))
                 .cursor_pointer()
                 .border_b_1()
                 .border_color(rgb(theme::get().divider))

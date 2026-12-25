@@ -31,6 +31,7 @@ impl Render for Workbench {
         self.follow_close(window, cx);
         self.follow_classes(cx);
         self.follow_tile_set();
+        self.follow_sprites();
         self.follow_comparison(cx);
         self.follow_batch(cx);
         self.follow_node_classes();
@@ -38,7 +39,7 @@ impl Render for Workbench {
             self.ask_save_as(cx);
         }
         // Shortcuts work from launch, before any click gives the window focus.
-        if window.focused(cx).is_none() || (self.external.asked.is_some() || self.node_classes.dialog.is_some()) && !self.focus.is_focused(window) {
+        if window.focused(cx).is_none() || (self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some()) && !self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
         }
         let mut key_context = gpui::KeyContext::default();
@@ -50,6 +51,8 @@ impl Render for Workbench {
             key_context.add("animation");
         }
         let godot = theme::godot();
+        // The gaps and the margins are parts of this size.
+        window.set_rem_size(px(16. * theme::density().scale()));
         if self.typing() {
             key_context.add("typing");
         }
@@ -62,7 +65,7 @@ impl Render for Workbench {
             .overflow_hidden()
             .bg(rgb(theme::get().window))
             .text_color(rgb(theme::get().text))
-            .text_size(px(if godot { 14. } else { theme::style().text }))
+            .text_size(theme::text(if godot { 14. } else { theme::style().text }))
             .when_some(if godot { Some(godot::FONT) } else { theme::style().font }, |window, font| window.font_family(font))
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, action: &commands::RunCommand, window, cx| {
@@ -83,6 +86,7 @@ impl Render for Workbench {
                 this.leave_filter();
                 this.files.moves.leave();
                 this.tile_sets.active = false;
+                this.sprites.active = false;
                 // The editor takes the focus back if the click is in it.
                 if this.script_component_focused(window, cx) {
                     window.focus(&this.focus, cx);
@@ -114,7 +118,7 @@ impl Render for Workbench {
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 let key = &event.keystroke;
-                if this.external_key(key) || this.create_key(key, cx) || this.capture_key(key) {
+                if this.external_key(key) || this.create_key(key, cx) || this.cutter_key(key, cx) || this.capture_key(key) {
                     cx.stop_propagation();
                     cx.notify();
                     return;
@@ -187,7 +191,7 @@ impl Render for Workbench {
                     cx.notify();
                     return;
                 }
-                if this.cells_key(key) {
+                if this.cells_key(key) || this.sprite_key(key, cx) {
                     cx.notify();
                     return;
                 }
@@ -244,7 +248,7 @@ impl Render for Workbench {
             )
             .children((!godot).then(|| {
                 div()
-                    .h(px(STATUS_BAR))
+                    .h(theme::tall(STATUS_BAR))
                     .w_full()
                     .flex_none()
                     .px_3()
@@ -255,7 +259,7 @@ impl Render for Workbench {
                     .bg(rgb(theme::get().bar))
                     .border_t_1()
                     .border_color(rgb(theme::get().border))
-                    .child(div().flex().flex_none().gap_1().child(self.output_button(cx)).child(self.debugger_button(cx)).child(self.animation_button(cx)).children(self.tile_set_button(cx)))
+                    .child(div().flex().flex_none().gap_1().child(self.output_button(cx)).child(self.debugger_button(cx)).child(self.animation_button(cx)).children(self.tile_set_button(cx)).children(self.sprite_frames_button(cx)))
                     .child(
                         div().flex_1().min_w_0().truncate().child(if self.status.is_empty() {
                             match self.selected_paths.len() {
@@ -270,7 +274,7 @@ impl Render for Workbench {
                     .child(
                         div()
                             .flex_none()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
                             .children(self.panel_shown(Panel::Viewport).then_some(
                                 if self.camera_view.is_some() { "Échap  Quitter l’aperçu caméra".to_owned() }
@@ -288,6 +292,7 @@ impl Render for Workbench {
             .children(self.workspace_controls(window, cx))
             .children(self.panel_menu(window, cx))
             .children(self.create_dialog(window, cx))
+            .children(self.cutter_window(window, cx))
             .children(self.external_dialog(cx))
     }
 }

@@ -21,7 +21,11 @@ impl Test<'_> {
             self.window.draw(self.cx).clear(self.cx);
         }
         // Godot's interface has the TileSet among the names under the view.
-        let godot = if name == "tileset:open" { "bottom:TileSet" } else { name };
+        let godot = match name {
+            "tileset:open" => "bottom:TileSet",
+            "sprites:open" => "bottom:SpriteFrames",
+            _ => name,
+        };
         let at = self.with(|this| *this.properties.verify_points.get(name).or_else(|| this.test.points.get(godot)).unwrap_or_else(|| panic!("{name} was not drawn")));
         assert!(at.y < self.window.viewport_size().height, "{name} is under the window: {at:?}");
         // A point from an earlier list would click elsewhere.

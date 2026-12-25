@@ -56,7 +56,7 @@ pub struct ContextMenu {
 }
 
 fn height(entries: &[Option<Command>]) -> f32 {
-    2. * PADDING + entries.iter().map(|entry| if entry.is_some() { ROW } else { SEPARATOR }).sum::<f32>()
+    2. * PADDING + entries.iter().map(|entry| if entry.is_some() { theme::scaled(ROW) } else { SEPARATOR }).sum::<f32>()
 }
 
 /// The menu's start along one axis, from the pane's start: at the pointer,
@@ -119,7 +119,7 @@ impl Workbench {
         let mut entries: Vec<Option<Command>> = menu.entries.iter().copied().filter(|entry| entry.is_none_or(useful)).collect();
         entries.dedup_by(|next, last| next.is_none() && last.is_none());
         let origin = point(
-            px(clamp(f32::from(menu.position.x), f32::from(pane.origin.x), f32::from(pane.size.width), WIDTH)),
+            px(clamp(f32::from(menu.position.x), f32::from(pane.origin.x), f32::from(pane.size.width), theme::wide(WIDTH))),
             px(clamp(
                 f32::from(menu.position.y),
                 f32::from(pane.origin.y),
@@ -136,7 +136,7 @@ impl Workbench {
                 .overflow_y_scroll()
                 .left(origin.x)
                 .top(origin.y)
-                .w(px(WIDTH))
+                .w(px(theme::wide(WIDTH)))
                 .py(px(PADDING))
                 .flex()
                 .flex_col()
@@ -146,7 +146,7 @@ impl Workbench {
                 .border_color(rgb(palette.border))
                 .rounded(crate::theme::medium())
                 .shadow_md()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .children(entries.into_iter().map(|entry| {
                     let Some(command) = entry else {
                         return div()
@@ -163,7 +163,7 @@ impl Workbench {
                     let name = format!("menu:{label}");
                     div()
                         .flex_none()
-                        .h(px(ROW))
+                        .h(theme::tall(ROW))
                         .mx(px(PADDING))
                         .px_2()
                         .relative()
@@ -178,7 +178,7 @@ impl Workbench {
                             })
                         })
                         .child(label)
-                        .children(shortcut.map(|shortcut| div().text_size(px(11.)).opacity(0.7).child(shortcut)))
+                        .children(shortcut.map(|shortcut| div().text_size(theme::text(11.)).opacity(0.7).child(shortcut)))
                         .children(verify.then(|| {
                             hit_point(move |point, cx| {
                                 entity.update(cx, |this, _| {

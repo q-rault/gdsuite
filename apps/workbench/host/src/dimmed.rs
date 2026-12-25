@@ -81,7 +81,7 @@ fn cut(layer: &Layer, view: Bounds<Pixels>, cover: Option<(Bounds<Pixels>, Cover
 impl crate::Workbench {
     /// Whether something floats over the panels in this frame.
     fn floating(&self) -> bool {
-        self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.workspace_controls.floats()
+        self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.workspace_controls.floats()
     }
 
     /// The view is whole again when nothing floats over it any more.

@@ -70,7 +70,7 @@ pub fn menus(panel: Panel) -> Menus {
         )],
         Panel::Script => &[("Script", &[Command::SaveScript, Command::FormatScript, Command::FindInScript, Command::ReplaceInScript, Command::FindInFiles, Command::GotoLine, Command::GotoFunction, Command::GotoDefinition, Command::GoBack, Command::NextScript, Command::PreviousScript, Command::CloseScript, Command::ToggleBreakpoint, Command::OpenScript, Command::AttachScript])],
         Panel::Shader => &[("Shader", &[Command::NewShaderFile, Command::SaveScript, Command::FindInScript, Command::ReplaceInScript, Command::FindInFiles, Command::GotoLine, Command::NextScript, Command::PreviousScript, Command::CloseScript])],
-        Panel::Files | Panel::Inspector | Panel::Output | Panel::Animation | Panel::Project | Panel::Import | Panel::Debugger | Panel::Export | Panel::Search | Panel::TileSet | Panel::Compare | Panel::Nodes | Panel::Audio | Panel::Groups | Panel::History => &[],
+        Panel::Files | Panel::Inspector | Panel::Output | Panel::Animation | Panel::Project | Panel::Import | Panel::Debugger | Panel::Export | Panel::Search | Panel::TileSet | Panel::SpriteFrames | Panel::Compare | Panel::Nodes | Panel::Audio | Panel::Groups | Panel::History => &[],
     }
 }
 
@@ -89,7 +89,7 @@ impl Workbench {
             let point = format!("header:{panel:?}:{name}");
             if open { theme::control(shown, true) } else { theme::quiet(shown) }
                 .px(px(6.))
-                .text_size(px(if theme::godot_style() { 14. } else { 11. }))
+                .text_size(theme::text(if theme::godot_style() { 14. } else { 11. }))
                 .when(theme::godot_style(), |name| name.text_color(gpui::rgb(theme::get().text)))
                 .relative()
                 .children(verify.then(|| {
@@ -140,7 +140,7 @@ impl Workbench {
                         .child(label)
                         .px_2()
                         .gap_2()
-                        .text_size(px(11.))
+                        .text_size(theme::text(11.))
                         .relative()
                         .children(self.shortcut_text(command).map(|shortcut| {
                             div().text_color(rgb(palette.muted)).child(shortcut)

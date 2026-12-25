@@ -213,6 +213,16 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - ~~Une scène d’interface se disposait dans un écran de 64 × 64 pixels, la taille de la fenêtre cachée de l’aperçu, au lieu de celle du jeu.~~ Levée. *(vue 2D)*
 - Les caméras 2D restent désactivées dans l’aperçu d’édition. Le cadrage automatique utilise le canvas principal.
 
+## SpriteFrames et régions
+
+- Le panneau **SpriteFrames** suit l’`AnimatedSprite2D` ou 3D sélectionné. Un `SpriteFrames` ne s’ouvre pas depuis **Fichiers**. *(SpriteFrames)*
+- Un `SpriteFrames` venu d’une scène instanciée ou d’un fichier binaire `.res` se lit seulement. *(SpriteFrames)*
+- Renommer une animation met à jour les nœuds de la scène ouverte, pas ceux des autres scènes, ni les scripts. *(SpriteFrames)*
+- Coller dans une autre scène ne garde que les fichiers et leurs parties. Une image qui n’existe que dans la première scène, ou un `AtlasTexture` avec une marge, n’est pas collé. *(SpriteFrames)*
+- **⌘O**, **⌘⇧O** et les touches du zoom des images de Godot ne sont pas repris : passez par les boutons. *(SpriteFrames)*
+- La fenêtre qui découpe réduit une image de plus de 4096 pixels : ses pixels ne se voient plus un par un, mais la région écrite reste juste. *(SpriteFrames)*
+- La région d’un sprite ne se redimensionne pas dans la vue 2D, et celle d’un `Sprite3D` se choisit seulement dans la fenêtre. *(SpriteFrames)*
+
 ## TileMap et GridMap (L4)
 
 - L’ancienne classe `TileMap`, avec ses couches, ne se peint pas : seulement `TileMapLayer`, qui la remplace dans Godot. *(cellules)*
@@ -517,8 +527,10 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - **Documents** a maintenant le style et les couleurs de Workbench. Une fenêtre déjà en **Documents** garde ceux de Linear jusqu’au prochain choix de préréglage. *(vignettes et Linear)*
 - La vue 3D, sa grille et ses poignées sont les mêmes dans tous les styles et tous les modes. *(apparence)*
 - Les couleurs Linear et Catppuccin s’inspirent des originaux ; certaines sont ajustées pour rester lisibles. *(apparence)*
-- On ne crée pas ses propres couleurs ou son propre style depuis l’application. *(apparence)*
-- Seule la police du style Linear et du style Godot est fournie (Inter). La taille du texte et la densité ne se règlent pas. *(panneaux et nouvelle scène)*
+- On ne crée pas son propre style depuis l’application. ~~Ni ses propres couleurs.~~ Levée : un accent et un fond, le reste se calcule. *(apparence, texte et couleurs)*
+- **Vos couleurs** sont un seul jeu, avec un fond sombre et un fond clair. Les couleurs du code suivent celles de Workbench. *(texte et couleurs)*
+- Seule la police du style Linear et du style Godot est fournie (Inter). *(panneaux et nouvelle scène)*
+- ~~La taille du texte et la densité ne se règlent pas.~~ Levée. Le texte du code garde sa taille, les barres de titre leur hauteur, et les panneaux leur largeur : en **Très grande**, des noms sont coupés dans un panneau étroit. *(texte et couleurs)*
 
 ## Panneaux et nouvelle scène
 

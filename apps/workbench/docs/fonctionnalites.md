@@ -22,6 +22,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Interface | Recherche de commandes avec **F3** ou **⌘⇧P**, sans accents ni majuscules à respecter, avec les raccourcis | ✅ | [rename](#renommer) | `rename` + tests unitaires |
 | Interface | Menu au clic droit dans l’arbre de scène, tiré de la liste des commandes, qui reste dans son panneau | ✅ | [duplicate](#dupliquer) | `duplicate` + tests unitaires |
 | Interface | Styles Workbench, Godot, Blender et Linear, avec n’importe quelle disposition et n’importe quelles couleurs ; préréglages personnels, chacun dessiné dans le menu avec ses panneaux et ses couleurs | ✅ | [presets](#zones-duo-documents-linear-et-autour-de-lobjet) | `presets` + tests unitaires |
+| Interface | Taille du texte, densité, et vos propres couleurs à partir d’un accent et d’un fond | ✅ | [comfort](#zones-duo-documents-linear-et-autour-de-lobjet) | `comfort` + tests unitaires |
 | Interface | Préréglages Godot et Workbench (disposition, style, couleurs, raccourcis), chaque partie réglable seule et gardée au lancement suivant | ✅ | — | `create` (⌘A), `level` (⇧A après changement par le menu) + tests unitaires |
 | Scène | Nouvelle scène vide (**⌘N**) avec choix de la racine, dialogue **Créer un nouveau Node** comme celui de Godot, nom demandé à l’enregistrement | ✅ | [new-scene](#nouvelle-scène) | `new-scene` + tests unitaires |
 | Interface | Cinq autres interfaces : **Zones** (chaque zone choisit son éditeur, se divise et se ferme), **Duo** (la vue, le code ou les deux avec **⌘E**), **Documents** (scènes et fichiers dans une seule rangée d’onglets), **Linear** (les mêmes onglets, avec une barre latérale sans cadre), **Autour de l’objet** (le code, les signaux et les animations du nœud choisi) | ✅ | [presets](#zones-duo-documents-linear-et-autour-de-lobjet) | `presets` + tests unitaires |
@@ -91,6 +92,8 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Propriétés | Ouvrir et modifier une ressource du projet (`.tres`), y déposer un fichier ou y créer une ressource, enregistrée avec la scène | ✅ | [assets](#fichiers-du-projet-dans-linspecteur) | `assets` + tests unitaires |
 | Cellules | Peindre un `TileMapLayer` : pinceau, rectangle, remplissage, pipette, gomme, motifs, rotations et miroirs | ✅ | [cells](#tilemap-et-gridmap) | `cells` + tests unitaires |
 | Cellules | Modifier un `TileSet` : images, tuiles, versions, terrains, collisions, données. Poser un terrain qui se raccorde | ✅ | [tileset](#tileset) | `tileset` + tests unitaires |
+| Sprites | Animer un `AnimatedSprite2D` ou 3D : images, planche découpée, ordre, durées, vitesse, répétition, lecture automatique, copier et coller | ✅ | [sprites](#spriteframes) | `sprites` + tests unitaires |
+| Sprites | Choisir la région d’une texture sur son image, avec une grille ou d’après ses dessins ; marges d’un `NinePatchRect` | ✅ | [region](#région-dune-texture) | `region` + tests unitaires |
 | Cellules | Peindre une `GridMap` : meshes de la bibliothèque, rotations, étages | ✅ | [cells](#tilemap-et-gridmap) | `cells` |
 | Comparaison | Comparer la scène ouverte avec un commit Git, dans une liste, dans l’arbre et dans la vue 2D ou 3D | ✅ | [compare](#comparer-avec-git) | `compare` + tests unitaires |
 | Projet | Chercher des nœuds dans toutes les scènes, voir l’effet d’une nouvelle valeur, l’écrire partout et tout annuler d’un seul ⌘Z | ✅ | [batch](#nœuds-du-projet) | `batch` + tests unitaires |
@@ -480,6 +483,18 @@ Le test crée un `TileSet` et y glisse une image depuis **Fichiers** : ses tuile
 
 ![TileSet](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/tileset.gif)
 
+### SpriteFrames
+
+Le test crée un `SpriteFrames`, puis y glisse une planche avec **⌘** : une fenêtre devine ses cases, et un glissement en prend six. Il joue l’animation, qui se voit aussi dans la vue. Il ajoute une seconde animation avec une image et deux cases, prises de droite à gauche, change leur ordre et une durée, puis renomme la première : le nœud suit.
+
+![SpriteFrames](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/sprite-frames.gif)
+
+### Région d’une texture
+
+Le test trace une région sur l’image d’un sprite, déplace son coin, l’annule et tape une largeur. Il prend ensuite un dessin d’un clic, avec son contour exact. Sur un `NinePatchRect`, il suit une grille et déplace une marge.
+
+![Région d’une texture](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/texture-region.gif)
+
 ### Comparer avec Git
 
 Le test compare une cour avec son dernier commit : une tour déplacée et tournée, une caisse renommée, une lampe plus forte, une marche ajoutée et un mur supprimé. L’ancienne place se dessine en rouge dans la vue. Il modifie la lampe, annule, puis choisit un commit plus ancien qui utilisait une scène supprimée depuis. Il ouvre enfin une scène 2D modifiée depuis la liste.
@@ -595,6 +610,14 @@ La démo suivante passe de l’interface Godot à l’interface Workbench :
 Le menu dessine chaque préréglage et replie leurs parties sous **Personnaliser**. Le test mélange ensuite des dispositions avec le style et les couleurs d’autres préréglages, puis montre un préréglage enregistré :
 
 ![Mélanges](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/preset-looks.gif)
+
+La taille du texte et la densité changent toutes les lignes :
+
+![Taille du texte et densité](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/text-size.gif)
+
+Avec **Vos couleurs**, le test choisit un accent et un fond. Les autres couleurs se calculent et restent lisibles :
+
+![Vos couleurs](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/own-colors.gif)
 
 ## Panneaux
 

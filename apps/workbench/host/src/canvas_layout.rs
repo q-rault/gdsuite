@@ -1,5 +1,5 @@
 use crate::{Workbench, theme};
-use gpui::{Context, Div, MouseButton, div, prelude::*, px, rgb};
+use gpui::{Context, Div, MouseButton, div, prelude::*, rgb};
 
 // The IDs are Godot's Control.LayoutPreset values.
 const ALIGN: [(u8, &str); 9] = [
@@ -49,7 +49,7 @@ impl Workbench {
             .items_center()
             .child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child(label),
             )

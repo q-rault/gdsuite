@@ -84,7 +84,9 @@ pub fn run(target: Option<OsString>) {
     gpui::Application::with_platform(gpui_platform::current_platform(false)).run(move |cx: &mut App| {
         script::component::init(cx);
         let colors = &mut gpui_component::Theme::global_mut(cx).colors;
-        theme::set(layout::Layout::open(workspaces::settings_path(verify)).colors());
+        let layout = layout::Layout::open(workspaces::settings_path(verify));
+        theme::set(layout.colors());
+        theme::set_own(layout.own());
         colors.foreground = rgb(theme::get().text).into();
         colors.muted_foreground = rgb(theme::get().disabled).into();
         let typing = format!("{CONTEXT} > Input");
@@ -445,7 +447,7 @@ fn field(input: &Entity<InputState>) -> Div {
     div()
         .flex()
         .items_center()
-        .h(px(32.))
+        .h(theme::tall(32.))
         .rounded(crate::theme::medium())
         .border_1()
         .border_color(rgb(theme::get().border))
@@ -460,7 +462,7 @@ fn labelled(label: &'static str, content: impl IntoElement) -> Div {
 }
 
 fn note(text: impl Into<SharedString>) -> Div {
-    div().text_size(px(12.)).text_color(rgb(theme::get().muted)).child(text.into())
+    div().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).child(text.into())
 }
 
 impl Start {
@@ -498,7 +500,7 @@ impl Start {
             .h(px(56.))
             .px_4()
             .bg(rgb(theme::get().chrome))
-            .child(div().flex_1().min_w_0().truncate().text_size(px(17.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title.into()));
+            .child(div().flex_1().min_w_0().truncate().text_size(theme::text(17.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title.into()));
         if self.screen == Screen::Projects {
             bar.child(self.button("open", theme::control("Ouvrir un projet…", false), cx, Self::choose_project))
                 .child(self.button("new", primary("Nouveau projet"), cx, |this, window, cx| this.show(Screen::New, window, cx)))
@@ -538,7 +540,7 @@ impl Start {
                 div()
                     .id(SharedString::from(format!("version:{}", folder.display())))
                     .flex_none()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .text_color(rgb(color))
                     .child(format!("Godot {version}"))
                     .when(project.other_version(), |label| {
@@ -662,7 +664,7 @@ impl Start {
             .items_center()
             .justify_center()
             .gap_2()
-            .child(div().text_size(px(17.)).child(format!("Ouverture de {}", opening.name)))
+            .child(div().text_size(theme::text(17.)).child(format!("Ouverture de {}", opening.name)))
             .child(note(opening.step.clone()))
     }
 }
@@ -700,7 +702,7 @@ impl Render for Start {
             .size_full()
             .bg(rgb(palette.panel))
             .text_color(rgb(palette.text))
-            .text_size(px(14.))
+            .text_size(theme::text(14.))
             .children(header)
             .child(body)
             .when(!self.error.is_empty(), |window| {

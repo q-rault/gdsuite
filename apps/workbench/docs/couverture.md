@@ -2,7 +2,7 @@
 
 <!-- Page écrite par tools/godot_tools.py. Modifiez godot-tools.toml. -->
 
-GDSuite Workbench a **519 des 1420 éléments** de l’éditeur de Godot, soit **37 %**. Ils sont rangés en 113 outils : 19 faits, 47 partiels et 47 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
+GDSuite Workbench a **550 des 1420 éléments** de l’éditeur de Godot, soit **39 %**. Ils sont rangés en 113 outils : 20 faits, 48 partiels et 45 absents. 35 autres éléments sont écartés, avec une raison, et ne comptent pas.
 
 Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).
 
@@ -18,11 +18,11 @@ Ce que ce chiffre ne dit pas :
 | Scènes et fichiers | 75 | 50 | 67 % |
 | Fenêtre | 53 | 37 | 70 % |
 | Arbre de scène | 72 | 51 | 71 % |
-| Inspecteur | 52 | 19 | 37 % |
+| Inspecteur | 52 | 20 | 38 % |
 | Vue 3D | 204 | 55 | 27 % |
 | Nœuds 3D | 79 | 11 | 14 % |
 | Vue 2D | 128 | 32 | 25 % |
-| Nœuds 2D | 113 | 15 | 13 % |
+| Nœuds 2D | 113 | 45 | 40 % |
 | Interface du jeu | 39 | 2 | 5 % |
 | Animation | 160 | 29 | 18 % |
 | Scripts | 131 | 105 | 80 % |
@@ -53,7 +53,7 @@ Ce que ce chiffre ne dit pas :
 | ✅ | Palette de commandes | 3 / 3 |  | `rename`, unitaire |
 | ✅ | Plein écran et mode sans distraction | 3 / 3 |  | `interface` |
 | 🟡 | Panneaux : montrer, déplacer, enregistrer une disposition | 19 / 32 | Un raccourci pour chaque panneau, et les détacher dans leur propre fenêtre | `docking`, `interface` |
-| 🟡 | Réglages de l’éditeur | 2 / 2 | Une fenêtre de réglages : seuls la disposition, le style, les couleurs et un des deux jeux de raccourcis se choisissent | `presets`, `profiles` |
+| 🟡 | Réglages de l’éditeur | 2 / 2 | Une fenêtre de réglages : seuls la disposition, le style, les couleurs, la taille du texte, la densité et un des deux jeux de raccourcis se choisissent | `presets`, `profiles`, `comfort` |
 | ⬜ | Vue suivante et précédente au clavier | 0 / 2 |  |  |
 | ⬜ | Masquer des fonctions de l’éditeur (profils) | 0 / 1 |  |  |
 | ➖ | Capture d’écran de l’éditeur | 2 | macOS le fait déjà avec ⇧⌘4 |  |
@@ -82,8 +82,8 @@ Ce que ce chiffre ne dit pas :
 | 🟡 | Inspecteur | 2 / 13 | Copier et coller une valeur, aller à l’objet précédent, ouvrir la documentation d’une propriété, tout déplier | `properties`, `collections`, `layers`, `sliders`, `interface` |
 | 🟡 | Ressources : créer, ouvrir, rendre unique, enregistrer | 12 / 20 | Copier et coller une ressource, la montrer dans les fichiers, une nouvelle ressource sans nœud | `resources`, `materials` |
 | 🟡 | Aperçu des matériaux, meshs et textures | 3 / 3 | Tourner l’objet, changer sa forme ou son éclairage | `previews` |
+| 🟡 | Région d’une texture | 1 / 2 | Redimensionner la région depuis la vue 2D | `region` |
 | ⬜ | Aperçus et poignées d’autres ressources | 0 / 7 |  |  |
-| ⬜ | Région d’une texture | 0 / 2 |  |  |
 | ⬜ | Préchargement de ressources | 0 / 5 |  |  |
 | ➖ | Boutons d’un script d’outil (@export_tool_button) | 1 | Workbench n’exécute pas les scripts du projet dans l’éditeur |  |
 
@@ -134,9 +134,9 @@ Ce que ce chiffre ne dit pas :
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |
 | :---: | --- | ---: | --- | --- |
 | ✅ | Formes de collision et rayons à la poignée | 2 / 2 |  | `handles` |
+| ✅ | SpriteFrames : animations image par image | 30 / 30 |  | `sprites` |
 | 🟡 | Polygones 2D : collision, occulteur, ligne, texture | 6 / 33 | Panneau Polygone (UV, os, couleurs), centre de gravité | `handles` |
 | 🟡 | Points d’un Path2D | 7 / 11 | Vider la courbe, options des tangentes (⌥ les sépare) | `handles` |
-| ⬜ | SpriteFrames : animations image par image | 0 / 30 |  |  |
 | ⬜ | Conversions d’un Sprite2D, limites d’une caméra, parallaxe | 0 / 12 |  |  |
 | ⬜ | Particules 2D | 0 / 11 |  |  |
 | ⬜ | Squelettes 2D | 0 / 9 |  |  |

@@ -122,7 +122,7 @@ impl Workbench {
             div()
                 .flex_none()
                 .w(px(180.))
-                .h(px(22.))
+                .h(theme::tall(22.))
                 .px_2()
                 .flex()
                 .items_center()
@@ -161,7 +161,7 @@ impl Workbench {
 
     /// The method and the arguments of the selected key, or its sound.
     pub(super) fn call_fields(&self, info: &KeyInfo, editable: bool, cx: &mut Context<Self>) -> Vec<Div> {
-        let chosen = theme::control(info.text.clone(), false).relative().h(px(22.)).max_w(px(200.)).flex_none().children(self.verify_point("call-change".into(), cx)).when(
+        let chosen = theme::control(info.text.clone(), false).relative().h(theme::tall(22.)).max_w(px(200.)).flex_none().children(self.verify_point("call-change".into(), cx)).when(
             editable,
             |button| button.on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.choose_call(true, window, cx))),
         );
@@ -182,7 +182,7 @@ impl Workbench {
                 .flex_1()
                 .min_w(px(120.))
                 .max_w(px(420.))
-                .h(px(22.))
+                .h(theme::tall(22.))
                 .px_2()
                 .flex()
                 .items_center()
@@ -229,7 +229,7 @@ impl Workbench {
                 div()
                     .absolute()
                     .top(px(3.))
-                    .h(px(ROW - 7.))
+                    .h(px(theme::scaled(ROW) - 7.))
                     .left(relative((time / length) as f32))
                     .ml(if selected { drag } else { px(0.) })
                     .w(relative((span.unwrap_or(next(key) - time) / length).max(0.) as f32))
@@ -237,7 +237,7 @@ impl Workbench {
                     .pl(px(9.))
                     .flex()
                     .items_center()
-                    .text_size(px(10.))
+                    .text_size(theme::text(10.))
                     .text_color(rgb(theme::get().muted))
                     .when(span.is_some(), |mark| mark.rounded(crate::theme::small()).bg(rgba((color << 8) | 0x40)))
                     .child(div().min_w_0().truncate().child(label.clone()))

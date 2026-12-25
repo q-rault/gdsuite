@@ -17,7 +17,9 @@ mod instance;
 pub(crate) mod inherited;
 mod external;
 pub use external::ExternalFile;
+mod sprite_frames;
 mod tile_set;
+pub(crate) use sprite_frames::{Clip as SpriteClip, Frame as SpriteFrame, Picture as SpritePicture, Texture as SpriteTexture};
 pub(crate) use tile_set::Step;
 mod delete;
 mod library;
@@ -63,6 +65,7 @@ pub enum SceneOperation {
     GroupChildren,
     Cells,
     TileSet,
+    SpriteFrames,
     /// A value written in the nodes of several scenes.
     Batch,
     /// Unsaved work found after a crash.
@@ -200,6 +203,7 @@ impl SceneOperation {
             Self::GroupChildren => "Regroupement",
             Self::Cells => "Cellules",
             Self::TileSet => "TileSet",
+            Self::SpriteFrames => "SpriteFrames",
             Self::Batch => "Modification en lot",
             Self::Recovery => "Travail récupéré",
         }

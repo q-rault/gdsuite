@@ -570,7 +570,7 @@ impl Workbench {
     }
 
     fn batch_button(&self, name: &'static str, button: Div, cx: &mut Context<Self>, run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static) -> gpui::Stateful<Div> {
-        button.id(name).relative().flex_none().h(px(22.)).text_size(px(11.)).children(self.property_point(format!("batch:{name}"), cx)).on_mouse_down(
+        button.id(name).relative().flex_none().h(theme::tall(22.)).text_size(theme::text(11.)).children(self.property_point(format!("batch:{name}"), cx)).on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, window, cx| {
                 run(this, window, cx);
@@ -597,7 +597,7 @@ impl Workbench {
                 .child(field(Field::Property, "Propriété", batch.property.clone(), "property", cx).max_w(px(280.)))
                 .child(field(Field::Value, "Nouvelle valeur", batch.value.clone(), "value", cx).max_w(px(280.)))
                 .child(apply)
-                .child(div().min_w_0().truncate().text_size(px(10.)).text_color(rgb(palette.disabled)).child("x est la valeur actuelle : x * 1.5"))
+                .child(div().min_w_0().truncate().text_size(theme::text(10.)).text_color(rgb(palette.disabled)).child("x est la valeur actuelle : x * 1.5"))
         });
         let undo = batch.past.last().map(|done| {
             let label = format!("Annuler les {} de {}", plural(done.nodes, "nœud", "nœuds"), plural(done.changes.len(), "scène", "scènes"));
@@ -630,7 +630,7 @@ impl Workbench {
                         )
                 })
                 .collect();
-            div().flex_1().p_3().flex().flex_col().gap_1().text_size(px(11.)).child("Trouve des nœuds dans toutes les scènes du projet, par exemple :").children(examples)
+            div().flex_1().p_3().flex().flex_col().gap_1().text_size(theme::text(11.)).child("Trouve des nœuds dans toutes les scènes du projet, par exemple :").children(examples)
         });
         div()
             .size_full()
@@ -649,7 +649,7 @@ impl Workbench {
 
     fn batch_row(&self, (index, title): (usize, bool), cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
-        let row = div().relative().h(px(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(px(12.));
+        let row = div().relative().h(theme::tall(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(theme::text(12.));
         let Some(hit) = self.batch.hits.get(index) else { return row };
         let entry = self.batch.entry(hit);
         let scene = entry.scene.clone();
@@ -660,7 +660,7 @@ impl Workbench {
                 .bg(rgb(palette.panel))
                 .child(div().min_w_0().truncate().font_weight(gpui::FontWeight::SEMIBOLD).child(scene))
                 .child(div().text_color(rgb(palette.muted)).child(count.to_string()))
-                .children(open.then(|| div().text_size(px(10.)).text_color(rgb(palette.muted)).child("ouverte")));
+                .children(open.then(|| div().text_size(theme::text(10.)).text_color(rgb(palette.muted)).child("ouverte")));
         }
         let path = entry.path.clone();
         let place = format!("{scene}:{path}");
@@ -700,7 +700,7 @@ impl Workbench {
                 .items_center()
                 .gap_1()
                 .child(short(value.as_deref().unwrap_or("vide")))
-                .children(from.map(|from| div().text_size(px(10.)).text_color(rgb(palette.disabled)).child(from)))
+                .children(from.map(|from| div().text_size(theme::text(10.)).text_color(rgb(palette.disabled)).child(from)))
         });
         let next = hit.next.as_ref().map(|next| {
             let (text, color) = match next {
@@ -726,7 +726,7 @@ impl Workbench {
                     .cursor_pointer()
                     .children(self.property_point(format!("batch:node:{place}"), cx))
                     .child(div().min_w_0().truncate().child(name))
-                    .child(div().flex_none().text_size(px(11.)).text_color(rgb(palette.muted)).child(entry.class.clone()))
+                    .child(div().flex_none().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(entry.class.clone()))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {

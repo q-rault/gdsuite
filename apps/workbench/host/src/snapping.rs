@@ -96,7 +96,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child(label)
                     .child(div().w(px(64.)).flex().child(self.property_field(

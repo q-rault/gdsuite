@@ -32,6 +32,8 @@ pub(crate) enum TestInput {
     Sliders,
     Cells,
     TileSet,
+    /// The SpriteFrames panel, or the regions of textures.
+    Sprites(bool),
     Compare,
     Daily,
     Classes,
@@ -43,6 +45,7 @@ pub(crate) enum TestInput {
     Layers,
     Groups,
     Handles,
+    Comfort,
     Daylight,
     CanvasEdit,
     Follow,
@@ -168,6 +171,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Sliders
         | TestInput::Cells
         | TestInput::TileSet
+        | TestInput::Sprites(_)
         | TestInput::Compare
         | TestInput::Daily
         | TestInput::Classes
@@ -179,6 +183,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Layers
         | TestInput::Groups
         | TestInput::Handles
+        | TestInput::Comfort
         | TestInput::Daylight
         | TestInput::CanvasEdit
         | TestInput::Follow

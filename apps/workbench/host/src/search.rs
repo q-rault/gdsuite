@@ -272,7 +272,7 @@ impl Workbench {
             .child(
                 div()
                     .w(px(240.))
-                    .h(px(28.))
+                    .h(theme::tall(28.))
                     .flex_none()
                     .px_2()
                     .flex()
@@ -302,7 +302,7 @@ impl Workbench {
                     .flex_none()
                     .gap_2()
                     .children(shortcut.map(|shortcut| {
-                        div().text_size(px(11.)).text_color(rgb(palette.muted)).child(shortcut)
+                        div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(shortcut)
                     }))
                     .on_mouse_down(
                         MouseButton::Left,

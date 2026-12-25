@@ -568,8 +568,8 @@ impl Workbench {
         let tabs = theme::tool_group().children(Tab::ALL.map(|(tab, label, id)| {
             theme::control(label, project.tab == tab)
                 .relative()
-                .h(px(22.))
-                .text_size(px(11.))
+                .h(theme::tall(22.))
+                .text_size(theme::text(11.))
                 .children(self.property_point(format!("project:{id}"), cx))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -585,7 +585,7 @@ impl Workbench {
             let icon = if redo { format!("{}.mirrored", icons::UNDO) } else { icons::UNDO.to_owned() };
             theme::icon_action(&icon, enabled)
                 .id(if redo { "project-redo" } else { "project-undo" })
-                .size(px(24.))
+                .size(theme::tall(24.))
                 .relative()
                 .tooltip(theme::hint(if redo { "Rétablir un réglage du projet" } else { "Annuler un réglage du projet" }))
                 .children(self.property_point(if redo { "project:redo" } else { "project:undo" }.into(), cx))
@@ -598,7 +598,7 @@ impl Workbench {
                 )
         };
         let history = theme::tool_group().child(step(false, !project.past.is_empty(), cx)).child(step(true, !project.future.is_empty(), cx)).child(
-            theme::icon_quiet(icons::RELOAD).id("project-reload").size(px(24.)).tooltip(theme::hint("Relire project.godot")).on_mouse_down(
+            theme::icon_quiet(icons::RELOAD).id("project-reload").size(theme::tall(24.)).tooltip(theme::hint("Relire project.godot")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.project.pending.is_none() {
@@ -609,7 +609,7 @@ impl Workbench {
             ),
         );
         let body = match (&project.error, project.tab) {
-            (Some(error), _) => div().p_3().text_size(px(12.)).text_color(rgb(theme::get().warning)).child(error.clone()).into_any_element(),
+            (Some(error), _) => div().p_3().text_size(theme::text(12.)).text_color(rgb(theme::get().warning)).child(error.clone()).into_any_element(),
             (None, Tab::Settings) => self.settings_tab(cx).into_any_element(),
             (None, Tab::Actions) => self.actions_tab(cx).into_any_element(),
             (None, Tab::Autoloads) => self.autoloads_tab(cx).into_any_element(),
@@ -636,10 +636,10 @@ impl Workbench {
         let search = project.search(self.number_input.as_ref());
         let toggle = theme::control("Avancés", project.advanced)
             .id("project-advanced")
-            .h(px(20.))
+            .h(theme::tall(20.))
             .px_1()
             .relative()
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .tooltip(theme::hint("Montrer aussi les réglages avancés"))
             .children(self.property_point("project:advanced".into(), cx))
             .on_mouse_down(
@@ -650,7 +650,7 @@ impl Workbench {
                 }),
             );
         let clear = (!project.search.is_empty()).then(|| {
-            theme::icon_quiet(icons::CLOSE).id("project-search-clear").size(px(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
+            theme::icon_quiet(icons::CLOSE).id("project-search-clear").size(theme::tall(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.project.search.clear();
@@ -677,7 +677,7 @@ impl Workbench {
             if section != category.section {
                 section = &category.section;
                 categories = categories
-                    .child(div().flex_none().pt_1().px_1().text_size(px(11.)).font_weight(gpui::FontWeight::SEMIBOLD).child(section.to_owned()));
+                    .child(div().flex_none().pt_1().px_1().text_size(theme::text(11.)).font_weight(gpui::FontWeight::SEMIBOLD).child(section.to_owned()));
             }
             let (name, active) = (category.name.clone(), search.is_empty() && category.name == project.category);
             categories = categories.child(
@@ -689,7 +689,7 @@ impl Workbench {
                     .rounded(crate::theme::small())
                     .cursor_pointer()
                     .truncate()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(if active { theme::get().accent_text } else { theme::get().muted }))
                     .when(active, |row| row.bg(rgb(theme::get().selected)))
                     .hover(|style| style.bg(rgb(theme::get().hover)))
@@ -711,7 +711,7 @@ impl Workbench {
         let shown = self.setting_rows();
         let mut heading = String::new();
         if shown.is_empty() && !project.categories.is_empty() {
-            rows = rows.child(div().p_2().text_size(px(12.)).text_color(rgb(theme::get().muted)).child("Aucun réglage trouvé."));
+            rows = rows.child(div().p_2().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).child("Aucun réglage trouvé."));
         }
         for (index, (depth, property)) in shown.into_iter().enumerate() {
             if depth == 0 {
@@ -721,7 +721,7 @@ impl Workbench {
                 if group != heading {
                     heading = group;
                     rows = rows.children((!heading.is_empty()).then(|| {
-                        div().flex_none().px_1().pt_1().text_size(px(10.)).text_color(rgb(theme::get().disabled)).child(heading.clone())
+                        div().flex_none().px_1().pt_1().text_size(theme::text(10.)).text_color(rgb(theme::get().disabled)).child(heading.clone())
                     }));
                 }
             }
@@ -743,7 +743,7 @@ impl Workbench {
             .id(id.clone())
             .relative()
             .flex_none()
-            .size(px(20.))
+            .size(theme::tall(20.))
             .tooltip(theme::hint(hint))
             .children(self.property_point(id, cx))
             .on_mouse_down(
@@ -771,10 +771,10 @@ impl Workbench {
             .child(
                 theme::control("Actions de Godot", project.builtin)
                     .id("project-builtin")
-                    .h(px(20.))
+                    .h(theme::tall(20.))
                     .px_1()
                     .relative()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .tooltip(theme::hint("Montrer les actions ui_… des menus et des champs"))
                     .children(self.property_point("project:builtin".into(), cx))
                     .on_mouse_down(
@@ -795,7 +795,7 @@ impl Workbench {
             list = list.child(self.action_row(index, action, cx));
         }
         if shown == 0 {
-            list = list.child(div().p_2().text_size(px(12.)).text_color(rgb(theme::get().muted)).child("Aucune action. Tapez un nom, par exemple saut."));
+            list = list.child(div().p_2().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).child("Aucune action. Tapez un nom, par exemple saut."));
         }
         div().size_full().flex().flex_col().child(bar).child(list)
     }
@@ -803,7 +803,7 @@ impl Workbench {
     fn action_row(&self, index: usize, action: &Action, cx: &mut Context<Self>) -> Div {
         let name = action.name.clone();
         let title = if action.builtin {
-            div().flex_1().min_w_0().px_1().truncate().text_size(px(11.)).child(name.clone())
+            div().flex_1().min_w_0().px_1().truncate().text_size(theme::text(11.)).child(name.clone())
         } else {
             self.project_input(Field::ActionName(index), "", name.clone(), &format!("action:{name}"), cx)
         };
@@ -832,7 +832,7 @@ impl Workbench {
                 .pl_2()
                 .rounded(crate::theme::small())
                 .bg(rgb(theme::get().control))
-                .text_size(px(11.))
+                .text_size(theme::text(11.))
                 .child(label.clone())
                 .child(self.project_button(icons::CLOSE, format!("project:event:{name}:{event}"), "Retirer", cx, move |this| {
                     this.edit_action("unevent", &name, json!({ "index": event }))
@@ -870,7 +870,7 @@ impl Workbench {
             .border_1()
             .border_color(rgb(theme::get().accent))
             .bg(rgb(theme::get().field))
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .children(self.property_point("project:capture".into(), cx))
             .child("Appuyez sur une touche, ou cliquez ici avec un bouton de la souris.");
         for (button, index) in BUTTONS {
@@ -883,7 +883,7 @@ impl Workbench {
             );
         }
         let listed = capture.listed;
-        let list = theme::control("Manette, souris", listed).gap_1().child(theme::menu_arrow()).relative().flex_none().h(px(22.)).px_1().text_size(px(11.)).children(self.property_point("project:inputs".into(), cx)).on_mouse_down(
+        let list = theme::control("Manette, souris", listed).gap_1().child(theme::menu_arrow()).relative().flex_none().h(theme::tall(22.)).px_1().text_size(theme::text(11.)).children(self.property_point("project:inputs".into(), cx)).on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
                 if let Some(capture) = &mut this.project.capture {
@@ -901,7 +901,7 @@ impl Workbench {
         });
         let inputs = self.project.inputs.iter().filter(|_| listed).map(|input| {
             let event = input.event.clone();
-            theme::control(input.label.clone(), false).relative().h(px(20.)).px_1().text_size(px(11.)).children(self.property_point(format!("project:input:{}", input.label), cx)).on_mouse_down(
+            theme::control(input.label.clone(), false).relative().h(theme::tall(20.)).px_1().text_size(theme::text(11.)).children(self.property_point(format!("project:input:{}", input.label), cx)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
                     this.capture_event(event.clone());
@@ -942,16 +942,16 @@ impl Workbench {
                     .p_1()
                     .rounded(crate::theme::medium())
                     .bg(rgb(theme::get().chrome))
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .child(div().w(px(130.)).flex_none().truncate().child(autoload.name.clone()))
                     .child(div().flex_1().min_w_0().truncate().text_color(rgb(theme::get().muted)).child(autoload.path.clone()))
                     .child(
                         theme::control("Global", autoload.global)
                             .id(format!("autoload-global-{index}"))
                             .relative()
-                            .h(px(20.))
+                            .h(theme::tall(20.))
                             .px_1()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .tooltip(theme::hint("Les scripts l’appellent par son nom"))
                             .children(self.property_point(format!("project:global:{}", autoload.name), cx))
                             .on_mouse_down(
@@ -972,7 +972,7 @@ impl Workbench {
         }
         if self.project.autoloads.is_empty() {
             list = list.child(
-                div().p_2().text_size(px(12.)).text_color(rgb(theme::get().muted)).child("Aucun autoload. Glissez ici un script ou une scène depuis Fichiers."),
+                div().p_2().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).child("Aucun autoload. Glissez ici un script ou une scène depuis Fichiers."),
             );
         }
         let highlight = |style: gpui::StyleRefinement| style.bg(rgb(theme::get().selected));

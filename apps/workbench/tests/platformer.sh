@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|tileset|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-tileset|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|tileset|sprites|region|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-tileset|godot-sprites|godot-region|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -54,6 +54,8 @@ case "$mode" in
   sliders) target=sliders:Box ;;
   cells) target=cells:Ground ;;
   tileset) target=tileset:Ground ;;
+  sprites) target=sprites:Slime ;;
+  region) target=region:Gem ;;
   compare) target=compare:Tower ;;
   batch) target=batch:Hero ;;
   interface) target=interface:ExtraFloor1 ;;
@@ -64,6 +66,7 @@ case "$mode" in
   groups) target=groups:Box ;;
   handles) target=handles:Body ;;
   daylight) target=daylight:Box ;;
+  comfort) target=comfort:ExtraFloor1 ;;
   calls) target=calls:Hero ;;
   project) target=project:ExtraFloor1 ;;
   start) target=start:Node2D ;;
@@ -105,6 +108,8 @@ case "$mode" in
   daylight) scene=daylight/dusk.tscn ;;
   cells) scene=cells/level.tscn ;;
   tileset) scene=tileset/first.tscn ;;
+  sprites) scene=sprites/level.tscn ;;
+  region) scene=sprites/parts.tscn ;;
   compare) scene=compare/yard.tscn ;;
   batch) scene=batch/arena.tscn ;;
   calls) scene=calls/level.tscn ;;
@@ -686,6 +691,136 @@ bright = lamp.replace("0, 5, 2)\n", "0, 5, 2)\nlight_energy = 3.0\n")
 (folder / "menu.tscn").write_text(menu(120.0))
 PY_COMPARE
   cp -R "$tmp/project/compare" "$tmp/compare-before"
+fi
+if [ "$mode" = sprites ] || [ "$mode" = region ]; then
+  mkdir -p "$tmp/project/sprites"
+  # A slime that jumps in six frames and rests in four, a star, two sides of a
+  # coin, then a sheet of drawings with a crate, a gem, a heart, a coin and a board.
+  python3 - "$tmp/project/sprites" <<'PY_SPRITES'
+from pathlib import Path
+import math, struct, sys, zlib
+folder = Path(sys.argv[1])
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+def png(name, width, height, pixel):
+    rows = b"".join(b"\0" + b"".join(bytes(pixel(x, y) or (0, 0, 0, 0)) for x in range(width)) for y in range(height))
+    (folder / name).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+JUMP = [(10, 12, 0), (12, 9, 0), (8, 13, 4), (8, 12, 9), (9, 12, 5), (12, 8, 0)]
+def slime(x, y):
+    column, row, px, py = x // 32, y // 32, x % 32 - 16, y % 32
+    if row and column > 3:
+        return None
+    wide, tall, up = JUMP[column] if row == 0 else (11, 11 - column % 2, 0)
+    down = 29 - up - py
+    if down < 0 or (px / wide) ** 2 + (down / (2 * tall * 0.9)) ** 2 > 1:
+        return None
+    if down in range(tall, tall + (1 if row and column == 2 else 4)) and abs(px) in (3, 4):
+        return (30, 40, 52, 255)
+    near = (px / wide) ** 2 + (down / (2 * tall * 0.9)) ** 2
+    return (46, 132, 88, 255) if near > 0.78 or down == 0 else (150, 240, 176, 255) if px < -2 and down > tall * 1.2 else (92, 204, 128, 255)
+def star(x, y):
+    angle, far = math.atan2(x - 15.5, 16.5 - y), math.hypot(x - 15.5, y - 16.5)
+    turn = abs((angle / (2 * math.pi / 5)) % 1 - 0.5) * 2
+    return (250, 206, 74, 255) if far < 6 + 8 * turn else None
+def disc(x, y, wide, tall):
+    near = (x / wide) ** 2 + (y / tall) ** 2
+    return None if near > 1 else (190, 128, 34, 255) if near > 0.66 else (250, 206, 74, 255)
+def parts(x, y):
+    if y >= 32:
+        if x >= 48:
+            return None
+        side = min(x, y - 32, 47 - x, 63 - y)
+        return (92, 62, 44, 255) if side < 2 else (206, 158, 98, 255) if side < 6 else (238, 214, 166, 255)
+    column, px, py = x // 32, x % 32 - 15.5, y - 15.5
+    if column == 0:
+        side = max(abs(px), abs(py))
+        return None if side > 13 else (110, 74, 44, 255) if side > 11 or abs(abs(px) - abs(py)) < 1.5 else (184, 130, 78, 255)
+    if column == 1:
+        far = abs(px) + abs(py)
+        return None if far > 12 else (52, 110, 196, 255) if far > 9 else (150, 214, 255, 255) if px < 0 and py < 0 else (84, 160, 240, 255)
+    if column == 2:
+        hx, hy = abs(px) / 12, -py / 12
+        return (226, 74, 96, 255) if (hx * hx + (hy - 0.62 * hx ** 0.66) ** 2 * 1.3) < 0.98 else None
+    return disc(px, py, 12, 12)
+png("slime.png", 192, 64, slime)
+png("star.png", 32, 32, star)
+png("coin_1.png", 32, 32, lambda x, y: disc(x - 15.5, y - 15.5, 12, 12))
+png("coin_2.png", 32, 32, lambda x, y: disc(x - 15.5, y - 15.5, 5, 12))
+png("parts.png", 128, 64, parts)
+(folder / "coin.tres").write_text("""[gd_resource type="SpriteFrames" format=3 uid="uid://c8spritescoin1"]
+
+[ext_resource type="Texture2D" path="res://sprites/coin_1.png" id="1_coin"]
+[ext_resource type="Texture2D" path="res://sprites/coin_2.png" id="2_coin"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_coin")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_coin")
+}],
+"loop": 1,
+"name": &"tourne",
+"speed": 5.0
+}]
+""")
+BACK = """[node name="Backdrop" type="Polygon2D" parent="." unique_id=3]
+color = Color(0.16, 0.2, 0.27, 1)
+polygon = PackedVector2Array(-160, -100, 160, -100, 160, 100, -160, 100)
+"""
+(folder / "level.tscn").write_text("""[gd_scene format=3]
+
+[ext_resource type="SpriteFrames" uid="uid://c8spritescoin1" path="res://sprites/coin.tres" id="1_coin"]
+
+[node name="Level" type="Node2D" unique_id=1]
+texture_filter = 1
+
+""" + BACK + """
+[node name="Slime" type="AnimatedSprite2D" parent="." unique_id=2]
+position = Vector2(-50, 0)
+scale = Vector2(4, 4)
+
+[node name="Coin" type="AnimatedSprite2D" parent="." unique_id=4]
+position = Vector2(90, 0)
+scale = Vector2(2, 2)
+sprite_frames = ExtResource("1_coin")
+animation = &"tourne"
+""")
+(folder / "parts.tscn").write_text("""[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/parts.png" id="1_parts"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
+atlas = ExtResource("1_parts")
+region = Rect2(0, 0, 8, 8)
+
+[node name="Level" type="Node2D" unique_id=1]
+texture_filter = 1
+
+""" + BACK + """
+[node name="Gem" type="Sprite2D" parent="." unique_id=2]
+position = Vector2(-90, 0)
+scale = Vector2(3, 3)
+texture = ExtResource("1_parts")
+region_enabled = true
+region_rect = Rect2(0, 0, 32, 32)
+
+[node name="Board" type="NinePatchRect" parent="." unique_id=4]
+offset_left = -40.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = 60.0
+texture = ExtResource("1_parts")
+region_rect = Rect2(48, 32, 16, 16)
+
+[node name="Icon" type="Sprite2D" parent="." unique_id=5]
+position = Vector2(110, 0)
+scale = Vector2(2, 2)
+texture = SubResource("AtlasTexture_icon")
+""")
+PY_SPRITES
 fi
 if [ "$mode" = tileset ]; then
   mkdir -p "$tmp/project/tileset"
@@ -1721,6 +1856,37 @@ print("CELLS FILE PASS both scenes are line for line what Godot writes")
 PY_CELLS
   exit 0
 fi
+if [ "$mode" = sprites ] || [ "$mode" = region ]; then
+  if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
+  if grep "Setting autoplay" "$log"; then echo "Godot warned about autoplay"; exit 1; fi
+  steps="SPRITES:SHEET SPRITES:PLAY SPRITES:FRAMES SPRITES:CLIPS SPRITES:FILE"
+  [ "$mode" = sprites ] || steps="REGION:DRAW REGION:SLICES REGION:MARGINS REGION:ATLAS"
+  for step in $steps; do
+    grep -q "^${step%:*} ${step#*:} PASS" "$log" || { echo "missing $step PASS"; exit 1; }
+  done
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
+  mkdir -p "$tmp/sprites"
+  perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$tmp/import.log" 2>&1 || { cat "$tmp/import.log"; exit 1; }
+  perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_sprites.gd" -- "$tmp/sprites" "$mode" > "$tmp/sprites.log" 2>&1 || { cat "$tmp/sprites.log" "$tmp"/project/sprites/*.tscn; exit 1; }
+  grep '^SPRITES GODOT PASS' "$tmp/sprites.log" || { cat "$tmp/sprites.log"; exit 1; }
+  python3 - "$mode" "$tmp/project/sprites" "$tmp/sprites" <<'PY_SPRITES'
+from pathlib import Path
+import difflib, re, sys
+# Godot names the resources again when it saves elsewhere, and adds their uids.
+ids = re.compile(r'((?:Ext|Sub)Resource\()"[^"]*"| id="[^"]*"| uid="[^"]*"')
+# In place, it keeps the order of the images; elsewhere, it writes them as it meets them.
+def images_first(lines):
+    images = sorted(line for line in lines if line.startswith("[ext_resource"))
+    return images + [line for line in lines if not line.startswith("[ext_resource")]
+for name in ("parts.tscn",) if sys.argv[1] == "region" else ("level.tscn", "coin.tres"):
+    ours, godot = (images_first([ids.sub(lambda found: "" if " uid=" in found[0] else (found[1] or "") + "#", line) for line in (Path(folder) / name).read_text().splitlines()]) for folder in sys.argv[2:])
+    if ours != godot:
+        print("\n".join(difflib.unified_diff(ours, godot, "workbench", "godot", lineterm="")))
+        sys.exit(1)
+print("SPRITES FILE PASS the files are line for line what Godot writes")
+PY_SPRITES
+  exit 0
+fi
 if [ "$mode" = tileset ]; then
   if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
   for step in SOURCE LAYERS TERRAINS COLLISIONS TILES FILE MAP; do
@@ -2302,10 +2468,15 @@ elif [ "$mode" = perspective ]; then
   done
   grep -Eq '^PERSPECTIVE PASS$' "$log"
 elif [ "$mode" = presets ]; then
-  for step in CODE FILES ZONES SPACES DUO DOCUMENTS TEXT OBJECT SWITCH LOOKS OWN; do
+  for step in CODE FILES ZONES SPACES DUO DOCUMENTS TEXT OBJECT SWITCH LINEAR LOOKS OWN; do
     grep -Eq "^PRESETS $step PASS" "$log" || { echo "missing PRESETS $step PASS"; exit 1; }
   done
   grep -Eq '^PRESETS PASS$' "$log"
+elif [ "$mode" = comfort ]; then
+  for step in ROOM COLORS PRESET; do
+    grep -Eq "^COMFORT $step PASS" "$log" || { echo "missing COMFORT $step PASS"; exit 1; }
+  done
+  grep -Eq '^COMFORT PASS$' "$log"
 elif [ "$mode" = new-scene ]; then
   for step in SINGLETON EMPTY ROOT DIALOG CHILD PROJECT UNDO OTHER SAVE CLOSE WORKBENCH; do
     grep -Eq "^NEW SCENE $step PASS" "$log" || { echo "missing NEW SCENE $step PASS"; exit 1; }
@@ -2488,7 +2659,7 @@ if sys.argv[3] == "tabs":
     assert "visible = false" in new[circle:new.index("", circle)], new[circle:circle + 8]
     print("FILES PASS only coin.tscn was saved, with Circle hidden; the stage and the later coin edit were not")
     sys.exit(0)
-if sys.argv[3] in ("selection", "box", "animation", "profiles", "interface", "presets", "docking", "new-scene", "grid", "magnet", "perspective"):
+if sys.argv[3] in ("selection", "box", "animation", "profiles", "interface", "presets", "comfort", "docking", "new-scene", "grid", "magnet", "perspective"):
     assert not changed, changed
     print(f"FILES PASS {sys.argv[3]} left all project files unchanged")
     sys.exit(0)
@@ -2743,7 +2914,7 @@ if sys.argv[3] == "group":
 assert [old for old, new in zip(old_lines, new_lines) if old != new] == expected
 print("FILES PASS only the expected transform lines changed")
 PY
-if [ "$mode" = selection ] || [ "$mode" = animation ] || [ "$mode" = tabs ] || [ "$mode" = views ] || [ "$mode" = profiles ] || [ "$mode" = interface ] || [ "$mode" = presets ] || [ "$mode" = docking ] || [ "$mode" = new-scene ] || [ "$mode" = grid ] || [ "$mode" = magnet ] || [ "$mode" = perspective ]; then exit 0; fi
+if [ "$mode" = selection ] || [ "$mode" = animation ] || [ "$mode" = tabs ] || [ "$mode" = views ] || [ "$mode" = profiles ] || [ "$mode" = interface ] || [ "$mode" = presets ] || [ "$mode" = comfort ] || [ "$mode" = docking ] || [ "$mode" = new-scene ] || [ "$mode" = grid ] || [ "$mode" = magnet ] || [ "$mode" = perspective ]; then exit 0; fi
 app=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
 cache=${WORKBENCH_CACHE:-"$tests/../.build"}
 godot="$cache/Godot.app/Contents/MacOS/Godot"

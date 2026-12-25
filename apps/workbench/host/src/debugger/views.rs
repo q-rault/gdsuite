@@ -31,8 +31,8 @@ impl Workbench {
         div().flex().flex_none().gap_1().children(views.map(|(view, label)| {
             theme::control(label, self.debugger.view == view)
                 .relative()
-                .h(px(22.))
-                .text_size(px(11.))
+                .h(theme::tall(22.))
+                .text_size(theme::text(11.))
                 .children(self.debug_point(format!("debug:view:{view:?}"), cx))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -181,7 +181,7 @@ impl Workbench {
             .relative()
             .flex_none()
             .m_1()
-            .h(px(22.))
+            .h(theme::tall(22.))
             .px_1()
             .flex()
             .items_center()
@@ -189,7 +189,7 @@ impl Workbench {
             .rounded(crate::theme::small())
             .border_1()
             .border_color(rgb(if input.is_some() { palette.accent } else { palette.border }))
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .children(self.debug_point("debug:expression".into(), cx))
             .child(input.map(typed).unwrap_or_else(|| div().truncate().text_color(rgb(if stopped { palette.muted } else { palette.disabled })).child(hint)))
             .when(stopped, |field| {
@@ -217,8 +217,8 @@ impl Workbench {
             .child(theme::icon(if on { "Stop" } else { "Play" }, palette.muted).size(px(12.)))
             .child(if on { "Arrêter" } else { "Mesurer" })
             .relative()
-            .h(px(22.))
-            .text_size(px(11.))
+            .h(theme::tall(22.))
+            .text_size(theme::text(11.))
             .when(!self.debugger.connected, |button| button.text_color(rgb(palette.disabled)))
             .children(self.debug_point("profiler:record".into(), cx))
             .on_mouse_down(
@@ -246,8 +246,8 @@ impl Workbench {
                 div().flex().flex_none().gap_1().child(div().text_color(rgb(palette.muted)).child(name)).child(milliseconds(time))
             }))
         });
-        let what = div().flex_none().h(px(22.)).flex().items_center().gap_2().child(what).when(picked, |bar| {
-            bar.child(theme::quiet("Toutes les images").h(px(18.)).text_size(px(11.)).on_mouse_down(
+        let what = div().flex_none().h(theme::tall(22.)).flex().items_center().gap_2().child(what).when(picked, |bar| {
+            bar.child(theme::quiet("Toutes les images").h(theme::tall(18.)).text_size(theme::text(11.)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.debugger.profiler.picked = None;
@@ -267,7 +267,7 @@ impl Workbench {
             .min_h_0()
             .flex()
             .flex_col()
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .child(div().flex_none().flex().items_center().overflow_hidden().gap_3().px_2().py_1().child(record).children(counters))
             .child(
                 div()
@@ -321,7 +321,7 @@ impl Workbench {
                 .size_full(),
             )
             .child(
-                div().absolute().top_0().left_1().text_size(px(10.)).text_color(rgb(palette.muted)).child("Calcul par image, scripts en orange. Trait : 16,7 ms"),
+                div().absolute().top_0().left_1().text_size(theme::text(10.)).text_color(rgb(palette.muted)).child("Calcul par image, scripts en orange. Trait : 16,7 ms"),
             )
             .on_mouse_down(
                 MouseButton::Left,
@@ -355,7 +355,7 @@ impl Workbench {
                             .relative()
                             .w_full()
                             .px_2()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .tooltip(theme::hint(about))
                             .children(this.debug_point(format!("profiler:line:{}", line.name), cx))
                             .child(div().flex_1().min_w_0().truncate().when(place.is_none(), |name| name.text_color(rgb(palette.muted))).child(line.name.clone()))

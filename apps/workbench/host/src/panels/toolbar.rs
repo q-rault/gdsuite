@@ -58,7 +58,7 @@ impl Workbench {
                                     div()
                                         .min_w_0()
                                         .truncate()
-                                        .text_size(px(15.))
+                                        .text_size(theme::text(15.))
                                         .font_weight(gpui::FontWeight::SEMIBOLD)
                                         .child(name.to_owned()),
                                 )
@@ -69,7 +69,7 @@ impl Workbench {
                                     .flex()
                                     .items_center()
                                     .gap_1()
-                                    .text_size(px(11.))
+                                    .text_size(theme::text(11.))
                                     .text_color(rgb(theme::get().warning))
                                     .child(theme::dot(theme::get().warning))
                                     .child("Modifiée")
@@ -79,7 +79,7 @@ impl Workbench {
                         div()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
                             .child(directory.to_owned())
                     })),

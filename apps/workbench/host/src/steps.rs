@@ -4,7 +4,7 @@
 
 use crate::layout::Panel;
 use crate::{Workbench, theme};
-use gpui::{AnyElement, Context, Div, FontWeight, MouseButton, SharedString, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Div, FontWeight, MouseButton, SharedString, div, prelude::*, rgb};
 
 /// What a click in the list asked for: how many edits to keep done.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,7 +84,7 @@ impl Workbench {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .h(px(24.))
+                    .h(theme::tall(24.))
                     .px_2()
                     .rounded(theme::small())
                     .cursor_pointer()
@@ -105,5 +105,5 @@ impl Workbench {
 }
 
 fn title(label: &'static str) -> Div {
-    div().flex_none().px_2().pt_2().pb_1().text_size(px(11.)).text_color(rgb(theme::get().muted)).child(label)
+    div().flex_none().px_2().pt_2().pb_1().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child(label)
 }

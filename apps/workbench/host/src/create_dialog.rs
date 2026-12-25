@@ -361,7 +361,7 @@ impl Workbench {
             .flex_1()
             .min_h_0()
             .gap_1()
-            .child(div().flex_none().text_size(px(12.)).child(title))
+            .child(div().flex_none().text_size(theme::text(12.)).child(title))
             .child(
                 div().id(title).flex_1().min_h_0().p_1().rounded(theme::small()).bg(rgb(palette.field)).overflow_y_scroll().children(names.iter().map(|name| {
                     let (pick, make) = (name.clone(), name.clone());
@@ -371,7 +371,7 @@ impl Workbench {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .h(px(ROW))
+                        .h(theme::tall(ROW))
                         .px_1()
                         .rounded(theme::small())
                         .cursor_pointer()
@@ -438,7 +438,7 @@ impl Workbench {
                         .id(("create-row", at))
                         .relative()
                         .w_full()
-                        .h(px(ROW))
+                        .h(theme::tall(ROW))
                         .flex()
                         .items_center()
                         .gap(px(4.))
@@ -472,7 +472,7 @@ impl Workbench {
                         .child(name.clone())
                         .children(project.contains(&name).then(|| {
                             let file = row.class.script.as_deref().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_owned();
-                            div().text_size(px(11.)).text_color(rgb(palette.muted)).child(format!("({file})"))
+                            div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(format!("({file})"))
                         }))
                         .on_click(move |event, _, cx| {
                             let double = event.click_count() == 2;
@@ -496,7 +496,7 @@ impl Workbench {
             .flex()
             .flex_1()
             .items_center()
-            .h(px(28.))
+            .h(theme::tall(28.))
             .px_2()
             .rounded(theme::small())
             .bg(rgb(palette.field))
@@ -509,7 +509,7 @@ impl Workbench {
             } else {
                 div().child(format!("{}▏", dialog.query))
             });
-        let label = |text: &'static str| div().flex_none().text_size(px(12.)).child(text);
+        let label = |text: &'static str| div().flex_none().text_size(theme::text(12.)).child(text);
         let window_box = div()
             .relative()
             .occlude()
@@ -552,7 +552,7 @@ impl Workbench {
                             .child(
                                 div().flex().flex_none().items_center().gap_2().child(field).child(
                                     theme::icon_control("Favorites", favorite)
-                                        .size(px(28.))
+                                        .size(theme::tall(28.))
                                         .id("create-favorite")
                                         .relative()
                                         .children(self.point_of("create:favorite".into(), cx))
@@ -581,7 +581,7 @@ impl Workbench {
                                     .flex()
                                     .flex_col()
                                     .gap_1()
-                                    .text_size(px(12.))
+                                    .text_size(theme::text(12.))
                                     .children(docs.get(2).map(|state| {
                                         div().text_color(rgb(palette.warning)).child(if state == "deprecated" { "Obsolète : Godot conseille une autre classe." } else { "Expérimentale : elle peut encore changer." })
                                     }))
@@ -591,7 +591,7 @@ impl Workbench {
                             ),
                     ),
             )
-            .children((!self.status.is_empty()).then(|| div().flex_none().text_size(px(12.)).text_color(rgb(palette.warning)).child(self.status.clone())))
+            .children((!self.status.is_empty()).then(|| div().flex_none().text_size(theme::text(12.)).text_color(rgb(palette.warning)).child(self.status.clone())))
             .child(
                 div()
                     .flex()
@@ -632,7 +632,7 @@ impl Workbench {
                 .justify_center()
                 .flex_none()
                 .gap_2()
-                .h(px(30.))
+                .h(theme::tall(30.))
                 .px_2()
                 .rounded(theme::medium())
                 .bg(rgb(palette.control))

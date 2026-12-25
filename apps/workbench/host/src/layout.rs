@@ -1,6 +1,7 @@
 use crate::commands::{KeymapId, ProfileId};
 use crate::commands::Look;
-use crate::theme::{ColorsId, Mode, StyleId};
+use crate::own_colors::Own;
+use crate::theme::{ColorsId, Density, Mode, StyleId, TextSize};
 use crate::canvas_snapping::CanvasSnapping;
 use crate::daylight::Daylight;
 use crate::files::places::Sort;
@@ -83,6 +84,7 @@ pub enum Panel {
     Export,
     Search,
     TileSet,
+    SpriteFrames,
     Compare,
     Nodes,
     Shader,
@@ -92,7 +94,7 @@ pub enum Panel {
 }
 
 impl Panel {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Scene,
         Self::Files,
         Self::Viewport,
@@ -106,6 +108,7 @@ impl Panel {
         Self::Export,
         Self::Search,
         Self::TileSet,
+        Self::SpriteFrames,
         Self::Compare,
         Self::Nodes,
         Self::Shader,
@@ -116,7 +119,7 @@ impl Panel {
 
     /// Godot keeps these under the main area, as tabs of one bottom panel.
     pub fn bottom(self) -> bool {
-        matches!(self, Self::Output | Self::Debugger | Self::Animation | Self::Search | Self::TileSet | Self::Compare | Self::Nodes | Self::Shader | Self::Audio)
+        matches!(self, Self::Output | Self::Debugger | Self::Animation | Self::Search | Self::TileSet | Self::SpriteFrames | Self::Compare | Self::Nodes | Self::Shader | Self::Audio)
     }
 
     /// The panel this one opens beside, as a tab.
@@ -165,6 +168,7 @@ impl Panel {
             Self::Export => "PlayRemote",
             Self::Search => "Search",
             Self::TileSet => "TileSet",
+            Self::SpriteFrames => "SpriteFrames",
             Self::Compare => "VcsBranches",
             Self::Nodes => "Node",
             Self::Shader => "Shader",
@@ -189,6 +193,7 @@ impl Panel {
             Self::Export => "Export",
             Self::Search => "Recherche",
             Self::TileSet => "TileSet",
+            Self::SpriteFrames => "SpriteFrames",
             Self::Compare => "Comparaison",
             Self::Nodes => "Nœuds du projet",
             Self::Shader => "Éditeur de shader",
@@ -612,6 +617,13 @@ struct Preferences {
     spaces: BTreeMap<String, Option<Dock>>,
     #[serde(default)]
     theme: ColorsId,
+    /// The colors the user made, kept while others are in use.
+    #[serde(default)]
+    own: Own,
+    #[serde(default)]
+    text_size: TextSize,
+    #[serde(default)]
+    density: Density,
     /// Files written before the styles have none: theirs follows the interface.
     #[serde(default)]
     style: Option<StyleId>,
@@ -663,6 +675,9 @@ impl Default for Preferences {
             custom: BTreeMap::new(),
             spaces: BTreeMap::new(),
             theme: ColorsId::default(),
+            own: Own::default(),
+            text_size: TextSize::default(),
+            density: Density::default(),
             style: None,
             mode: Mode::default(),
             presets: BTreeMap::new(),
@@ -1174,6 +1189,24 @@ impl Layout {
         self.persist()
     }
 
+    pub fn own(&self) -> Own {
+        self.prefs.own
+    }
+
+    pub fn set_own(&mut self, own: Own, keep: bool) -> io::Result<()> {
+        self.prefs.own = own;
+        if keep { self.persist() } else { Ok(()) }
+    }
+
+    pub fn room(&self) -> (TextSize, Density) {
+        (self.prefs.text_size, self.prefs.density)
+    }
+
+    pub fn set_room(&mut self, size: TextSize, density: Density) -> io::Result<()> {
+        (self.prefs.text_size, self.prefs.density) = (size, density);
+        self.persist()
+    }
+
     pub fn style(&self) -> StyleId {
         self.prefs.style.unwrap_or_default()
     }
@@ -1194,7 +1227,7 @@ impl Layout {
 
     /// What is chosen now, as a preset holds it.
     pub fn look(&self) -> Look {
-        Look { interface: self.interface(), layout: self.active().to_owned(), style: self.style(), colors: self.colors(), keymap: self.keymap() }
+        Look { interface: self.interface(), layout: self.active().to_owned(), style: self.style(), colors: self.colors(), own: (self.colors() == ColorsId::Own).then(|| self.own()), keymap: self.keymap() }
     }
 
     pub fn presets(&self) -> impl Iterator<Item = (&str, &Look)> {
@@ -1380,8 +1413,8 @@ mod tests {
                 if matches!(second.as_ref(), Dock::Tabs { panels, active: Animation } if panels == &[Output, Animation])
         ));
         layout.toggle(Animation);
-        // Every shown panel: Script, Projet, Import, Débogueur, Export, Recherche, TileSet, Comparaison, Nœuds du projet, Éditeur de shader, Audio, Groupes and Historique are not part of the preset.
-        for panel in Panel::ALL.into_iter().filter(|panel| !matches!(panel, Animation | Script | Project | Import | Debugger | Export | Search | TileSet | Compare | Nodes | Shader | Audio | Groups | History)) {
+        // Every shown panel: Script, Projet, Import, Débogueur, Export, Recherche, TileSet, SpriteFrames, Comparaison, Nœuds du projet, Éditeur de shader, Audio, Groupes and Historique are not part of the preset.
+        for panel in Panel::ALL.into_iter().filter(|panel| !matches!(panel, Animation | Script | Project | Import | Debugger | Export | Search | TileSet | SpriteFrames | Compare | Nodes | Shader | Audio | Groups | History)) {
             layout.toggle(panel);
         }
         assert_eq!(layout.dock, None);

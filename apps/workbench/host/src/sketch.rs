@@ -12,7 +12,7 @@ pub const SIZE: (f32, f32) = (110., 69.);
 
 /// A window in this look.
 pub fn window(look: &Look, dock: Option<&Dock>) -> Div {
-    let drawing = Drawing { look, palette: look.colors.palette(theme::dark()), style: look.style.style() };
+    let drawing = Drawing { look, palette: look.palette(theme::dark()), style: look.style.style() };
     div()
         .w(px(SIZE.0))
         .h(px(SIZE.1))

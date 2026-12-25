@@ -453,7 +453,7 @@ impl Workbench {
                 .child(
                     div()
                         .w(px(180.))
-                        .h(px(20.))
+                        .h(theme::tall(20.))
                         .px_1()
                         .flex()
                         .items_center()
@@ -479,7 +479,7 @@ impl Workbench {
             div()
                 .id(id)
                 .px_2()
-                .h(px(20.))
+                .h(theme::tall(20.))
                 .flex()
                 .items_center()
                 .rounded(crate::theme::small())
@@ -495,7 +495,7 @@ impl Workbench {
         // Godot's find bar draws these as icons.
         let icon = |id: &'static str, icon: &str, tip: &'static str, on: bool, cx: &mut Context<Self>, run: fn(&mut Workbench)| {
             theme::icon_control(icon, on)
-                .size(px(22.))
+                .size(theme::tall(22.))
                 .id(id)
                 .tooltip(theme::hint(tip))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -514,7 +514,7 @@ impl Workbench {
             .gap_1()
             .border_t_1()
             .border_color(rgb(palette.border))
-            .text_size(px(12.));
+            .text_size(theme::text(12.));
         match self.script.prompt.as_ref()? {
             Prompt::Function { query, selected } => {
                 let choices = self.function_choices();

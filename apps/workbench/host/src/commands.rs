@@ -74,6 +74,8 @@ pub enum Command {
     Arrange(ProfileId),
     Style(StyleId),
     Mode(Mode),
+    TextSize(theme::TextSize),
+    Density(theme::Density),
     /// Opens the selected node's script in the Script panel.
     OpenScript,
     AttachScript,
@@ -278,13 +280,20 @@ pub struct Look {
     pub layout: String,
     pub style: StyleId,
     pub colors: ColorsId,
+    /// The colors the user made, when these are the ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<crate::own_colors::Own>,
     pub keymap: KeymapId,
 }
 
 impl Look {
     pub fn of(id: ProfileId) -> Self {
         let (colors, layout, keymap) = id.parts();
-        Self { interface: id, layout: layout.into(), style: id.style(), colors, keymap }
+        Self { interface: id, layout: layout.into(), style: id.style(), colors, own: None, keymap }
+    }
+
+    pub fn palette(&self, dark: bool) -> &'static theme::Palette {
+        self.own.map_or_else(|| self.colors.palette(dark), |own| own.palette(dark))
     }
 
     /// Whether it is this preset, in any of its workspaces.
@@ -501,6 +510,7 @@ impl Command {
         Some(Self::TogglePanel(Panel::Export)),
         Some(Self::TogglePanel(Panel::Search)),
         Some(Self::TogglePanel(Panel::TileSet)),
+        Some(Self::TogglePanel(Panel::SpriteFrames)),
         Some(Self::TogglePanel(Panel::Compare)),
         Some(Self::TogglePanel(Panel::Nodes)),
         Some(Self::TogglePanel(Panel::Shader)),
@@ -547,10 +557,20 @@ impl Command {
         Some(Self::Colors(ColorsId::Blender)),
         Some(Self::Colors(ColorsId::Linear)),
         Some(Self::Colors(ColorsId::Catppuccin)),
+        Some(Self::Colors(ColorsId::Own)),
         None,
         Some(Self::Mode(Mode::Dark)),
         Some(Self::Mode(Mode::Light)),
         Some(Self::Mode(Mode::System)),
+        None,
+        Some(Self::TextSize(theme::TextSize::Small)),
+        Some(Self::TextSize(theme::TextSize::Normal)),
+        Some(Self::TextSize(theme::TextSize::Large)),
+        Some(Self::TextSize(theme::TextSize::Larger)),
+        None,
+        Some(Self::Density(theme::Density::Compact)),
+        Some(Self::Density(theme::Density::Normal)),
+        Some(Self::Density(theme::Density::Airy)),
         None,
         Some(Self::Keymap(KeymapId::Godot)),
         Some(Self::Keymap(KeymapId::Workbench)),
@@ -640,7 +660,10 @@ impl Command {
             Self::NextSpace => "Espace de travail suivant".into(),
             Self::OpenAsText => "Ouvrir comme texte".into(),
             Self::ResetLayout => "Réinitialiser la disposition".into(),
+            Self::Colors(ColorsId::Own) => "Mes couleurs".into(),
             Self::Colors(id) => format!("Couleurs {}", id.label()),
+            Self::TextSize(size) => format!("Taille du texte {}", size.label().to_lowercase()),
+            Self::Density(density) => format!("Densité {}", density.label().to_lowercase()),
             Self::Style(id) => format!("Style {}", id.label()),
             Self::Mode(mode) => format!("Mode {}", mode.label().to_lowercase().replace("macos", "macOS")),
             Self::Arrange(id) => format!("Disposition {}", id.label()),
@@ -771,7 +794,7 @@ impl Command {
             Self::Frame | Self::FrameOrigin | Self::Views(_) | Self::View(_) | Self::RestartPreview | Self::Tool(_) => MenuName::View,
             Self::OpenAsText => MenuName::Files,
             Self::NextSpace | Self::TogglePanel(_) | Self::ResetLayout => MenuName::Window,
-            Self::Profile(_) | Self::Arrange(_) | Self::Style(_) | Self::Colors(_) | Self::Mode(_) | Self::Keymap(_) => MenuName::Look,
+            Self::Profile(_) | Self::Arrange(_) | Self::Style(_) | Self::Colors(_) | Self::Mode(_) | Self::TextSize(_) | Self::Density(_) | Self::Keymap(_) => MenuName::Look,
         }
     }
 
@@ -925,6 +948,8 @@ impl Command {
             | Self::Arrange(_)
             | Self::Style(_)
             | Self::Mode(_)
+            | Self::TextSize(_)
+            | Self::Density(_)
             | Self::AttachScript
             | Self::SaveScript
             | Self::GotoDefinition => &[],
@@ -1017,6 +1042,7 @@ impl Workbench {
             || self.workspace_controls.name.is_some()
             || self.command_search.is_some()
             || self.node_classes.dialog.is_some()
+            || self.sprites.cutter.is_some()
             || self.modal_active()
             || self.script.editing
             || self.script.prompt_active
@@ -1026,6 +1052,11 @@ impl Workbench {
     pub(super) fn run_command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         // The dialog waits for an answer.
         if (self.external.asked.is_some() || self.node_classes.dialog.is_some()) && command != Command::Quit {
+            cx.propagate();
+            return;
+        }
+        // A region is written as it changes: its edits can be undone, and saved.
+        if self.sprites.cutter.as_ref().is_some_and(|cutter| !(cutter.live() && self.number_input.is_none() && matches!(command, Command::Undo | Command::Redo | Command::Save))) && command != Command::Quit {
             cx.propagate();
             return;
         }
@@ -1086,6 +1117,8 @@ impl Workbench {
                 | Command::Arrange(_)
                 | Command::Style(_)
                 | Command::Mode(_)
+                | Command::TextSize(_)
+                | Command::Density(_)
                 | Command::RestartPreview
                 | Command::CloseScene
                 | Command::ReopenScene
@@ -1120,6 +1153,9 @@ impl Workbench {
         // and a key never deletes the whole layer.
         if self.painting() && !(self.tile_sets.active && command == Command::Delete) && matches!(command, Command::Tool(_) | Command::Modal(_) | Command::Delete) {
             cx.propagate();
+            return;
+        }
+        if self.sprite_command(command, window.modifiers(), cx) {
             return;
         }
         match command {
@@ -1285,6 +1321,14 @@ impl Workbench {
             Command::Arrange(id) => self.arrange(id, cx),
             Command::Style(id) => self.set_style(id),
             Command::Mode(mode) => self.set_mode(mode, cx),
+            Command::TextSize(size) => {
+                theme::set_text_size(size);
+                self.keep_room();
+            }
+            Command::Density(density) => {
+                theme::set_density(density);
+                self.keep_room();
+            }
             Command::Colors(id) => self.set_colors(id, cx),
         }
         self.refresh_menus(cx);
@@ -1326,9 +1370,20 @@ impl Workbench {
         }
     }
 
+    fn keep_room(&mut self) {
+        if let Err(error) = self.layout.set_room(theme::text_size(), theme::density()) {
+            self.status = format!("Impossible d’enregistrer la taille du texte. {error}");
+        }
+    }
+
     /// Brings back a preset the user saved.
     pub(crate) fn use_preset(&mut self, name: &str, cx: &mut Context<Self>) {
         let Some(look) = self.layout.preset(name).cloned() else { return };
+        if let Some(own) = look.own {
+            theme::set_own(own);
+            // Written with the colors, just after.
+            self.layout.set_own(own, false).ok();
+        }
         self.set_colors(look.colors, cx);
         self.set_style(look.style);
         self.set_keymap(look.keymap);
@@ -1383,6 +1438,7 @@ impl Workbench {
             shown,
             look: self.layout.look(),
             mode: theme::mode(),
+            room: (theme::text_size(), theme::density()),
             layout: self.layout.active().to_owned(),
             keymap: self.keymap(),
             guides: self.layout.guides(),
@@ -1421,6 +1477,8 @@ pub struct MenuState {
     shown: Vec<Panel>,
     look: Look,
     mode: Mode,
+    /// The size of the text, then the density.
+    room: (theme::TextSize, theme::Density),
     layout: String,
     keymap: KeymapId,
     /// Whether the 3D views show the origin, then the grid.
@@ -1443,6 +1501,8 @@ impl MenuState {
             Command::Colors(id) => id == self.look.colors,
             Command::Style(id) => id == self.look.style,
             Command::Mode(mode) => mode == self.mode,
+            Command::TextSize(size) => size == self.room.0,
+            Command::Density(density) => density == self.room.1,
             Command::Arrange(id) => id == self.interface,
             Command::Keymap(id) => id == self.keymap,
             Command::ShowOrigin => self.guides.0,
@@ -1501,6 +1561,7 @@ mod tests {
             shown: vec![],
             look: Look::of(ProfileId::Godot),
             mode: Mode::Dark,
+            room: Default::default(),
             layout: STOCK.into(),
             keymap: KeymapId::Godot,
             guides: (true, false),

@@ -55,7 +55,7 @@ impl Workbench {
                                 .id(("scene-row", index))
                                 .w_full()
                                 .relative()
-                                .h(px(ROW_HEIGHT))
+                                .h(theme::tall(ROW_HEIGHT))
                                 .flex()
                                 .items_center()
                                 .pl(px(12. + (row.depth as f32 * 13.).min(99.)))
@@ -114,13 +114,13 @@ impl Workbench {
                                     None => div().flex_none().size(px(7.)).rounded(crate::theme::small()).bg(rgb(node_color(row))),
                                 })
                                 .child(div().min_w_0().truncate().child(row.name.clone()))
-                                .children(row.inherited.then(|| div().text_size(px(10.)).text_color(rgb(theme::get().muted)).child("hérité")))
+                                .children(row.inherited.then(|| div().text_size(theme::text(10.)).text_color(rgb(theme::get().muted)).child("hérité")))
                                 .children(row.locked.then(|| theme::icon("Lock", theme::get().muted)))
                                 .children(row.grouped.then(|| theme::icon("Group", theme::get().muted)))
                                 .children((lost.contains(&path) || kinds.contains_key(&path)).then(|| {
                                     // How the node differs from the compared version, at the end of its row.
                                     let mark = |kind: crate::compare::Kind| div().text_color(rgb(kind.color())).child(kind.letter());
-                                    div().ml_auto().flex().flex_none().gap_1().text_size(px(11.))
+                                    div().ml_auto().flex().flex_none().gap_1().text_size(theme::text(11.))
                                         .children(lost.contains(&path).then(|| mark(crate::compare::Kind::Removed)))
                                         .children(kinds.get(&path).map(|kind| mark(*kind)))
                                 }))
@@ -218,7 +218,7 @@ impl Workbench {
                             div()
                                 .id(("scene-row", place))
                                 .w_full()
-                                .h(px(godot::ROW))
+                                .h(theme::tall(godot::ROW))
                                 .relative()
                                 .children(margin.draw(place, &path))
                                 .child(
@@ -250,7 +250,7 @@ impl Workbench {
                                         .children(row.unique.then(|| div().flex_none().text_color(rgb(theme::get().muted)).child("%")))
                                         .children((lost.contains(&path) || kinds.contains_key(&path)).then(|| {
                                             let mark = |kind: crate::compare::Kind| div().text_color(rgb(kind.color())).child(kind.letter());
-                                            div().ml_auto().flex().flex_none().gap_1().text_size(px(11.))
+                                            div().ml_auto().flex().flex_none().gap_1().text_size(theme::text(11.))
                                                 .children(lost.contains(&path).then(|| mark(crate::compare::Kind::Removed)))
                                                 .children(kinds.get(&path).map(|kind| mark(*kind)))
                                         })),
@@ -339,7 +339,7 @@ impl Workbench {
                 button(kind.label(), true)
                     .id(kind.label())
                     .px_2()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .cursor_pointer()
                     .relative()
                     .children(((self.modes.create || self.modes.level) && kind == NodeKind::Cube).then(|| {

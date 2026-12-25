@@ -7,7 +7,7 @@ use crate::inspector::{InputTarget, NumberInput};
 use crate::projects::Root;
 use crate::relocate::{self, Move, valid_name};
 use crate::{Document, ReloadAction, Workbench, script, theme};
-use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*, rgb};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -462,7 +462,7 @@ impl Workbench {
         let entity = cx.entity();
         button
             .relative()
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .children(self.verify.is_some().then(|| {
                 hit_point(move |point, cx| {
                     entity.update(cx, |this, _| this.files.verify_files.insert(name.into(), point));
@@ -485,7 +485,7 @@ impl Workbench {
             .py_1()
             .border_t_1()
             .border_color(rgb(theme::get().border))
-            .text_size(px(12.));
+            .text_size(theme::text(12.));
         if let Some(input) = &self.number_input
             && let InputTarget::FileName(name) = input.target
         {
@@ -499,7 +499,7 @@ impl Workbench {
                     (Root::Plane, "root:2D"),
                     (Root::Interface, "root:interface"),
                 ].map(|(root, point)| {
-                    let button = theme::control(root.label(), name == FileName::New(NewFile::Scene(root))).h(px(22.));
+                    let button = theme::control(root.label(), name == FileName::New(NewFile::Scene(root))).h(theme::tall(22.));
                     self.file_button(point, button, cx, move |this| {
                         if let Some(input) = &mut this.number_input {
                             input.target = InputTarget::FileName(FileName::New(NewFile::Scene(root)));

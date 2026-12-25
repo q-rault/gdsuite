@@ -90,6 +90,9 @@ pub(crate) enum Message {
     /// The TileSet is the one already shown.
     TileSetSame,
     TileSetEdit(payload::TileSetEdit),
+    SpriteFrames(crate::sprites::Shown),
+    PictureFiles(crate::sprites::PictureFiles),
+    Region(crate::sprites::cutter::Told),
     NodeClasses {
         classes: Vec<crate::create_dialog::NodeClass>,
     },
@@ -296,6 +299,9 @@ impl Workbench {
                     }
                     Message::TileSet(message) => self.on_tile_set(message, cx),
                     Message::TileSetEdit(message) => self.on_tile_set_edit(message, cx),
+                    Message::SpriteFrames(message) => self.on_sprite_frames(message, cx),
+                    Message::PictureFiles(message) => self.on_picture_files(message, cx),
+                    Message::Region(message) => self.on_region(message, cx),
                     Message::CanvasEnd(message) => self.on_canvas_end(message, cx),
                     Message::NodeProperty(message) => self.on_node_property(message, cx),
                     Message::NodeResourceNew(message) => self.on_node_resource_new(message, cx),

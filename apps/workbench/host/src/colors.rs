@@ -12,6 +12,8 @@ pub enum ColorsId {
     Blender,
     Linear,
     Catppuccin,
+    /// Made by the user, in `own_colors.rs`.
+    Own,
 }
 
 /// Dark, light, or as macOS is.
@@ -37,7 +39,7 @@ impl Mode {
 }
 
 impl ColorsId {
-    pub const ALL: [Self; 5] = [Self::Workbench, Self::Godot, Self::Blender, Self::Linear, Self::Catppuccin];
+    pub const ALL: [Self; 6] = [Self::Workbench, Self::Godot, Self::Blender, Self::Linear, Self::Catppuccin, Self::Own];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -46,6 +48,7 @@ impl ColorsId {
             Self::Blender => "Blender",
             Self::Linear => "Linear",
             Self::Catppuccin => "Catppuccin",
+            Self::Own => "Les miennes",
         }
     }
 
@@ -55,6 +58,9 @@ impl ColorsId {
     }
 
     pub fn palette(self, dark: bool) -> &'static Palette {
+        if self == Self::Own {
+            return crate::theme::own().palette(dark);
+        }
         &PALETTES[self as usize][usize::from(!dark)]
     }
 }
@@ -113,7 +119,20 @@ impl Palette {
     }
 }
 
-fn mix(from: u32, to: u32, share: f32) -> u32 {
+/// From 1 to 21, as WCAG measures it.
+pub fn contrast(one: u32, other: u32) -> f32 {
+    let light = |color: u32| {
+        let channel = |shift: u32| {
+            let value = (color >> shift & 0xff) as f32 / 255.;
+            if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0) + 0.05
+    };
+    let (one, other) = (light(one), light(other));
+    one.max(other) / one.min(other)
+}
+
+pub fn mix(from: u32, to: u32, share: f32) -> u32 {
     [16, 8, 0].into_iter().fold(0, |color, shift| {
         let channel = |color: u32| (color >> shift & 0xff) as f32;
         color << 8 | (channel(from) + (channel(to) - channel(from)) * share).round() as u32
@@ -400,18 +419,6 @@ const PALETTES: [[Palette; 2]; 5] = [
 mod tests {
     use super::*;
 
-    fn contrast(one: u32, other: u32) -> f32 {
-        let light = |color: u32| {
-            let channel = |shift: u32| {
-                let value = (color >> shift & 0xff) as f32 / 255.;
-                if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
-            };
-            0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0) + 0.05
-        };
-        let (one, other) = (light(one), light(other));
-        one.max(other) / one.min(other)
-    }
-
     #[test]
     fn the_godot_colors_are_those_read_from_godot() {
         let godot = ColorsId::Godot.palette(true);
@@ -429,15 +436,23 @@ mod tests {
     #[test]
     fn the_text_of_every_set_can_be_read() {
         let mut wrong = Vec::new();
-        for id in ColorsId::ALL {
-            for dark in [true, false] {
-                let p = id.palette(dark);
+        let mut sets: Vec<_> = ColorsId::ALL.into_iter().map(|id| (id == ColorsId::Godot, format!("{id:?}"), [id.palette(true), id.palette(false)])).collect();
+        // Whatever the user chooses: 27 accents on 27 grounds.
+        let colors: Vec<u32> = (0..27u32).map(|index| [1, 3, 9].into_iter().fold(0, |color, place| color << 8 | [0x00, 0x80, 0xff][(index / place % 3) as usize])).collect();
+        for &accent in &colors {
+            for &ground in &colors {
+                let own = crate::own_colors::Own { accent, dark: ground, light: ground };
+                sets.push((false, format!("{accent:06x} on {ground:06x}"), [own.palette(true), own.palette(false)]));
+            }
+        }
+        for (godot, id, palettes) in sets {
+            for (dark, p) in [true, false].into_iter().zip(palettes) {
                 assert_eq!(p.dark, dark);
                 assert_ne!(p.control, p.hover);
                 let mut check = |name: &str, ink: u32, under: u32, least: f32| {
                     let found = contrast(ink, under);
                     if found < least {
-                        wrong.push(format!("{id:?} dark {dark}: {name} {ink:06x} on {under:06x} is {found:.2}, not {least}"));
+                        wrong.push(format!("{id} dark {dark}: {name} {ink:06x} on {under:06x} is {found:.2}, not {least}"));
                     }
                 };
                 for (place, under) in [("panel", p.panel), ("bar", p.bar), ("chrome", p.chrome), ("field", p.field), ("control", p.control), ("row", p.row)] {
@@ -447,7 +462,7 @@ mod tests {
                     check(&format!("muted on {place}"), p.muted, under, 4.5);
                     check(&format!("disabled on {place}"), p.disabled, under, 3.);
                 }
-                check("active control", p.accent_text, p.selected, if id == ColorsId::Godot { 3.5 } else { 4.5 });
+                check("active control", p.accent_text, p.selected, if godot { 3.5 } else { 4.5 });
                 check("accent", p.accent_ink, p.accent, 4.5);
                 check("warning", p.warning, p.panel, 4.5);
                 check("error", p.error, p.panel, 4.5);

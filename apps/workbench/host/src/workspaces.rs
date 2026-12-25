@@ -36,6 +36,8 @@ pub struct WorkspaceControls {
     pub(super) name: Option<String>,
     /// The parts of the look are shown under the presets.
     parts: bool,
+    /// The menu scrolls when the window is too low for it.
+    pub(crate) scroll: gpui::ScrollHandle,
     /// The name typed is the one of a preset, not of a layout.
     naming_preset: bool,
     resized: bool,
@@ -324,11 +326,11 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap(px(6.))
-                .h(px(28.))
+                .h(theme::tall(28.))
                 .px_2()
                 .rounded(crate::theme::medium())
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if active { palette.text } else { palette.muted }))
                 .when(active, |tab| tab.bg(rgb(palette.selected)))
                 .hover(|style| style.bg(rgb(palette.hover)))
@@ -366,7 +368,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .size(px(28.))
+                    .size(theme::tall(28.))
                     .p_0()
                     .bg(gpui::transparent_black())
                     .hover(|style| style.bg(rgb(theme::get().hover)))
@@ -434,7 +436,7 @@ impl Workbench {
             .flex_none()
             .items_center()
             .gap(px(6.))
-            .h(px(24.))
+            .h(theme::tall(24.))
             .px_2()
             .rounded(crate::theme::medium())
             .cursor_pointer()
@@ -442,7 +444,7 @@ impl Workbench {
             .hover(|style| style.bg(rgb(palette.hover)))
             .children(self.point_of(format!("area:{panel:?}"), cx))
             .child(crate::godot::picture(self.panel_icon(panel)))
-            .child(div().text_size(px(12.)).child(self.panel_name(panel)))
+            .child(div().text_size(theme::text(12.)).child(self.panel_name(panel)))
             .child(theme::icon(crate::icons::MORE, palette.muted).size(px(12.)))
             .tooltip(theme::hint("Changer, diviser ou fermer cette zone"))
             .on_mouse_down(
@@ -467,8 +469,8 @@ impl Workbench {
             theme::quiet(label)
                 .flex_row_reverse()
                 .gap(px(6.))
-                .h(px(24.))
-                .text_size(px(12.))
+                .h(theme::tall(24.))
+                .text_size(theme::text(12.))
                 .child(theme::icon(icon, palette.muted))
                 .id(SharedString::from(format!("{id}-{panel:?}")))
                 .relative()
@@ -501,11 +503,11 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap(px(6.))
-                .h(px(24.))
+                .h(theme::tall(24.))
                 .px_2()
                 .rounded(crate::theme::medium())
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if shown && next != panel { palette.muted } else { palette.text }))
                 .when(next == panel, |line| line.bg(rgb(palette.selected)))
                 .hover(|style| style.bg(rgb(palette.hover)))
@@ -649,11 +651,11 @@ impl Workbench {
                 .items_center()
                 .gap_2()
                 .w_full()
-                .h(px(24.))
+                .h(theme::tall(24.))
                 .px_2()
                 .rounded(crate::theme::medium())
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if visible { palette.text } else { palette.muted }))
                 .hover(|style| style.bg(rgb(palette.hover)))
                 .children(self.point_of(format!("panel:{panel:?}"), cx))
@@ -670,7 +672,7 @@ impl Workbench {
                 })
                 .into_any_element()
         });
-        let title = |text: &'static str| div().text_size(px(11.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(rgb(palette.muted)).child(text);
+        let title = |text: &'static str| div().text_size(theme::text(11.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(rgb(palette.muted)).child(text);
         Some(
             div()
                 .id("workspace-controls")
@@ -690,37 +692,45 @@ impl Workbench {
                 .child(
                     div()
                         .id("workspace-menu")
+                        .track_scroll(&self.workspace_controls.scroll)
                         .max_h(window.viewport_size().height - px(super::TOOLBAR + 22.))
                         .overflow_y_scroll()
-                        .p_3()
+                        // In one piece, or its height would be the one of the window and nothing would scroll.
                         .flex()
-                        .gap_3()
+                        .flex_col()
                         .child(
                             div()
-                                .w(px(176.))
                                 .flex_none()
+                                .p_3()
                                 .flex()
-                                .flex_col()
-                                .gap_2()
-                                .child(title("PANNEAUX"))
-                                .child(div().flex().flex_col().children(panels))
-                                .child(div().text_size(px(11.)).text_color(rgb(palette.muted)).child("Glissez un panneau vers un côté d’un autre, ou vers un bord de la fenêtre.")),
-                        )
-                        .child(div().w(px(1.)).flex_none().bg(rgb(palette.border)))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_col()
-                                .gap_2()
-                                .child(div().flex().items_center().justify_between().child(title("DISPOSITION")).child(actions))
-                                .children((spaces.len() > 1).then(|| row().children(spaces)))
-                                .children(naming(false))
-                                .child(div().h(px(1.)).flex_none().bg(rgb(palette.border)))
-                                .child(title("APPARENCE"))
-                                .children(self.look_rows(cx))
-                                .children(naming(true)),
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .w(px(176.))
+                                        .flex_none()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_2()
+                                        .child(title("PANNEAUX"))
+                                        .child(div().flex().flex_col().children(panels))
+                                        .child(div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child("Glissez un panneau vers un côté d’un autre, ou vers un bord de la fenêtre.")),
+                                )
+                                .child(div().w(px(1.)).flex_none().bg(rgb(palette.border)))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_2()
+                                        .child(div().flex().items_center().justify_between().child(title("DISPOSITION")).child(actions))
+                                        .children((spaces.len() > 1).then(|| row().children(spaces)))
+                                        .children(naming(false))
+                                        .child(div().h(px(1.)).flex_none().bg(rgb(palette.border)))
+                                        .child(title("APPARENCE"))
+                                        .children(self.look_rows(cx))
+                                        .children(naming(true)),
+                                ),
                         ),
                 ),
         )
@@ -832,7 +842,7 @@ impl Workbench {
     fn look_rows(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let palette = theme::get();
         let line = |text: &'static str, choices: Div| {
-            div().w_full().flex().gap_2().child(div().w(px(78.)).flex_none().pt(px(6.)).text_size(px(12.)).child(text)).child(choices.flex_1().min_w_0())
+            div().w_full().flex().gap_2().child(div().w(px(theme::wide(78.))).flex_none().pt(px(6.)).text_size(theme::text(12.)).child(text)).child(choices.flex_1().min_w_0())
         };
         let look = self.layout.look();
         let choice = |command: Command, point: String, label: &'static str, chosen: bool, cx: &mut Context<Self>| {
@@ -855,7 +865,7 @@ impl Workbench {
                 .flex_col()
                 .gap(px(3.))
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(theme::text(12.))
                 .text_color(rgb(if chosen { palette.text } else { palette.muted }))
                 .hover(|style| style.text_color(rgb(palette.text)))
                 .children(self.point_of(point, cx))
@@ -918,7 +928,7 @@ impl Workbench {
                 theme::quiet("")
                     .gap_1()
                     .px_1()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .child(theme::fold_arrow(open))
                     .child("Personnaliser")
                     .id("look-parts")
@@ -929,7 +939,7 @@ impl Workbench {
                         cx.notify();
                     })),
             )
-            .child(div().flex_1().min_w_0().truncate().text_size(px(11.)).text_color(rgb(palette.muted)).children((!known && !open).then_some(chosen)))
+            .child(div().flex_1().min_w_0().truncate().text_size(theme::text(11.)).text_color(rgb(palette.muted)).children((!known && !open).then_some(chosen)))
             // What is already a preset needs no other name.
             .children((!known).then(|| {
                 control("Enregistrer comme préréglage…", false)
@@ -955,14 +965,16 @@ impl Workbench {
                 line("Style", row().children(theme::StyleId::ALL.map(|id| choice(Command::Style(id), format!("style:{id:?}"), id.label(), look.style == id, cx)))),
                 line(
                     "Couleurs",
-                    row().children(theme::ColorsId::ALL.map(|id| {
+                    div().flex().flex_col().gap_2().child(row().children(theme::ColorsId::ALL.map(|id| {
                         let palette = id.palette(theme::dark());
                         choice(Command::Colors(id), format!("colors:{id:?}"), id.label(), look.colors == id, cx).child(
                             div().flex().children([palette.panel, palette.control, palette.accent].map(|color| div().size(px(10.)).bg(rgb(color)).border_1().border_color(rgb(palette.border)))),
                         )
-                    })),
+                    }))).children((look.colors == theme::ColorsId::Own).then(|| self.own_rows(cx))),
                 ),
                 line("Raccourcis", row().children([KeymapId::Godot, KeymapId::Workbench].map(|id| choice(Command::Keymap(id), format!("keymap:{id:?}"), keys(id), look.keymap == id, cx)))),
+                line("Texte", row().children(theme::TextSize::ALL.map(|id| choice(Command::TextSize(id), format!("text:{id:?}"), id.label(), theme::text_size() == id, cx)))),
+                line("Densité", row().children(theme::Density::ALL.map(|id| choice(Command::Density(id), format!("density:{id:?}"), id.label(), theme::density() == id, cx)))),
             ]);
         }
         rows
@@ -1034,7 +1046,7 @@ impl Workbench {
             // The dock's tab has its name: a bar stays only for its tools.
             let empty = detail.is_empty() && editing.is_none() && (menus.is_none() || panel == Panel::Scene);
             let tools = (!empty).then(|| {
-                let line = || div().flex_none().w(px(2.)).h(px(24.)).bg(rgb(theme::get().window));
+                let line = || div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(theme::get().window));
                 div()
                     .flex()
                     .flex_none()
@@ -1049,7 +1061,7 @@ impl Workbench {
                     .children(navigation.map(|navigation| div().flex().items_center().gap(px(8.)).child(line()).child(navigation).child(line())))
                     .children(menus.filter(|_| panel != Panel::Scene))
                     .child(div().flex_1())
-                    .child(div().min_w_0().text_size(px(12.)).text_color(rgb(theme::get().muted)).truncate().child(detail))
+                    .child(div().min_w_0().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).truncate().child(detail))
             });
             return div().flex_none().w_full().flex().flex_col().children(tools).children(strip);
         }
@@ -1063,7 +1075,7 @@ impl Workbench {
             ProfileId::Object => !tabbed,
             _ => true,
         };
-        let height = px(if interface.modern() || theme::style_id() != theme::StyleId::Workbench { theme::style().header } else { super::PANE_HEADER });
+        let height = theme::tall(if interface.modern() || theme::style_id() != theme::StyleId::Workbench { theme::style().header } else { super::PANE_HEADER });
         let header = div()
             .when(editing.is_none(), |header| header.h(height))
             .when(editing.is_some(), |header| header.min_h(height).when(!interface.modern(), |header| header.py_1()).flex_wrap())
@@ -1085,14 +1097,14 @@ impl Workbench {
             .children((!detail.is_empty()).then(|| {
                 div()
                     .min_w_0()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .truncate()
                     .child(detail)
             }))
             .child(
                 theme::icon_control(crate::icons::MAXIMIZE, solo)
-                    .size(px(24.))
+                    .size(theme::tall(24.))
                     .id(format!("expand-{panel:?}"))
                     .relative()
                     .flex_none()
@@ -1140,7 +1152,7 @@ impl Workbench {
         let moving = self.panel_menu_open(panel);
         div()
             .id(format!("grip-{title}-{panel:?}"))
-            .h(px(28.))
+            .h(theme::tall(28.))
             .min_w_0()
             .relative()
             .flex()
@@ -1384,6 +1396,7 @@ impl Workbench {
             Panel::Debugger => self.debugger_panel(cx),
             Panel::Search => self.find_files_panel(cx),
             Panel::TileSet => self.tile_set_panel(cx),
+            Panel::SpriteFrames => self.sprite_frames_panel(cx),
             Panel::Compare => self.compare_panel(cx),
             Panel::Nodes => self.batch_panel(cx),
         };
@@ -1410,7 +1423,7 @@ impl Workbench {
                     .flex_none()
                     .items_end()
                     .gap_1()
-                    .h(px(32.))
+                    .h(theme::tall(32.))
                     .px_2()
                     .bg(rgb(theme::head(active.sidebar())))
                     .overflow_x_scroll()
@@ -1437,7 +1450,7 @@ impl Workbench {
 fn control(label: impl Into<SharedString>, active: bool) -> Div {
     button(label, active)
         .px_2()
-        .text_size(px(12.))
+        .text_size(theme::text(12.))
         .cursor_pointer()
 }
 

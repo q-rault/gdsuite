@@ -899,8 +899,8 @@ impl Workbench {
             active,
         )
         .flex_none()
-        .h(px(23.))
-        .text_size(px(11.))
+        .h(theme::tall(23.))
+        .text_size(theme::text(11.))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
@@ -946,7 +946,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .text_color(rgb(theme::get().muted))
                     .child("Aucun AnimationPlayer dans cette scène.")
                     .child(self.add_player_button(cx)),
@@ -966,7 +966,7 @@ impl Workbench {
                 None => div()
                     .px_3()
                     .py_2()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .text_color(rgb(theme::get().muted))
                     .child("Ce lecteur n’a aucune animation."),
             })
@@ -1028,7 +1028,7 @@ impl Workbench {
                     .child(
                         div()
                             .w(px(220.))
-                            .h(px(22.))
+                            .h(theme::tall(22.))
                             .px_2()
                             .flex()
                             .items_center()
@@ -1098,7 +1098,7 @@ impl Workbench {
             loops = loops.child(
                 theme::control(*label, active)
                     .relative()
-                    .h(px(22.))
+                    .h(theme::tall(22.))
                     .flex_none()
                     .children(self.verify_point(format!("clip-loop:{mode}"), cx))
                     .when(saved && !active, |control| {
@@ -1135,7 +1135,7 @@ impl Workbench {
             .relative()
             .w(px(100.))
             .flex_none()
-            .h(px(22.))
+            .h(theme::tall(22.))
             .flex()
             .items_center()
             .gap_1()
@@ -1181,7 +1181,7 @@ impl Workbench {
                 theme::control("Courbe de Bézier", curve)
                     .id("curve-mode")
                     .relative()
-                    .h(px(22.))
+                    .h(theme::tall(22.))
                     .flex_none()
                     .tooltip(|_, cx| theme::tooltip(cx, "Animer un nombre avec des poignées de Bézier"))
                     .children(self.verify_point("curve-mode".into(), cx))
@@ -1240,7 +1240,7 @@ impl Workbench {
             .relative()
             .w(px(180.))
             .flex_none()
-            .h(px(22.))
+            .h(theme::tall(22.))
             .flex()
             .items_center()
             .px_2()
@@ -1305,7 +1305,7 @@ impl Workbench {
         // Godot's icons and words for moving and removing a track.
         let button = |icon: &'static str, tip: &'static str, enabled: bool, name: String, op: &'static str, extra: serde_json::Value, cx: &mut Context<Self>| {
             theme::icon_action(icon, enabled && editable)
-                .size(px(22.))
+                .size(theme::tall(22.))
                 .id(gpui::SharedString::from(name.clone()))
                 .tooltip(theme::hint(tip))
                 .relative()
@@ -1324,7 +1324,7 @@ impl Workbench {
         let toggle = |label: &'static str, on: bool, name: String, op: &'static str, cx: &mut Context<Self>| {
             theme::control(label, on)
                 .relative()
-                .h(px(22.))
+                .h(theme::tall(22.))
                 .flex_none()
                 .children(self.verify_point(name, cx))
                 .when(editable, |toggle| {
@@ -1353,7 +1353,7 @@ impl Workbench {
                 group = group.child(
                     theme::control(*label, active)
                         .relative()
-                        .h(px(22.))
+                        .h(theme::tall(22.))
                         .flex_none()
                         .children(self.verify_point(format!("interp:{mode}"), cx))
                         .when(editable && !active, |control| {
@@ -1423,7 +1423,7 @@ impl Workbench {
                 strip = strip.child(div().text_color(rgb(theme::get().muted)).child("Valeur")).child(
                     theme::control(if on { "Vrai" } else { "Faux" }, on)
                         .relative()
-                        .h(px(22.))
+                        .h(theme::tall(22.))
                         .children(self.verify_point("keyfield:0".into(), cx))
                         .when(editable, |toggle| {
                             toggle.on_mouse_down(
@@ -1454,7 +1454,7 @@ impl Workbench {
                 let mode = mode as i64;
                 theme::control(*label, current == mode)
                     .relative()
-                    .h(px(22.))
+                    .h(theme::tall(22.))
                     .flex_none()
                     .children(self.verify_point(format!("handle-mode:{mode}"), cx))
                     .when(editable && current != mode, |button| {
@@ -1506,7 +1506,7 @@ impl Workbench {
             .relative()
             .w(px(if label.len() > 8 { 156. } else if target == InputTarget::KeyTime { 116. } else { 96. }))
             .flex_none()
-            .h(px(22.))
+            .h(theme::tall(22.))
             .flex()
             .items_center()
             .gap_1()
@@ -1567,8 +1567,8 @@ impl Workbench {
                 if path == "." { "Racine".to_owned() } else { name },
                 animation.player.as_ref() == Some(&path),
             )
-            .h(px(24.))
-            .text_size(px(12.))
+            .h(theme::tall(24.))
+            .text_size(theme::text(12.))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
@@ -1589,7 +1589,7 @@ impl Workbench {
         // Animations get a row of their own that scrolls sideways, like tabs.
         let clips = div()
             .id("animation-clips")
-            .h(px(30.))
+            .h(theme::tall(30.))
             .flex_none()
             .w_full()
             .px_2()
@@ -1605,9 +1605,9 @@ impl Workbench {
                     let point = self.verify_point(format!("clip:{name}"), cx);
                     theme::control(name.clone(), active)
                         .relative()
-                        .h(px(24.))
+                        .h(theme::tall(24.))
                         .flex_none()
-                        .text_size(px(12.))
+                        .text_size(theme::text(12.))
                         .when(name == "RESET" && !active, |chip| chip.text_color(rgb(theme::get().muted)))
                         .children(point)
                         .on_mouse_down(
@@ -1677,7 +1677,7 @@ impl Workbench {
             theme::tool_group().child(
                 div()
                     .px_2()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().disabled))
                     .child("Clés en lecture seule"),
             )
@@ -1752,14 +1752,14 @@ impl Workbench {
                     .flex_none()
                     .text_right()
                     .font_family("Menlo")
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child(format!("{} / {} s", seconds(animation.time), seconds(length))),
             )
             .children(
                 current
                     .filter(|(_, clip)| clip.looped)
-                    .map(|_| div().text_size(px(11.)).text_color(rgb(theme::get().muted)).child("↻ Boucle")),
+                    .map(|_| div().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child("↻ Boucle")),
             );
         let toolbar = div()
             .h(px(36.))
@@ -1815,7 +1815,7 @@ impl Workbench {
                     .border_l_1()
                     .border_color(rgb(theme::get().border))
                     .pl(px(3.))
-                    .text_size(px(10.))
+                    .text_size(theme::text(10.))
                     .text_color(rgb(theme::get().disabled))
                     .child(seconds(time))
             });
@@ -1847,7 +1847,7 @@ impl Workbench {
                     .flatten();
                 div()
                     .absolute()
-                    .top(px(ROW / 2. - 5.))
+                    .top(px(theme::scaled(ROW) / 2. - 5.))
                     .left(relative((time / length) as f32))
                     .ml(px(-5.) + if selected { drag } else { px(0.) })
                     .size(px(10.))
@@ -1882,7 +1882,7 @@ impl Workbench {
             let marks = self.call_marks(track, track_index, length, cx);
             let name_point = self.verify_point(format!("track:{track_index}"), cx);
             div()
-                .h(px(ROW))
+                .h(theme::tall(ROW))
                 .w_full()
                 .flex_none()
                 .flex()
@@ -1899,7 +1899,7 @@ impl Workbench {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .text_size(px(11.))
+                        .text_size(theme::text(11.))
                         .cursor_pointer()
                         .when(active, |name| name.border_l_2().border_color(rgb(theme::get().accent)))
                         .children(name_point)
@@ -1949,7 +1949,7 @@ impl Workbench {
             .flex_col()
             .child(
                 div()
-                    .h(px(22.))
+                    .h(theme::tall(22.))
                     .flex_none()
                     .w_full()
                     .flex()
@@ -1963,7 +1963,7 @@ impl Workbench {
                             .px_2()
                             .flex()
                             .items_center()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
                             .child(match (clip.tracks.len(), skipped) {
                                 _ if self.animation.curves => {
@@ -1999,7 +1999,7 @@ fn seconds(time: f64) -> String {
 /// The row under the toolbar for the selected track, key or new track.
 fn strip_row() -> Div {
     div()
-        .h(px(32.))
+        .h(theme::tall(32.))
         .flex_none()
         .w_full()
         .px_2()
@@ -2010,13 +2010,13 @@ fn strip_row() -> Div {
         .bg(rgb(theme::get().panel))
         .border_b_1()
         .border_color(rgb(theme::get().border))
-        .text_size(px(11.))
+        .text_size(theme::text(11.))
 }
 
 /// The same row, on several lines where the panel is under the view only, as in
 /// the Godot interface.
 fn wrapping_strip() -> Div {
-    strip_row().when(theme::godot(), |strip| strip.h_auto().min_h(px(32.)).py(px(4.)).flex_wrap())
+    strip_row().when(theme::godot(), |strip| strip.h_auto().min_h(theme::tall(32.)).py(px(4.)).flex_wrap())
 }
 
 /// Three decimals, without a sign on a value that rounds to zero.

@@ -155,7 +155,7 @@ impl Workbench {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(10.))
+                .text_size(theme::text(10.))
                 .when(on, |cell| cell.font_weight(FontWeight::SEMIBOLD))
                 .text_color(rgb(if on && editable { palette.text } else { palette.muted }))
                 .bg(shade(if on { 0x99 } else { 0x33 }))
@@ -241,7 +241,7 @@ impl Workbench {
             .id(format!("layers-list-{name}"))
             .relative()
             .flex_none()
-            .size(px(18.))
+            .size(theme::tall(18.))
             .tooltip(theme::hint("Calques nommés"))
             .children(self.property_point(format!("layers-list:{name}"), cx))
             .on_mouse_down(
@@ -277,7 +277,7 @@ impl Workbench {
     fn layer_list(&self, name: &str, kind: &str, value: u32, editable: bool, cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
         let line = |id: String, cx: &mut Context<Self>| {
-            div().id(id.clone()).relative().flex().items_center().gap_1().px_1().h(px(20.)).rounded(crate::theme::small()).children(self.property_point(id, cx))
+            div().id(id.clone()).relative().flex().items_center().gap_1().px_1().h(theme::tall(20.)).rounded(crate::theme::small()).children(self.property_point(id, cx))
         };
         let named: Vec<_> = (0..shape(kind).0).filter_map(|index| Some((index, self.layers.name(kind, index)?.clone()))).collect();
         let empty = named.is_empty().then(|| div().px_1().text_color(rgb(palette.disabled)).child("Aucun calque nommé"));

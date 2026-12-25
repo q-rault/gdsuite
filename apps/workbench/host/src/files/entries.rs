@@ -215,7 +215,7 @@ impl Workbench {
         let files = &self.files;
         let path = format!("res://{}", files.selected.as_deref().unwrap_or_default());
         let line = || div().flex().items_center().gap_1();
-        let button = |icon: &'static str| theme::icon_action(icon, true).size(px(28.)).rounded(px(4.));
+        let button = |icon: &'static str| theme::icon_action(icon, true).size(theme::tall(28.)).rounded(px(4.));
         div()
             .flex()
             .flex_none()
@@ -225,7 +225,7 @@ impl Workbench {
             .child(
                 line()
                     .children(self.files_arrows(px(24.), cx))
-                    .child(div().flex_1().min_w_0().h(px(28.)).px(px(8.)).flex().items_center().rounded(px(4.)).bg(rgb(palette.field)).child(div().min_w_0().truncate().child(path)))
+                    .child(div().flex_1().min_w_0().h(theme::tall(28.)).px(px(8.)).flex().items_center().rounded(px(4.)).bg(rgb(palette.field)).child(div().min_w_0().truncate().child(path)))
                     .child(
                         button(crate::icons::FILE_PICTURES)
                             .id("files-large")
@@ -367,7 +367,7 @@ impl Shown {
             .id(id)
             .relative()
             .w_full()
-            .h(px(godot::ROW))
+            .h(theme::tall(godot::ROW))
             .child(
                 div()
                     .absolute()
@@ -400,14 +400,14 @@ impl Shown {
         let row = div()
             .id(index)
             .relative()
-            .h(px(25.))
+            .h(theme::tall(25.))
             .w_full()
             .px_2()
             .flex()
             .items_center()
             .gap_2()
-            .text_size(px(12.))
-            .child(div().size(px(18.)).flex_none().flex().items_center().justify_center().child(self.picture(entry, 18., 16.)))
+            .text_size(theme::text(12.))
+            .child(div().size(theme::tall(18.)).flex_none().flex().items_center().justify_center().child(self.picture(entry, 18., 16.)))
             .child(div().min_w_0().flex_1().truncate().child(entry.name.clone()))
             .children(self.current(entry).then(|| theme::dot(theme::get().accent)));
         self.answer(row, index)
@@ -429,12 +429,12 @@ impl Shown {
             .items_center()
             .gap_1()
             .rounded(crate::theme::small())
-            .text_size(px(11.))
+            .text_size(theme::text(11.))
             .child(div().size(px(PICTURE)).flex_none().flex().items_center().justify_center().child(self.picture(entry, PICTURE, 40.)))
             .child(
                 div()
                     .w_full()
-                    .h(px(28.))
+                    .h(theme::tall(28.))
                     .flex()
                     .justify_center()
                     .gap_1()

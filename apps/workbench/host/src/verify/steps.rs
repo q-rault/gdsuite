@@ -158,6 +158,11 @@ impl Workbench {
                     self.test.step = 2;
                     return Some(TestInput::Layers);
                 }
+            } else if self.test.selection_ack && self.modes.comfort {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Comfort);
+                }
             } else if self.test.selection_ack && self.modes.daylight {
                 if self.test.step == 1 {
                     self.test.step = 2;
@@ -187,6 +192,11 @@ impl Workbench {
                 if self.test.step == 1 {
                     self.test.step = 2;
                     return Some(TestInput::Compare);
+                }
+            } else if self.test.selection_ack && (self.modes.sprites || self.modes.region) {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Sprites(self.modes.region));
                 }
             } else if self.test.selection_ack && self.modes.tile_set {
                 if self.test.step == 1 {

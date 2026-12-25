@@ -951,8 +951,8 @@ impl Workbench {
         // The scripts have one more menu. Their arrows are the last to go.
         let narrow = width < if shaders { NARROW } else { NARROW + 100. };
         let arrows = !narrow || width > NARROW - 30.;
-        let separator = || div().flex_none().w(px(2.)).h(px(20.)).mx(px(4.)).bg(rgb(palette.window));
-        let menu = |name: &'static str, menu: Menu, cx: &mut Context<Self>| self.code_opener(div().h(px(28.)).px(px(if narrow { 5. } else { 8. })), shaders, name, menu, cx).child(name);
+        let separator = || div().flex_none().w(px(2.)).h(theme::tall(20.)).mx(px(4.)).bg(rgb(palette.window));
+        let menu = |name: &'static str, menu: Menu, cx: &mut Context<Self>| self.code_opener(div().h(theme::tall(28.)).px(px(if narrow { 5. } else { 8. })), shaders, name, menu, cx).child(name);
         let arrow = |forward: bool, cx: &mut Context<Self>| {
             let id = if forward { "forward" } else { "back" };
             theme::icon_action(if forward { "Forward" } else { "Back" }, !if forward { &ui.forward } else { &ui.back }.is_empty())
@@ -975,7 +975,7 @@ impl Workbench {
                 .flex_none()
                 .items_center()
                 .gap(px(4.))
-                .h(px(28.))
+                .h(theme::tall(28.))
                 .px(px(8.))
                 .rounded(px(4.))
                 .cursor_pointer()
@@ -1001,7 +1001,7 @@ impl Workbench {
                     .flex_none()
                     .items_center()
                     .justify_center()
-                    .size(px(28.))
+                    .size(theme::tall(28.))
                     .rounded(px(4.))
                     .cursor_pointer()
                     .child(theme::icon("SidebarLeft", if ui.listed { palette.accent_text } else { palette.text }))
@@ -1058,7 +1058,7 @@ impl Workbench {
                     .flex_none()
                     .items_center()
                     .gap(px(6.))
-                    .h(px(23.))
+                    .h(theme::tall(23.))
                     .px(px(4.))
                     .rounded(px(3.))
                     .cursor_pointer()
@@ -1128,7 +1128,7 @@ impl Workbench {
                 .id(("method", index))
                 .relative()
                 .flex_none()
-                .h(px(24.))
+                .h(theme::tall(24.))
                 .px(px(4.))
                 .rounded(px(3.))
                 .cursor_pointer()
@@ -1164,7 +1164,7 @@ impl Workbench {
             .min_h_0()
             .gap(px(4.))
             .child(div().flex().flex_none().items_center().gap(px(4.)).child(self.filter_field(InputTarget::MethodFilter, &ui.methods, "Filtrer les méthodes", cx)).child(sort))
-            .child(div().id("methods").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().p(px(5.)).rounded(px(4.)).bg(rgb(palette.field)).font_family(super::FONT).text_size(px(13.)).children(rows))
+            .child(div().id("methods").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().p(px(5.)).rounded(px(4.)).bg(rgb(palette.field)).font_family(super::FONT).text_size(theme::text(13.)).children(rows))
     }
 
     /// The whole text in small, at its right; a click or a drag scrolls to a line.
@@ -1257,7 +1257,7 @@ impl Workbench {
     /// Under the text: its error, then the zoom, the cursor's place and the indentation.
     fn code_status(&self, open: &OpenScript, shaders: bool, cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
-        let separator = || div().flex_none().w(px(2.)).h(px(20.)).bg(rgb(palette.window));
+        let separator = || div().flex_none().w(px(2.)).h(theme::tall(20.)).bg(rgb(palette.window));
         let ui = self.script.ui_of(shaders);
         let tag = tag(shaders);
         // A click lists them under the text.
@@ -1272,7 +1272,7 @@ impl Workbench {
                     .flex_none()
                     .items_center()
                     .gap(px(4.))
-                    .h(px(24.))
+                    .h(theme::tall(24.))
                     .px(px(6.))
                     .rounded(px(4.))
                     .cursor_pointer()
@@ -1295,19 +1295,19 @@ impl Workbench {
         let warnings = count(Severity::Warning, "NodeWarning", "warnings", cx);
         let cursor = open.buffer.cursor;
         let place = format!("{:>4} : {:>3}", cursor.line + 1, column(open.buffer.line(cursor.line), cursor.col));
-        let cell = || div().h(px(24.)).px(px(6.)).whitespace_nowrap();
+        let cell = || div().h(theme::tall(24.)).px(px(6.)).whitespace_nowrap();
         div()
             .flex()
             .flex_none()
             .items_center()
-            .h(px(32.))
+            .h(theme::tall(32.))
             .gap(px(6.))
             .px(px(6.))
             .child(self.script_diagnostic(open, cx))
             .children(errors)
             .children(warnings)
             .child(separator())
-            .child(self.code_opener(cell(), shaders, "zoom", Menu::Zoom, cx).font_family(super::FONT).text_size(px(13.)).child(format!("{} %", ui.zoom)))
+            .child(self.code_opener(cell(), shaders, "zoom", Menu::Zoom, cx).font_family(super::FONT).text_size(theme::text(13.)).child(format!("{} %", ui.zoom)))
             .child(separator())
             .child(
                 cell()
@@ -1320,7 +1320,7 @@ impl Workbench {
                     .cursor_pointer()
                     .hover(|style| style.bg(rgb(palette.hover)))
                     .font_family(super::FONT)
-                    .text_size(px(13.))
+                    .text_size(theme::text(13.))
                     .tooltip(theme::hint("Numéros de ligne et de colonne"))
                     .children(self.point_of(format!("{tag}:place"), cx))
                     .child(place)
@@ -1337,7 +1337,7 @@ impl Workbench {
             .child(
                 self.code_opener(cell(), shaders, "indentation", Menu::Indentation, cx)
                     .font_family(super::FONT)
-                    .text_size(px(13.))
+                    .text_size(theme::text(13.))
                     .child(if open.buffer.spaces() { "Espaces" } else { "Tabulations" }),
             )
     }
@@ -1376,7 +1376,7 @@ impl Workbench {
                     )
             })
             .collect();
-        (!rows.is_empty()).then(|| div().id(format!("{}-problems", tag(shaders))).flex_none().max_h(px(120.)).mt(px(4.)).overflow_y_scroll().flex().flex_col().p(px(4.)).rounded(px(4.)).bg(rgb(palette.field)).text_size(px(13.)).children(rows))
+        (!rows.is_empty()).then(|| div().id(format!("{}-problems", tag(shaders))).flex_none().max_h(px(120.)).mt(px(4.)).overflow_y_scroll().flex().flex_col().p(px(4.)).rounded(px(4.)).bg(rgb(palette.field)).text_size(theme::text(13.)).children(rows))
     }
 
     pub(super) fn godot_code_panel(&self, shaders: bool, cx: &mut Context<Self>) -> Div {
@@ -1391,7 +1391,7 @@ impl Workbench {
                 let area = open.component.as_ref().map(|component| self.code_area(open, component, shaders, cx));
                 text.children(area.map(|area| area.min_w_0())).children((!narrow).then(|| self.code_map(open, shaders, cx)).flatten())
             }
-            None => text.p_3().text_size(px(13.)).text_color(rgb(palette.muted)).child(div().flex_1().min_w_0().child(if shaders {
+            None => text.p_3().text_size(theme::text(13.)).text_color(rgb(palette.muted)).child(div().flex_1().min_w_0().child(if shaders {
                 "Double-cliquez sur un shader dans Fichiers, ou choisissez Nouveau shader… dans le menu Fichier."
             } else {
                 "Double-cliquez sur un script dans Fichiers, ou choisissez Ouvrir le script sur un nœud."
@@ -1415,7 +1415,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .bg(rgb(palette.panel))
-            .text_size(px(14.))
+            .text_size(theme::text(14.))
             .child(canvas(move |bounds, _, cx| entity.update(cx, |this, _| this.script.ui_mut(shaders).pane = bounds), |_, _, _, _| {}).absolute().inset_0())
             .child(self.code_bar(shaders, cx))
             .child(div().flex().flex_1().min_h_0().gap(px(4.)).px(px(4.)).children(ui.listed.then(|| self.code_list(shaders, cx))).child(editor))

@@ -8,7 +8,7 @@ use crate::inspector::{InputTarget, NumberInput};
 use crate::layout::Panel;
 use crate::project::text::{self, Change};
 use crate::{Workbench, icons, theme};
-use gpui::{Context, Div, MouseButton, SharedString, div, prelude::*, px, rgb};
+use gpui::{Context, Div, MouseButton, SharedString, div, prelude::*, rgb};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -253,7 +253,7 @@ impl Workbench {
 
     fn group_button(&self, icon: &'static str, tip: &'static str, point: String, cx: &mut Context<Self>, act: impl Fn(&mut Self) -> Result<(), String> + 'static) -> impl IntoElement {
         theme::icon_quiet(icon)
-            .size(px(20.))
+            .size(theme::tall(20.))
             .id(SharedString::from(point.clone()))
             .relative()
             .tooltip(theme::hint(tip))
@@ -274,7 +274,7 @@ impl Workbench {
         let naming = self.number_input.as_ref().is_some_and(|input| input.target == InputTarget::Groups(Field::Name)) && self.groups.renamed == name;
         // The nodes of an instance keep the name their scene gives them.
         let borrowed = self.nodes.iter().any(|row| row.groups.iter().any(|group| group.inherited && group.name == name));
-        let row = div().flex().flex_none().items_center().gap_1().h(px(26.)).px_2().hover(|style| style.bg(rgb(palette.hover)));
+        let row = div().flex().flex_none().items_center().gap_1().h(theme::tall(26.)).px_2().hover(|style| style.bg(rgb(palette.hover)));
         if naming {
             return row.child(self.property_field(InputTarget::Groups(Field::Name), "", name, true, "groups:name".into(), cx));
         }
@@ -329,11 +329,11 @@ impl Workbench {
 
 fn title(label: &'static str, icon: &'static str) -> Div {
     let palette = theme::get();
-    div().flex().flex_none().items_center().gap_2().h(px(28.)).px_2().text_color(rgb(palette.muted)).child(theme::icon(icon, palette.muted)).child(label)
+    div().flex().flex_none().items_center().gap_2().h(theme::tall(28.)).px_2().text_color(rgb(palette.muted)).child(theme::icon(icon, palette.muted)).child(label)
 }
 
 fn none(text: &'static str) -> Div {
-    div().flex_none().px_2().pb_1().text_size(px(11.)).text_color(rgb(theme::get().disabled)).child(text)
+    div().flex_none().px_2().pb_1().text_size(theme::text(11.)).text_color(rgb(theme::get().disabled)).child(text)
 }
 
 #[cfg(test)]

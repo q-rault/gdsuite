@@ -337,7 +337,7 @@ impl Workbench {
         let palette = theme::get();
         let compare = &self.compare;
         let shown = compare.older.as_ref().map(|older| older.version.commit.clone());
-        let title = |text: &'static str| div().px_2().pt_1().text_size(px(10.)).text_color(rgb(palette.muted)).child(text);
+        let title = |text: &'static str| div().px_2().pt_1().text_size(theme::text(10.)).text_color(rgb(palette.muted)).child(text);
         let row = |active: bool| {
             div()
                 .relative()
@@ -355,8 +355,8 @@ impl Workbench {
                 .id(("compare-version", index))
                 .tooltip(theme::hint(format!("{} · {}", &version.commit[..version.commit.len().min(9)], version.subject)))
                 .children(self.property_point(format!("compare:version:{}", version.subject), cx))
-                .child(div().truncate().text_size(px(12.)).child(version.subject.clone()))
-                .child(div().text_size(px(10.)).text_color(rgb(palette.muted)).child(if index == 0 { format!("{} · dernier commit", version.date) } else { version.date.clone() }))
+                .child(div().truncate().text_size(theme::text(12.)).child(version.subject.clone()))
+                .child(div().text_size(theme::text(10.)).text_color(rgb(palette.muted)).child(if index == 0 { format!("{} · dernier commit", version.date) } else { version.date.clone() }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
@@ -375,7 +375,7 @@ impl Workbench {
                 row(false)
                     .id(("compare-scene", index))
                     .children(self.property_point(format!("compare:scene:{scene}"), cx))
-                    .child(div().truncate().text_size(px(12.)).child(label))
+                    .child(div().truncate().text_size(theme::text(12.)).child(label))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
@@ -408,7 +408,7 @@ impl Workbench {
         let rows = Arc::new(compare.rows());
         let shown = !compare.hidden;
         let view = div().relative().children(self.property_point("compare:view".into(), cx)).child(
-            theme::control("Dans la vue", shown).id("compare-view").h(px(22.)).text_size(px(11.)).tooltip(theme::hint("Montrer les différences dans la vue 2D ou 3D")).on_mouse_down(
+            theme::control("Dans la vue", shown).id("compare-view").h(theme::tall(22.)).text_size(theme::text(11.)).tooltip(theme::hint("Montrer les différences dans la vue 2D ou 3D")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.compare.hidden ^= true;
@@ -417,7 +417,7 @@ impl Workbench {
                 }),
             ),
         );
-        let again = theme::icon_quiet(icons::RELOAD).id("compare-reload").size(px(22.)).tooltip(theme::hint("Relire l’historique Git")).on_mouse_down(
+        let again = theme::icon_quiet(icons::RELOAD).id("compare-reload").size(theme::tall(22.)).tooltip(theme::hint("Relire l’historique Git")).on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
                 this.compare.stale = true;
@@ -444,7 +444,7 @@ impl Workbench {
             .child(self.pane_header(Panel::Compare, compare.summary(), Some([theme::tool_group().child(view), theme::tool_group().child(again)]), cx))
             .child(
                 div().flex().flex_1().min_h_0().child(self.comparison_versions(cx)).child(match message {
-                    Some(message) => div().flex_1().p_3().text_size(px(12.)).text_color(rgb(palette.muted)).child(message),
+                    Some(message) => div().flex_1().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child(message),
                     None => div().flex_1().min_w_0().h_full().child(list.track_scroll(&compare.scroll).size_full()),
                 }),
             )
@@ -452,7 +452,7 @@ impl Workbench {
 
     fn compare_row(&self, (index, change): (usize, Option<usize>), cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
-        let row = div().relative().h(px(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(px(12.));
+        let row = div().relative().h(theme::tall(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(theme::text(12.));
         let Some(node) = self.compare.nodes.get(index) else { return row };
         if let Some(change) = change {
             let Some(change) = node.changes.get(change) else { return row };
@@ -460,7 +460,7 @@ impl Workbench {
                 Some(value) => div().min_w_0().truncate().text_color(rgb(color)).child(short(value)),
                 None => div().flex_none().text_color(rgb(palette.disabled)).child("par défaut"),
             };
-            let row = row.pl(px(36.)).text_size(px(11.)).child(div().flex_none().text_color(rgb(palette.muted)).child(change.name.clone()));
+            let row = row.pl(px(36.)).text_size(theme::text(11.)).child(div().flex_none().text_color(rgb(palette.muted)).child(change.name.clone()));
             // A new order has no older value to show.
             if change.name == "Ordre" {
                 return row.child(value(&change.after, Kind::Changed.color()));
@@ -481,7 +481,7 @@ impl Workbench {
             .child(div().w(px(12.)).flex_none().text_color(rgb(node.kind.color())).font_weight(gpui::FontWeight::SEMIBOLD).child(node.kind.letter()))
             .child(div().flex_none().font_weight(gpui::FontWeight::SEMIBOLD).when(node.kind == Kind::Removed, |name| name.line_through()).child(name))
             .children((!node.class.is_empty()).then(|| div().flex_none().text_color(rgb(palette.muted)).child(node.class.clone())))
-            .children(above.map(|above| div().min_w_0().truncate().text_size(px(10.)).text_color(rgb(palette.disabled)).child(format!("dans {above}"))))
+            .children(above.map(|above| div().min_w_0().truncate().text_size(theme::text(10.)).text_color(rgb(palette.disabled)).child(format!("dans {above}"))))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {

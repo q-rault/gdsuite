@@ -433,7 +433,7 @@ impl Workbench {
                             .min_w_0()
                             .flex_1()
                             .truncate()
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
                             .child(path),
                     )
@@ -462,7 +462,7 @@ impl Workbench {
                 div()
                     .px_2()
                     .py_1()
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().warning))
                     .child(message.clone())
             }))
@@ -470,13 +470,13 @@ impl Workbench {
                 div()
                     .px_2()
                     .py_2()
-                    .text_size(px(12.))
+                    .text_size(theme::text(12.))
                     .text_color(rgb(theme::get().muted))
                     .child("Dossier vide")
             }))
             .child(self.file_entries(cx))
             .children(self.number_input.as_ref().filter(|input| input.target == crate::inspector::InputTarget::InheritedSceneName).map(|input| {
-                div().flex_none().px_2().py_1().text_size(px(12.))
+                div().flex_none().px_2().py_1().text_size(theme::text(12.))
                     .child("Nom de la scène héritée")
                     .child(div().bg(rgb(theme::get().border)).px_1()
                         .child(format!("{}{}", input.text, if input.select_all { "" } else { "▏" })))
@@ -489,7 +489,7 @@ impl Workbench {
                     .py_1()
                     .border_t_1()
                     .border_color(rgb(theme::get().border))
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .text_color(rgb(theme::get().muted))
                     .child(format!("{} éléments choisis", files.chosen().len()))
             }))
@@ -504,7 +504,7 @@ impl Workbench {
                     .border_color(rgb(theme::get().border))
                     .child(
                         theme::quiet("Copier le chemin")
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
@@ -518,7 +518,7 @@ impl Workbench {
                     )
                     .children(selected_scene.then(|| {
                         theme::control("Ouvrir", false)
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| {
@@ -530,7 +530,7 @@ impl Workbench {
                     .children(Path::new(name).extension().is_some_and(|ext| ext == "tscn").then(|| {
                         let source = files.resource_path(name);
                         theme::quiet("Nouvelle scène héritée")
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .relative()
                             .children(self.modes.inherited.then(|| {
                                 let entity = cx.entity();
@@ -548,7 +548,7 @@ impl Workbench {
                     }))
                     .children(selected_scene.then(|| {
                         theme::quiet("Nouvelle fenêtre")
-                            .text_size(px(11.))
+                            .text_size(theme::text(11.))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, window, cx| {

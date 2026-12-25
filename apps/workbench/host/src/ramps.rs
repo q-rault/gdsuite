@@ -635,7 +635,7 @@ impl Workbench {
                 theme::icon_action(crate::icons::REVERSE, editable)
                     .id(format!("ramp-reverse-{name}"))
                     .relative()
-                    .size(px(20.))
+                    .size(theme::tall(20.))
                     .tooltip(theme::hint("Inverser le dégradé"))
                     .children(self.ramp_point(format!("reverse:{name}"), cx))
                     .when(editable, |button| {
@@ -654,9 +654,9 @@ impl Workbench {
                 let (name, preset) = (name.clone(), ramp.preset(index));
                 theme::action(*label, editable)
                     .relative()
-                    .h(px(20.))
+                    .h(theme::tall(20.))
                     .px_1()
-                    .text_size(px(10.))
+                    .text_size(theme::text(10.))
                     .children(self.ramp_point(format!("preset:{name}:{index}"), cx))
                     .when(editable, |button| {
                         button.on_mouse_down(
@@ -676,7 +676,7 @@ impl Workbench {
                 theme::icon_action(crate::icons::REMOVE, editable)
                     .id(format!("ramp-remove-{name}"))
                     .relative()
-                    .size(px(20.))
+                    .size(theme::tall(20.))
                     .tooltip(theme::hint("Supprimer le point · clic droit"))
                     .when(editable, |button| {
                         button.on_mouse_down(

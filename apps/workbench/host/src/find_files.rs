@@ -408,7 +408,7 @@ impl Workbench {
     }
 
     fn find_button(&self, name: &'static str, button: Div, cx: &mut Context<Self>, run: impl Fn(&mut Self) + 'static) -> gpui::Stateful<Div> {
-        button.id(name).relative().flex_none().h(px(22.)).text_size(px(11.)).children(self.property_point(format!("find:{name}"), cx)).on_mouse_down(
+        button.id(name).relative().flex_none().h(theme::tall(22.)).text_size(theme::text(11.)).children(self.property_point(format!("find:{name}"), cx)).on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
                 run(this);
@@ -470,12 +470,12 @@ impl Workbench {
 
     fn find_row(&self, (file, line): (usize, Option<usize>), cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
-        let row = div().relative().h(px(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(px(12.)).hover(|row| row.bg(rgb(palette.hover)));
+        let row = div().relative().h(theme::tall(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(theme::text(12.)).hover(|row| row.bg(rgb(palette.hover)));
         let Some(found) = self.find_files.results.files.get(file) else { return row };
         let name = found.file.display().to_string();
         let act = |id: String, icon: &str, tip: &'static str, cx: &mut Context<Self>, run: fn(&mut Self, usize, Option<usize>)| {
             div().relative().flex_none().children(self.property_point(id.clone(), cx)).child(
-                theme::icon_quiet(icon).id(id).size(px(18.)).tooltip(theme::hint(tip)).on_mouse_down(
+                theme::icon_quiet(icon).id(id).size(theme::tall(18.)).tooltip(theme::hint(tip)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
@@ -523,7 +523,7 @@ impl Workbench {
                     .whitespace_nowrap()
                     .cursor_pointer()
                     .font_family("Menlo")
-                    .text_size(px(11.))
+                    .text_size(theme::text(11.))
                     .children(self.property_point(format!("find:line:{place}"), cx))
                     .child(StyledText::new(text).with_highlights(spans.into_iter().map(|span| (span, mark))))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
