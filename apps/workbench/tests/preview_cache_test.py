@@ -1,10 +1,12 @@
 """The rules of preview_cache.py, without Godot."""
 import os
 from pathlib import Path
+import shutil
 import socket
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -115,6 +117,96 @@ class Copies(unittest.TestCase):
         self.project.rename(self.root / "moved")
         cache.prune(self.root / "imports")
         self.assertEqual(entries(), [])
+
+    def test_forget(self):
+        self.import_and_keep()
+        cache.main("forget", self.project, self.root / "imports")
+        self.assertEqual(self.open()[1], "new")
+
+
+class ByContent(Copies):
+    """As the end-to-end tests use it: a new copy of the same files each time."""
+
+    def setUp(self):
+        patch = mock.patch.object(cache, "BY_CONTENT", True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        super().setUp()
+
+    def entries(self):
+        return {path.name for path in (self.root / "imports").iterdir() if path.is_dir()}
+
+    def move(self):
+        """The same content in another folder, with other dates."""
+        moved = Path(tempfile.mkdtemp(dir=self.root)) / "project"
+        shutil.copytree(self.project, moved, copy_function=shutil.copyfile)
+        shutil.rmtree(self.project)
+        self.project = moved
+
+    def test_another_folder_with_the_same_content(self):
+        self.import_and_keep()
+        self.move()
+        self.assertEqual(self.open()[1], "ready")
+        self.assertEqual(self.open("other Godot")[1], "new")
+
+    def test_what_needs_an_import(self):
+        self.import_and_keep()
+        # The same size: only the content tells.
+        self.write("a.gd", "extends Nodf\n")
+        self.assertEqual(self.open()[1], "new")
+        self.write("a.gd", "extends Node\n")
+        self.assertEqual(self.open()[1], "ready")
+
+    def test_new_files_need_an_import(self):
+        self.import_and_keep()
+        self.write("b.gd", "")
+        self.assertEqual(self.open()[1], "new")
+
+    def test_settings_godot_wrote_come_back_until_the_project_changes_them(self):
+        self.write("i.png", "")
+        self.write("i.png.import", "old")
+        scratch, _ = self.open()
+        (scratch / "project/.godot").mkdir()
+        (scratch / "import-output.log").write_text("")
+        (scratch / "project/i.png.import").write_text("by Godot")
+        cache.save(self.project, scratch, self.root / "imports", "k")
+        self.move()
+        self.assertEqual((self.open()[0] / "project/i.png.import").read_text(), "by Godot")
+
+    def test_forget(self):
+        self.import_and_keep()
+        scratch, state = self.open()
+        self.assertEqual(state, "ready")
+        # The editor saved before it failed: the entry it opened on still goes.
+        self.write("a.gd", "extends Node2D\n")
+        cache.main("forget", self.project, self.root / "imports", scratch)
+        self.assertEqual(self.entries(), set())
+
+    def test_projects_that_are_gone_are_dropped(self):
+        """Not here: a test's copy goes away, the next one holds the same."""
+        self.import_and_keep()
+        shutil.rmtree(self.project)
+        cache.prune(self.root / "imports")
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_the_entries_unused_for_longest_are_dropped(self):
+        def keep(key):
+            scratch, state = self.open(key)
+            (scratch / "project/.godot").mkdir(exist_ok=True)
+            (scratch / "import-output.log").write_text("")
+            before = self.entries()
+            cache.save(self.project, scratch, self.root / "imports", key)
+            (name,) = self.entries() - before
+            return self.root / "imports" / name
+
+        with mock.patch.object(cache, "KEPT_BY_CONTENT", 2):
+            old, used = keep("old"), keep("used")
+            os.utime(old, (1, 1))
+            os.utime(used, (0, 0))
+            # A hit counts as a use.
+            self.assertEqual(self.open("used")[1], "ready")
+            new = keep("new")
+        self.assertEqual(self.entries(), {used.name, new.name})
 
 
 if __name__ == "__main__":

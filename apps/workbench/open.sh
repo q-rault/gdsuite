@@ -156,6 +156,8 @@ fi
 # What the kept import depends on, besides the project itself.
 key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$target/release/libengine.dylib"; } | shasum | cut -d ' ' -f 1)
 imports="$cache/imports"
+# The tests keep theirs apart, found by content: see preview_cache.py.
+[ -z "${WORKBENCH_IMPORT_BY_CONTENT:-}" ] || imports="$cache/imports-tests"
 import=$(python3 "$editor/preview_cache.py" copy "$project" "$scratch" "$imports" "$key")
 mkdir -p "$scratch/project/__workbench/bin"
 cp "$editor/preview/"* "$scratch/project/__workbench/"
@@ -219,6 +221,6 @@ fi
 "$executable" "$godot" "$scratch/project" "$scene" "$project/$scene" "$@" || {
   status=$?
   # In case the kept import is what went wrong.
-  python3 "$editor/preview_cache.py" forget "$project" "$imports"
+  python3 "$editor/preview_cache.py" forget "$project" "$imports" "$scratch"
   exit "$status"
 }
