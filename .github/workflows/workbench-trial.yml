@@ -21,8 +21,6 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      MODES: inspector session interface files selection duplicate canvas shader script materials project
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
@@ -39,7 +37,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends xvfb rsync mesa-vulkan-drivers vulkan-tools libvulkan1 \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
-            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-inter fonts-noto-core
+            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
           vulkaninfo --summary || true
       - uses: actions/cache/restore@v4
         id: cache
@@ -58,6 +56,10 @@ jobs:
       - name: Build
         working-directory: apps/workbench
         run: time ./check.sh build test
+      - name: gdsuite, for the mode that runs the project's tests
+        run: |
+          time cargo build --locked -p gdsuite
+          echo "GDSUITE_BIN=$PWD/target/debug/gdsuite" >> "$GITHUB_ENV"
       - uses: actions/cache/save@v4
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -82,7 +84,7 @@ jobs:
       - name: Modes
         if: success() || failure()
         working-directory: apps/workbench
-        run: time ./check.sh e2e -j 2 $MODES
+        run: time ./check.sh e2e -j 3
       - name: Summary
         if: always()
         working-directory: apps/workbench

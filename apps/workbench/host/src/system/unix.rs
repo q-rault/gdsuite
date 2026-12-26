@@ -74,3 +74,8 @@ pub(crate) use std::os::unix::process::parent_id;
 pub(super) fn plain(path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
+
+/// Runs a shell script.
+pub(crate) fn script(script: &std::path::Path) -> std::process::Command {
+    std::process::Command::new(script)
+}

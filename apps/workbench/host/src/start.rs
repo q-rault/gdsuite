@@ -53,7 +53,7 @@ pub(crate) enum Screen {
 /// `open.sh`, for the same build as this one: a normal launch ignores what tests set.
 pub fn open_script() -> std::io::Result<Command> {
     let script = std::env::var_os("WORKBENCH_OPEN_SCRIPT").ok_or_else(|| std::io::Error::other("Lancez l’éditeur avec open.sh."))?;
-    let mut command = Command::new(script);
+    let mut command = crate::system::script(script.as_ref());
     command.args(cfg!(feature = "testing").then_some("--test"));
     Ok(command)
 }

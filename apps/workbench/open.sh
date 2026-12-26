@@ -194,7 +194,7 @@ for folder, folders, files in os.walk(root):
         folders.clear()
         continue
     folders[:] = [name for name in folders if not name.startswith(".")]
-    found += [os.path.relpath(os.path.join(folder, name), root) for name in files if name.endswith(".gdextension")]
+    found += [os.path.relpath(os.path.join(folder, name), root).replace(os.sep, "/") for name in files if name.endswith(".gdextension")]
 os.makedirs(os.path.join(root, ".godot"), exist_ok=True)
 with open(os.path.join(root, ".godot", "extension_list.cfg"), "w") as extensions:
     extensions.writelines(f"res://{path}\n" for path in sorted(found))

@@ -146,10 +146,11 @@ import re
 import sys
 path, method = Path(sys.argv[1]), sys.argv[2]
 text = re.sub(r'^renderer/rendering_method(?:\.[^=]+)?=.*\n', '', path.read_text(), flags=re.M)
-# The mobile feature is not active on macOS, even for the Mobile renderer.
+# The mobile feature is not active on a computer, even for the Mobile renderer.
+system = {'darwin': 'macos', 'win32': 'windows'}.get(sys.platform, 'linux')
 settings = f'renderer/rendering_method="{method}"\nrenderer/rendering_method.mobile="forward_plus"\n'
 if method == "mobile":
-    settings = 'renderer/rendering_method="forward_plus"\nrenderer/rendering_method.macos="mobile"\nrenderer/rendering_method.mobile="gl_compatibility"\n'
+    settings = f'renderer/rendering_method="forward_plus"\nrenderer/rendering_method.{system}="mobile"\nrenderer/rendering_method.mobile="gl_compatibility"\n'
 path.write_text(text.replace('[rendering]\n', '[rendering]\n' + settings))
 PY_RENDERER
 fi
@@ -1932,7 +1933,7 @@ if [ "$mode" = import ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 expected = ["coin/sound_coin.wav.import", "enemy/enemy.glb.import", "import/nouveau.webp", "import/nouveau.webp.import", "stage/tiles_albedo.webp.import"]
@@ -1961,7 +1962,7 @@ if [ "$mode" = model ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 expected = ["enemy/RESET.res", "enemy/corps.res", "enemy/enemy.glb.import", "enemy/idle.res", "enemy/impact.res", "enemy/walk.res"]
@@ -2242,7 +2243,7 @@ if [ "$mode" = external ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 expected = ["README.md", "coin/coin.gd", "coin/coin.tscn", "enemy/enemy.tscn", "game.tscn", "neuf/image.webp", "neuf/image.webp.import", "stage/stage.tscn"]
@@ -2261,7 +2262,7 @@ if [ "$mode" = scripts ]; then
 from pathlib import Path
 import re, sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 expected = dict(old)
 assert new["player/follow_camera.gd"].replace("# Ici\n", "", 1) == old["player/follow_camera.gd"] + "\n# Un\n"
@@ -2304,7 +2305,7 @@ field = lambda entry, name: re.search(rf'"{name}": &?"([^"]*)"', entry).group(1)
 godot = sorted(" ".join(field(entry, name) for name in ("class", "base", "path")) for entry in re.findall(r"\{(.*?)\}", text, re.S))
 ours = sorted(line[6:] for line in log.read_text(errors="replace").splitlines() if line.startswith("CLASS "))
 assert godot == ours and any(line.startswith("Tapis Plateforme ") for line in ours), (godot, ours)
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["stage/glissante.gd", "stage/plateforme.gd", "stage/stage.tscn", "tapis.gd"]:
@@ -2322,7 +2323,7 @@ if [ "$mode" = daily ]; then
 from pathlib import Path
 import re, sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["coin/coin.tscn", "stage/copie.tscn", "stage/stage.tscn"]:
@@ -2353,7 +2354,7 @@ if [ "$mode" = crash ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["coin/coin.gd", "coin/coin.tscn", "stage/stage.tscn"]:
@@ -2380,7 +2381,7 @@ def moved(name):
         if name.startswith(old):
             return new + name[len(old):]
     return name
-listed = lambda root: {str(path.relative_to(root)) for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 expected = {moved(name) for name in listed(before)} | {"stage/carte.tscn"}
 if listed(after) != expected:
     sys.exit(f"other files changed: {sorted(listed(after) ^ expected)}")
@@ -2590,9 +2591,6 @@ if [ "$mode" = shader ]; then
   if [ "$library" = libengine.dylib ]; then
     bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
     inserted=DYLD_INSERT_LIBRARIES
-  elif [ "$library" = engine.dll ]; then
-    # Nothing is inserted on Windows: the game's window refuses the focus itself.
-    printf '[display]\nwindow/size/no_focus=true\n' > "$tmp/project/override.cfg"
   fi
   # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
   # variable when it starts Perl, so Perl sets it.
@@ -2609,7 +2607,8 @@ if [ "$mode" = export ]; then
   done
   if grep "^SCRIPT ERROR" "$log"; then exit 1; fi
   godot="$GODOT_APP/Contents/MacOS/Godot"
-  [ -x "$tmp/sortie/jeu.x86_64" ] && grep -aq "Linux release" "$tmp/sortie/jeu.x86_64" || { echo "the game is not exported"; exit 1; }
+  # Windows does not mark the files that can run.
+  { [ -x "$tmp/sortie/jeu.x86_64" ] || [ "$library" = engine.dll ]; } && grep -aq "Linux release" "$tmp/sortie/jeu.x86_64" || { echo "the game is not exported"; exit 1; }
   [ -z "$(ls -A "$HOME/$support/Godot/export_templates" | grep workbench)" ] || { echo "unpacked templates stay"; exit 1; }
   # The pack holds the chosen scene, its script, and not the rest of the project.
   mkdir "$tmp/vide"
@@ -2619,7 +2618,7 @@ if [ "$mode" = export ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["export_presets.cfg"]:

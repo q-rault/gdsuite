@@ -4,6 +4,7 @@
 
 use super::materials::Test;
 use crate::commands::Command;
+use crate::system::PathText as _;
 use crate::{TestInput, Workbench, run_test_input, test_key, test_text};
 use gpui::{App, WeakEntity, Window};
 use std::path::Path;
@@ -61,7 +62,7 @@ impl Test<'_> {
     }
 
     fn chosen(&mut self) -> Vec<String> {
-        self.with(|this| this.files.chosen().iter().map(|path| path.display().to_string()).collect())
+        self.with(|this| this.files.chosen().iter().map(|path| path.slashed()).collect())
     }
 
     /// Whether the two files of the test are in `res://`, with their links.

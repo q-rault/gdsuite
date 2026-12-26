@@ -201,3 +201,11 @@ mod renderer {
         }
     }
 }
+
+/// Runs a shell script, with the shell of Git: `open.sh` ran with it too, so it is
+/// on the PATH.
+pub(crate) fn script(script: &std::path::Path) -> std::process::Command {
+    let mut command = std::process::Command::new("sh");
+    command.arg(script);
+    command
+}

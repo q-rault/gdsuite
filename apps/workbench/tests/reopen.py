@@ -4,7 +4,10 @@ Usage: reopen.py PROJECT SCENE, on a disposable project.
 After each change, the copy must hold what an import from scratch gives: the
 classes, the UIDs, the imported files and the settings Godot writes for them.
 """
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import os
 from pathlib import Path
@@ -58,7 +61,7 @@ def result(copy):
     godot = copy / ".godot"
     classes = (godot / "global_script_class_cache.cfg").read_text()
     files = {
-        str(path.relative_to(copy)): hashlib.sha1(path.read_bytes()).hexdigest()
+        path.relative_to(copy).as_posix(): hashlib.sha1(path.read_bytes()).hexdigest()
         for path in copy.rglob("*")
         if path.is_file() and ".godot" not in path.parts and "__workbench" not in path.parts
     }
@@ -102,7 +105,8 @@ def check(name, expected):
         shutil.rmtree(scratch)
         # Other tests drop the entries they cannot read, such as one half removed.
         with (entry.parent / "lock").open("w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            if fcntl:
+                fcntl.flock(lock, fcntl.LOCK_EX)
             shutil.rmtree(entry)
             (reference / "entry").rename(entry)
     finally:
