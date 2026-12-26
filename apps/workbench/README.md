@@ -102,7 +102,7 @@ Les raccourcis sont ceux de Godot sur macOS, lus dans son code source :
 | Scripts | **⌘F** chercher · **⌥⌘F** remplacer · **⌘L** ligne · **⌃⌘J** fonction · **⇧⌘B** point d’arrêt · **⇧⌘F** et **⇧⌘R** dans les fichiers |
 | Animation | **D** lire · **S** arrêter |
 
-Un test unitaire compare chaque raccourci à celui de Godot. Les anciens raccourcis **F2**, **F3**, **F5** et **F6** marchent toujours. Les réglages d’avant sur la disposition « Godot 4.8 » passent à cette interface au premier lancement.
+Un test unitaire compare chaque raccourci à celui de Godot. Le code et les textes écrivent toujours les raccourcis de macOS, comme `cmd-z` ou ⌘Z : `host/src/keys.rs` les donne aux autres systèmes, avec Ctrl à la place de ⌘. Les anciens raccourcis **F2**, **F3**, **F5** et **F6** marchent toujours. Les réglages d’avant sur la disposition « Godot 4.8 » passent à cette interface au premier lancement.
 
 ### Lumières et caméras
 
