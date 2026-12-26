@@ -3,7 +3,7 @@
 //! too. A row that fits has no arrows.
 
 use crate::{Workbench, theme};
-use gpui::{AnyElement, Context, Div, MouseButton, Pixels, ScrollHandle, SharedString, canvas, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, MouseButton, Pixels, ScrollHandle, SharedString, canvas, div, point, prelude::*, px};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -18,28 +18,37 @@ pub(crate) struct Strip {
     /// The entry that last came in sight on its own: the row still scrolls by hand.
     seen: Cell<Option<usize>>,
     arrows: Cell<bool>,
+    /// Its place in the last frame.
+    room: Cell<Pixels>,
 }
 
 const ARROW: f32 = 18.;
 /// Less than this is a line between two entries, or a rounding.
 const SLIVER: Pixels = px(1.);
 
+/// How much a click on an arrow moves a row: the next entry that is not whole
+/// on this side comes in sight. One that is wider than the row shows its near
+/// end first, then the rest of it. Entries and row are their left and their right.
+fn step(view: (Pixels, Pixels), entries: impl DoubleEndedIterator<Item = (Pixels, Pixels)>, forward: bool) -> Option<Pixels> {
+    // What it lacks on this side, and the room it has on the other one.
+    let sides = |(left, right): (Pixels, Pixels)| if forward { (right - view.1, left - view.0) } else { (view.0 - left, view.1 - right) };
+    let mut cut = entries.filter(|(left, right)| *right - *left > px(4.)).map(sides).filter(|(past, _)| *past > SLIVER);
+    let (past, room) = if forward { cut.next() } else { cut.next_back() }?;
+    let by = past.min(if room > SLIVER { room } else { view.1 - view.0 });
+    Some(if forward { -by } else { by })
+}
+
 impl Strip {
-    /// The next entry that is not whole on this side.
-    fn next(&self, forward: bool) -> Option<usize> {
+    fn step(&self, forward: bool) -> Option<Pixels> {
         let (view, moved) = (self.scroll.bounds(), self.scroll.offset().x);
-        let mut entries = (0..self.scroll.children_count()).filter(|index| {
-            self.scroll.bounds_for_item(*index).is_some_and(|entry| {
-                let past = if forward { entry.right() + moved - view.right() } else { view.left() - entry.left() - moved };
-                past > SLIVER && entry.size.width > px(4.)
-            })
-        });
-        if forward { entries.next() } else { entries.last() }
+        let entries = (0..self.scroll.children_count()).filter_map(|index| self.scroll.bounds_for_item(index));
+        step((view.left(), view.right()), entries.map(|entry| (entry.left() + moved, entry.right() + moved)).collect::<Vec<_>>().into_iter(), forward)
     }
 }
 
 impl Workbench {
-    /// `entries` on one row. The one at `current` comes in sight when it changes.
+    /// `entries` on one row. The one at `current` comes in sight when it changes,
+    /// or when the row gets narrower.
     /// Each has this `margin` around its text: when the last one lacks only
     /// that, nothing is cut, and the row needs no arrows.
     pub(crate) fn strip(&self, name: impl Into<String>, current: Option<usize>, (gap, margin): (f32, f32), entries: Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
@@ -54,7 +63,7 @@ impl Workbench {
         let arrow = |forward: bool, cx: &mut Context<Self>| {
             let (icon, side, hint) = if forward { ("GuiScrollArrowRight", "right", "Voir la suite") } else { ("GuiScrollArrowLeft", "left", "Voir le début") };
             let (id, strip) = (format!("strip:{name}:{side}"), Rc::clone(&strip));
-            theme::icon_action(icon, strip.next(forward).is_some())
+            theme::icon_action(icon, strip.step(forward).is_some())
                 .id(SharedString::from(id.clone()))
                 .relative()
                 .w(px(ARROW))
@@ -64,8 +73,9 @@ impl Workbench {
                     MouseButton::Left,
                     cx.listener(move |_, _, _, cx| {
                         cx.stop_propagation();
-                        if let Some(next) = strip.next(forward) {
-                            strip.scroll.scroll_to_item(next);
+                        if let Some(by) = strip.step(forward) {
+                            let moved = strip.scroll.offset();
+                            strip.scroll.set_offset(point(moved.x + by, moved.y));
                         }
                         cx.notify();
                     }),
@@ -100,8 +110,10 @@ impl Workbench {
                     move |room, _, cx| {
                         let whole = measured.scroll.bounds().size.width + measured.scroll.max_offset().x;
                         let needed = whole > room.size.width + px(margin);
-                        if measured.arrows.replace(needed) != needed {
-                            // The arrows take some room: the current entry comes back in sight.
+                        let narrower = needed && room.size.width + SLIVER < measured.room.replace(room.size.width);
+                        // The arrows take some room too.
+                        if measured.arrows.replace(needed) != needed || narrower {
+                            // The current entry comes back in sight.
                             measured.seen.set(None);
                             cx.defer(move |cx| entity.update(cx, |_, cx| cx.notify()));
                         }
@@ -111,5 +123,48 @@ impl Workbench {
                 .absolute()
                 .inset_0(),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Clicks until the arrow does nothing, and gives where each entry was whole or filled the row.
+    fn seen(widths: &[f32], view: f32, forward: bool) -> Vec<usize> {
+        let whole: f32 = widths.iter().sum();
+        let mut moved = if forward { 0. } else { view - whole };
+        let mut seen = Vec::new();
+        for _ in 0..50 {
+            let entries: Vec<_> = widths
+                .iter()
+                .scan(moved, |left, width| {
+                    let entry = (px(*left), px(*left + width));
+                    *left += width;
+                    Some(entry)
+                })
+                .collect();
+            for (index, (left, right)) in entries.iter().enumerate() {
+                if *left >= px(-1.) && *right <= px(view + 1.) || *left <= px(1.) && *right >= px(view - 1.) {
+                    seen.push(index);
+                }
+            }
+            let Some(by) = step((px(0.), px(view)), entries.into_iter(), forward) else {
+                seen.sort_unstable();
+                seen.dedup();
+                return seen;
+            };
+            moved = (moved + f32::from(by)).clamp(view - whole, 0.);
+        }
+        panic!("the arrow stalls at {moved}");
+    }
+
+    #[test]
+    fn the_arrows_go_to_both_ends() {
+        for widths in [&[100.; 5][..], &[100., 900., 100.], &[900., 100.], &[100., 260., 251., 100.]] {
+            let all: Vec<_> = (0..widths.len()).collect();
+            assert_eq!(seen(widths, 250., true), all, "{widths:?} to the right");
+            assert_eq!(seen(widths, 250., false), all, "{widths:?} to the left");
+        }
     }
 }

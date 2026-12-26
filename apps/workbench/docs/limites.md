@@ -460,6 +460,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Les menus et les dialogues ne s’ouvrent que dans les interfaces Godot et Workbench. Les cinq autres n’ont que leurs panneaux visités. *(contrôle de mise en page)*
 - Aux tailles 820×480 et 1728×1080, les menus d’en-tête et de panneau s’ouvrent sans clic, pour aller vite. **Fichiers modifiés ailleurs** et **L’aperçu ne répond plus** s’ouvrent toujours sans geste : seul un autre programme, ou un Godot bloqué, les fait apparaître. *(contrôle de mise en page)*
 - Le sous-menu **Changer la casse** demande un texte sélectionné : il n’est pas visité. *(contrôle de mise en page)*
+- Les flèches d’une rangée ne sont essayées qu’une fois par interface, à la première taille où elles apparaissent. Celles des rangées qu’un menu ou un dialogue ouvre ne le sont pas. *(contrôle de mise en page)*
 - Un contrôle sans nom qui disparaît n’est pas signalé. *(contrôle de mise en page)*
 - Une seule scène 3D, une taille de texte et un thème : une autre scène ou un texte plus grand peuvent couper d’autres contrôles. *(contrôle de mise en page)*
 - Un texte coupé en haut ou en bas n’est pas signalé : c’est aussi l’aspect d’une ligne au bord d’une liste qui défile. *(contrôle de mise en page)*

@@ -893,9 +893,11 @@ impl Workbench {
                                     .flex_1()
                                     .min_w_0()
                                     .relative()
-                                    .children(self.property_point(format!("name:{}", property.name), cx))
-                                    // A long name is cut: the pointer shows it whole.
-                                    .when(narrow || property.label.chars().count() > 16, |label| label.tooltip(theme::hint(property.label.clone())))
+                                    // A long name is cut: the pointer shows it whole. The layout check
+                                    // lets a name be cut under this point only.
+                                    .when(narrow || property.label.chars().count() > 10, |label| {
+                                        label.children(self.property_point(format!("name:{}", property.name), cx)).tooltip(theme::hint(property.label.clone()))
+                                    })
                                     .child(div().truncate().child(property.label.clone())),
                             )
                             .children(self.revert_button(property, idle, cx)),

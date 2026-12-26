@@ -2,6 +2,7 @@
 //! dimmed like the rest, and a hole in it lets the dialog show.
 
 use crate::Layer;
+use crate::layout::Panel;
 use gpui::{Bounds, Pixels};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -79,9 +80,41 @@ fn cut(layer: &Layer, view: Bounds<Pixels>, cover: Option<(Bounds<Pixels>, Cover
 }
 
 impl crate::Workbench {
+    /// Whether a dialog waits for an answer.
+    pub(crate) fn asking(&self) -> bool {
+        self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some()
+    }
+
+    /// Closes the menus that a dialog covers, and those whose panel is no
+    /// longer there: a menu would show over the first, and leave its hole
+    /// without the second.
+    pub(crate) fn drop_menus(&mut self) {
+        let asking = self.asking();
+        if asking {
+            self.header_menu = None;
+            self.script.trail = None;
+            self.workspace_controls.types = None;
+            self.workspace_controls.close_panel_menu();
+        }
+        if asking || !self.panel_shown(Panel::Files) {
+            self.files.menu = None;
+        }
+        if self.context_menu.as_ref().is_some_and(|menu| asking || !self.panel_shown(menu.panel)) {
+            self.context_menu = None;
+        }
+        if asking || !self.panel_shown(Panel::Audio) {
+            self.audio.close_menu();
+        }
+        for (editor, shaders) in [(Panel::Script, false), (Panel::Shader, true)] {
+            if asking || !crate::theme::godot() || !self.panel_shown(editor) {
+                self.script.ui_mut(shaders).menu = None;
+            }
+        }
+    }
+
     /// Whether something floats over the panels in this frame.
     fn floating(&self) -> bool {
-        self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some() || self.workspace_controls.floats() || self.menu_open()
+        self.asking() || self.workspace_controls.floats() || self.menu_open()
     }
 
     /// Whether a menu is open under the pointer: it may leave its panel.

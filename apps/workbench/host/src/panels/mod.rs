@@ -13,7 +13,6 @@ impl Render for Workbench {
         self.workspace_controls.width = f32::from(window.viewport_size().width) - 8.;
         self.refresh_menus(cx);
         self.time_held(cx);
-        self.uncover_view();
         self.follow_selected_code();
         self.follow_script_panels(cx);
         if std::mem::take(&mut self.external.look_again) {
@@ -39,6 +38,8 @@ impl Render for Workbench {
         if std::mem::take(&mut self.naming_scene) {
             self.ask_save_as(cx);
         }
+        self.drop_menus();
+        self.uncover_view();
         // Shortcuts work from launch, before any click gives the window focus.
         if window.focused(cx).is_none() || (self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some()) && !self.focus.is_focused(window) {
             window.focus(&self.focus, cx);

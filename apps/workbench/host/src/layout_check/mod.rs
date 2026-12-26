@@ -79,6 +79,8 @@ struct Found {
 #[derive(Default)]
 struct Report {
     visited: Visited,
+    /// The rows whose arrows were tried.
+    arrows: BTreeSet<String>,
     screens: BTreeMap<String, Screen>,
     found: BTreeMap<(String, Kind), Found>,
 }

@@ -5,7 +5,7 @@
 use super::reach::{FLOATING, Kind, Named, Problem};
 use super::{Entry, Ink, Known, Report, Screens};
 use crate::headless::Host;
-use gpui::{Bounds, Context, Div, Hitbox, IntoElement, MouseButton, Pixels, Render, Window, div, point, prelude::*, px, rgb, size};
+use gpui::{Bounds, Context, Div, Hitbox, IntoElement, MouseButton, Pixels, Render, ScrollHandle, Window, div, point, prelude::*, px, rgb, size};
 use std::collections::BTreeMap;
 
 const ROOM: (f32, f32) = (400., 300.);
@@ -28,13 +28,15 @@ enum Layout {
     ShortenedLabel,
     CutLabel,
     NoSize,
+    TabsWithArrows,
+    TabsWithDeadArrow,
 }
 
 impl Layout {
     /// The problems it must give: a part of the control's name, the kind and whether it is serious.
     fn expected(self) -> &'static [(&'static str, Kind, bool)] {
         match self {
-            Self::Sound | Self::ScrollingTabs => &[],
+            Self::Sound | Self::ScrollingTabs | Self::TabsWithArrows => &[],
             Self::TabsWithoutScroll => &[("tab:2", Kind::Cut, true), ("tab:3", Kind::Hidden, true), ("tab:4", Kind::Hidden, true)],
             Self::CoveredButton => &[("button", Kind::Covered, true)],
             Self::ButtonUnderNamedTwin | Self::ButtonUnderItsChild => &[("button", Kind::Covered, true)],
@@ -47,10 +49,12 @@ impl Layout {
             Self::ShortenedLabel => &[("text of button", Kind::TextShortened, true)],
             Self::CutLabel => &[("text of button", Kind::TextCut, false)],
             Self::NoSize => &[("button", Kind::Squashed, true)],
+            // The wheel still brings the tabs.
+            Self::TabsWithDeadArrow => &[("strip:tabs:right", Kind::DeadArrow, true)],
         }
     }
 
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 17] = [
         Self::Sound,
         Self::ScrollingTabs,
         Self::TabsWithoutScroll,
@@ -66,6 +70,8 @@ impl Layout {
         Self::ShortenedLabel,
         Self::CutLabel,
         Self::NoSize,
+        Self::TabsWithArrows,
+        Self::TabsWithDeadArrow,
     ];
 }
 
@@ -75,6 +81,7 @@ struct Planted {
     opener: Option<bool>,
     menu: bool,
     controls: BTreeMap<String, Hitbox>,
+    scroll: ScrollHandle,
 }
 
 impl Named for Planted {
@@ -152,13 +159,27 @@ impl Render for Planted {
             Layout::ShortenedLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().truncate().child("Réinitialiser la disposition"))),
             Layout::CutLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().overflow_hidden().whitespace_nowrap().child("Réinitialiser la disposition"))),
             Layout::NoSize => window.child(self.named("button", cx).w_0()),
+            Layout::TabsWithArrows | Layout::TabsWithDeadArrow => {
+                let arrow = |side: &str, by: f32, cx: &mut Context<Self>| {
+                    self.named(format!("strip:tabs:{side}"), cx).w(px(18.)).on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            this.scroll.set_offset(this.scroll.offset() + point(px(by), px(0.)));
+                            cx.notify();
+                        }),
+                    )
+                };
+                let by = if matches!(self.layout, Layout::TabsWithArrows) { -100. } else { 0. };
+                let row = div().id("tabs").flex().w(px(250.)).overflow_x_scroll().track_scroll(&self.scroll).children(self.tabs(cx));
+                window.child(div().flex().child(row).child(arrow("left", 100., cx)).child(arrow("right", by, cx)))
+            }
         }
     }
 }
 
 /// Fails the check when a fault is not found, or when a sound layout has one.
 pub(crate) fn run() {
-    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), |_| {}, |_, _| Planted { layout: Layout::Sound, opener: None, menu: false, controls: BTreeMap::new() });
+    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), |_| {}, |_, _| Planted { layout: Layout::Sound, opener: None, menu: false, controls: BTreeMap::new(), scroll: ScrollHandle::new() });
     let mut wrong = 0;
     for layout in Layout::ALL {
         host.root.update(&mut host.cx, |view, cx| {
@@ -167,6 +188,7 @@ pub(crate) fn run() {
         });
         let look = host.look();
         let mut problems = host.problems(&look, None);
+        problems.extend(host.dead_arrows(&look, |_| true));
         problems.sort_by(|a, b| a.control.cmp(&b.control));
         let expected = layout.expected();
         let same = |(problem, (control, kind, serious)): (&Problem, &(&str, Kind, bool))| problem.control.contains(control) && (problem.kind, problem.serious) == (*kind, *serious);

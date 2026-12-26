@@ -108,6 +108,10 @@ impl WorkspaceControls {
         self.open || self.panel_menu.is_some() || self.drop.is_some()
     }
 
+    pub(crate) fn close_panel_menu(&mut self) {
+        self.panel_menu = None;
+    }
+
     /// Closes the menus. Says whether one was open.
     pub(crate) fn close_menus(&mut self) -> bool {
         self.name = None;
