@@ -824,46 +824,8 @@ impl Command {
         }
     }
 
-    /// For a command on the selected nodes, or whose place in the history depends
-    /// on theirs: whether Godot must have the node's pose first.
-    fn on_selection(self) -> Option<bool> {
-        match self {
-            Self::Modal(_) | Self::SnapToFloor => Some(true),
-            Self::Undo
-            | Self::Redo
-            | Self::Duplicate
-            | Self::Delete
-            | Self::CutNodes
-            | Self::CopyNodes
-            | Self::PasteNodes
-            | Self::PasteBeside
-            | Self::MoveNodeUp
-            | Self::MoveNodeDown
-            | Self::Rename
-            | Self::BatchRename
-            | Self::ChangeType
-            | Self::MakeRoot
-            | Self::SaveBranch
-            | Self::UniqueName
-            | Self::ShowInFiles
-            | Self::AddNode
-            | Self::PlaceNode
-            | Self::CreateNode
-            | Self::OpenScript
-            | Self::AttachScript
-            | Self::ToggleVisibility
-            | Self::LockNodes
-            | Self::UnlockNodes
-            | Self::GroupNodes
-            | Self::UngroupNodes
-            | Self::CopyNodePath
-            | Self::Frame => Some(false),
-            _ => None,
-        }
-    }
-
     /// These commands also work from text fields.
-    fn global(self) -> bool {
+    pub(crate) fn global(self) -> bool {
         matches!(self, Self::Quit | Self::OpenProject | Self::NewProject | Self::NextSpace) || self.menu() == MenuName::Game
     }
 
@@ -1218,6 +1180,9 @@ impl Workbench {
             cx.propagate();
             return;
         }
+        if self.command_waits(command, cx) {
+            return;
+        }
         if self.cells_command(command) {
             cx.notify();
             return;
@@ -1236,15 +1201,6 @@ impl Workbench {
         if self.sprite_command(command, window.modifiers(), cx) {
             return;
         }
-        if let Some(needs_pose) = command.on_selection() {
-            self.after_selection(needs_pose, window, cx, move |this, window, cx| this.run_selected(command, window, cx));
-        } else {
-            self.run_selected(command, window, cx);
-        }
-    }
-
-    /// Runs a command. If it changes the selected nodes, they are known by now.
-    fn run_selected(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         match command {
             Command::Save | Command::SaveAll | Command::SaveScript if self.ask_before_saving(window, cx) => {}
             Command::Save => {

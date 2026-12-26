@@ -541,6 +541,8 @@ impl Workbench {
         if self.modes.session {
             self.test.errors.push(message.clone());
         }
+        // What waits was meant for the scene this would have given.
+        self.waiting.clear();
         if self.pending_placement.take().is_some() || self.pending_reload.is_some() {
             self.update_gizmo();
         }

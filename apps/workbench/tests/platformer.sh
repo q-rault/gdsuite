@@ -371,6 +371,26 @@ region_rect = Rect2(0, 0, 16, 32)
 """)
 PY_RESIZE
 fi
+if [ "$mode" = late ]; then
+  mkdir -p "$tmp/project/late"
+  cat > "$tmp/project/late/plan.tscn" <<'TSCN_LATE'
+[gd_scene format=3]
+
+[node name="Plan" type="Node2D" unique_id=1]
+
+[node name="ExtraFloor1" type="Polygon2D" parent="." unique_id=2]
+position = Vector2(60, 40)
+polygon = PackedVector2Array(-30, -20, 30, -20, 30, 20, -30, 20)
+
+[node name="ExtraFloor2" type="Polygon2D" parent="." unique_id=3]
+position = Vector2(300, 40)
+polygon = PackedVector2Array(-30, -20, 30, -20, 30, 20, -30, 20)
+
+[node name="Label3D" type="Polygon2D" parent="." unique_id=4]
+position = Vector2(180, 200)
+polygon = PackedVector2Array(-30, -20, 30, -20, 30, 20, -30, 20)
+TSCN_LATE
+fi
 if [ "$mode" = canvas-edit ]; then
   mkdir -p "$tmp/project/canvas"
   cat > "$tmp/project/canvas/yard.tscn" <<'TSCN_YARD'
@@ -2246,8 +2266,11 @@ if [ "$mode" = compare ]; then
 fi
 if [ "$mode" = late ]; then
   if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
-  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART DRAG; do
+  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART DRAG PANEL "Snapped 3D"; do
     grep -q "^LATE $step PASS" "$log" || { echo "missing LATE $step PASS"; exit 1; }
+  done
+  for step in Overtaken Renamed Menu Pressed Undone Saved Escaped Lost; do
+    test "$(grep -c "^LATE $step [23]D PASS" "$log")" = 2 || { echo "missing LATE $step PASS"; exit 1; }
   done
   diff -r -x .godot "$tmp/late-before" "$tmp/project" || { echo "a late answer changed the project"; exit 1; }
   exit 0

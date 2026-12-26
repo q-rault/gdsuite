@@ -403,6 +403,9 @@ struct Workbench {
     gesture_id: u64,
     nodes: Arc<Vec<SceneNode>>,
     selecting: editing::selection::Selecting,
+    waiting: editing::waiting::Waiting,
+    /// The 3D or 2D view, as it was last drawn.
+    view_box: Option<gpui::Hitbox>,
     selection: String,
     selected_paths: Arc<Vec<String>>,
     pose: Option<Pose>,
@@ -460,7 +463,13 @@ impl Workbench {
     fn busy(&self) -> bool {
         matches!(self.revival.state, revival::State::Starting | revival::State::Loading)
             || self.revival.stopping()
-            || self.pending_pose
+            || self.waiting.behind()
+            || self.busy_with_godot()
+    }
+
+    /// Whether an answer of Godot will change the scene or the selection.
+    fn busy_with_godot(&self) -> bool {
+        self.pending_pose
             || self.pending_reload.is_some()
             || self.pending_placement.is_some()
             || self.pending_instance.is_some()

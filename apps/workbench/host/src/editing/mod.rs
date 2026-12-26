@@ -5,3 +5,4 @@ mod gestures;
 mod history;
 pub(crate) mod selection;
 mod structure;
+pub(crate) mod waiting;

@@ -570,6 +570,7 @@ impl Workbench {
         window.set_window_title(&format!("GDSuite Workbench · {}", options.scene));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        Self::intercept_keys(window, cx);
         cx.observe_window_activation(window, |this, window, cx| {
             if !window.is_window_active() && this.viewport_drag.is_some() {
                 this.finish_pointer(None);
@@ -709,6 +710,8 @@ impl Workbench {
             gesture_id: 0,
             nodes: Arc::new(Vec::new()),
             selecting: Default::default(),
+            waiting: Default::default(),
+            view_box: None,
             selection: String::new(),
             selected_paths: Arc::default(),
             pose: None,

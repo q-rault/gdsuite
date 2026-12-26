@@ -622,8 +622,9 @@ impl Workbench {
             return effect;
         }
         let geometry = cx.entity();
-        let selected = self.nodes.iter().find(|row| row.path == self.selection);
-        let count = self.selected_paths.len();
+        let inspected = self.inspected();
+        let selected = self.nodes.iter().find(|row| row.path == inspected.path);
+        let count = inspected.paths.len();
         let (permissions, visibility) = selected
             .filter(|row| count == 1 && (row.local || row.editable || row.inherited) && row.spatial)
             .map(|row| {
@@ -636,12 +637,12 @@ impl Workbench {
             .unwrap_or_default();
         let transform_editable = |component: Component| {
             permissions[component.index()]
-                && self.pose.and_then(|pose| pose.axes(component)).is_some()
+                && inspected.pose.and_then(|pose| pose.axes(component)).is_some()
                 && !self.busy()
         };
         let detail = if count == 1
             && !self.busy()
-            && self.selecting.settled()
+            && !self.selecting.awaiting()
             && !visibility
             && !selected.is_some_and(|row| row.canvas && (row.local || row.editable || row.inherited))
             && !Component::ALL.into_iter().any(transform_editable)
@@ -685,7 +686,7 @@ impl Workbench {
                 _ if signals && single.is_none() => vec![div().text_color(rgb(theme::get().muted)).child("Sélectionnez un seul nœud pour voir ses signaux.")],
                 Some(row) if signals => vec![self.signal_section(row, cx)],
                 Some(row) => {
-                    let transform = self.pose.map(|pose| Component::ALL.map(|component| self.godot_transform(component, pose.axes(component), transform_editable(component), cx)));
+                    let transform = inspected.pose.map(|pose| Component::ALL.map(|component| self.godot_transform(component, pose.axes(component), transform_editable(component), cx)));
                     let mut body: Vec<Div> = Vec::new();
                     body.extend(self.rename_input.as_ref().map(rename_field));
                     body.extend((row.local && self.document.is_instance_root(&row.path)).then(|| self.editable_children_row(&row.path, cx)));
@@ -779,7 +780,7 @@ impl Workbench {
                             .map(|optics| self.optics_section(optics, row.local, row.inherited, cx))
                     }))
                     .children(
-                        self.pose
+                        inspected.pose
                             .map(|pose| {
                                 Component::ALL.map(|component| {
                                     self.transform_section(

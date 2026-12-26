@@ -100,7 +100,7 @@ impl Workbench {
                                 })
                                 .on_drop(move |drag: &SceneRowDrag, _, cx| {
                                     drop.update(cx, |this, cx| {
-                                        this.tree_dragging = false;
+                                        this.release_row();
                                         if let Err(error) = this.drop_scene_node(&drag.0, &target) {
                                             this.status = error;
                                         }
@@ -165,10 +165,18 @@ impl Workbench {
                                         })
                                     }
                                 })
-                                // Not when pressed: a node dragged to a field of the inspector must leave it there.
-                                .on_click(move |event, _, cx| {
+                                .on_mouse_down(MouseButton::Left, {
+                                    let (tree, path) = (tree.clone(), path.clone());
+                                    move |event, _, cx| {
+                                        tree.update(cx, |this, cx| {
+                                            this.press_row(&path, event.modifiers.shift);
+                                            cx.notify();
+                                        })
+                                    }
+                                })
+                                .on_click(move |_, _, cx| {
                                     tree.update(cx, |this, cx| {
-                                        this.select(&path, event.modifiers().shift);
+                                        this.click_row(&path);
                                         cx.notify();
                                     })
                                 })
@@ -287,10 +295,19 @@ impl Workbench {
                                         cx.notify();
                                     })
                                 })
-                                .on_click(move |event, _, cx| {
-                                    // Godot adds to the selection with ⌘ too.
+                                .on_mouse_down(MouseButton::Left, {
+                                    let (select, clicked) = (select.clone(), clicked.clone());
+                                    move |event, _, cx| {
+                                        // Godot adds to the selection with ⌘ too.
+                                        select.update(cx, |this, cx| {
+                                            this.press_row(&clicked, event.modifiers.shift || event.modifiers.platform);
+                                            cx.notify();
+                                        })
+                                    }
+                                })
+                                .on_click(move |_, _, cx| {
                                     select.update(cx, |this, cx| {
-                                        this.select(&clicked, event.modifiers().shift || event.modifiers().platform);
+                                        this.click_row(&clicked);
                                         cx.notify();
                                     })
                                 })
@@ -314,7 +331,7 @@ impl Workbench {
                                 })
                                 .on_drop(move |drag: &SceneRowDrag, _, cx| {
                                     drop.update(cx, |this, cx| {
-                                        this.tree_dragging = false;
+                                        this.release_row();
                                         if let Err(error) = this.drop_scene_node(&drag.0, &target) {
                                             this.status = error;
                                         }

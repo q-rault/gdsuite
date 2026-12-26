@@ -1,39 +1,266 @@
 //! The `late` mode: Godot answers a selection 300 ms late, and the user does not
-//! wait. Each step clicks and acts at once, then checks which node changed.
+//! wait. Each step clicks and acts at once, then checks which node changed. The
+//! cases that follow the steps run in a 3D scene, then in a 2D one.
 //! `tests/late_answers.py` adds the delay to the copy of the preview this test
 //! runs: the editor itself has none.
 
 use super::materials::Test;
 use crate::commands::Command;
 use crate::{TestInput, Workbench, run_test_input, test_key};
-use gpui::{App, WeakEntity, Window};
+use gpui::{App, MouseButton, Pixels, PlatformInput, Point, WeakEntity, Window};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 const FIRST: &str = "ExtraFloor1";
 const SECOND: &str = "ExtraFloor2";
 
+/// Another node of both scenes.
+const THIRD: &str = "Label3D";
+
+const FLAT: &str = "late/plan.tscn";
+
+fn settled(this: &Workbench) -> bool {
+    !this.selecting.awaiting() && this.waiting.is_empty()
+}
+
 /// The selection to see at every moment until the next step.
 type Kept = Option<&'static str>;
 
+/// What was found to act on another node, or to be lost.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Case {
+    Overtaken,
+    Snapped,
+    Renamed,
+    Menu,
+    Pressed,
+    Undone,
+    Saved,
+    Escaped,
+    Lost,
+}
+
+const CASES: [Case; 9] =
+    [Case::Overtaken, Case::Snapped, Case::Renamed, Case::Menu, Case::Pressed, Case::Undone, Case::Saved, Case::Escaped, Case::Lost];
+
+#[derive(Default)]
+struct Cases {
+    index: usize,
+    moment: usize,
+    flat: bool,
+    /// The scene before the case.
+    text: String,
+}
+
+impl Cases {
+    /// Whether the place of a node in the view was asked for, and not told yet.
+    fn probing(&self, this: &mut Workbench) -> bool {
+        if !matches!(self.moment, 2 | 3) || self.index >= CASES.len() {
+            return false;
+        }
+        let Some(at) = this.test.points.get("probe").copied() else {
+            return true;
+        };
+        this.test.points.insert(format!("view:{}", [FIRST, SECOND][self.moment - 2]), at);
+        false
+    }
+}
+
 impl Test<'_> {
-    fn click_row(&mut self, path: &str) {
+    fn row_point(&mut self, path: &str) -> Point<Pixels> {
         self.with(|this| {
             let index = this.nodes.iter().position(|node| node.path == path).unwrap_or_else(|| panic!("{path} is not in the tree"));
             this.tree_scroll.scroll_to_item(index, gpui::ScrollStrategy::Center);
-            this.test.points.clear();
+            this.test.points.retain(|name, _| !name.starts_with("row:"));
         });
         for _ in 0..2 {
             self.window.draw(self.cx).clear(self.cx);
         }
-        let at = self.with(|this| this.test.points[&format!("row:{path}")]);
+        self.with(|this| this.test.points[&format!("row:{path}")])
+    }
+
+    fn click_row(&mut self, path: &str) {
+        let at = self.row_point(path);
         run_test_input(TestInput::Click(at), self.window, self.cx);
+    }
+
+    fn button(&mut self, button: MouseButton, position: Point<Pixels>, down: bool) {
+        let modifiers = gpui::Modifiers::default();
+        let input = if down {
+            PlatformInput::MouseDown(gpui::MouseDownEvent { button, position, modifiers, click_count: 1, ..Default::default() })
+        } else {
+            PlatformInput::MouseUp(gpui::MouseUpEvent { button, position, modifiers, click_count: 1 })
+        };
+        self.window.dispatch_event(input, self.cx);
+    }
+
+    fn key(&mut self, key: &str) {
+        test_key(key, self.window, self.cx);
+    }
+
+    /// Clicks in the view, on a node whose place was asked for before the case.
+    fn view(&mut self, path: &str) {
+        let at = self.with(|this| this.test.points[&format!("view:{path}")]);
+        run_test_input(TestInput::Click(at), self.window, self.cx);
+    }
+
+    fn there(&mut self) -> [bool; 2] {
+        [FIRST, SECOND].map(|name| self.with(|this| this.document.text().contains(&format!("[node name=\"{name}\""))))
+    }
+
+    fn check(&mut self, right: bool, what: &str) {
+        let status = self.with(|this| format!("{} · {:?}", this.status, this.selected_paths));
+        assert!(right, "{what}: {status}");
+    }
+
+    /// What the user does, without a pause. `FIRST` is selected.
+    fn act(&mut self, case: Case) {
+        match case {
+            Case::Overtaken => {
+                self.view(SECOND);
+                self.key("backspace");
+                self.view(FIRST);
+            }
+            Case::Snapped => {
+                self.click_row(FIRST);
+                self.key("pagedown");
+                self.key("backspace");
+                self.view(SECOND);
+            }
+            Case::Renamed => {
+                self.view(SECOND);
+                self.key("f2");
+                self.key("backspace");
+            }
+            Case::Menu => {
+                let at = self.row_point(SECOND);
+                run_test_input(TestInput::ShiftClick(at), self.window, self.cx);
+                if self.with(|this| this.canvas_scene()) {
+                    self.view(SECOND);
+                } else {
+                    // A click in the 3D view keeps one node. This waits for Godot too.
+                    self.key("pagedown");
+                }
+                self.click_row(THIRD);
+                let at = self.row_point(FIRST);
+                self.button(MouseButton::Right, at, true);
+                self.button(MouseButton::Right, at, false);
+            }
+            Case::Pressed => {
+                let at = self.row_point(SECOND);
+                self.button(MouseButton::Left, at, true);
+                self.key("backspace");
+                self.button(MouseButton::Left, at, false);
+            }
+            Case::Undone => {
+                self.key("cmd-d");
+                self.key("cmd-z");
+            }
+            Case::Saved => {
+                self.view(SECOND);
+                self.key("backspace");
+                self.key("cmd-s");
+            }
+            Case::Escaped => {
+                self.view(SECOND);
+                self.key("backspace");
+                self.key("escape");
+            }
+            Case::Lost => {
+                self.with(|this| this.send("lose_answer"));
+                self.view(SECOND);
+                self.key("backspace");
+            }
+        }
+    }
+
+    fn outcome(&mut self, case: Case) {
+        let there = self.there();
+        match case {
+            Case::Overtaken => {
+                let selected = self.selected();
+                self.check(there == [true, false] && selected == [FIRST], "Delete, then the click after it");
+            }
+            Case::Snapped => self.check(there == [false, true], "a later click in the view changed what Delete was for"),
+            Case::Renamed => {
+                let named = self.with(|this| this.rename_input.as_ref().map(|input| (input.path.clone(), input.text.clone())));
+                self.check(there == [true, true] && named == Some((SECOND.into(), String::new())), "the field did not take the key");
+                self.key("escape");
+            }
+            Case::Menu => {
+                let selected = self.selected();
+                self.check(selected == [FIRST], "a right click forgot the click before it");
+                self.key("escape");
+            }
+            Case::Pressed => self.check(there == [true, false], "a pressed row was not selected"),
+            Case::Undone => {
+                let clean = self.with(|this| !this.document.dirty() && !this.document.text().contains("ExtraFloor1Copy"));
+                self.check(clean, "Undo was lost while Duplicate loaded");
+            }
+            Case::Saved => {
+                let saved = self.with(|this| !this.document.dirty());
+                self.check(saved && there == [true, false], "the scene was saved before the deletion");
+            }
+            Case::Escaped => {
+                self.check(there == [true, true], "Escape did not cancel what waited");
+                self.with(|this| assert_eq!(this.selected_paths.as_slice(), [SECOND]));
+            }
+            Case::Lost => {
+                self.check(there == [true, true], "an action whose answer was lost was done");
+                self.with(|this| assert_eq!(this.selected_paths.as_slice(), [FIRST], "{}", this.status));
+            }
+        }
+        println!("LATE {case:?} {} PASS", if self.with(|this| this.canvas_scene()) { "2D" } else { "3D" });
+    }
+
+    /// One moment of the cases. Returns false once they are all done.
+    fn next(&mut self, cases: &mut Cases) -> bool {
+        let Some(case) = CASES.get(cases.index).copied() else {
+            if cases.flat {
+                return false;
+            }
+            *cases = Cases { flat: true, ..Default::default() };
+            self.with(|this| this.open_tab(Path::new(FLAT)).unwrap());
+            return true;
+        };
+        if cases.flat && case == Case::Snapped {
+            // Page Down is for 3D nodes.
+            cases.index += 1;
+            return true;
+        }
+        match cases.moment {
+            0 => {
+                cases.text = self.with(|this| this.document.text().to_owned());
+                self.click_row(FIRST);
+            }
+            1 | 2 => {
+                let name = [FIRST, SECOND][cases.moment - 1];
+                self.with(|this| {
+                    this.test.points.remove("probe");
+                    this.send(&format!("selection_probe {name}"));
+                });
+            }
+            3 => self.act(case),
+            4 => self.outcome(case),
+            _ => {
+                // As it was, for the next case.
+                let (same, dirty) = self.with(|this| (this.document.text() == cases.text, this.document.dirty()));
+                match (same, dirty) {
+                    (false, _) => self.run_now(Command::Undo),
+                    (true, true) => self.run_now(Command::Save),
+                    (true, false) => *cases = Cases { index: cases.index + 1, flat: cases.flat, ..Default::default() },
+                }
+                return true;
+            }
+        }
+        cases.moment += 1;
+        true
     }
 
     /// Clicks a node of the tree. Godot's answer is still on its way.
     fn late_row(&mut self, path: &str) {
         self.click_row(path);
-        self.with(|this| assert!(!this.selecting.settled(), "the answer to {path} was not late"));
+        self.with(|this| assert!(!settled(this), "the answer to {path} was not late"));
     }
 
     /// Runs a command before the next message of Godot, and before the next line here.
@@ -134,7 +361,7 @@ impl Test<'_> {
             14 => {
                 self.view_click();
                 self.run_now(Command::Duplicate);
-                self.with(|this| assert!(this.busy() && !this.selecting.settled(), "only Godot knows what the click hits"));
+                self.with(|this| assert!(this.busy() && !settled(this), "only Godot knows what the click hits"));
             }
             15 => {
                 self.scene_has("ExtraFloor1Copy", true);
@@ -221,7 +448,7 @@ impl Test<'_> {
                 self.entity.update(self.cx, |this, cx| this.restart_preview(cx)).unwrap();
             }
             30 => {
-                self.with(|this| assert!(!this.revival.active() && this.selecting.settled(), "{}", this.status));
+                self.with(|this| assert!(!this.revival.active() && settled(this), "{}", this.status));
                 assert_eq!(self.selected(), [SECOND]);
                 self.late_row(FIRST);
                 self.run_now(Command::Duplicate);
@@ -238,14 +465,34 @@ impl Test<'_> {
                 self.click_row(SECOND);
                 let (start, end) = self.with(|this| (this.test.points[&format!("row:{FIRST}")], this.inspector_pane.center()));
                 run_test_input(TestInput::BoxPreview { start, end }, self.window, self.cx);
-                self.with(|this| assert!(this.tree_dragging && this.selected_paths.as_slice() == [SECOND]));
+                self.with(|this| {
+                    assert!(this.tree_dragging && this.selected_paths.as_slice() == [FIRST]);
+                    assert_eq!((this.inspected().path.as_str(), this.properties.path.as_deref()), (SECOND, Some(SECOND)));
+                });
                 test_key("escape", self.window, self.cx);
                 run_test_input(TestInput::Release(end), self.window, self.cx);
             }
             35 => {
-                assert_eq!(self.selected(), [SECOND]);
-                self.with(|this| assert!(!this.tree_dragging && !this.document.dirty(), "{}", this.status));
-                println!("LATE DRAG PASS a node dragged from the tree is not selected");
+                assert_eq!(self.selected(), [FIRST]);
+                self.with(|this| assert!(!this.tree_dragging && !this.document.dirty() && this.properties.path.as_deref() == Some(FIRST), "{}", this.status));
+                println!("LATE DRAG PASS the inspector keeps the last node until a drag ends");
+                self.click_row(SECOND);
+                self.with(|this| this.test.visibility_button = None);
+                for _ in 0..2 {
+                    self.window.draw(self.cx).clear(self.cx);
+                }
+                self.with(|this| this.send(&format!("selection_probe {FIRST}")));
+            }
+            36 => {
+                // The switch was the one of the node shown when it was clicked.
+                self.view_click();
+                let at = self.with(|this| this.test.visibility_button.expect("visibility control was not drawn"));
+                run_test_input(TestInput::Click(at), self.window, self.cx);
+            }
+            37 => {
+                assert_eq!([self.hidden(FIRST), self.hidden(SECOND)], [false, false]);
+                assert_eq!(self.selected(), [FIRST]);
+                println!("LATE PANEL PASS a click on the inspector of another node does nothing");
             }
             _ => unreachable!(),
         }
@@ -253,7 +500,7 @@ impl Test<'_> {
     }
 }
 
-const STEPS: usize = 36;
+const STEPS: usize = 38;
 
 pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &mut App) {
     let entity = entity.clone();
@@ -262,31 +509,38 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             let start = Instant::now();
             let mut step = 0;
             let mut kept = None;
-            while step < STEPS {
+            let mut cases = Some(Cases::default());
+            while cases.is_some() {
                 cx.background_executor().timer(Duration::from_millis(20)).await;
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "late step {step}: {}", this.status);
+                            assert!(start.elapsed() < Duration::from_secs(150), "late step {step}: {}", this.status);
                             if let Some(path) = kept {
                                 assert_eq!(this.selected_paths.as_slice(), [path], "an older answer replaced the selection");
                             }
                             this.busy()
                                 || this.revival.active()
-                                || !this.selecting.settled()
+                                || !settled(this)
                                 || this.properties.pending.is_some()
                                 || this.properties.pending_edit.is_some()
                                 // Asked for just before.
                                 || step == 14 && !this.test.points.contains_key("probe")
-                                || step == 18 && !this.test.points.contains_key("probe")
+                                || matches!(step, 18 | 36) && !this.test.points.contains_key("probe")
+                                || step == STEPS && cases.as_ref().is_some_and(|cases| cases.probing(this))
                         })
                         .unwrap();
                     if waiting {
                         return;
                     }
-                    kept = (Test { entity: &entity, window, cx }).late_step(step);
+                    let mut test = Test { entity: &entity, window, cx };
+                    if step < STEPS {
+                        kept = test.late_step(step);
+                        step += 1;
+                    } else {
+                        cases = cases.take().and_then(|mut cases| test.next(&mut cases).then_some(cases));
+                    }
                     window.refresh();
-                    step += 1;
                 })
                 .unwrap();
             }

@@ -297,6 +297,9 @@ impl Properties {
 impl Workbench {
     /// Asks Godot for the properties of the single selected node.
     pub(super) fn request_properties(&mut self) {
+        if self.selecting.pressing() {
+            return;
+        }
         let [path] = self.selected_paths.as_slice() else {
             self.properties.path = None;
             self.properties.groups.clear();
@@ -396,7 +399,7 @@ impl Workbench {
 
     /// The node the inspector changes. Its properties may still be on their way.
     fn edited_path(&self) -> Result<String, String> {
-        match self.selected_paths.as_slice() {
+        match self.inspected().paths.as_slice() {
             [path] => Ok(path.clone()),
             _ => Err("Sélectionnez un seul nœud.".into()),
         }
@@ -635,7 +638,8 @@ impl Workbench {
     pub(super) fn godot_properties(&self, row: &crate::SceneNode, transform: Option<[Div; 3]>, visibility: bool, cx: &mut Context<Self>) -> Vec<Div> {
         let filter = self.property_filter();
         let found = |text: &str| filter.is_empty() || text.to_lowercase().contains(&filter);
-        let ready = self.selected_paths.len() == 1 && self.properties.path.as_deref() == Some(self.selection.as_str());
+        let inspected = self.inspected();
+        let ready = inspected.paths.len() == 1 && self.properties.path.as_ref() == Some(&inspected.path);
         let mut transform = transform;
         let mut sections = Vec::new();
         for (group_index, group) in self.properties.groups.iter().enumerate().rev().filter(|_| ready) {
@@ -724,7 +728,8 @@ impl Workbench {
 
     /// One collapsible section per class, under the inspector's own sections.
     pub(super) fn property_sections(&self, cx: &mut Context<Self>) -> Vec<Div> {
-        if self.selected_paths.len() != 1 || self.properties.path.as_deref() != Some(self.selection.as_str()) {
+        let inspected = self.inspected();
+        if inspected.paths.len() != 1 || self.properties.path.as_ref() != Some(&inspected.path) {
             return Vec::new();
         }
         let mut sections = Vec::new();
@@ -1246,10 +1251,10 @@ impl Workbench {
                     field
                         .drag_over::<crate::SceneRowDrag>(|style, _, _, _| style.border_color(rgb(theme::get().accent)).bg(rgb(theme::get().selected)))
                         .on_drop(cx.listener(move |this, drag: &crate::SceneRowDrag, _, cx| {
-                            this.tree_dragging = false;
                             if let Err(error) = this.edit_property(&name, serde_json::json!({ "node": drag.0 })) {
                                 this.status = error;
                             }
+                            this.release_row();
                             cx.notify();
                         }))
                 }),

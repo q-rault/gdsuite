@@ -105,8 +105,10 @@ impl Workbench {
                             .tooltip(theme::hint(self.tip("Dupliquer", Command::Duplicate)))
                             .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, _, window, cx| {
-                                this.after_selection(false, window, cx, |this, _, _| this.duplicate_selection());
+                            cx.listener(|this, _, _, cx| {
+                                if !this.command_waits(Command::Duplicate, cx) {
+                                    this.duplicate_selection();
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -117,8 +119,10 @@ impl Workbench {
                             .tooltip(theme::hint(self.tip("Supprimer nœud(s)", Command::Delete)))
                             .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, _, window, cx| {
-                                this.after_selection(false, window, cx, |this, _, _| this.delete_selection());
+                            cx.listener(|this, _, _, cx| {
+                                if !this.command_waits(Command::Delete, cx) {
+                                    this.delete_selection();
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -134,7 +138,9 @@ impl Workbench {
                             .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.history(false);
+                                if !this.command_waits(Command::Undo, cx) {
+                                    this.history(false);
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -146,7 +152,9 @@ impl Workbench {
                             .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.history(true);
+                                if !this.command_waits(Command::Redo, cx) {
+                                    this.history(true);
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -162,7 +170,9 @@ impl Workbench {
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.save();
+                                if !this.command_waits(Command::Save, cx) {
+                                    this.save();
+                                }
                                 cx.notify();
                             }),
                         ),
