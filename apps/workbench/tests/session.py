@@ -158,7 +158,14 @@ def main():
         assert len(preview) == 1
         os.kill(editor, signal.SIGKILL)
         wait(lambda: not left() and not preview & processes("engine.tscn").keys(), 5, "Godot outlived the killed session")
-        wait(lambda: not killed.folder.exists(), 5, "the killed session left its folder")
+        try:
+            wait(lambda: not killed.folder.exists(), 5, "the killed session left its folder")
+        except AssertionError:
+            # Slow to go, or there for good?
+            print("LEFT", [str(path) for path in killed.folder.rglob("*")][:20], processes(str(killed.folder)))
+            time.sleep(10)
+            print("LEFT 10 s later:", killed.folder.exists(), flush=True)
+            raise
         left = game(session)
     finally:
         closed = check("close", session.name)
