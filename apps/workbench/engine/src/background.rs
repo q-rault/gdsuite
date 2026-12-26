@@ -37,7 +37,8 @@ extern "C-unwind" fn set_policy(
 /// process leads its group, which otherwise holds the editor or a terminal.
 fn end_with_parent(parent: u32, limit: Duration) {
     // Safety: this call only reads.
-    if unsafe { libc::getpgrp() } as u32 != std::process::id() {
+    let group = unsafe { libc::getpgrp() };
+    if group as u32 != std::process::id() {
         return;
     }
     let started = Instant::now();
@@ -45,8 +46,12 @@ fn end_with_parent(parent: u32, limit: Duration) {
         while parent > 1 && parent_id() == parent && started.elapsed() < limit {
             std::thread::sleep(Duration::from_millis(250));
         }
-        // Safety: 0 is the group that this process leads.
-        unsafe { libc::kill(0, libc::SIGKILL) };
+        // Safety: the group checked above, by its number, then this process: it
+        // may have moved to another group since, which must not be touched.
+        unsafe {
+            libc::kill(-group, libc::SIGKILL);
+            libc::kill(group, libc::SIGKILL);
+        }
     });
 }
 
