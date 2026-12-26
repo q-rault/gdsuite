@@ -168,7 +168,7 @@ fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
 
 impl Look {
     /// The part of the window at this place, such as a panel.
-    fn part(&self, at: Point<Pixels>) -> Option<&str> {
+    pub(crate) fn part(&self, at: Point<Pixels>) -> Option<&str> {
         self.parts.iter().filter(|(_, bounds)| bounds.contains(&at)).min_by(|(_, a), (_, b)| area(*a).total_cmp(&area(*b))).map(|(name, _)| name.as_str())
     }
 

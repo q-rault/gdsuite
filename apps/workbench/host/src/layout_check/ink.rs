@@ -344,6 +344,7 @@ impl PlatformHeadlessRenderer for Renderer {
         self.renderer.render_scene(scene, size)
     }
 
+    #[expect(clippy::arc_with_non_send_sync, reason = "GPUI wants an Arc, and keeps it on one thread")]
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
         Arc::new(Atlas { atlas: self.renderer.sprite_atlas(), ink: self.ink.clone() })
     }

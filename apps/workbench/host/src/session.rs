@@ -343,6 +343,7 @@ impl Workbench {
             && !self.external.working()
             && self.properties.pending.is_none()
             && self.properties.pending_edit.is_none()
+            && !self.exports.listing()
     }
 }
 

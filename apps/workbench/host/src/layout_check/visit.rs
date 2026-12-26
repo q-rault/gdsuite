@@ -61,12 +61,14 @@ impl Named for Workbench {
     }
 }
 
+type Open = Box<dyn Fn(&mut Host<Workbench>) -> Result<(), String>>;
+
 /// Something that opens over the panels, or between them.
 struct Surface {
     name: String,
     /// Where it opens from.
     panel: Panel,
-    open: Box<dyn Fn(&mut Host<Workbench>) -> Result<(), String>>,
+    open: Open,
 }
 
 fn surface(name: impl Into<String>, panel: Panel, open: impl Fn(&mut Host<Workbench>) -> Result<(), String> + 'static) -> Surface {
@@ -243,13 +245,13 @@ impl Host<Workbench> {
                 let path = this.files.root().join(Path::new(file));
                 this.open_script(&path, cx);
             });
-            self.settle();
+            self.wait()?;
         }
         self.choose(1)?;
         // Each panel reads its files the first time it shows.
         for panel in Panel::ALL {
             self.with(|this, _, cx| this.reveal_panel(panel, cx));
-            self.settle();
+            self.wait()?;
         }
         Ok(())
     }
@@ -259,36 +261,44 @@ impl Host<Workbench> {
         if self.with(|this, _, _| this.selected_paths.len() == count && this.selected_paths.iter().any(|path| path.ends_with(NODE))) {
             return Ok(());
         }
-        for (index, node) in [NODE, OTHER_NODE].into_iter().take(count).enumerate() {
-            self.with(|this, _, _| this.select(node, index > 0));
-            if !self.settle() {
-                return Err("Godot did not finish in time".into());
-            }
-        }
-        Ok(())
+        self.select(&[NODE, OTHER_NODE][..count])
     }
 
-    fn show(&mut self, panel: Panel) {
+    fn select(&mut self, nodes: &[&str]) -> Result<(), String> {
+        self.wait()?;
+        for (index, node) in nodes.iter().enumerate() {
+            self.with(|this, _, _| this.select(node, index > 0));
+            self.wait()?;
+        }
+        let chosen = self.with(|this, _, _| this.selected_paths.clone());
+        (chosen.len() == nodes.len()).then_some(()).ok_or(format!("{chosen:?} is chosen instead of {nodes:?}"))
+    }
+
+    fn wait(&mut self) -> Result<(), String> {
+        self.settle().then_some(()).ok_or("Godot did not finish in time".into())
+    }
+
+    fn show(&mut self, panel: Panel) -> Result<(), String> {
         self.command(Command::ResetLayout);
         self.with(|this, _, cx| this.reveal_panel(panel, cx));
-        self.catch_up();
+        // Some panels ask Godot what they show, once they are drawn.
+        self.draw();
+        self.wait()?;
         // It tells what happened before.
         self.with(|this, _, _| this.status.clear());
+        Ok(())
     }
 
     fn visit_panels(&mut self, place: &str, report: &mut Report) -> Result<(), String> {
         for panel in Panel::ALL {
-            self.show(panel);
+            self.show(panel)?;
             let look = self.look();
             let problems = self.problems(&look, None);
             report.seen(place, &format!("panel {panel:?}"), &look, problems);
         }
         // Its fields are not those of the first node.
-        self.with(|this, _, _| this.select(NUMBERS, false));
-        if !self.settle() {
-            return Err("Godot did not finish in time".into());
-        }
-        self.show(Panel::Inspector);
+        self.select(&[NUMBERS])?;
+        self.show(Panel::Inspector)?;
         let look = self.look();
         let problems = self.problems(&look, None);
         report.seen(place, &format!("panel Inspector, {NUMBERS}"), &look, problems);
@@ -298,16 +308,16 @@ impl Host<Workbench> {
     fn visit_surfaces(&mut self, profile: ProfileId, place: &str, report: &mut Report) -> Result<(), String> {
         for surface in surfaces(profile) {
             self.choose(if surface.name == RENAME { 2 } else { 1 })?;
-            self.show(surface.panel);
+            self.show(surface.panel)?;
             if surface.name.starts_with(NODE_MENU) {
                 // It also chooses the node: what that changes is not the menu's.
                 _ = (surface.open)(self);
-                self.settle();
+                self.wait()?;
                 self.close();
             }
             let base = self.look();
             let opened = (surface.open)(self);
-            self.catch_up();
+            self.wait()?;
             let look = self.look();
             let new = look.since(&base);
             let nothing = new.controls.is_empty() && new.words.is_empty();
@@ -331,7 +341,8 @@ impl Report {
     fn seen(&mut self, place: &str, screen: &str, look: &Look, problems: Vec<Problem>) {
         self.visited.screens += 1;
         self.visited.controls += look.controls.len();
-        self.visited.texts += look.words.len();
+        // Godot says more or less, depending on how fast it goes.
+        self.visited.texts += look.words.iter().filter(|words| look.part(words.bounds.center()) != Some("the panel Output")).count();
         self.add(place, screen, problems);
     }
 }
