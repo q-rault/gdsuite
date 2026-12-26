@@ -43,6 +43,7 @@ jobs:
         with:
           version: '4.8'
       - if: runner.os == 'Linux'
+        timeout-minutes: 5
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends $LINUX_PACKAGES
@@ -80,7 +81,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Not Windows: Godot reports there that Vulkan is missing, which the tests refuse,
+        # and the four parts do not end in 25 minutes.
+        os: [ubuntu-latest]
         part: [0, 1, 2, 3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -95,6 +98,7 @@ jobs:
         with:
           version: '4.8'
       - if: runner.os == 'Linux'
+        timeout-minutes: 5
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends $LINUX_PACKAGES
@@ -132,7 +136,8 @@ jobs:
       - uses: ./.github/actions/setup-godot
         with:
           version: '4.8'
-      - run: |
+      - timeout-minutes: 5
+        run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends $LINUX_PACKAGES
       - run: bash .github/workflows/workbench-trial.sh godot

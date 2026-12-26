@@ -651,3 +651,5 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - L’image de la vue passe par le processeur, sans texture partagée. *(autres systèmes)*
 - Sur Linux, l’interface demande la police IBM Plex Sans ; sans elle, l’éditeur ne s’ouvre pas. *(autres systèmes)*
 - `layout` compare des mesures faites avec les polices de macOS : il échoue sur Windows. `session` et une partie des tests des scripts de `check.sh unit` n’y sont pas portés. *(autres systèmes)*
+- Sans carte graphique, `grid` échoue sur Linux : l’image change encore après la dernière image des reflets. `WORKBENCH_PATIENCE=3` y allonge les limites de temps des tests. *(autres systèmes)*
+- Sur les machines Windows de GitHub, l’éditeur s’ouvre, mais la plupart des modes échouent : Godot signale que Vulkan manque avant de passer à Direct3D 12, et les tests refusent toute erreur de Godot. *(autres systèmes)*
