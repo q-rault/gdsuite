@@ -16,6 +16,7 @@ impl Workbench {
                     .iter()
                     .position(|node| node.path == path)
                     .expect("test node not found");
+                crate::verify::mark("shown");
                 assert!(self.scene_pane.size.width >= px(210.));
                 assert!(self.inspector_pane.size.width >= px(235.));
                 assert!(self.view.size.width >= px(270.));

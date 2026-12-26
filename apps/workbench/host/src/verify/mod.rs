@@ -498,6 +498,13 @@ impl State {
     }
 }
 
+/// The end of a part of the test, for the times that `check.sh` reports.
+pub(crate) fn mark(name: &str) {
+    if let Some(folder) = std::env::var_os("WORKBENCH_TIMES") {
+        let _ = std::fs::write(Path::new(&folder).join(name), "");
+    }
+}
+
 /// The placeholder macOS text backend reports layout metrics but no pixels.
 pub(crate) fn verify_text_pixels(platform: &dyn gpui::Platform) {
     let text = platform.text_system();

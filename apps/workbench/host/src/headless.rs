@@ -74,6 +74,7 @@ impl<V: Render + 'static> Host<V> {
         while self.open() {
             self.pump();
         }
+        crate::verify::mark("ended");
         crate::demo::finish();
         println!("{ended}");
         std::process::exit(0);

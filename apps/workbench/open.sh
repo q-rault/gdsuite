@@ -160,6 +160,7 @@ if [ -n "$start" ]; then
   if [ -n "$start_target" ]; then set -- "$start_target"; else set --; fi
   exec "$executable" --start "$@"
 fi
+mark() { [ -z "${WORKBENCH_TIMES:-}" ] || : > "$WORKBENCH_TIMES/$1"; }
 scratch=$(mktemp -d /private/tmp/swb.XXXXXX)
 if [ "${WORKBENCH_KEEP_PREVIEW:-}" = 1 ]; then
   printf 'Copie temporaire : %s\n' "$scratch"
@@ -171,10 +172,12 @@ key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$e
 imports="$cache/imports"
 # The tests keep theirs apart, found by content: see preview_cache.py.
 [ -z "${WORKBENCH_IMPORT_BY_CONTENT:-}" ] || imports="$cache/imports-tests"
+mark found
 import=$(python3 "$editor/preview_cache.py" copy "$project" "$scratch" "$imports" "$key")
 mkdir -p "$scratch/project/__workbench/bin"
 cp "$editor/preview/"* "$scratch/project/__workbench/"
 cp "$target/release/libengine.dylib" "$scratch/project/__workbench/bin/"
+mark copied
 if [ "$import" = ready ]; then
   printf 'Importation inchangée depuis la dernière ouverture.\n'
 else
@@ -224,6 +227,7 @@ fi
 if [ "${WORKBENCH_STEP:-}" = import ]; then
   exit 0
 fi
+mark imported
 printf 'Ouverture de %s\n' "$project/$scene"
 if [ "$#" -eq 3 ]; then
   # The test window must open even after an earlier test process aborted.

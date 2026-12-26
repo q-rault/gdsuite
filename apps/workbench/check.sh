@@ -129,8 +129,10 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began dock
+  local mode=$1 home="$logs/home-$1" limit=120 began dock times
   dock="$(cd "$logs" && pwd)/$mode.dock"
+  # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
+  times="$(cd "$logs" && pwd)/$mode.times"
   if [ "$mode" = session ]; then
     set -- python3 -B "$editor/tests/session.py"
   else
@@ -140,9 +142,10 @@ run_mode() {
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
   rm -f "$logs/$mode.editor.log" "$dock"
+  rm -rf "$times" && mkdir "$times" && : > "$times/start"
   began=$(date +%s)
   set +e
-  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_TIMES="$times" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -157,6 +160,7 @@ run_mode() {
   ' "$limit" "$@" > "$logs/$mode.log" 2>&1
   code=$?
   set -e
+  : > "$times/end"
   rm -rf "$home"
   # See shared::DOCK_REPORT: the user may be typing, so no mode passes with it.
   if [ -s "$dock" ]; then

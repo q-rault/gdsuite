@@ -130,6 +130,8 @@ if [ "$mode" = reopen ]; then
 else
   export WORKBENCH_IMPORT_BY_CONTENT=1
 fi
+# The end of a part of the mode, for the times that check.sh reports.
+mark() { [ -z "${WORKBENCH_TIMES:-}" ] || : > "$WORKBENCH_TIMES/$1"; }
 tmp=$(mktemp -d /private/tmp/swb-test.XXXXXX)
 # An editor that fails leaves the game it launched: it runs on this folder only.
 trap 'pkill -9 -f -- "--path $tmp/project" || true; rm -rf "$tmp"' EXIT
@@ -1914,10 +1916,12 @@ TSCN_EXPORT
   "$GODOT_APP/Contents/MacOS/Godot" --headless --path "$tmp/project" --import > "$tmp/first.log" 2>&1 || { cat "$tmp/first.log"; exit 1; }
   cp -R "$tmp/project" "$tmp/export-before"
 fi
+mark prepared
 "$tests/../open.sh" $test_build "$tmp/project" "$scene" "$target" > "$log" 2>&1 || {
   cat "$log"
   exit 1
 }
+mark closed
 cat "$log"
 if [ "$mode" = import ]; then
   # Godot says it once for the broken picture.
