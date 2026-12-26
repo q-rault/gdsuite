@@ -623,10 +623,11 @@ impl Workbench {
     }
 
     fn tab_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        self.modes.tabs.then(|| {
+        (self.modes.session || self.modes.tabs).then(|| {
             let entity = cx.entity();
-            crate::workspaces::hit_point(move |point, cx| {
+            crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
+                    let point = this.test.mark(name.clone(), hitbox);
                     this.test.points.insert(name.clone(), point);
                 });
             })

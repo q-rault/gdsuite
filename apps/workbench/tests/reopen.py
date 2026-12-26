@@ -35,7 +35,8 @@ def prepare():
     """The preview copy open.sh makes, and what it did about the import."""
     env = dict(os.environ, WORKBENCH_STEP="import", WORKBENCH_KEEP_PREVIEW="1")
     began = time.monotonic()
-    run = subprocess.run([editor / "open.sh", project, scene], env=env, capture_output=True, text=True)
+    test_build = ["--test"] if os.environ.get("WORKBENCH_HEADLESS") else []
+    run = subprocess.run([editor / "open.sh", *test_build, project, scene], env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stdout + run.stderr
     scratch = Path(re.search(r"^Copie temporaire : (.*)$", run.stdout, re.M)[1])
     did = [state for state, text in SAID.items() if text in run.stdout]

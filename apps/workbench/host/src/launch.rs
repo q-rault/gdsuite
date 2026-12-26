@@ -121,9 +121,13 @@ struct Job {
     stopping: bool,
 }
 
+/// How many seconds a game started by a test or a session can run.
+const GAME_LIMIT: u32 = 120;
+
 pub(super) struct Launcher {
     godot: PathBuf,
-    /// In tests, the engine library, which keeps the game behind the user's application.
+    /// In tests, the engine library: it keeps the game behind the user's application
+    /// and ends it with the editor.
     background: Option<PathBuf>,
     job: Option<Job>,
 }
@@ -150,10 +154,16 @@ impl Launcher {
                 .args(["test", "--godot-exe"])
                 .arg(&self.godot);
             command.env("NO_COLOR", "1");
+            if self.background.is_some() {
+                command.args(["--display-mode", "headless"]);
+            }
             self.hide(&mut command);
             return command;
         }
         let mut command = ProcessCommand::new(&self.godot);
+        if self.background.is_some() {
+            command.args(shared::SILENT);
+        }
         command.current_dir(root).arg("--path").arg(root);
         if importing {
             command.args(["--headless", "--import"]);
@@ -167,6 +177,9 @@ impl Launcher {
     fn hide(&self, command: &mut ProcessCommand) {
         if let Some(library) = &self.background {
             shared::in_background(command, &self.godot, library);
+            if cfg!(feature = "testing") {
+                command.env(shared::GAME_LIMIT, GAME_LIMIT.to_string());
+            }
         }
     }
 
@@ -350,6 +363,12 @@ impl Workbench {
 
     pub(crate) fn launching(&self) -> bool {
         self.launcher.job.is_some()
+    }
+
+    /// Kills what runs, before a session ends.
+    #[cfg(feature = "testing")]
+    pub(crate) fn end_launch(&mut self) {
+        self.launcher.job = None;
     }
 
     pub(super) fn stop_launch(&mut self) {

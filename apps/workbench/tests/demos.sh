@@ -1,6 +1,6 @@
 #!/bin/sh
 # Usage: demos.sh /path/to/godot-demo-projects/3d/platformer [mode...]
-# Runs end-to-end tests with the demo build and writes one GIF per mode to
+# Runs end-to-end tests with the test build and writes one GIF per mode to
 # docs/demos. Every recording comes from a test that passed.
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

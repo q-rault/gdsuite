@@ -28,8 +28,9 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 gif = { version = "0.14", optional = true }
 
 [features]
-# Records a GIF of each end-to-end test. See tests/demos.sh.
-demo = ["dep:gif", "gpui_platform/test-support"]
+# The test build: runs without a window, and records GIFs of the end-to-end
+# tests. It contains GPUI's code for tests, so it is not what users run.
+testing = ["dep:gif", "gpui_platform/test-support"]
 
 [workspace]
 

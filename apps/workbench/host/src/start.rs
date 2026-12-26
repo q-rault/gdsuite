@@ -20,6 +20,7 @@ gpui::actions!(start, [Quit, New, Open, Previous, Next, Back]);
 
 const CONTEXT: &str = "Start";
 const ROW: f32 = 56.;
+const SIZE: gpui::Size<Pixels> = size(px(820.), px(580.));
 
 fn session_path() -> Option<PathBuf> {
     tabs::session_path(verifying())
@@ -46,6 +47,14 @@ pub(crate) enum Screen {
     New,
     /// A project without scenes needs one before it opens.
     FirstScene(PathBuf),
+}
+
+/// `open.sh`, for the same build as this one: a normal launch ignores what tests set.
+pub fn open_script() -> std::io::Result<Command> {
+    let script = std::env::var_os("WORKBENCH_OPEN_SCRIPT").ok_or_else(|| std::io::Error::other("Lancez l’éditeur avec open.sh."))?;
+    let mut command = Command::new(script);
+    command.args(cfg!(feature = "testing").then_some("--test"));
+    Ok(command)
 }
 
 /// An `open.sh` that has not shown its window yet.
@@ -81,32 +90,26 @@ pub fn run(target: Option<OsString>) {
     if verify {
         demo::start_without_view("start");
     }
+    #[cfg(feature = "testing")]
+    if crate::windowless() {
+        if !verify {
+            // Asked from the menu of a session: nobody could close it.
+            eprintln!("Error: without a window, only a test can list the projects.");
+            std::process::exit(1);
+        }
+        let host = crate::headless::Host::new(SIZE, prepare, |window, cx| Start::new(target, window, cx));
+        println!("WORKBENCH WINDOW READY");
+        host.run("START WINDOW closed");
+    }
     gpui::Application::with_platform(crate::platform(verify)).run(move |cx: &mut App| {
-        script::component::init(cx);
-        let colors = &mut gpui_component::Theme::global_mut(cx).colors;
-        let layout = layout::Layout::open(workspaces::settings_path(verify));
-        theme::set(layout.colors());
-        theme::set_own(layout.own());
-        colors.foreground = rgb(theme::get().text).into();
-        colors.muted_foreground = rgb(theme::get().disabled).into();
-        let typing = format!("{CONTEXT} > Input");
-        cx.bind_keys([
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("cmd-w", Quit, None),
-            KeyBinding::new("cmd-n", New, None),
-            KeyBinding::new("cmd-o", Open, None),
-            KeyBinding::new("up", Previous, Some(&typing)),
-            KeyBinding::new("down", Next, Some(&typing)),
-            KeyBinding::new("escape", Back, Some(&typing)),
-            KeyBinding::new("escape", Back, Some(CONTEXT)),
-        ]);
+        prepare(cx);
         cx.set_menus([
             Menu::new("GDSuite Workbench").items([MenuItem::action("Quitter GDSuite Workbench", Quit)]),
             Menu::new("Projet").items([MenuItem::action("Nouveau projet…", New), MenuItem::action("Ouvrir un projet…", Open)]),
         ]);
         cx.open_window(
             WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(820.), px(580.)), cx))),
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, SIZE, cx))),
                 window_min_size: Some(size(px(640.), px(480.))),
                 titlebar: Some(gpui::TitlebarOptions { title: Some("GDSuite Workbench".into()), ..Default::default() }),
                 focus: !verify,
@@ -127,6 +130,27 @@ pub fn run(target: Option<OsString>) {
         }
         println!("WORKBENCH WINDOW READY");
     });
+}
+
+fn prepare(cx: &mut App) {
+    script::component::init(cx);
+    let colors = &mut gpui_component::Theme::global_mut(cx).colors;
+    let layout = layout::Layout::open(workspaces::settings_path(verifying()));
+    theme::set(layout.colors());
+    theme::set_own(layout.own());
+    colors.foreground = rgb(theme::get().text).into();
+    colors.muted_foreground = rgb(theme::get().disabled).into();
+    let typing = format!("{CONTEXT} > Input");
+    cx.bind_keys([
+        KeyBinding::new("cmd-q", Quit, None),
+        KeyBinding::new("cmd-w", Quit, None),
+        KeyBinding::new("cmd-n", New, None),
+        KeyBinding::new("cmd-o", Open, None),
+        KeyBinding::new("up", Previous, Some(&typing)),
+        KeyBinding::new("down", Next, Some(&typing)),
+        KeyBinding::new("escape", Back, Some(&typing)),
+        KeyBinding::new("escape", Back, Some(CONTEXT)),
+    ]);
 }
 
 impl Start {
@@ -349,8 +373,7 @@ impl Start {
         }
         self.error.clear();
         let started = log_file().and_then(|(path, log)| {
-            let script = std::env::var_os("WORKBENCH_OPEN_SCRIPT").ok_or_else(|| std::io::Error::other("Lancez open.sh."))?;
-            let child = Command::new(script)
+            let child = open_script()?
                 .args([folder.as_os_str(), scene.as_os_str()])
                 .args(verifying().then(|| format!("start:{}", self.root.class())))
                 // `open.sh` has just compiled the editor to show this window.

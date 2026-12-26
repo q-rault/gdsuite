@@ -3,7 +3,7 @@
 //! the scene. Godot restores the previous pose when it stops.
 
 use crate::inspector::{InputTarget, NumberInput};
-use crate::{Workbench, layout::Panel, theme, workspaces::hit_point};
+use crate::{Workbench, layout::Panel, theme};
 use gpui::{
     Bounds, Context, Div, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, div,
     prelude::*, px, relative, rgb,
@@ -914,10 +914,11 @@ impl Workbench {
     }
 
     fn verify_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        (self.modes.animation || self.modes.keys || self.modes.values || self.modes.tracks || self.modes.clips || self.modes.player || self.modes.bezier || self.modes.curves || self.modes.sliders || self.modes.calls).then(|| {
+        (self.modes.session || self.modes.animation || self.modes.keys || self.modes.values || self.modes.tracks || self.modes.clips || self.modes.player || self.modes.bezier || self.modes.curves || self.modes.sliders || self.modes.calls).then(|| {
             let entity = cx.entity();
-            hit_point(move |point, cx| {
+            crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
+                    let point = this.test.mark(name.clone(), hitbox);
                     this.animation.verify_points.insert(name.clone(), point);
                 });
             })

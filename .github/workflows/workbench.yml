@@ -1,8 +1,8 @@
 name: workbench
 
 # GDSuite Workbench, the macOS editor in apps/workbench: its build, unit tests
-# and Clippy, also when a crate it uses changes. Its end-to-end tests need a
-# window and a GPU: they run on a Mac with apps/workbench/check.sh e2e.
+# and Clippy, also when a crate it uses changes. Its end-to-end tests need
+# Godot and a GPU: they run on a Mac with apps/workbench/check.sh e2e.
 on:
   push:
     branches: [main]

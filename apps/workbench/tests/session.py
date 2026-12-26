@@ -1,0 +1,170 @@
+"""The commands of `check.sh session`, on a real editor without a window.
+
+check.sh e2e runs it as the `session` mode, after the test build."""
+import json
+import os
+import signal
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+EDITOR = Path(__file__).resolve().parent.parent
+CHECK = EDITOR / "check.sh"
+CACHE = Path(os.environ.get("WORKBENCH_CACHE") or EDITOR / ".build").resolve()
+os.environ["WORKBENCH_STEP"] = "prebuilt"
+# If this test is killed, its sessions end soon after.
+os.environ["WORKBENCH_SESSION_IDLE"] = "60"
+
+
+def check(*words, **environment):
+    return subprocess.run([CHECK, "session", *words], capture_output=True, text=True, env={**os.environ, **environment})
+
+
+def start(**environment):
+    opened = check("open", **environment)
+    assert opened.returncode == 0, opened.stdout + opened.stderr
+    return Session(opened.stdout.split()[1])
+
+
+class Session:
+    def __init__(self, name):
+        self.name = name
+        self.folder = Path(f"/private/tmp/swb-session.{name}")
+
+    def answer(self, *words):
+        done = check("do", self.name, *words)
+        return done.returncode, json.loads(done.stdout)
+
+    def do(self, *words):
+        status, answer = self.answer(*words)
+        assert status == 0, (words, answer)
+        return answer
+
+    def refused(self, *words):
+        status, answer = self.answer(*words)
+        assert status == 1 and "error" in answer, (words, answer)
+        return answer["error"]
+
+
+def edit(session):
+    before = session.do("text")["text"]
+    state = session.do("select", "ExtraFloor1")
+    assert state["selection"] == ["ExtraFloor1"] and not state["dirty"], state
+    nodes = state["nodes"]
+    state = session.do("run", "Duplicate")
+    assert state["nodes"] == nodes + 1 and state["dirty"] and len(state["undo"]) == 1, state
+    assert state["selection"] != ["ExtraFloor1"], "the copy is selected"
+    state = session.do("run", "Undo")
+    assert state["nodes"] == nodes and not state["dirty"] and state["undo"] == [], state
+    assert session.do("text")["text"] == before
+    print("SESSION EDIT PASS selected, duplicated and undone")
+
+
+def reach(session):
+    state = session.do("press", "row:ExtraFloor2")
+    assert state["selection"] == ["ExtraFloor2"], state
+    session.do("run", "CreateNode")
+    error = session.refused("press", "row:ExtraFloor1")
+    assert "covered" in error, error
+    session.do("key", "escape")
+    assert session.do("press", "row:ExtraFloor1")["selection"] == ["ExtraFloor1"]
+    assert "not drawn" in session.refused("press", "row:Nowhere")
+    print("SESSION PRESS PASS reached a row, and refused it under a dialog")
+
+
+def godot_error(session):
+    """A scene that Godot refuses: the answer says so, and the session goes on."""
+    scene = session.folder / "project/stage/stage.tscn"
+    text = scene.read_text()
+    broken = text.replace('name="Stage" type="Node3D"', 'name="Stage" type="Node"', 1)
+    assert broken != text
+    scene.write_text(broken)
+    session.do("return")
+    # The editor asks whether to read the open scene again.
+    status, answer = session.answer("key", "enter")
+    assert status == 1 and any("Godot ne peut pas ouvrir" in error for error in answer["errors"]), answer
+    scene.write_text(text)
+    session.do("return")
+    state = session.do("key", "enter")
+    assert "errors" not in state, state
+    assert session.do("select", "ExtraFloor2")["selection"] == ["ExtraFloor2"]
+    print("SESSION ERROR PASS reported, and the session goes on")
+
+
+def processes(text):
+    """The processes that name this text in their command, by id."""
+    listed = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, check=True).stdout
+    lines = [line.strip().split(" ", 1) for line in listed.splitlines()]
+    return {int(pid): command for pid, command in lines if text in command}
+
+
+def parent(pid):
+    return int(subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True).stdout or 0)
+
+
+def wait(done, seconds, what):
+    deadline = time.time() + seconds
+    while not done():
+        assert time.time() < deadline, what
+        time.sleep(0.1)
+
+
+def game(session):
+    """The game that `run RunProject` starts, once its import is over."""
+    def running():
+        found = processes(f"--path {session.folder}/project")
+        return {pid: command for pid, command in found.items() if "--import" not in command}
+
+    session.answer("run", "RunProject")
+    wait(running, 30, "the game did not start")
+    [(pid, command)] = running().items()
+    assert "--audio-driver Dummy" in command, command
+    assert os.getpgid(pid) == pid, "the game leads its own group"
+    return running
+
+
+def main():
+    library = CACHE / "target-demo/release/libengine.dylib"
+    godot = CACHE / "Godot.app/Contents/MacOS/Godot"
+    subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
+    began = time.time()
+    # Only a game has a time limit: this one must not reach the preview, nor the editor.
+    session = start(WORKBENCH_GAME_LIMIT="2")
+    other = None
+    try:
+        print(f"SESSION OPEN in {time.time() - began:.1f}s")
+        edit(session)
+        reach(session)
+        godot_error(session)
+        shot = session.folder / "shot.png"
+        session.do("shot", str(shot))
+        assert shot.stat().st_size > 10_000
+        other = start(WORKBENCH_SESSION_IDLE="3")
+        assert {session.name, other.name} <= set(check("list").stdout.split())
+        assert session.do("state")["selection"] == ["ExtraFloor2"]
+        wait(lambda: not other.folder.exists(), 15, "an unused session ends by itself")
+        print("SESSION IDLE PASS two at once, and the unused one ended")
+
+        # A game never outlives its session, even when that one is killed.
+        killed = other = start()
+        left = game(killed)
+        preview = processes("res://__workbench/engine.tscn")
+        [editor] = [pid for pid, command in processes(f"session:{killed.folder}/socket").items() if "gdsuite-workbench" in command]
+        preview = {pid for pid in preview if parent(pid) == editor}
+        assert len(preview) == 1
+        os.kill(editor, signal.SIGKILL)
+        wait(lambda: not left() and not preview & processes("engine.tscn").keys(), 5, "Godot outlived the killed session")
+        wait(lambda: not killed.folder.exists(), 5, "the killed session left its folder")
+        left = game(session)
+    finally:
+        closed = check("close", session.name)
+        if other and other.folder.exists():
+            check("close", other.name)
+    assert closed.stdout.strip() == f"session {session.name} closed", closed.stdout + closed.stderr
+    assert not session.folder.exists() and not left(), "the game outlived its session"
+    print("SESSION GAME PASS silent, and stopped with its session")
+    print("SESSION PASS")
+
+
+main()

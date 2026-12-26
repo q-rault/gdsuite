@@ -290,6 +290,9 @@ impl Workbench {
             .child(self.export_button("Pack seul (.pck)", "pack", idle, cx, |this, window, cx| this.export(Mode::Pack, window, cx)))
             .children(self.exports.exported.clone().map(|path| {
                 self.export_button("Montrer dans le Finder", "reveal", true, cx, move |_, _, cx| {
+                    if crate::windowless() {
+                        return Err("Pas de Finder sans fenêtre.".into());
+                    }
                     cx.reveal_path(&path);
                     Ok(())
                 })

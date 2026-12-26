@@ -16,6 +16,7 @@ impl Workbench {
         let verify_reparent = self.modes.reparent;
         let verify_collections = self.modes.collections;
         let verify_late = self.modes.late;
+        let session = self.modes.session;
         let (kinds, lost) = self.compare.kind();
         div()
             .w_full()
@@ -147,6 +148,13 @@ impl Workbench {
                                         });
                                     })
                                 }))
+                                .children(session.then(|| {
+                                    let geometry = tree.clone();
+                                    let name = format!("row:{path}");
+                                    workspaces::hit_box(move |hitbox, cx| {
+                                        geometry.update(cx, |this, _| _ = this.test.mark(name.clone(), hitbox));
+                                    })
+                                }))
                                 .on_mouse_down(MouseButton::Right, {
                                     let tree = tree.clone();
                                     let path = path.clone();
@@ -260,8 +268,9 @@ impl Workbench {
                                 .children(verify.then(|| {
                                     let geometry = entity.clone();
                                     let name = format!("row:{path}");
-                                    workspaces::hit_point(move |point, cx| {
+                                    workspaces::hit_box(move |hitbox, cx| {
                                         geometry.update(cx, |this, _| {
+                                            let point = this.test.mark(name.clone(), hitbox);
                                             if this.verify.as_deref() == name.strip_prefix("row:") {
                                                 this.test.scene_row = Some(point);
                                             } else if name == "row:ExtraFloor2" {

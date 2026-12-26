@@ -5,7 +5,7 @@
 
 use crate::animation::curves::{marker, stroke};
 use crate::properties::NodeProperty;
-use crate::{Workbench, theme, workspaces::hit_point};
+use crate::{Workbench, theme};
 use gpui::{
     Bounds, Context, Div, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, Window, canvas, div, fill, point,
     prelude::*, px, rgb, size,
@@ -693,10 +693,11 @@ impl Workbench {
     }
 
     fn ramp_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        (self.modes.materials || self.modes.sliders).then(|| {
+        (self.modes.session || self.modes.materials || self.modes.sliders).then(|| {
             let entity = cx.entity();
-            hit_point(move |point, cx| {
+            crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
+                    let point = this.test.mark(name.clone(), hitbox);
                     this.properties.verify_points.insert(name.clone(), point);
                 });
             })

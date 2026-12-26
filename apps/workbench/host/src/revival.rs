@@ -111,6 +111,7 @@ pub(crate) fn start_engine(
         godot,
         preview,
         scene,
+        crate::testing(),
         move |stderr, line| {
             if stream.push(stderr, line) {
                 let _ = output_events.unbounded_send(Update::Output);
@@ -455,8 +456,9 @@ impl Workbench {
     pub(crate) fn banner_point(&self, name: &'static str, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         self.verify.is_some().then(|| {
             let entity = cx.entity();
-            workspaces::hit_point(move |point, cx| {
+            crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
+                    let point = this.test.mark(format!("banner:{name}"), hitbox);
                     this.test.points.insert(format!("banner:{name}"), point);
                 });
             })

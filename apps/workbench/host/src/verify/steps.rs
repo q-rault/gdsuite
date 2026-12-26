@@ -6,7 +6,7 @@ use crate::*;
 impl Workbench {
     pub(crate) fn advance_test(&mut self, cx: &mut Context<Self>) -> Option<TestInput> {
         // This test reads the window itself, in `verify::start`.
-        if self.modes.start {
+        if self.modes.start || self.modes.session {
             return None;
         }
         if let Some(path) = self.verify.clone() {

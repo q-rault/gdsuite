@@ -163,12 +163,14 @@ pub(crate) enum Message {
 impl Workbench {
     pub(crate) fn receive(&mut self, update: Update, cx: &mut Context<Self>) -> Option<TestInput> {
         if matches!(&update, Update::Message(message) if matches!(**message, Message::Pong)) {
+            self.test.pongs += 1;
             if self.revival.answered() {
                 self.status = "L’aperçu répond de nouveau.".into();
                 cx.notify();
             }
             return None;
         }
+        self.test.messages += 1;
         self.test.selection_ack = false;
         let update = self.queue_update(update)?;
         match update {

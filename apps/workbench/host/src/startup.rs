@@ -31,7 +31,7 @@ impl Workbench {
         let (events, mut updates) = mpsc::unbounded();
         let output = output::Output::new(&options.preview);
         let stream = output.stream.clone();
-        let verify_pixels = options.verify.is_some() && !options.modes.canvas && !options.modes.start;
+        let verify_pixels = options.verify.is_some() && !options.modes.canvas && !options.modes.start && !options.modes.session;
         let engine = revival::start_engine(
             &options.godot,
             &options.preview,
@@ -586,7 +586,10 @@ impl Workbench {
         })
         .detach();
         if options.verify.is_some() {
-            keep_drawing_when_hidden(window, cx);
+            // Without a window, GPUI draws each change at once.
+            if !windowless() {
+                keep_drawing_when_hidden(window, cx);
+            }
             if options.modes.start {
                 verify::start::verify_opened(window, cx);
             }
