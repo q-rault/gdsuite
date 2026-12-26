@@ -433,10 +433,10 @@ impl Workbench {
         });
         let mode = self.find_button("replacing", theme::control("Remplacer", replacing), cx, |this| this.find_files.replacing ^= true);
         let field = |field: Field, label: &'static str, value: String, point: &str, cx: &mut Context<Self>| {
-            self.property_field(InputTarget::FindFiles(field), label, value, true, format!("find:{point}"), cx).max_w(px(320.))
+            self.property_field(InputTarget::FindFiles(field), label, value, true, format!("find:{point}"), cx).flex_basis(px(130.)).max_w(px(320.))
         };
         let folder = format!("res://{}", find.query.folder);
-        let bar = || div().flex().flex_none().items_center().gap_1().px_2().pt_1();
+        let bar = || div().flex().flex_none().flex_wrap().items_center().gap_1().px_2().pt_1();
         let any = !rows.is_empty() && !find.running;
         let undo = (!find.undo.is_empty()).then(|| self.find_button("undo", theme::control("Annuler le remplacement", false), cx, Self::undo_replacement));
         let all = theme::action(format!("Tout remplacer ({})", find.matches()), any);

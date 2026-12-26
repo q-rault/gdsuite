@@ -24,6 +24,9 @@ fn ceiling(times: impl Iterator<Item = f64>) -> f64 {
     times.fold(SMOOTH * 2., f64::max)
 }
 
+/// What the empty field of the expressions says while the game runs, then once it stopped.
+const EXPRESSION_HINTS: [&str; 2] = ["Une expression s’évalue quand le jeu est arrêté.", "Évaluer une expression, comme health + 1"];
+
 impl Workbench {
     /// The buttons that change what the panel shows.
     pub(super) fn debugger_views(&self, cx: &mut Context<Self>) -> Div {
@@ -171,12 +174,19 @@ impl Workbench {
         (self.debugger.game.editing.as_ref() == Some(field)).then(|| typed(input))
     }
 
+    /// Whether this is the hint of the empty field, whole or not.
+    #[cfg(feature = "testing")]
+    pub(crate) fn expression_hint(&self, text: &str) -> bool {
+        let typing = self.number_input.as_ref().is_some_and(|input| input.target == InputTarget::Debugger(Field::Expression));
+        !typing && EXPRESSION_HINTS[usize::from(self.debugger.stopped())].starts_with(text.trim_end_matches('…'))
+    }
+
     /// The field of the expressions, under the variables.
     pub(super) fn expression_field(&self, cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
         let stopped = self.debugger.stopped();
         let input = self.number_input.as_ref().filter(|input| input.target == InputTarget::Debugger(Field::Expression));
-        let hint = if stopped { "Évaluer une expression, comme health + 1" } else { "Une expression s’évalue quand le jeu est arrêté." };
+        let hint = EXPRESSION_HINTS[usize::from(stopped)];
         div()
             .relative()
             .flex_none()
@@ -191,7 +201,7 @@ impl Workbench {
             .border_color(rgb(if input.is_some() { palette.accent } else { palette.border }))
             .text_size(theme::text(11.))
             .children(self.debug_point("debug:expression".into(), cx))
-            .child(input.map(typed).unwrap_or_else(|| div().truncate().text_color(rgb(if stopped { palette.muted } else { palette.disabled })).child(hint)))
+            .child(input.map(|input| typed(input).into_any_element()).unwrap_or_else(|| div().id("expression-hint").tooltip(theme::hint(hint)).truncate().text_color(rgb(if stopped { palette.muted } else { palette.disabled })).child(hint).into_any_element()))
             .when(stopped, |field| {
                 field.cursor_pointer().on_mouse_down(
                     MouseButton::Left,

@@ -615,7 +615,7 @@ impl Workbench {
             engine,
             events,
             layer,
-            covered: false,
+            covered: None,
             revival: Default::default(),
             classes: classes::Classes::open(&options.preview),
             node_classes: create_dialog::NodeClasses::default(),

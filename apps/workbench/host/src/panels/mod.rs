@@ -13,7 +13,6 @@ impl Render for Workbench {
         self.workspace_controls.width = f32::from(window.viewport_size().width) - 8.;
         self.refresh_menus(cx);
         self.time_held(cx);
-        self.uncover_view();
         self.follow_selected_code();
         self.follow_script_panels(cx);
         if std::mem::take(&mut self.external.look_again) {
@@ -39,6 +38,8 @@ impl Render for Workbench {
         if std::mem::take(&mut self.naming_scene) {
             self.ask_save_as(cx);
         }
+        self.drop_menus();
+        self.uncover_view();
         // Shortcuts work from launch, before any click gives the window focus.
         if window.focused(cx).is_none() || (self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some()) && !self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
@@ -52,6 +53,8 @@ impl Render for Workbench {
             key_context.add("animation");
         }
         let godot = theme::godot();
+        // The help of the search takes the place of the pointer's in a narrow window.
+        let searching = self.command_search.is_some() && window.viewport_size().width < px(1000.);
         // The gaps and the margins are parts of this size.
         window.set_rem_size(px(16. * theme::density().scale()));
         if self.typing() {
@@ -287,7 +290,7 @@ impl Render for Workbench {
                             .flex_none()
                             .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
-                            .children(self.panel_shown(Panel::Viewport).then_some(
+                            .children((self.panel_shown(Panel::Viewport) && !searching).then_some(
                                 if self.camera_view.is_some() { "Échap  Quitter l’aperçu caméra".to_owned() }
                                 else if self.painting() { self.cells_hint().to_owned() }
                                 else {

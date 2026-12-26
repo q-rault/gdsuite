@@ -54,6 +54,7 @@ pub(crate) enum Kind {
     TextCut,
     TextShortened,
     NotOpened,
+    DeadArrow,
 }
 
 impl Kind {
@@ -69,6 +70,7 @@ impl Kind {
             Self::TextCut => "text cut",
             Self::TextShortened => "text shortened",
             Self::NotOpened => "does not open",
+            Self::DeadArrow => "stops too early",
         }
     }
 }
@@ -305,6 +307,47 @@ impl<V: Named> Host<V> {
         }
         self.scroll_to_words(checked, &mut scrolls);
         self.problems_of_words(checked, look, &scrolls, &mut problems);
+        problems
+    }
+
+    /// The wheel or a command also reaches what a row hides, and proves nothing
+    /// of its arrows. So this clicks on each until its end shows, for the rows
+    /// that `wanted` takes, then puts the row back.
+    pub(crate) fn dead_arrows(&mut self, look: &Look, mut wanted: impl FnMut(&str) -> bool) -> Vec<Problem> {
+        let mut problems = Vec::new();
+        for (name, left) in &look.controls {
+            let Some(row) = name.strip_prefix("strip:").and_then(|name| name.strip_suffix(":left")) else { continue };
+            let level = |place: Bounds<Pixels>| place.top() < left.bounds.bottom() && place.bottom() > left.bounds.top();
+            // The row ends where its first arrow starts.
+            let inside = |hitbox: &Hitbox| (f32::from(hitbox.content_mask.bounds.right() - left.bounds.left())).abs() < 2. && level(hitbox.bounds);
+            let entries: Vec<_> = look.controls.iter().filter(|(_, hitbox)| inside(hitbox)).collect();
+            let Some((first, start)) = entries.first() else { continue };
+            if !wanted(row) {
+                continue;
+            }
+            let clip = start.content_mask.bounds;
+            for (side, end) in [(Side::Right, "right"), (Side::Left, "left")] {
+                let arrow = format!("strip:{row}:{end}");
+                // A row has fewer entries than this, and each click shows a part of one at least.
+                for _ in 0..60 {
+                    let before = self.places();
+                    let hidden = entries.iter().filter_map(|(name, _)| Some((*name, side.past(*before.get(*name)?, clip)))).max_by(|a, b| a.1.total_cmp(&b.1));
+                    let Some((farthest, past)) = hidden.filter(|(_, past)| *past > SLACK * 2.) else { break };
+                    let clicked = self.click(&arrow, MouseButton::Left);
+                    self.draw();
+                    let moved = self.places().get(farthest).map_or(0., |after| side.past(before[farthest], *after));
+                    if clicked.is_err() || moved <= 0. {
+                        let detail = format!("{farthest} stays {} px out of its row", past.round());
+                        problems.push(Problem { control: arrow.clone(), kind: Kind::DeadArrow, serious: true, detail, bounds: left.bounds });
+                        break;
+                    }
+                }
+            }
+            if let Some(now) = self.places().get(*first) {
+                let back = f32::from(start.bounds.left() - now.left());
+                self.wheel(clip.center(), Side::Left.wheel(back));
+            }
+        }
         problems
     }
 

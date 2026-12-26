@@ -444,7 +444,7 @@ impl Workbench {
             .child(self.pane_header(Panel::Compare, compare.summary(), Some([theme::tool_group().child(view), theme::tool_group().child(again)]), cx))
             .child(
                 div().flex().flex_1().min_h_0().child(self.comparison_versions(cx)).child(match message {
-                    Some(message) => div().flex_1().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child(message),
+                    Some(message) => div().flex_1().min_w_0().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child(message),
                     None => div().flex_1().min_w_0().h_full().child(list.track_scroll(&compare.scroll).size_full()),
                 }),
             )

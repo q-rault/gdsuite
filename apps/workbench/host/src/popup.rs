@@ -1,8 +1,11 @@
-//! The menus that open inside a panel, under the pointer. They never leave
-//! it: the 3D view is a native layer that would cover them.
+//! The menus that open under the pointer. A menu stays inside its panel when
+//! it fits there. Otherwise it goes over the others, as Godot's do, but never
+//! out of the window: there it scrolls. The 3D view is a native layer, so it
+//! gets a hole under the menu.
 
+use crate::dimmed::Cover;
 use crate::{Workbench, icons, theme};
-use gpui::{Bounds, Context, Div, MouseButton, Pixels, Point, Stateful, Window, div, prelude::*, px, rgb};
+use gpui::{Bounds, Context, Deferred, Div, MouseButton, Pixels, Point, Stateful, Window, deferred, div, prelude::*, px, rgb};
 
 /// An entry: its words, its keys, and what it does unless it is dimmed.
 pub(crate) struct Entry<C> {
@@ -38,9 +41,38 @@ impl<C> Entry<C> {
 const WIDTH: f32 = 270.;
 const ROW: f32 = 26.;
 const LINE: f32 = 7.;
+/// A label can make its menu this much wider than most.
+const WIDER: f32 = 1.25;
+
+/// The room of a menu along one axis, and where it starts: its pane when it fits there.
+fn room(pointer: Pixels, size: f32, pane: (Pixels, Pixels), all: (Pixels, Pixels)) -> (Pixels, Pixels, Pixels) {
+    let (start, length) = if pane.1 >= px(size) { pane } else { all };
+    (start, length, (pointer - start).min(length - px(size)).max(px(0.)))
+}
 
 impl Workbench {
-    /// The menu `id` at the pointer, inside its panel.
+    /// Places a menu at the pointer. Its width follows its longest label, from
+    /// `width`. The parent of what this returns fills `pane`.
+    pub(crate) fn floating_menu(&self, at: Point<Pixels>, pane: Bounds<Pixels>, width: f32, height: f32, menu: Stateful<Div>, cx: &mut Context<Self>) -> Deferred {
+        let all = self.workspace_controls.body.get();
+        let (left, across, _) = room(at.x, width * WIDER, (pane.left(), pane.size.width), (all.left(), all.size.width));
+        let (top, down, y) = room(at.y, height, (pane.top(), pane.size.height), (all.top(), all.size.height));
+        // Drawn last, so that no panel cuts it.
+        deferred(
+            div()
+                .absolute()
+                .left(left - pane.left())
+                .top(top + y - pane.top())
+                .w(across)
+                .flex()
+                // This gives way when the menu needs more than what is left after the pointer.
+                .child(div().flex_shrink(1.).min_w_0().flex_basis((at.x - left).max(px(0.))))
+                .child(menu.relative().flex_none().min_w(px(width)).max_w_full().max_h(down).overflow_y_scroll().child(self.cover(Cover::Menu, cx))),
+        )
+    }
+
+    /// The menu `id` at the pointer.
+    #[expect(clippy::too_many_arguments, reason = "each caller gives all of them")]
     pub(crate) fn popup<C: Clone + 'static>(
         &self,
         id: &'static str,
@@ -48,12 +80,12 @@ impl Workbench {
         pane: Bounds<Pixels>,
         entries: Vec<Entry<C>>,
         run: fn(&mut Self, C, &mut Window, &mut Context<Self>),
+        more: impl FnOnce(Stateful<Div>) -> Stateful<Div>,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> Deferred {
         let palette = theme::get();
-        let inside = |at: Pixels, start: Pixels, length: Pixels, size: f32| (at - start).min(length - px(size)).max(px(0.));
         let lines = entries.iter().filter(|entry| entry.line).count();
-        let height = (entries.len() as f32 * theme::scaled(ROW) + lines as f32 * LINE + 10.).min(f32::from(pane.size.height));
+        let height = entries.len() as f32 * theme::scaled(ROW) + lines as f32 * LINE + 10.;
         let marks = entries.iter().any(|entry| entry.checked);
         let mut rows = Vec::new();
         for entry in entries {
@@ -78,7 +110,7 @@ impl Workbench {
                     .when(enabled, |row| row.cursor_pointer().hover(|style| style.bg(rgb(palette.hover))))
                     .children(self.point_of(format!("{id}:menu:{}", entry.label), cx))
                     .children(marks.then(|| div().flex_none().size(px(16.)).children(entry.checked.then(|| theme::icon(icons::CHECK, color)))))
-                    .child(div().flex_1().min_w_0().truncate().child(entry.label))
+                    .child(div().flex_auto().min_w_0().truncate().child(entry.label))
                     .children(entry.keys.map(|keys| div().flex_none().text_color(rgb(palette.muted)).child(keys)))
                     .children(entry.more.then(|| theme::icon("GuiTreeArrowRight", color).size(px(12.))))
                     .on_mouse_down(
@@ -94,15 +126,9 @@ impl Workbench {
                     .into_any_element(),
             );
         }
-        div()
+        let menu = div()
             .id(id)
             .children(self.point_of(format!("floating:{id}"), cx))
-            .absolute()
-            .left(inside(at.x, pane.left(), pane.size.width, theme::wide(WIDTH)))
-            .top(inside(at.y, pane.top(), pane.size.height, height))
-            .w(px(theme::wide(WIDTH)))
-            .max_h(px(height))
-            .overflow_y_scroll()
             .p(px(4.))
             .flex()
             .flex_col()
@@ -113,6 +139,29 @@ impl Workbench {
             .rounded(crate::theme::medium())
             .shadow_md()
             .text_size(theme::text(13.))
-            .children(rows)
+            .children(rows);
+        self.floating_menu(at, pane, theme::wide(WIDTH), height, more(menu), cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_menu_leaves_its_pane_only_when_it_does_not_fit() {
+        let room = |pointer: f32, size: f32, pane: (f32, f32)| {
+            let (start, length, at) = room(px(pointer), size, (px(pane.0), px(pane.1)), (px(10.), px(800.)));
+            [start, length, at].map(f32::from)
+        };
+        // Room after the pointer: the menu opens at the pointer.
+        assert_eq!(room(130., 50., (100., 300.)), [100., 300., 30.]);
+        // Too close to the end: it moves back to end at the pane's edge.
+        assert_eq!(room(390., 50., (100., 300.)), [100., 300., 250.]);
+        // A pane smaller than the menu: it goes over the other ones, inside the window.
+        assert_eq!(room(120., 50., (100., 30.)), [10., 800., 110.]);
+        assert_eq!(room(790., 50., (780., 30.)), [10., 800., 750.]);
+        // A window smaller than the menu: it starts at its start, and scrolls.
+        assert_eq!(room(120., 900., (100., 30.)), [10., 800., 0.]);
     }
 }

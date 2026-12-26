@@ -280,6 +280,13 @@ pub(crate) fn short(value: f64) -> String {
     if text == "-0" { "0".into() } else { text.into() }
 }
 
+/// How wide a field must be to show the longest number of a vector.
+fn number_room(property: &NodeProperty) -> f32 {
+    let longest = property.components().into_iter().map(|value| property.typed(value).chars().count()).max().unwrap_or(0);
+    // Its margins and its letter, then the digits.
+    10. + 4. + theme::field().1 * (0.75 + 0.63 * longest as f32)
+}
+
 fn hex(rgba: &[f64]) -> String {
     let channel = |index: usize| (rgba.get(index).copied().unwrap_or(0.).clamp(0., 1.) * 255.).round() as u32;
     let text = format!("#{:02X}{:02X}{:02X}", channel(0), channel(1), channel(2));
@@ -807,6 +814,21 @@ impl Workbench {
         sections
     }
 
+    /// The room that the value of a property needs next to its name. With less,
+    /// it goes on a line of its own, where Godot puts its vectors.
+    fn value_room(&self, property: &NodeProperty, picture: bool) -> Pixels {
+        let text = theme::field().1;
+        let buttons = [!property.script.is_empty() || cuts(property), property.removable, property.movable, property.droppable].into_iter().filter(|shown| *shown).count() as f32 * 26.;
+        let numbers = property.components().len() as f32;
+        px(match property.kind.as_str() {
+            "vector2" | "vector3" | "vector4" | "rect2" => numbers * number_room(property) + (numbers - 1.) * 4.,
+            "resource" if picture => 48. + 40. + buttons,
+            "resource" if !property.opens() && !property.choices.is_empty() => text * 8.6,
+            "color" => 24. + 36. + buttons,
+            _ => (text * 3.5).max(36.) + buttons,
+        })
+    }
+
     pub(crate) fn property_row(&self, group: usize, index: usize, depth: usize, property: &NodeProperty, cx: &mut Context<Self>) -> Div {
         let idle = !self.busy() && self.properties.pending_edit.is_none();
         let editable = property.editable && idle;
@@ -814,12 +836,21 @@ impl Workbench {
         let dragged = self.values.shown(&property.name).map(|value| NodeProperty { value: value.clone(), ..property.clone() });
         let property = dragged.as_ref().unwrap_or(property);
         let indent = depth as f32 * 12.;
+        // What opens under a row starts under its value, or at the left of a narrow panel.
+        let narrow = match group {
+            SETTINGS => self.project.rows.bounds().size.width < px(416.),
+            export::EXPORT | import::IMPORT => false,
+            _ => self.inspector_pane.size.width < px(236.),
+        };
+        let under_names = |start: f32| px(if narrow { 12. } else { start });
+        let under = under_names(118. - indent.min(60.));
         let picture = self
             .properties
             .path
             .as_ref()
             .filter(|_| property.kind == "resource")
             .and_then(|node| self.previews.picture(&crate::previews::node_key(node, &property.name)));
+        let room = self.value_room(property, picture.is_some());
         let row = div()
             .flex()
             .flex_col()
@@ -829,8 +860,10 @@ impl Workbench {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
-                    .gap_2()
+                    .gap_x_2()
+                    .gap_y(px(2.))
                     .min_h(px(theme::field().0 + 2.))
                     .child(
                         div()
@@ -847,6 +880,8 @@ impl Workbench {
                                     _ => 110.,
                                 } - indent).max(50.)
                             }))
+                            // In a narrow panel, the names take half of it.
+                            .max_w(gpui::relative(0.5))
                             .flex_none()
                             .flex()
                             .items_center()
@@ -857,34 +892,47 @@ impl Workbench {
                                     .id(format!("label-{}", property.name))
                                     .flex_1()
                                     .min_w_0()
-                                    .truncate()
-                                    // A long name is cut: the pointer shows it whole.
-                                    .when(property.label.chars().count() > 16, |label| label.tooltip(theme::hint(property.label.clone())))
-                                    .child(property.label.clone()),
+                                    .relative()
+                                    // A long name is cut: the pointer shows it whole. The layout check
+                                    // lets a name be cut under this point only.
+                                    .when(narrow || property.label.chars().count() > 10, |label| {
+                                        label.children(self.property_point(format!("name:{}", property.name), cx)).tooltip(theme::hint(property.label.clone()))
+                                    })
+                                    .child(div().truncate().child(property.label.clone())),
                             )
                             .children(self.revert_button(property, idle, cx)),
                     )
-                    // Godot's picture of a material, a mesh or a texture, as in its inspector.
-                    .children(picture.map(|picture| gpui::img(picture).size(px(40.)).flex_none().rounded(crate::theme::small())))
-                    .child({
-                        let widget = self.resource_drop(self.property_widget(group, index, property, editable, cx), property, idle, cx);
-                        // Godot's fields fill the other half, over a darker background.
-                        if theme::godot_style() && property.kind != "other" && property.layers.is_empty() { widget.flex_1().min_w_0().when(property.kind == "resource", |widget| widget.pl(px(4.))).rounded(px(3.)).bg(rgb(theme::get().field)) } else { widget }
-                    })
-                    .when(!property.script.is_empty(), |line| line.child(self.open_shader_button(property, cx)))
-                    .when(cuts(property) && editable, |line| line.child(self.region_button(&property.name, cx)))
-                    .when(property.removable, |line| line.child(self.element_buttons(property, editable, cx)))
-                    .when(property.droppable && !matches!(property.display().as_str(), "Vide" | ""), |line| line.child(self.clear_button(property, idle, cx))),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .flex_grow(1.)
+                            .flex_shrink(1.)
+                            .flex_basis(room)
+                            .min_w_0()
+                            // Godot's picture of a material, a mesh or a texture, as in its inspector.
+                            .children(picture.map(|picture| gpui::img(picture).size(px(40.)).flex_none().rounded(crate::theme::small())))
+                            .child({
+                                let widget = self.resource_drop(self.property_widget(group, index, property, editable, cx), property, idle, cx);
+                                // Godot's fields fill the other half, over a darker background.
+                                if theme::godot_style() && property.kind != "other" && property.layers.is_empty() { widget.flex_1().min_w_0().when(property.kind == "resource", |widget| widget.pl(px(4.))).rounded(px(3.)).bg(rgb(theme::get().field)) } else { widget }
+                            })
+                            .when(!property.script.is_empty(), |line| line.child(self.open_shader_button(property, cx)))
+                            .when(cuts(property) && editable, |line| line.child(self.region_button(&property.name, cx)))
+                            .when(property.removable, |line| line.child(self.element_buttons(property, editable, cx)))
+                            .when(property.droppable && !matches!(property.display().as_str(), "Vide" | ""), |line| line.child(self.clear_button(property, idle, cx))),
+                    ),
             )
             // An embedded resource's own actions, on a line of their own like a small menu.
             .when(property.droppable && property.embedded && !property.resource_id.is_empty(), |row| {
-                row.child(div().pl(px(118. - indent.min(60.))).child(self.embedded_buttons(group, index, property, idle, cx)))
+                row.child(div().pl(under).child(self.embedded_buttons(group, index, property, idle, cx)))
             })
             // An open file: its edits change every scene that uses it.
             .when(!property.file.is_empty() && self.properties.expanded.contains(&property.name), |row| {
                 row.child(
                     div()
-                        .pl(px(118. - indent.min(60.)))
+                        .pl(under)
                         .text_size(theme::text(10.))
                         .text_color(rgb(theme::get().disabled))
                         .child(format!("Modifie {}", property.file.trim_start_matches("res://"))),
@@ -927,7 +975,7 @@ impl Workbench {
             return row;
         }
         if property.kind == "resource" {
-            return row.child(div().flex().flex_wrap().gap_1().pl(px(118. - indent.min(60.))).children(property.choices.iter().map(|class| {
+            return row.child(div().flex().flex_wrap().gap_1().pl(under).children(property.choices.iter().map(|class| {
                 let (name, class) = (property.name.clone(), class.clone());
                 theme::control(class.clone(), false)
                     .relative()
@@ -947,13 +995,13 @@ impl Workbench {
             })));
         }
         let current = property.value.as_i64();
-        row.child(div().flex().flex_wrap().gap_1().pl(px(match group {
-            SETTINGS => 208.,
-            export::EXPORT => 178.,
+        row.child(div().flex().flex_wrap().gap_1().pl(match group {
+            SETTINGS => under_names(208.),
+            export::EXPORT => under_names(178.),
             // The panel is narrow, and the names of the choices are long.
-            import::IMPORT => 12.,
-            _ => 118.,
-        })).children(property.options.iter().map(|option| {
+            import::IMPORT => px(12.),
+            _ => under_names(118.),
+        }).children(property.options.iter().map(|option| {
             let (name, value) = (property.name.clone(), option.value);
             theme::control(option.label.clone(), Some(value) == current)
                 .relative()
@@ -1203,10 +1251,13 @@ impl Workbench {
             "resource" if !property.choices.is_empty() => div()
                 .flex()
                 .items_center()
-                .gap_2()
-                .child(div().text_size(px(theme::field().1)).text_color(rgb(theme::get().disabled)).child(property.display()))
+                .gap(px(4.))
+                .child(div().min_w_0().truncate().text_size(px(theme::field().1)).text_color(rgb(theme::get().disabled)).child(property.display()))
                 .child(
                     theme::action("Nouveau", editable)
+                        .flex_none()
+                        .pl(px(5.))
+                        .pr(px(1.))
                         .gap_1()
                         .child(theme::menu_arrow())
                         .relative()
@@ -1223,7 +1274,7 @@ impl Workbench {
                             )
                         }),
                 ),
-            "enum" => theme::action(property.display(), editable)
+            "enum" => theme::short_action(property.display(), editable)
                 .gap_1()
                 .child(theme::menu_arrow())
                 .relative()
@@ -1260,11 +1311,12 @@ impl Workbench {
                 }),
             "color" => div()
                 .flex()
+                .min_w_0()
                 .items_center()
                 .gap_1()
                 .child(self.color_swatch(property, editable, cx))
                 .child(self.property_field(InputTarget::NodePropertyText(group, index), "", property.display(), editable, format!("prop:{name}"), cx)),
-            "vector2" | "vector3" | "vector4" | "rect2" => div().flex().flex_1().min_w_0().gap_1().when(matches!(property.kind.as_str(), "vector4" | "rect2"), |fields| fields.flex_wrap()).children(property.components().into_iter().enumerate().map(|(component, value)| {
+            "vector2" | "vector3" | "vector4" | "rect2" => div().flex().flex_1().min_w_0().gap_1().flex_wrap().children(property.components().into_iter().enumerate().map(|(component, value)| {
                 self.number_field(
                     property,
                     component,
@@ -1275,8 +1327,8 @@ impl Workbench {
                     format!("prop:{name}:{component}"),
                     cx,
                 )
-                // Four fields take two lines in a narrow panel.
-                .when(matches!(property.kind.as_str(), "vector4" | "rect2"), |field| field.min_w(px(46.)))
+                // They take more lines before a number is cut.
+                .min_w(px(number_room(property).max(if property.components().len() == 4 { 46. } else { 36. })))
             })),
             _ => div()
                 .relative()

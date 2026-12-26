@@ -38,7 +38,7 @@ impl Named for Workbench {
     }
 
     fn native(&self) -> Option<Bounds<Pixels>> {
-        (self.panel_shown(Panel::Viewport) && !self.covered).then_some(self.view)
+        (self.panel_shown(Panel::Viewport) && self.covered.is_none()).then_some(self.view)
     }
 
     /// None is needed: the parts that take their own clicks leave the middle of
@@ -49,8 +49,12 @@ impl Named for Workbench {
 
     /// Names, values, code and paths of the project that is open. Numbers
     /// are short: they must show.
+    ///
+    /// Two texts of the editor are cut in Godot's too, and whole in a tooltip:
+    /// the name of a property, which has half of the Inspector's width, and the
+    /// hint of an empty field. `name:` is only drawn with that tooltip.
     fn own_text(&self, place: &str, text: &str) -> bool {
-        const PLACES: [&str; 11] = [
+        const PLACES: [&str; 12] = [
             "row:",
             "file:",
             "document:",
@@ -58,6 +62,7 @@ impl Named for Workbench {
             "script:file:",
             "shader:file:",
             "prop:",
+            "name:",
             "godot:title",
             "the panel Output",
             "the panel Script",
@@ -65,7 +70,8 @@ impl Named for Workbench {
         ];
         let path = text.starts_with("res://") || (!text.contains(' ') && [".tscn", ".tres", ".gd"].iter().any(|end| text.ends_with(end)));
         let number = place.starts_with("prop:") && text.starts_with(|c: char| c.is_ascii_digit() || c == '-');
-        path || (PLACES.iter().any(|kind| place.starts_with(kind)) && !number)
+        let hint = place.strip_prefix("filter:").is_some_and(|hint| hint.starts_with(text.trim_end_matches('…'))) || (place == "debug:expression" && self.expression_hint(text));
+        path || hint || (PLACES.iter().any(|kind| place.starts_with(kind)) && !number)
     }
 }
 
@@ -223,7 +229,18 @@ impl Host<Workbench> {
     }
 
     fn press(&mut self, name: &str) -> Result<(), String> {
+        self.bring(name)?;
         self.click(name, MouseButton::Left)
+    }
+
+    /// Clicks on the arrow of a row of tabs or menus until it shows this one.
+    fn bring(&mut self, name: &str) -> Result<(), String> {
+        for _ in 0..12 {
+            let Some(arrow) = self.with(|this, _, _| this.test.arrow_to(name)) else { break };
+            self.click(&arrow, MouseButton::Left)?;
+            self.draw();
+        }
+        Ok(())
     }
 
     fn menu(&mut self, name: &str) -> Result<(), String> {
@@ -385,6 +402,8 @@ impl Host<Workbench> {
         if !drawn {
             problems.push(not_opened(screen, "nothing of it is drawn".into()));
         }
+        // Each row once: its arrows are the same on every panel and at every size.
+        problems.extend(self.dead_arrows(&look, |row| report.arrows.insert(format!("{profile:?} {row}"))));
         // What is around the panels is the same for all of them: told once.
         report.visit(&format!("{profile:?}, around the panels"), &size_name(room), true, look.names_in(None));
         report.visit(&format!("{profile:?}, {screen}"), &size_name(room), drawn, look.names_in(Some(&part)));

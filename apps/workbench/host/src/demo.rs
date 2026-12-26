@@ -92,20 +92,7 @@ mod recorder {
             return;
         };
         let scale = window.scale_factor();
-        let drawn = cover.map(|(dialog, _)| {
-            let [x, y, width, height] = [dialog.left(), dialog.top(), dialog.size.width, dialog.size.height].map(|side| (f32::from(side) * scale).round() as u32);
-            (x, y, imageops::crop_imm(&image, x, y, width, height).to_image())
-        });
-        composite_view(&mut image, view, scale, cover.is_some_and(|(_, cover)| cover == Cover::Dialog));
-        if let Some((x, y, mut dialog)) = drawn {
-            if cover.is_some_and(|(_, cover)| cover == Cover::Drop) {
-                for (column, row, pixel) in dialog.enumerate_pixels_mut() {
-                    let under = image.get_pixel(x + column, y + row);
-                    *pixel = Rgba(std::array::from_fn(|channel| u8::midpoint(pixel[channel], under[channel])));
-                }
-            }
-            imageops::replace(&mut image, &dialog, x.into(), y.into());
-        }
+        under(&mut image, view, cover, scale);
         if let Some(cursor) = cursor {
             draw_cursor(&mut image, f32::from(cursor.x) * scale, f32::from(cursor.y) * scale, scale);
         }
@@ -130,8 +117,22 @@ mod recorder {
     }
 
     /// Puts Godot's image where the view is, for a picture of the whole window.
-    pub fn under(image: &mut RgbaImage, view: Bounds<Pixels>, scale: f32) {
-        composite_view(image, view, scale, false);
+    /// What floats over the view stays over it.
+    pub fn under(image: &mut RgbaImage, view: Bounds<Pixels>, cover: Option<(Bounds<Pixels>, Cover)>, scale: f32) {
+        let drawn = cover.map(|(dialog, _)| {
+            let [x, y, width, height] = [dialog.left(), dialog.top(), dialog.size.width, dialog.size.height].map(|side| (f32::from(side) * scale).round() as u32);
+            (x, y, imageops::crop_imm(image, x, y, width, height).to_image())
+        });
+        composite_view(image, view, scale, cover.is_some_and(|(_, cover)| cover == Cover::Dialog));
+        if let Some((x, y, mut dialog)) = drawn {
+            if cover.is_some_and(|(_, cover)| cover == Cover::Drop) {
+                for (column, row, pixel) in dialog.enumerate_pixels_mut() {
+                    let under = image.get_pixel(x + column, y + row);
+                    *pixel = Rgba(std::array::from_fn(|channel| u8::midpoint(pixel[channel], under[channel])));
+                }
+            }
+            imageops::replace(image, &dialog, x.into(), y.into());
+        }
     }
 
     fn composite_view(image: &mut RgbaImage, view: Bounds<Pixels>, scale: f32, dimmed: bool) {
@@ -145,7 +146,7 @@ mod recorder {
         }
         let (columns, rows) = shared::image_size(&surface);
         let mut pixels = shared::read_rgba(&surface);
-        for pixel in pixels.chunks_exact_mut(4) {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
             if dimmed {
                 pixel[..3].iter_mut().for_each(|light| *light /= 2);
             }

@@ -34,8 +34,15 @@ impl Interface<'_> {
     }
 
     pub(super) fn at(&mut self, name: &str) -> Point<Pixels> {
-        self.with(|this| this.test.points.clear());
+        self.with(|this| this.test.forget());
         self.draw();
+        // A tab out of a narrow row: its arrow brings it.
+        for _ in 0..12 {
+            let Some(arrow) = self.with(|this| this.test.arrow_to(name).map(|arrow| this.test.points[&arrow])) else { break };
+            run_test_input(TestInput::Click(arrow), self.window, self.cx);
+            self.with(|this| this.test.forget());
+            self.draw();
+        }
         self.with(|this| *this.test.points.get(name).unwrap_or_else(|| panic!("{name} was not drawn")))
     }
 
@@ -99,6 +106,18 @@ impl Interface<'_> {
     pub(super) fn hides(&mut self, panels: &[Panel]) {
         let shown = self.with(|this| panels.iter().copied().filter(|panel| this.panel_shown(*panel)).collect::<Vec<_>>());
         assert!(shown.is_empty(), "{shown:?} still shown");
+    }
+
+    /// The control shows without a click on an arrow, in a row that has some.
+    #[track_caller]
+    fn bottom_in_sight(&mut self, name: &str) {
+        self.with(|this| this.test.forget());
+        self.draw();
+        self.with(|this| {
+            assert!(this.test.points.contains_key(name), "{name} was not drawn");
+            assert!(this.test.points.contains_key("strip:bottom:left"), "the row is not too narrow for its names");
+            assert_eq!(this.test.arrow_to(name), None, "{name} is out of its row");
+        });
     }
 
     fn step(&mut self, step: usize) {
@@ -184,7 +203,11 @@ impl Interface<'_> {
                 println!("INTERFACE BOTTOM PASS one panel at a time, closed by its name or by ⌘J");
             }
             8 => {
+                self.press("files-sort");
+                self.draw();
+                self.with(|this| assert!(this.covered.is_some(), "the menu leaves its low panel"));
                 self.key("cmd-shift-d");
+                self.with(|this| assert!(this.covered.is_none(), "a hole in the view without its menu"));
                 self.shows(&[Panel::Viewport]);
                 self.hides(&[Panel::Scene, Panel::Files, Panel::Inspector]);
                 self.press("godot:Mode sans distraction");
@@ -245,6 +268,15 @@ impl Interface<'_> {
             }
             16 => {
                 self.with(|this| assert_eq!(this.tabs.entries.len(), 1));
+                self.press("files-sort");
+                self.with(|this| assert!(this.files.menu.is_some()));
+                self.command(Command::CreateNode);
+                self.with(|this| {
+                    assert!(this.node_classes.dialog.is_some());
+                    assert!(this.files.menu.is_none(), "a menu over a dialog");
+                });
+                self.key("escape");
+                self.with(|this| assert!(this.node_classes.dialog.is_none()));
                 self.command(Command::TogglePanel(Panel::Compare));
                 self.shows(&[Panel::Compare, Panel::Viewport, Panel::Scene, Panel::Inspector]);
             }
@@ -253,6 +285,16 @@ impl Interface<'_> {
                 self.shows(&[Panel::Nodes, Panel::Viewport]);
                 self.press("bottom:Nœuds du projet");
                 self.hides(&[Panel::Nodes, Panel::Compare]);
+                // The last panel stays in sight of its row when the centre narrows.
+                self.with(|this| this.layout.set_share(&[], 0.35));
+                self.command(Command::TogglePanel(Panel::Shader));
+                self.shows(&[Panel::Shader]);
+                self.bottom_in_sight("bottom:Éditeur de shader");
+                self.with(|this| this.layout.set_share(&[], 0.45));
+                self.draw();
+                self.bottom_in_sight("bottom:Éditeur de shader");
+                self.command(Command::TogglePanel(Panel::Shader));
+                self.command(Command::ResetLayout);
                 println!("INTERFACE TOOLS PASS the tools of the Workbench menu open under the view");
                 self.key("cmd-,");
                 self.with(|this| assert!(this.workspace_controls.open));

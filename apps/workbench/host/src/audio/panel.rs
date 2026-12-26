@@ -492,9 +492,9 @@ impl Workbench {
         }
     }
 
-    fn audio_menu(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    fn audio_menu(&self, cx: &mut Context<Self>) -> Option<gpui::Deferred> {
         let (menu, at) = self.audio.menu?;
-        Some(self.popup("audio", at, self.audio.pane, self.audio_entries(menu), Self::choose_audio, cx))
+        Some(self.popup("audio", at, self.audio.pane, self.audio_entries(menu), Self::choose_audio, |menu| menu, cx))
     }
 
     pub(crate) fn audio_panel(&self, cx: &mut Context<Self>) -> Div {

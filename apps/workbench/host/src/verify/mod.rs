@@ -501,6 +501,26 @@ impl State {
         self.probes.insert(name, hitbox);
         point
     }
+
+    /// The next frame says again where each control is.
+    pub(crate) fn forget(&mut self) {
+        self.points.clear();
+        self.probes.clear();
+    }
+
+    /// The arrow to click when a row of tabs or menus hides this control.
+    pub(crate) fn arrow_to(&self, name: &str) -> Option<String> {
+        let control = self.probes.get(name)?;
+        let (place, row) = (control.bounds, control.content_mask.bounds);
+        if row.contains(&place.center()) {
+            return None;
+        }
+        let side = if place.center().x < row.left() { ":left" } else { ":right" };
+        // Both arrows are after the row.
+        let beside = |arrow: &gpui::Hitbox| arrow.bounds.top() < place.bottom() && arrow.bounds.bottom() > place.top() && arrow.bounds.left() >= row.right() - px(1.);
+        let arrows = self.probes.iter().filter(|(name, arrow)| name.starts_with("strip:") && name.ends_with(side) && beside(arrow));
+        arrows.min_by(|(_, a), (_, b)| f32::from(a.bounds.left()).total_cmp(&f32::from(b.bounds.left()))).map(|(name, _)| name.clone())
+    }
 }
 
 /// The placeholder macOS text backend reports layout metrics but no pixels.

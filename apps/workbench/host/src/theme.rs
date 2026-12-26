@@ -290,6 +290,17 @@ pub fn action(label: impl Into<SharedString>, enabled: bool) -> Div {
     }
 }
 
+/// An action whose label is cut when its room is too small.
+pub fn short_action(label: impl Into<SharedString>, enabled: bool) -> Div {
+    let label = div().min_w_0().truncate().child(label.into());
+    let button = div().flex().items_center().justify_center().min_w_0().px_2().h(tall(style().button)).rounded(medium());
+    if enabled {
+        button.cursor_pointer().text_color(rgb(get().text)).hover(|style| style.bg(rgb(get().hover)).text_color(rgb(get().text))).child(label)
+    } else {
+        button.cursor_default().text_color(rgb(get().disabled)).child(label)
+    }
+}
+
 pub fn workspace_tab(label: impl Into<SharedString>, active: bool) -> Div {
     let behind = match style().tab {
         _ if !active => get().chrome,
@@ -316,7 +327,7 @@ pub fn workspace_tab(label: impl Into<SharedString>, active: bool) -> Div {
         })
         .hover(|style| style.bg(rgb(get().control)))
         .cursor_pointer()
-        .child(div().max_w(px(180.)).truncate().child(label.into()))
+        .child(label.into())
 }
 
 struct Tooltip(SharedString);

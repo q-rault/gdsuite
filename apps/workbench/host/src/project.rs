@@ -145,7 +145,7 @@ pub struct Project {
     /// A new action, to scroll to once Godot lists it.
     reveal: Option<String>,
     lists: ScrollHandle,
-    rows: ScrollHandle,
+    pub(crate) rows: ScrollHandle,
 }
 
 fn plain(text: &str) -> String {
@@ -654,7 +654,7 @@ impl Workbench {
             .children(clear)
             .child(toggle);
         let mut section = "";
-        let mut categories = div().id("project-categories").w(px(150.)).h_full().flex_none().overflow_y_scroll().track_scroll(&project.lists).p_1().flex().flex_col();
+        let mut categories = div().id("project-categories").w(px(150.)).max_w(gpui::relative(0.4)).h_full().flex_none().overflow_y_scroll().track_scroll(&project.lists).p_1().flex().flex_col();
         for category in &project.categories {
             if !category.properties.iter().any(|property| project.visible(property)) {
                 continue;

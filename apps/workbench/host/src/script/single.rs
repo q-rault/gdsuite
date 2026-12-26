@@ -535,7 +535,8 @@ impl Workbench {
                 other => entries.push((other.label(), other.icon(), *other, false)),
             }
         }
-        div().flex().flex_none().items_center().gap_1().h(theme::tall(34.)).px_1().w_full().overflow_hidden().bg(rgb(palette.chrome)).children(entries.into_iter().map(|(label, icon, panel, on_signals)| {
+        let current = entries.iter().position(|(_, _, panel, on_signals)| *panel == active && *on_signals == signals);
+        let tabs = entries.into_iter().map(|(label, icon, panel, on_signals)| {
             let chosen = panel == active && on_signals == signals;
             div()
                 .id(label)
@@ -565,7 +566,9 @@ impl Workbench {
                     this.script.editing = panel == Panel::Script && this.script.open.is_some();
                     cx.notify();
                 }))
-        }))
+                .into_any_element()
+        }).collect();
+        div().flex().flex_none().items_center().h(theme::tall(34.)).px_1().w_full().bg(rgb(palette.chrome)).child(self.strip(crate::workspaces::strip_name("object", panels), current, (4., 7.), tabs, cx))
     }
 }
 

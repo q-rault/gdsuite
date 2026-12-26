@@ -945,6 +945,7 @@ impl Workbench {
                     .px_3()
                     .py_2()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap_2()
                     .text_size(theme::text(12.))
