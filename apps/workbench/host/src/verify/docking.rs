@@ -5,7 +5,7 @@
 use super::interface::Interface;
 use crate::commands::{Command, ProfileId};
 use crate::layout::{Axis, Dock, Half, Panel};
-use crate::{Workbench, demo, dimmed};
+use crate::{Workbench, demo};
 use gpui::{App, Bounds, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, PlatformInput, Point, WeakEntity, Window, point, px};
 
 const STEPS: usize = 9;
@@ -51,10 +51,10 @@ impl Interface<'_> {
                 self.with(|this| assert!(!this.workspace_controls.floats(), "over its own area, it stays"));
                 let left = point(view.left() + px(60.), view.center().y);
                 self.moved(left);
-                self.with(|this| assert!(this.workspace_controls.floats() && dimmed::is_dimmed(&this.layer), "the place shows over the 3D view"));
+                self.with(|this| assert!(this.workspace_controls.floats() && crate::system::is_dimmed(&this.layer), "the place shows over the 3D view"));
                 demo::save_last("docking-side.png");
                 self.release(left);
-                self.with(|this| assert!(!dimmed::is_dimmed(&this.layer)));
+                self.with(|this| assert!(!crate::system::is_dimmed(&this.layer)));
                 assert!(self.area(Panel::Inspector).right() <= self.area(Panel::Viewport).left());
                 println!("DOCKING SIDES PASS dropped on the left side of the view");
             }
@@ -133,7 +133,7 @@ impl Interface<'_> {
             5 => {
                 self.press("space:layouts");
                 self.draw();
-                self.with(|this| assert!(this.workspace_controls.open && dimmed::is_dimmed(&this.layer)));
+                self.with(|this| assert!(this.workspace_controls.open && crate::system::is_dimmed(&this.layer)));
                 demo::frame(self.window, 1500, None);
                 demo::save_last("docking-layouts.png");
                 self.press("panel:Output");
@@ -149,7 +149,7 @@ impl Interface<'_> {
                 let files = gpui::point(files.left() + gpui::px(40.), files.center().y);
                 crate::run_test_input(crate::TestInput::Click(files), self.window, self.cx);
                 self.draw();
-                self.with(|this| assert!(!this.workspace_controls.open && !dimmed::is_dimmed(&this.layer)));
+                self.with(|this| assert!(!this.workspace_controls.open && !crate::system::is_dimmed(&this.layer)));
                 demo::clip_end();
                 println!("DOCKING MENU PASS the layouts and the panels float over the view");
             }

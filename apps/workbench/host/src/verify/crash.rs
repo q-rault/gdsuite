@@ -65,7 +65,7 @@ impl Test<'_> {
     fn freeze_preview(&mut self, frozen: bool) {
         let id = self.with(|this| this.engine.id());
         // SAFETY: a signal to the process this editor started.
-        assert_eq!(unsafe { libc::kill(id.cast_signed(), if frozen { libc::SIGSTOP } else { libc::SIGCONT }) }, 0);
+        assert!(crate::system::freeze(id, frozen));
     }
 
     fn crash_step(&mut self, step: usize, view: &mut String) -> Next {
@@ -193,7 +193,7 @@ impl Test<'_> {
             19 => {
                 println!("CRASH KILL");
                 // SAFETY: a signal to this process, which ends here as a crash would end it.
-                unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+                crate::system::die();
                 unreachable!()
             }
             _ => unreachable!(),

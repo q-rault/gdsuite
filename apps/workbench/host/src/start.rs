@@ -157,7 +157,7 @@ fn prepare(cx: &mut App) {
 impl Start {
     fn new(target: Option<OsString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let opened = tabs::opened_projects(session_path().as_deref());
-        let godot = home().map(|home| home.join("Library/Application Support/Godot/projects.cfg"));
+        let godot = home().map(|home| crate::system::godot_projects(&home));
         let projects = projects::recent(&opened, godot.as_deref());
         // New projects go next to the last one.
         let parent = projects
@@ -451,7 +451,7 @@ impl Start {
 }
 
 fn log_file() -> std::io::Result<(PathBuf, std::fs::File)> {
-    let folder = home().ok_or_else(|| std::io::Error::other("HOME manque."))?.join("Library/Logs/GDSuite Workbench");
+    let folder = crate::system::logs(&home().ok_or_else(|| std::io::Error::other("HOME manque."))?);
     std::fs::create_dir_all(&folder)?;
     // Only the user can read it, as with the launcher's own logs.
     let file = tempfile::Builder::new().prefix("launch.").suffix(".log").tempfile_in(folder)?;

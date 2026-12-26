@@ -754,8 +754,10 @@ pub(crate) fn scroll_to_test_file(
 mod tests {
     use super::*;
     use std::fs;
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
+    #[cfg(unix)]
     #[test]
     fn browses_project_files_and_rejects_symlink_navigation() {
         let temp = tempfile::tempdir().unwrap();

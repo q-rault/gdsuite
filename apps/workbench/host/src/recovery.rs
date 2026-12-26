@@ -6,7 +6,6 @@
 use crate::*;
 use serde::Serialize;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -81,10 +80,9 @@ struct Slot {
 impl Slot {
     fn take(path: PathBuf) -> Option<Self> {
         let lock = path.with_extension("lock");
-        let held = fs::File::options().create(true).append(true).open(&lock).ok()?;
-        // SAFETY: the descriptor belongs to `held`, open for the whole call.
-        let taken = unsafe { libc::flock(held.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0;
-        taken.then_some(Self { path, lock, _held: held })
+        let held = fs::File::options().create(true).read(true).append(true).open(&lock).ok()?;
+        held.try_lock().ok()?;
+        Some(Self { path, lock, _held: held })
     }
 
     fn write(&self, copy: &Copy) -> std::io::Result<()> {

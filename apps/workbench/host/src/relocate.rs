@@ -133,15 +133,6 @@ fn replace(path: &Path, text: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether two paths are the same file, as `Coin` and `coin` on a Mac.
-fn same_file(a: &Path, b: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    match (a.symlink_metadata(), b.symlink_metadata()) {
-        (Ok(a), Ok(b)) => (a.dev(), a.ino()) == (b.dev(), b.ino()),
-        _ => false,
-    }
-}
-
 /// Moves files and folders and links the project to their new place. Returns
 /// the files that named them, where they were. When a step fails, all is put back.
 pub fn relocate(root: &Path, changes: &[Move]) -> io::Result<Vec<PathBuf>> {
@@ -157,7 +148,7 @@ pub fn relocate(root: &Path, changes: &[Move]) -> io::Result<Vec<PathBuf>> {
             );
         }
     }
-    if let Some((_, to)) = renames.iter().find(|(from, to)| to.symlink_metadata().is_ok() && !same_file(from, to)) {
+    if let Some((_, to)) = renames.iter().find(|(from, to)| to.symlink_metadata().is_ok() && !crate::system::same_file(from, to)) {
         return Err(io::Error::other(format!("{} existe déjà.", to.file_name().unwrap_or_default().to_string_lossy())));
     }
     let linked: Vec<(PathBuf, String, String)> =
@@ -229,19 +220,10 @@ pub fn trash(root: &Path, path: &Path) -> io::Result<()> {
     for file in std::iter::once(root.join(path)).chain(beside) {
         match &own {
             Some(trash) => std::fs::rename(&file, trash.join(file.file_name().unwrap_or_default()))?,
-            None => system_trash(&file)?,
+            None => crate::system::trash(&file)?,
         }
     }
     Ok(())
-}
-
-fn system_trash(file: &Path) -> io::Result<()> {
-    use objc2_foundation::{NSFileManager, NSString, NSURL};
-    let text = file.to_str().ok_or_else(|| io::Error::other("Ce nom n’est pas du texte."))?;
-    let url = NSURL::fileURLWithPath(&NSString::from_str(text));
-    NSFileManager::defaultManager()
-        .trashItemAtURL_resultingItemURL_error(&url, None)
-        .map_err(|error| io::Error::other(error.localizedDescription().to_string()))
 }
 
 /// The preview's copy loses the same files, for good.

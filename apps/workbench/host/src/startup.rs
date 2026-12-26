@@ -15,19 +15,7 @@ impl Workbench {
         let document = Document::open(options.document)?;
         let breakpoints = tabs::breakpoints(tabs::session_path(options.verify.is_some()).as_deref(), &files);
         let tabs = tabs::Tabs::open(tabs::session_path(options.verify.is_some()), &options.scene, &files);
-        let (view, layer) = unsafe {
-            let view: Retained<AnyObject> = msg_send![class!(NSView), new];
-            let layer: Retained<AnyObject> = msg_send![class!(CALayer), new];
-            let gravity = objc2_foundation::NSString::from_str("resize");
-            let _: () = msg_send![&*layer, setContentsGravity: &*gravity];
-            // Godot leaves alpha at zero behind the sky. The 3D view is always opaque.
-            let _: () = msg_send![&*layer, setOpaque: true];
-            let _: () = msg_send![&*view, setLayer: &*layer];
-            let _: () = msg_send![&*view, setWantsLayer: true];
-            (view, Layer(layer))
-        };
-        let native = unsafe { NativeView::new(NonNull::from(&*view).cast(), window, cx) }
-            .map_err(|error| error.to_string())?;
+        let (native, layer) = crate::system::view(window, cx)?;
         let (events, mut updates) = mpsc::unbounded();
         let output = output::Output::new(&options.preview);
         let stream = output.stream.clone();
@@ -36,7 +24,7 @@ impl Workbench {
             &options.godot,
             &options.preview,
             &options.scene,
-            Layer(layer.0.clone()),
+            layer.clone(),
             stream,
             events.clone(),
             Some(revival::FirstFrame { varied: verify_pixels }),
@@ -730,20 +718,9 @@ impl Workbench {
     }
 }
 
-pub(crate) fn varied_pixels(image: &IOSurface) -> bool {
-    let (width, height): (usize, usize) =
-        unsafe { (msg_send![image, width], msg_send![image, height]) };
+pub(crate) fn varied_pixels(image: &shared::Surface) -> bool {
+    let (width, height) = shared::image_size(image);
     let sample = |x, y| shared::read_pixel(image, (width * x / 8) as u32, (height * y / 8) as u32);
     let first = sample(1, 1);
     (1..8).any(|x| (1..8).any(|y| sample(x, y) != first))
-}
-
-pub(crate) fn show(layer: &Layer, image: &IOSurface) {
-    unsafe {
-        let _: () = msg_send![class!(CATransaction), begin];
-        let _: () = msg_send![class!(CATransaction), setDisableActions: true];
-        let _: () = msg_send![&*layer.0, setContents: image];
-        let _: () = msg_send![class!(CATransaction), commit];
-        let _: () = msg_send![class!(CATransaction), flush];
-    }
 }
