@@ -46,7 +46,8 @@ mostly happens on macOS.
 - `build-artifacts`: the archives and the addon, for `Nightly` and `Publish release`.
 - `Alert on failure` (`alert`, `alert-on-failure`): opens an issue when a
   workflow fails on main or on an `auto/*` branch, and closes it when it passes
-  again. When a run only failed for want of a runner, it reruns it instead.
+  again. When a run only failed for want of a runner, it reruns it instead,
+  unless a newer push already runs the same workflow.
 
 ## Skipping safely
 
