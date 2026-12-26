@@ -13,6 +13,7 @@
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
 use objc2::{ClassType, msg_send, sel};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+use std::io::Write;
 use std::os::unix::process::parent_id;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -56,6 +57,18 @@ fn evidence() -> String {
     )
 }
 
+/// Keeps the message for the test that runs, if any.
+fn report(message: &str) {
+    if let Some(path) = std::env::var_os(shared::DOCK_REPORT)
+        && let Ok(mut file) = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(path)
+    {
+        let _ = file.write_all(format!("{message}\n").as_bytes());
+    }
+}
+
 /// Takes the Dock icon away if Godot has one now, and says why it had it.
 pub fn check(app: &NSApplication) -> Option<String> {
     if app.activationPolicy() == NSApplicationActivationPolicy::Accessory {
@@ -63,7 +76,9 @@ pub fn check(app: &NSApplication) -> Option<String> {
     }
     let focus = if app.isActive() { " and the focus" } else { "" };
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-    Some(format!("{}{focus}. {}", shared::DOCK_ICON, evidence()))
+    let message = format!("{}{focus}. {}", shared::DOCK_ICON, evidence());
+    report(&message);
+    Some(message)
 }
 
 extern "C-unwind" fn set_policy(
@@ -74,7 +89,9 @@ extern "C-unwind" fn set_policy(
     // Safety: Godot calls this method on its own application.
     let before: NSApplicationActivationPolicy = unsafe { msg_send![app, activationPolicy] };
     if REGISTERED.set(before).is_ok() && before == NSApplicationActivationPolicy::Regular {
-        eprintln!("{} while it started. {}", shared::DOCK_ICON, evidence());
+        let message = format!("{} while it started. {}", shared::DOCK_ICON, evidence());
+        report(&message);
+        eprintln!("{message}");
     }
     match SET_POLICY.get() {
         Some(original) => original(app, selector, NSApplicationActivationPolicy::Accessory),

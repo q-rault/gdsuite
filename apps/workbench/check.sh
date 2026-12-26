@@ -84,6 +84,11 @@ unit() {
     echo "unit FAILED (log: $logs/unit-modes.log)"
     return 1
   fi
+  if ! python3 "$editor/tests/check_test.py" > "$logs/unit-check.log" 2>&1; then
+    tail -n 30 "$logs/unit-check.log"
+    echo "unit FAILED (log: $logs/unit-check.log)"
+    return 1
+  fi
   if ! python3 "$editor/tests/seed_build_test.py" > "$logs/unit-seed.log" 2>&1; then
     tail -n 30 "$logs/unit-seed.log"
     echo "unit FAILED (log: $logs/unit-seed.log)"
@@ -138,7 +143,8 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began
+  local mode=$1 home="$logs/home-$1" limit=120 began dock
+  dock="$(cd "$logs" && pwd)/$mode.dock"
   if [ "$mode" = session ]; then
     set -- python3 -B "$editor/tests/session.py"
   else
@@ -147,10 +153,10 @@ run_mode() {
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
-  rm -f "$logs/$mode.editor.log"
+  rm -f "$logs/$mode.editor.log" "$dock"
   began=$(date +%s)
   set +e
-  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -166,12 +172,12 @@ run_mode() {
   code=$?
   set -e
   rm -rf "$home"
-  # What shared::DOCK_ICON says: the user may be typing, so no mode passes with it.
-  if [ "$code" = 0 ] && grep -hs -m 1 'Godot took a Dock icon' "$logs/$mode.log" "$logs/$mode.editor.log" > "$logs/$mode.dock"; then
-    echo "FAIL $(head -n 1 "$logs/$mode.dock")" >> "$logs/$mode.log"
-    code=1
+  # See shared::DOCK_REPORT: the user may be typing, so no mode passes with it.
+  if [ -s "$dock" ]; then
+    sed 's/^/FAIL /' "$dock" >> "$logs/$mode.log"
+    [ "$code" != 0 ] || code=1
   fi
-  rm -f "$logs/$mode.dock"
+  rm -f "$dock"
   warnings=$(grep -c 'WARNING\|ERROR' "$logs/$mode.log" || true)
   printf '%s exit=%s warn=%s %ss\n' "$mode" "$code" "$warnings" "$(( $(date +%s) - began ))" > "$logs/$mode.result"
 }

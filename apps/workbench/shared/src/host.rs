@@ -65,8 +65,12 @@ pub fn without_dock_icon() {
 }
 
 /// Begins the message of a Godot that `in_background` did not keep out of the Dock.
-/// `check.sh` fails the test whose log contains it.
 pub const DOCK_ICON: &str = "Godot took a Dock icon";
+
+/// Names a file where the engine library also writes that message. `check.sh` sets it
+/// for each test, and fails the test if the file is not empty: whatever starts a Godot,
+/// and whichever log it has, they inherit this variable.
+pub const DOCK_REPORT: &str = "WORKBENCH_DOCK_REPORT";
 
 /// What makes Godot play into nothing, while its mixer still runs.
 pub const SILENT: [&str; 2] = ["--audio-driver", "Dummy"];

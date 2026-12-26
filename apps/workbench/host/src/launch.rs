@@ -97,10 +97,6 @@ fn capture(pipe: impl Read + Send + 'static, stderr: bool, output: Stream) -> Jo
                 Ok(0) | Err(_) => break,
                 Ok(_) => {
                     let text = String::from_utf8_lossy(&line);
-                    // The logs of the tests do not contain the output of a game: they need this.
-                    if crate::testing() && text.contains(shared::DOCK_ICON) {
-                        eprint!("{text}");
-                    }
                     output.push(stderr, plain(text.trim_end_matches(['\r', '\n'])));
                 }
             }
