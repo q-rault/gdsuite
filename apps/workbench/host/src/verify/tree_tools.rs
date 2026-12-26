@@ -44,7 +44,10 @@ impl Interface<'_> {
         match step {
             0 => self.command(Command::ChangeType),
             1 => {
-                self.key("escape");
+                // Without the dialog, Escape would clear the selection.
+                if self.with(|this| this.node_classes.dialog.is_some()) {
+                    self.key("escape");
+                }
                 if !self.with(|this| this.create_rows().is_empty() && this.live_paths().len() == 9) || !self.held_nodes(&["Lamp", "Lamp2"]) {
                     return false;
                 }

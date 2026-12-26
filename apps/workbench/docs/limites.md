@@ -54,6 +54,11 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - L’ordre des nœuds ne se change que dans le même parent, au clavier ou par le menu, pas à la souris. *(gestes de tous les jours)*
 - Couper, copier et coller sont dans le menu **Nœud** de l’arbre, pas au clic droit : ce menu ne tiendrait plus dans un petit panneau. *(gestes de tous les jours)*
 - Les bases cisaillées ou singulières sont en lecture seule pour la rotation et l’échelle.
+- Après un clic dans la vue ou pendant un rechargement, les raccourcis et les clics qui dépendent de la sélection attendent la réponse de Godot, ainsi que tout ce qui les suit, deux secondes au plus. Passé ce délai, ils sont annulés et la barre d’état le dit. Échap les annule aussi. *(sélection et réponses tardives)*
+- Un clic dans un panneau qui attendait est annulé, avec ceux qui le suivent, si la sélection a changé entre-temps : le champ visé n’est plus celui du même nœud. *(sélection et réponses tardives)*
+- Juste après un clic dans l’arbre, la position, la rotation, l’échelle et les autres propriétés n’apparaissent qu’avec la réponse de Godot. *(sélection et réponses tardives)*
+- Un clic dans l’arbre pendant un renommage ou un changement de parent vise l’ancien chemin du nœud. S’il a changé, l’action est annulée et la barre d’état le dit. *(sélection et réponses tardives)*
+- Si la réponse à une sélection se perd, l’aperçu reprend la scène et la sélection affichées, en deux à six secondes. Une réponse perdue à une modification bloque toujours l’édition jusqu’au redémarrage de l’aperçu. *(sélection et réponses tardives)*
 
 - **Changer le type**, **Définir comme racine** et **Enregistrer la branche** refusent un nœud hérité, une scène instanciée ou son contenu. *(transformer l’arbre)*
 - Changer le type garde un script seulement s’il étend une classe du nouveau type. Sinon Workbench refuse, alors que Godot change le type et perd le script. *(transformer l’arbre)*

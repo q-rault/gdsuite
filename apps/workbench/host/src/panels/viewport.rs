@@ -24,6 +24,7 @@ impl Workbench {
     pub(crate) fn viewport_panel(&self, scale: f32, cx: &mut Context<Self>) -> gpui::Div {
         let entity = cx.entity();
         let two_d = self.canvas_scene();
+        let view_box = cx.entity();
         let selected = self.nodes.iter().find(|row| row.path == self.selection);
         let control = two_d && self.selected_paths.len() == 1 && selected.is_some_and(|row| row.control);
         let layout = control && selected.is_some_and(|row| row.local && !row.managed);
@@ -199,6 +200,7 @@ impl Workbench {
                             .inset_0()
                             .when(self.placing.is_some() || self.painting(), |view| view.cursor_crosshair())
                             .occlude()
+                            .child(workspaces::hit_box(move |hitbox, cx| view_box.update(cx, |this, _| this.view_box = Some(hitbox.clone()))))
                             .drag_over::<files::SceneFileDrag>(|style, _, _, _| style.border_2().border_color(rgb(theme::get().accent)))
                             .on_drop(cx.listener(move |this, drag: &files::SceneFileDrag, window, cx| {
                                 if let Err(error) = this.drop_scene_file(&drag.0, window.mouse_position(), scale) {

@@ -208,6 +208,17 @@ impl Test<'_> {
 
 const STEPS: usize = 28;
 
+/// The node that the step before selected. Godot has to confirm it first: a
+/// command sent earlier acts on the node selected before (docs/limites.md).
+fn selected_for(step: usize) -> Option<&'static str> {
+    match step {
+        2 => Some("Circle"),
+        7 => Some("ExtraFloor1"),
+        14 => Some("ExtraFloor2"),
+        _ => None,
+    }
+}
+
 pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &mut App) {
     let entity = entity.clone();
     window
@@ -220,7 +231,8 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     let waiting = entity
                         .update(cx, |this, _| {
                             assert!(start.elapsed() < Duration::from_secs(80), "external step {step}: {}", this.status);
-                            this.busy() || this.properties.pending.is_some() || this.external.running() && this.external.asked.is_none()
+                            let unconfirmed = selected_for(step).is_some_and(|node| *this.selected_paths != [node]);
+                            unconfirmed || this.busy() || this.properties.pending.is_some() || this.external.running() && this.external.asked.is_none()
                         })
                         .unwrap();
                     if waiting {
