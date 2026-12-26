@@ -96,6 +96,7 @@ impl Workbench {
         }
         div()
             .id(id)
+            .children(self.point_of(format!("floating:{id}"), cx))
             .absolute()
             .left(inside(at.x, pane.left(), pane.size.width, theme::wide(WIDTH)))
             .top(inside(at.y, pane.top(), pane.size.height, height))

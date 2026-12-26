@@ -4,6 +4,7 @@
 
 use gpui::{App, AppContext as _, Context, Entity, HeadlessAppContext, Pixels, Render, Size, Window, WindowHandle};
 use objc2::{class, msg_send, runtime::AnyObject};
+use crate::layout_check::Ink;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -14,11 +15,13 @@ pub(crate) struct Host<V> {
     pub(crate) cx: HeadlessAppContext,
     pub(crate) window: WindowHandle<V>,
     pub(crate) root: Entity<V>,
+    /// The texts that the window paints, when a session may ask for them.
+    pub(crate) ink: Option<Ink>,
     last: Instant,
 }
 
 impl<V: Render + 'static> Host<V> {
-    pub(crate) fn new(room: Size<Pixels>, prepare: impl FnOnce(&mut App), view: impl FnOnce(&mut Window, &mut Context<V>) -> V) -> Self {
+    pub(crate) fn new(room: Size<Pixels>, ink: Option<Ink>, prepare: impl FnOnce(&mut App), view: impl FnOnce(&mut Window, &mut Context<V>) -> V) -> Self {
         let platform = gpui_platform::current_platform(true);
         // The Projet panel asks AppKit for the keys held, which would give a Dock icon:
         // GPUI sets no policy without a window. SAFETY: this is the main thread; 1 is Accessory.
@@ -27,11 +30,13 @@ impl<V: Render + 'static> Host<V> {
             let _: bool = msg_send![application, setActivationPolicy: 1isize];
         }
         crate::verify_text_pixels(platform.as_ref());
-        let mut cx = HeadlessAppContext::with_platform(
-            platform.text_system(),
-            Arc::new(crate::icons::Assets),
-            gpui_platform::current_headless_renderer,
-        );
+        let fonts = platform.text_system();
+        let fonts = if let Some(ink) = &ink { ink.fonts(fonts) } else { fonts };
+        let paints = ink.clone();
+        let mut cx = HeadlessAppContext::with_platform(fonts, Arc::new(crate::icons::Assets), move || {
+            let renderer = gpui_platform::current_headless_renderer()?;
+            Ok(renderer.map(|renderer| if let Some(ink) = &paints { ink.renderer(renderer) } else { renderer }))
+        });
         // Godot, the analyzer and Git answer from their own threads.
         cx.allow_parking();
         cx.update(prepare);
@@ -43,7 +48,7 @@ impl<V: Render + 'static> Host<V> {
                 entity
             })
             .expect("the test platform opens a window");
-        Self { cx, window, root: root.expect("the window has a view"), last: Instant::now() }
+        Self { cx, window, root: root.expect("the window has a view"), ink, last: Instant::now() }
     }
 
     pub(crate) fn open(&mut self) -> bool {

@@ -35,7 +35,7 @@ pub struct WorkspaceControls {
     pub(crate) documents: [(gpui::ScrollHandle, std::cell::Cell<Option<usize>>); 2],
     pub(super) name: Option<String>,
     /// The parts of the look are shown under the presets.
-    parts: bool,
+    pub(crate) parts: bool,
     /// The menu scrolls when the window is too low for it.
     pub(crate) scroll: gpui::ScrollHandle,
     /// The name typed is the one of a preset, not of a layout.
@@ -687,6 +687,7 @@ impl Workbench {
                 .border_1()
                 .border_color(rgb(palette.border))
                 .shadow_lg()
+                .children(self.point_of("floating:layouts".into(), cx))
                 .child(canvas(move |bounds, _, _| place.set(bounds), |_, _, _, _| {}).absolute().inset_0())
                 .child(self.cover(Cover::Menu, cx))
                 .child(

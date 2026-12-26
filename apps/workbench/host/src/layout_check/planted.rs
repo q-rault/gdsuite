@@ -1,0 +1,181 @@
+//! Small layouts, each with one fault: `check.sh layout` first proves that
+//! every kind of problem is found on them, and none on the sound ones. They
+//! are drawn like the editor, without a scene and without Godot.
+
+use super::reach::{FLOATING, Kind, Named, Problem};
+use super::{Entry, Ink, Known, Report, Visited};
+use crate::headless::Host;
+use gpui::{Bounds, Context, Div, Hitbox, IntoElement, Pixels, Render, Window, div, point, prelude::*, px, rgb, size};
+use std::collections::BTreeMap;
+
+const ROOM: (f32, f32) = (400., 300.);
+const LONG: &str = "Une phrase assez longue pour prendre plusieurs lignes dans une boîte étroite, sans jamais être coupée.";
+
+#[derive(Clone, Copy, Debug)]
+enum Layout {
+    Sound,
+    ScrollingTabs,
+    TabsWithoutScroll,
+    CoveredButton,
+    OffScreen,
+    DialogBehindPanel,
+    DialogBehindView,
+    MenuCutByItsPanel,
+    DialogTooWide,
+    ShortenedLabel,
+    CutLabel,
+    NoSize,
+}
+
+impl Layout {
+    /// The problems it must give: a part of the control's name, the kind and whether it is serious.
+    fn expected(self) -> &'static [(&'static str, Kind, bool)] {
+        match self {
+            Self::Sound | Self::ScrollingTabs => &[],
+            Self::TabsWithoutScroll => &[("tab:2", Kind::Cut, true), ("tab:3", Kind::Hidden, true), ("tab:4", Kind::Hidden, true)],
+            Self::CoveredButton => &[("button", Kind::Covered, true)],
+            Self::OffScreen => &[("button", Kind::OffScreen, true)],
+            Self::DialogBehindPanel => &[("floating:dialog", Kind::Covered, true)],
+            Self::DialogBehindView => &[("floating:dialog", Kind::BehindView, true)],
+            Self::MenuCutByItsPanel => &[("floating:menu", Kind::Cut, true)],
+            Self::DialogTooWide => &[("floating:dialog", Kind::TooLarge, true)],
+            Self::ShortenedLabel => &[("text of button", Kind::TextShortened, true)],
+            Self::CutLabel => &[("text of button", Kind::TextCut, false)],
+            Self::NoSize => &[("button", Kind::Squashed, true)],
+        }
+    }
+
+    const ALL: [Self; 12] = [
+        Self::Sound,
+        Self::ScrollingTabs,
+        Self::TabsWithoutScroll,
+        Self::CoveredButton,
+        Self::OffScreen,
+        Self::DialogBehindPanel,
+        Self::DialogBehindView,
+        Self::MenuCutByItsPanel,
+        Self::DialogTooWide,
+        Self::ShortenedLabel,
+        Self::CutLabel,
+        Self::NoSize,
+    ];
+}
+
+struct Planted {
+    layout: Layout,
+    controls: BTreeMap<String, Hitbox>,
+}
+
+impl Named for Planted {
+    fn controls(&mut self) -> &mut BTreeMap<String, Hitbox> {
+        &mut self.controls
+    }
+
+    fn native(&self) -> Option<Bounds<Pixels>> {
+        matches!(self.layout, Layout::DialogBehindView).then(|| Bounds::new(point(px(0.), px(0.)), size(px(200.), px(300.))))
+    }
+
+    fn own_text(&self, _: &str, text: &str) -> bool {
+        text.ends_with(".tscn")
+    }
+}
+
+impl Planted {
+    fn named(&self, name: impl Into<String>, cx: &mut Context<Self>) -> Div {
+        let (name, entity) = (name.into(), cx.entity());
+        div().relative().flex_none().h(px(24.)).child(crate::workspaces::hit_box(move |hitbox, cx| {
+            entity.update(cx, |this, _| _ = this.controls.insert(name.clone(), hitbox));
+        }))
+    }
+
+    /// Five tabs of 100 px.
+    fn tabs(&self, cx: &mut Context<Self>) -> Vec<Div> {
+        (0..5).map(|index| self.named(format!("tab:{index}"), cx).w(px(100.)).child(format!("Onglet {index}"))).collect()
+    }
+}
+
+impl Render for Planted {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let window = div().size_full().relative().bg(rgb(0x202020)).text_color(rgb(0xffffff)).text_size(px(13.));
+        let button = |this: &Self, cx: &mut Context<Self>| this.named("button", cx).w(px(80.)).child("Annuler");
+        let floating = |this: &Self, name: &str, cx: &mut Context<Self>| this.named(format!("{FLOATING}{name}"), cx).absolute().occlude().bg(rgb(0x404040));
+        match self.layout {
+            Layout::Sound => window
+                .child(button(self, cx).child(self.named("button:close", cx).absolute().right_0().top_0().size(px(12.)).occlude()))
+                // Wrapped, or shortened because it is the user's.
+                .child(div().w(px(120.)).child(LONG))
+                .child(div().w(px(60.)).truncate().child("une_scène_au_nom_long.tscn"))
+                // Its name ends with these dots.
+                .child(self.named("save", cx).w(px(200.)).child("Enregistrer sous…"))
+                .child(
+                    div().id("list").h(px(40.)).w(px(100.)).overflow_y_scroll().children((0..6).map(|index| self.named(format!("row:{index}"), cx).child(format!("Ligne {index}")))),
+                )
+                // Each row in a box of its own: those below have nothing left of it.
+                .child(div().id("boxes").h(px(40.)).w(px(100.)).overflow_y_scroll().children((0..6).map(|index| div().flex_none().overflow_hidden().child(self.named(format!("box:{index}"), cx))))),
+            Layout::ScrollingTabs => window.child(div().id("tabs").flex().w(px(250.)).overflow_x_scroll().children(self.tabs(cx))),
+            Layout::TabsWithoutScroll => window.child(div().flex().w(px(250.)).overflow_hidden().children(self.tabs(cx))),
+            Layout::CoveredButton => window.child(button(self, cx)).child(div().absolute().top_0().left_0().w(px(60.)).h(px(40.)).occlude().bg(rgb(0x404040))),
+            Layout::OffScreen => window.child(button(self, cx).absolute().left(px(ROOM.0 + 20.)).top_0()),
+            Layout::DialogBehindPanel => {
+                window.child(floating(self, "dialog", cx).left(px(50.)).top(px(50.)).size(px(200.))).child(self.named("panel", cx).absolute().top(px(40.)).left_0().w_full().h(px(200.)).occlude())
+            }
+            Layout::DialogBehindView => window.child(floating(self, "dialog", cx).left(px(50.)).top(px(50.)).size(px(200.))),
+            Layout::MenuCutByItsPanel => window.child(div().relative().size(px(150.)).overflow_hidden().child(floating(self, "menu", cx).left(px(60.)).top(px(20.)).size(px(120.)))),
+            Layout::DialogTooWide => window.child(floating(self, "dialog", cx).left(px(-20.)).top(px(50.)).w(px(440.)).h(px(100.))),
+            Layout::ShortenedLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().truncate().child("Réinitialiser la disposition"))),
+            Layout::CutLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().overflow_hidden().whitespace_nowrap().child("Réinitialiser la disposition"))),
+            Layout::NoSize => window.child(self.named("button", cx).w_0()),
+        }
+    }
+}
+
+/// Fails the check when a fault is not found, or when a sound layout has one.
+pub(crate) fn run() {
+    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), |_| {}, |_, _| Planted { layout: Layout::Sound, controls: BTreeMap::new() });
+    let mut wrong = 0;
+    for layout in Layout::ALL {
+        host.root.update(&mut host.cx, |view, cx| {
+            view.layout = layout;
+            cx.notify();
+        });
+        let look = host.look();
+        let mut problems = host.problems(&look, None);
+        problems.sort_by(|a, b| a.control.cmp(&b.control));
+        let expected = layout.expected();
+        let same = |(problem, (control, kind, serious)): (&Problem, &(&str, Kind, bool))| problem.control.contains(control) && (problem.kind, problem.serious) == (*kind, *serious);
+        if problems.len() != expected.len() || !problems.iter().zip(expected).all(same) {
+            wrong += 1;
+            println!("FAIL {layout:?}: expected {expected:?}, found {problems:#?}");
+        }
+    }
+    wrong += the_known_list_only_shrinks();
+    println!("layout: {} of {} planted layouts give what they must", Layout::ALL.len() - wrong.min(Layout::ALL.len()), Layout::ALL.len());
+    std::process::exit(i32::from(wrong > 0));
+}
+
+/// The rules of the list itself: how many are broken.
+fn the_known_list_only_shrinks() -> usize {
+    let cut = Problem { control: "tab".into(), kind: Kind::Cut, serious: true, detail: String::new(), bounds: Bounds::default() };
+    let mut report = Report { visited: Visited { screens: 10, controls: 100, texts: 100 }, ..Default::default() };
+    report.add("Godot 820×480", "panel Scene", vec![cut]);
+    let entry = |control: &str, places: &[&str], why: &str| Entry { control: control.into(), problem: "cut".into(), places: places.iter().map(|place| (*place).to_owned()).collect(), why: why.into() };
+    let here = || entry("tab", &["Godot 820×480"], "a reason");
+    let cases = [
+        ("a known problem passes", vec![here()], 10, true),
+        ("a new problem fails", vec![], 10, false),
+        ("a new place fails", vec![entry("tab", &["Godot 1240×760"], "a reason")], 10, false),
+        ("a place that is fixed fails", vec![entry("tab", &["Godot 820×480", "Godot 1240×760"], "a reason")], 10, false),
+        ("a problem that is fixed fails", vec![here(), entry("other", &["Godot 820×480"], "a reason")], 10, false),
+        ("a problem without a reason fails", vec![entry("tab", &["Godot 820×480"], " ")], 10, false),
+        ("a visit that sees less fails", vec![here()], 20, false),
+    ];
+    let broken = cases.into_iter().filter(|(what, known, screens, passes)| {
+        let known = Known { visited: Visited { screens: *screens, ..report.visited }, known: known.clone() };
+        let (text, passed) = report.against(&known);
+        if passed != *passes {
+            println!("FAIL {what}: {text}");
+        }
+        passed != *passes
+    });
+    broken.count()
+}

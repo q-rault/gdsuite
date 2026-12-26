@@ -142,6 +142,7 @@ impl Workbench {
         Some(
             div()
                 .id("context-menu")
+                .children(self.point_of("floating:context-menu".into(), cx))
                 .absolute()
                 .max_h(pane.size.height)
                 .overflow_y_scroll()

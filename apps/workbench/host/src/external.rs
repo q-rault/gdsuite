@@ -294,6 +294,7 @@ impl Workbench {
         };
         let dialog = div()
             .relative()
+            .children(self.point_of("floating:newer-files".into(), cx))
             .w(px(520.))
             .max_w_full()
             .flex()

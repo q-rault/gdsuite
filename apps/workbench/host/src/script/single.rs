@@ -224,6 +224,7 @@ impl Workbench {
         };
         div()
             .id("trail-list")
+            .children(self.point_of("floating:trail".into(), cx))
             .occlude()
             .absolute()
             .top(px(4.))
