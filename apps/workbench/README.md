@@ -631,6 +631,8 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 ./check.sh lint         # Clippy : aucun avertissement accepté dans l’éditeur
 ./check.sh e2e          # tous les modes de bout en bout, quatre à la fois
 ./check.sh e2e shader previews   # quelques modes seulement
+./check.sh e2e --changed  # les modes qui portent le nom d’un fichier modifié dans la branche
+./check.sh e2e --failed   # les modes qui n’ont pas réussi la dernière fois
 ./check.sh e2e -j 2     # deux à la fois
 ./check.sh demo shader  # enregistre docs/demos/shader.gif
 ./check.sh leftovers    # éditeurs ou Godot laissés par les tests

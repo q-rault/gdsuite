@@ -43,3 +43,25 @@ needs one there.
 Local path dependencies let all packages use the current checkout. Keep
 the root lockfile in sync with dependency changes. Follow RELEASING.md for
 version changes and publishing.
+
+## Commit, push and open the pull request
+
+When a change is finished and its checks pass, commit it, push its branch and
+open the pull request without asking first. The same goes for later commits on
+that branch. Ask before you merge, push to main, force-push, release, publish,
+or upload to a release page. Start unrelated work on a new branch, and suggest
+a new thread for each feature: long threads get slower and use more quota.
+
+GitHub often has no macOS runner. The job is then cancelled after 15 minutes
+with no step run: that is not a failure of the code. `rerun-no-runner` reruns
+it on pull requests, up to the third attempt. Go on with other work meanwhile.
+
+## On the maintainer's Mac
+
+- The shell is zsh: it stops the command when a wildcard matches nothing. Quote
+  the patterns meant for a tool, such as `grep --include='*.rs'`.
+- `timeout`, `ffmpeg` and `actionlint` are installed. Give a time limit to
+  anything that opens Godot, and send its output to a file you can read if it hangs.
+- For Pillow or PyYAML, use `~/.venvs/agents/bin/python`: the default
+  `python3` has neither.
+- Heavy test runs in two threads at once make both several times slower.

@@ -49,6 +49,11 @@ mostly happens on macOS.
   again. When a run only failed for want of a runner, it reruns it instead,
   unless a newer push already runs the same workflow.
 
+## After another workflow
+
+- `rerun no runner`: on pull requests, reruns a `ci` or `workbench` run that only
+  failed for want of a runner, up to its third attempt.
+
 ## Skipping safely
 
 `scripts/ci_plan.py` decides what `ci` and `workbench` skip, and
