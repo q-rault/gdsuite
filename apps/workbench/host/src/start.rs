@@ -88,6 +88,7 @@ pub(crate) struct Start {
 pub fn run(target: Option<OsString>) {
     let verify = verifying();
     if verify {
+        shared::without_dock_icon();
         demo::start_without_view("start");
     }
     #[cfg(feature = "testing")]

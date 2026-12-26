@@ -631,7 +631,10 @@ fn main() {
         #[cfg(feature = "testing")]
         Some("--do") => return session::ask(std::env::args().skip(2)),
         #[cfg(feature = "testing")]
-        Some("--planted") => return layout_check::planted::run(),
+        Some("--planted") => {
+            shared::without_dock_icon();
+            return layout_check::planted::run();
+        }
         _ => {}
     }
     let mut next = || args.next().expect("launch with open.sh");
@@ -655,6 +658,9 @@ fn main() {
     }
     let verify = options.verify.is_some();
     TESTING.store(verify, Ordering::Relaxed);
+    if verify {
+        shared::without_dock_icon();
+    }
     #[cfg(feature = "testing")]
     if windowless() {
         return run_windowless(options);

@@ -8,7 +8,7 @@ use godot::classes::rendering_device::{
 use godot::classes::{Image, RenderingServer};
 use godot::prelude::*;
 use objc2::{MainThreadMarker, rc::Retained, runtime::ProtocolObject};
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+use objc2_app_kit::NSApplication;
 use objc2_io_surface::IOSurface;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice, MTLTexture};
 use std::io::{Read, Write};
@@ -36,10 +36,8 @@ impl Bridge {
     fn connect_to(&mut self, path: GString) {
         // `background` has already done it, unless macOS did not load it early enough.
         if let Some(main_thread) = MainThreadMarker::new() {
-            let app = NSApplication::sharedApplication(main_thread);
-            if app.activationPolicy() != NSApplicationActivationPolicy::Accessory {
-                godot_warn!("The preview took a Dock icon and the focus when it started.");
-                app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+            if let Some(message) = background::check(&NSApplication::sharedApplication(main_thread)) {
+                godot_warn!("{message}");
             }
         }
         let socket = UnixStream::connect(path.to_string()).unwrap();

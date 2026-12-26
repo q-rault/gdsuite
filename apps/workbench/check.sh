@@ -78,7 +78,7 @@ cargo_host() {
 
 unit() {
   local test
-  for test in preview_cache e2e_modes seed_build open unnamed_controls; do
+  for test in preview_cache e2e_modes check seed_build open unnamed_controls; do
     if ! python3 -B "$editor/tests/${test}_test.py" > "$logs/unit-$test.log" 2>&1; then
       tail -n 30 "$logs/unit-$test.log"
       echo "unit FAILED (log: $logs/unit-$test.log)"
@@ -129,7 +129,8 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began
+  local mode=$1 home="$logs/home-$1" limit=120 began dock
+  dock="$(cd "$logs" && pwd)/$mode.dock"
   if [ "$mode" = session ]; then
     set -- python3 -B "$editor/tests/session.py"
   else
@@ -138,9 +139,10 @@ run_mode() {
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
+  rm -f "$logs/$mode.editor.log" "$dock"
   began=$(date +%s)
   set +e
-  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -156,6 +158,12 @@ run_mode() {
   code=$?
   set -e
   rm -rf "$home"
+  # See shared::DOCK_REPORT: the user may be typing, so no mode passes with it.
+  if [ -s "$dock" ]; then
+    sed 's/^/FAIL /' "$dock" >> "$logs/$mode.log"
+    [ "$code" != 0 ] || code=1
+  fi
+  rm -f "$dock"
   warnings=$(grep -c 'WARNING\|ERROR' "$logs/$mode.log" || true)
   printf '%s exit=%s warn=%s %ss\n' "$mode" "$code" "$warnings" "$(( $(date +%s) - began ))" > "$logs/$mode.result"
 }
@@ -333,7 +341,8 @@ session_list() {
 
 # First on small layouts with planted faults, then on the editor.
 layout() {
-  local app="$cache/demo/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench" opened name began code=0
+  local app="$cache/demo/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench" opened name began dock code=0
+  dock="$(cd "$logs" && pwd)/layout.dock"
   build test || return 1
   if ! WORKBENCH_HEADLESS=1 "$app" --planted > "$logs/layout-planted.log" 2>&1; then
     grep -A 12 'FAIL\|panicked' "$logs/layout-planted.log" | head -n 60
@@ -342,11 +351,18 @@ layout() {
   fi
   tail -n 1 "$logs/layout-planted.log"
   began=$(date +%s)
-  opened=$(WORKBENCH_STEP=prebuilt session_open "$platformer" stage/stage.tscn) || { echo "$opened"; return 1; }
+  rm -f "$dock"
+  opened=$(WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" session_open "$platformer" stage/stage.tscn) || { echo "$opened"; return 1; }
   name=${opened#session }
   name=${name%% *}
   session do "$name" layout "$editor/tests/layout-known.json" "$logs/layout-found.json" > "$logs/layout.log" || code=1
   session_close "$name" > /dev/null
+  # As for an end-to-end mode.
+  if [ -s "$dock" ]; then
+    sed 's/^/FAIL /' "$dock" >> "$logs/layout.log"
+    code=1
+  fi
+  rm -f "$dock"
   cat "$logs/layout.log"
   echo "in $(( $(date +%s) - began ))s (log: $logs/layout.log, all that was found: $logs/layout-found.json)"
   return "$code"
