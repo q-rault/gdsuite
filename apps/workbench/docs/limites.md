@@ -31,6 +31,18 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Les scripts du projet ne s’exécutent pas dans l’aperçu. Pour cette raison, les propriétés des scripts n’apparaissent pas dans **Autre propriété…** des pistes d’animation.
 - Comme dans Godot, les `AnimationPlayer`, les `AnimationTree` et la physique restent immobiles dans la vue 3D, et les sons ne se lancent pas.
 
+## Tests et session sans fenêtre
+
+- Sans fenêtre, macOS ne prend pas part au test : ni son clavier et ses méthodes de saisie, ni la barre de menus, ni le glisser depuis le Finder, ni l’ordre des calques de la vue 3D et de ses découpes. `./check.sh e2e --window` reste la référence avant une release. *(sans fenêtre)*
+- Une session ne répond pas aux fenêtres de choix de fichier de macOS, comme **Enregistrer sous** : la demande reste sans réponse, et la session continue. *(sans fenêtre)*
+- Une session n’ouvre ni un autre projet, ni la fenêtre des projets, ni le Finder : l’éditeur le dit dans sa barre d’état. *(sans fenêtre)*
+- `press` et `elements` ne connaissent que les contrôles qui portent un nom pour les tests. Les autres se pilotent par une commande ou une touche. *(sans fenêtre)*
+- `press` fait un clic simple. Le double clic, le glisser et la molette restent aux modes de bout en bout. *(sans fenêtre)*
+- Une action attend les réponses de Godot, pas les travaux de fond comme l’analyse des scripts, la recherche ou Git : redemandez `state`. *(sans fenêtre)*
+- Pendant un test ou une session, Godot joue le son dans le vide : personne n’entend un défaut du son lui-même. Le mode `audio` mesure les niveaux des bus. *(sans fenêtre)*
+- Avec `--window`, un jeu lancé n’a pas de limite de temps : seule la version de test en pose une. Si le test est tué, vérifiez avec `./check.sh leftovers`. *(sans fenêtre)*
+- La copie du projet d’une session n’a pas de dépôt Git : **Comparaison** n’y montre rien. *(sans fenêtre)*
+
 ## Scène et nœuds
 
 - Les nœuds à l’intérieur d’une instance restent en lecture seule tant que ses enfants ne sont pas modifiables. Ceux d’une instance plus profonde le restent toujours.

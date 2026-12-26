@@ -4,7 +4,7 @@
 use super::{Debugger, Row, View};
 use crate::commands::Command;
 use crate::layout::Panel;
-use crate::{Workbench, icons, theme, workspaces::hit_point};
+use crate::{Workbench, icons, theme};
 use gpui::{Context, Div, MouseButton, Stateful, Window, div, prelude::*, px, rgb, uniform_list};
 
 const ROW: f32 = 22.;
@@ -49,8 +49,9 @@ impl Workbench {
     pub(super) fn debug_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         self.verify.is_some().then(|| {
             let entity = cx.entity();
-            hit_point(move |point, cx| {
+            crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
+                    let point = this.test.mark(name.clone(), hitbox);
                     this.properties.verify_points.insert(name.clone(), point);
                 });
             })

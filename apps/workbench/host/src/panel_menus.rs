@@ -7,7 +7,7 @@ use crate::commands::Command;
 use crate::layout::Panel;
 use crate::transform::Component;
 use crate::views::ViewAxis;
-use crate::{Workbench, theme, workspaces::hit_point};
+use crate::{Workbench, theme, workspaces::hit_box};
 use gpui::{Context, Div, MouseButton, div, prelude::*, px, rgb};
 
 /// The menu of the active view, named after how it looks at the scene.
@@ -93,8 +93,9 @@ impl Workbench {
                 .when(theme::godot_style(), |name| name.text_color(gpui::rgb(theme::get().text)))
                 .relative()
                 .children(verify.then(|| {
-                    hit_point(move |at, cx| {
+                    hit_box(move |hitbox, cx| {
                         entity.update(cx, |this, _| {
+                            let at = this.test.mark(point.clone(), hitbox);
                             this.test.points.insert(point.clone(), at);
                         });
                     })
@@ -146,8 +147,9 @@ impl Workbench {
                             div().text_color(rgb(palette.muted)).child(shortcut)
                         }))
                         .children(verify.then(|| {
-                            hit_point(move |at, cx| {
+                            hit_box(move |hitbox, cx| {
                                 entity.update(cx, |this, _| {
+                                    let at = this.test.mark(point.clone(), hitbox);
                                     this.test.points.insert(point.clone(), at);
                                 });
                             })

@@ -4,7 +4,7 @@
 
 use crate::commands::Command;
 use crate::layout::Panel;
-use crate::{Workbench, theme, workspaces::hit_point};
+use crate::{Workbench, theme};
 use gpui::{Bounds, Context, MouseButton, Pixels, Point, div, point, prelude::*, px, rgb};
 
 /// The menu of a node in the scene tree. `None` marks a separator.
@@ -139,7 +139,6 @@ impl Workbench {
                 height(&entries),
             )),
         );
-        let verify = self.verify.is_some();
         Some(
             div()
                 .id("context-menu")
@@ -171,7 +170,6 @@ impl Workbench {
                     let enabled = self.can_run(command);
                     let label = command.label();
                     let shortcut = self.shortcut_text(command);
-                    let entity = cx.entity();
                     let name = format!("menu:{label}");
                     div()
                         .flex_none()
@@ -191,13 +189,7 @@ impl Workbench {
                         })
                         .child(label)
                         .children(shortcut.map(|shortcut| div().text_size(theme::text(11.)).opacity(0.7).child(shortcut)))
-                        .children(verify.then(|| {
-                            hit_point(move |point, cx| {
-                                entity.update(cx, |this, _| {
-                                    this.test.points.insert(name.clone(), point);
-                                });
-                            })
-                        }))
+                        .children(self.point_of(name, cx))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, window, cx| {

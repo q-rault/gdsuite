@@ -1,0 +1,352 @@
+//! An editor that stays open without a window, and does what
+//! `gdsuite-workbench --do SOCKET …` asks: see `check.sh session`.
+//! The commands, the clicks and the keys go through the interface itself.
+
+use crate::commands::{Command, RunCommand};
+use crate::headless::Host;
+use crate::layout::Panel;
+use crate::*;
+use gpui::Hitbox;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::parent_id;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::mpsc as channel;
+use std::time::{Duration, Instant};
+
+const SCALE: f32 = 2.;
+/// How long Godot can take to answer one command.
+const ANSWER: Duration = Duration::from_secs(20);
+/// A session that nobody asks anything ends after this long, or after
+/// WORKBENCH_SESSION_IDLE seconds.
+const IDLE: Duration = Duration::from_secs(15 * 60);
+
+/// Between two commands, how often the editor looks at what Godot and its timers bring.
+const REST: Duration = Duration::from_millis(100);
+
+type Request = (UnixStream, Vec<String>);
+
+/// Why the editor stopped: the last panic, for the answer to the command that caused it.
+static PANIC: Mutex<String> = Mutex::new(String::new());
+
+pub(crate) fn run(mut host: Host<Workbench>, path: &str) -> ! {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        *PANIC.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = info.to_string();
+        hook(info);
+    }));
+    host.cx.update(|cx| cx.set_prompt_builder(gpui::fallback_prompt_renderer));
+    let requests = listen(path);
+    // The first start of Godot compiles its shaders.
+    let started = Instant::now();
+    while !(host.settle() && host.with(|this, _, _| this.loaded())) {
+        if !host.open() || started.elapsed() > Duration::from_secs(90) {
+            println!("The scene did not show.");
+            host.stop(1);
+        }
+    }
+    println!("SESSION READY {path}");
+    let idle = std::env::var("WORKBENCH_SESSION_IDLE").ok().and_then(|seconds| seconds.parse().ok()).map_or(IDLE, Duration::from_secs);
+    let mut asked = Instant::now();
+    let parent = parent_id();
+    while host.open() && parent_id() == parent {
+        host.catch_up();
+        match requests.recv_timeout(REST) {
+            Ok((stream, arguments)) => {
+                host.reply(stream, &arguments);
+                asked = Instant::now();
+            }
+            Err(_) if asked.elapsed() > idle => {
+                println!("SESSION IDLE for {} s", idle.as_secs());
+                break;
+            }
+            Err(_) => {}
+        }
+    }
+    host.stop(0);
+}
+
+/// Reads each request on a thread of its own: a client that says nothing holds nobody.
+fn listen(path: &str) -> channel::Receiver<Request> {
+    let listener = UnixListener::bind(path).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let (sender, requests) = channel::channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let sender = sender.clone();
+            std::thread::spawn(move || {
+                let mut line = String::new();
+                if BufReader::new(&stream).read_line(&mut line).is_ok()
+                    && let Ok(arguments) = serde_json::from_str(&line)
+                {
+                    let _ = sender.send((stream, arguments));
+                }
+            });
+        }
+    });
+    requests
+}
+
+/// `gdsuite-workbench --do SOCKET command arguments…`: prints the answer, and
+/// fails when the session refused, or when Godot did.
+pub(crate) fn ask(mut arguments: impl Iterator<Item = String>) {
+    let socket = arguments.next().unwrap_or_default();
+    let mut words: Vec<String> = arguments.collect();
+    // The session has a working directory of its own.
+    if let [name, file] = words.as_mut_slice()
+        && name == "shot"
+        && let Ok(whole) = std::path::absolute(&file)
+    {
+        *file = whole.to_string_lossy().into_owned();
+    }
+    let answer = exchange(&socket, &words).unwrap_or_else(|error| json!({ "error": format!("the session does not answer: {error}"), "ended": true }));
+    println!("{}", serde_json::to_string_pretty(&answer).expect("JSON"));
+    if !answer["error"].is_null() || !answer["errors"].is_null() {
+        std::process::exit(1);
+    }
+}
+
+fn exchange(socket: &str, words: &[String]) -> std::io::Result<Value> {
+    let mut stream = UnixStream::connect(socket)?;
+    // More than one command can wait for its turn.
+    stream.set_read_timeout(Some(ANSWER * 4))?;
+    writeln!(stream, "{}", json!(words))?;
+    let mut answer = String::new();
+    BufReader::new(stream).read_line(&mut answer)?;
+    Ok(serde_json::from_str(&answer)?)
+}
+
+impl Host<Workbench> {
+    fn reply(&mut self, mut stream: UnixStream, arguments: &[String]) {
+        let began = Instant::now();
+        let answer = catch_unwind(AssertUnwindSafe(|| self.answer(arguments)));
+        let panicked = answer.is_err();
+        let mut answer = match answer {
+            Ok(Ok(answer)) => answer,
+            Ok(Err(error)) => json!({ "error": error }),
+            Err(_) => json!({ "error": format!("Workbench stopped: {}", PANIC.lock().unwrap_or_else(|poisoned| poisoned.into_inner())), "ended": true }),
+        };
+        answer["ms"] = json!(began.elapsed().as_millis() as u64);
+        let _ = writeln!(stream, "{answer}");
+        if panicked || arguments.first().is_some_and(|name| name == "quit") {
+            self.stop(i32::from(panicked));
+        }
+    }
+
+    /// Godot must not outlive the session, nor a panic keep it from stopping.
+    fn stop(&mut self, status: i32) -> ! {
+        let _ = catch_unwind(AssertUnwindSafe(|| self.root.update(&mut self.cx, |this, _| {
+            this.end_launch();
+            this.end_export();
+            this.engine.kill();
+        })));
+        std::process::exit(status);
+    }
+
+    fn with<R>(&mut self, read: impl FnOnce(&mut Workbench, &mut Window, &mut Context<Workbench>) -> R) -> R {
+        let root = self.root.clone();
+        self.act(|window, cx| root.update(cx, |this, cx| read(this, window, cx)))
+    }
+
+    fn act<R>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        self.cx.update_window(self.window.into(), |_, window, cx| act(window, cx)).expect("the window is open")
+    }
+
+    fn draw(&mut self) {
+        self.with(|this, _, _| this.test.probes.clear());
+        for _ in 0..2 {
+            self.act(|window, cx| window.draw(cx).clear(cx));
+        }
+    }
+
+    /// Godot answers in order: once it answers a `ping`, it has answered all
+    /// that came before. Again, until an answer asks nothing more. Whether
+    /// that happened in time, with the window still open.
+    fn settle(&mut self) -> bool {
+        let deadline = Instant::now() + ANSWER;
+        loop {
+            if !self.open() {
+                return false;
+            }
+            let (messages, pongs) = self.with(|this, _, _| (this.test.messages, this.test.pongs));
+            let mut pinged: Option<Instant> = None;
+            loop {
+                // Again now and then: a Godot that stopped lost the first one.
+                if pinged.is_none_or(|pinged| pinged.elapsed() > Duration::from_secs(1)) {
+                    pinged = Some(Instant::now());
+                    self.with(|this, _, _| _ = this.engine.send("ping"));
+                }
+                self.pump();
+                if !self.open() || Instant::now() > deadline {
+                    return false;
+                }
+                if self.with(|this, _, _| this.test.pongs > pongs && this.settled()) {
+                    break;
+                }
+            }
+            self.draw();
+            if self.with(|this, _, _| this.test.messages) == messages {
+                return true;
+            }
+        }
+    }
+
+    fn probe(&mut self, name: &str) -> Result<Hitbox, String> {
+        self.draw();
+        self.with(|this, _, _| {
+            this.test.probes.get(name).cloned().ok_or_else(|| {
+                let near: Vec<_> = this.test.probes.keys().filter(|key| key.to_lowercase().contains(&name.to_lowercase())).take(8).collect();
+                format!("{name} is not drawn. Near: {near:?}")
+            })
+        })
+    }
+
+    /// What a hand can do only: a control that is cut or covered is refused.
+    fn click(&mut self, name: &str, button: MouseButton) -> Result<(), String> {
+        let hitbox = self.probe(name)?;
+        let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
+        let position = seen.center();
+        if seen.is_empty() || !self.act(|window, _| hitbox.is_hovered_at(position, window)) {
+            return Err(format!("{name} cannot be clicked: hidden or covered at {position:?}"));
+        }
+        self.act(|window, cx| {
+            let down = gpui::MouseDownEvent { button, position, click_count: 1, ..Default::default() };
+            window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx);
+        });
+        // The press may have closed the window.
+        if self.open() {
+            self.act(|window, cx| {
+                let up = gpui::MouseUpEvent { button, position, click_count: 1, ..Default::default() };
+                window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
+            });
+        }
+        Ok(())
+    }
+
+    fn answer(&mut self, arguments: &[String]) -> Result<Value, String> {
+        let word = |index: usize| arguments.get(index).map(String::as_str).ok_or("an argument is missing".to_owned());
+        match word(0)? {
+            "commands" => {
+                let part = arguments.get(1).map(|part| part.to_lowercase()).unwrap_or_default();
+                let named = Command::all().map(|command| format!("{command:?} — {}", command.label()));
+                return Ok(json!({ "commands": named.filter(|name| name.to_lowercase().contains(&part)).collect::<Vec<_>>() }));
+            }
+            "run" => {
+                let name = word(1)?;
+                let command = Command::all().find(|command| format!("{command:?}") == name || command.label() == name).ok_or(format!("no command {name}"))?;
+                if !self.with(|this, _, _| this.can_run(command)) {
+                    return Err(format!("{name} is not available now"));
+                }
+                let focus = self.with(|this, _, _| this.focus.clone());
+                self.act(|window, cx| focus.dispatch_action(&RunCommand(command), window, cx));
+            }
+            "select" => {
+                word(1)?;
+                for (index, path) in arguments[1..].iter().enumerate() {
+                    if !self.with(|this, _, _| this.nodes.iter().any(|row| row.path == *path)) {
+                        return Err(format!("no node {path}"));
+                    }
+                    self.with(|this, _, _| this.select(path, index > 0));
+                    self.settle();
+                }
+            }
+            "press" => self.click(word(1)?, MouseButton::Left)?,
+            "menu" => self.click(word(1)?, MouseButton::Right)?,
+            "key" => {
+                let key = word(1)?;
+                let os = self.cx.update(|cx| cx.platform_info().os);
+                gpui::Keystroke::parse_with_os(key, os).map_err(|error| error.to_string())?;
+                self.act(|window, cx| test_key(key, window, cx));
+            }
+            "type" => {
+                let text = word(1)?;
+                self.act(|window, cx| test_text(text, window, cx));
+            }
+            "resize" => {
+                let side = |index| match word(index)?.parse::<f32>() {
+                    Ok(side) if (100. ..=8000.).contains(&side) => Ok(px(side)),
+                    _ => Err("a side of the window goes from 100 to 8000".to_owned()),
+                };
+                let room = size(side(1)?, side(2)?);
+                self.act(|window, _| window.resize(room));
+                self.cx.simulate_window_scale_factor_change(self.window.into(), SCALE);
+            }
+            "elements" => {
+                self.draw();
+                let part = arguments.get(1).map(String::as_str).unwrap_or_default();
+                return Ok(self.with(|this, _, _| {
+                    let shown = this.test.probes.iter().filter(|(name, _)| name.contains(part));
+                    json!({ "elements": shown.map(|(name, at)| (name.clone(), json!(numbers(at.bounds)))).collect::<serde_json::Map<_, _>>() })
+                }));
+            }
+            "text" => return Ok(self.with(|this, _, _| json!({ "text": this.document.text() }))),
+            "shot" => {
+                let file = word(1)?;
+                self.settle();
+                let mut image = self.cx.capture_screenshot(self.window.into()).map_err(|error| error.to_string())?;
+                let (view, shown) = self.with(|this, _, _| (this.view, this.panel_shown(Panel::Viewport)));
+                if shown {
+                    demo::under(&mut image, view, SCALE);
+                }
+                image.save(file).map_err(|error| error.to_string())?;
+                return Ok(json!({ "shot": file }));
+            }
+            "return" => self.with(|this, window, cx| this.window_returned(window, cx)),
+            "state" => {}
+            "quit" => return Ok(json!({ "ended": true })),
+            other => return Err(format!("no {other}")),
+        }
+        let settled = self.settle();
+        if !self.open() {
+            return Ok(json!({ "ended": true }));
+        }
+        Ok(self.state(settled))
+    }
+
+    fn state(&mut self, settled: bool) -> Value {
+        self.with(|this, window, _| {
+            let (steps, done) = this.document.steps();
+            let mut state = json!({
+                "status": this.status,
+                "scene": this.scene,
+                "selection": *this.selected_paths,
+                "dirty": this.document.dirty(),
+                "undo": steps[..done].to_vec(),
+                "nodes": this.nodes.len(),
+                "panels": Panel::ALL.into_iter().filter(|panel| this.panel_shown(*panel)).map(|panel| format!("{panel:?}")).collect::<Vec<_>>(),
+                "window": numbers(Bounds::new(Default::default(), window.viewport_size())),
+                "typing": this.number_input.is_some() || this.rename_input.is_some(),
+            });
+            let errors = std::mem::take(&mut this.test.errors);
+            if !errors.is_empty() {
+                state["errors"] = json!(errors);
+            }
+            if !settled {
+                state["error"] = json!("Godot did not finish in time");
+            }
+            state
+        })
+    }
+}
+
+impl Workbench {
+    /// Whether the scene is there, or Godot refused it.
+    fn loaded(&self) -> bool {
+        !self.nodes.is_empty() || !self.test.errors.is_empty() || self.document.is_empty()
+    }
+
+    /// Whether nothing waits for Godot. The editor may wait for the user.
+    fn settled(&self) -> bool {
+        // G, R and S wait for the pointer, not for Godot.
+        let gesture = self.viewport_drag.as_ref().is_some_and(|drag| drag.modal.is_some() && !drag.ending);
+        self.frames
+            && (!self.busy() || gesture)
+            && !self.external.working()
+            && self.properties.pending.is_none()
+            && self.properties.pending_edit.is_none()
+    }
+}
+
+fn numbers(bounds: Bounds<Pixels>) -> [i32; 4] {
+    [bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height].map(|value| f32::from(value).round() as i32)
+}

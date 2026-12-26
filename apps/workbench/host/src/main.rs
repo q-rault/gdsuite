@@ -50,6 +50,8 @@ mod tree_tools;
 mod inspector;
 mod groups;
 mod handles;
+#[cfg(feature = "testing")]
+mod headless;
 mod steps;
 mod launch;
 mod modal;
@@ -63,6 +65,8 @@ mod properties;
 mod ramps;
 mod value_drag;
 mod script;
+#[cfg(feature = "testing")]
+mod session;
 mod signals;
 mod sketch;
 mod snapping;
@@ -117,6 +121,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use theme::control as button;
 use transform::{Axes, Component, Pose};
@@ -532,12 +537,95 @@ const ROW_HEIGHT: f32 = 28.;
 const TOOLBAR: f32 = 53.;
 const STATUS_BAR: f32 = 30.;
 
+static TESTING: AtomicBool = AtomicBool::new(false);
+
+/// Whether a test or a session runs: Godot then makes no sound.
+pub(crate) fn testing() -> bool {
+    TESTING.load(Ordering::Relaxed)
+}
+
+/// Whether the editor runs without a window: only the test build can.
+/// GPUI then leaves a few of macOS's services out, and stops if they are called.
+pub(crate) fn windowless() -> bool {
+    cfg!(feature = "testing") && std::env::var_os("WORKBENCH_HEADLESS").is_some_and(|value| !value.is_empty())
+}
+
+pub(crate) fn move_window(window: &Window) {
+    if !windowless() {
+        window.start_window_move();
+    }
+}
+
+fn prepare(cx: &mut App) {
+    script::component::init(cx);
+    godot::load_font(cx);
+    let equivalents = commands::KeyEquivalents::current(cx);
+    let bindings = commands::bindings(commands::KeymapId::default(), &equivalents, cx);
+    cx.bind_keys(bindings);
+}
+
+#[cfg(feature = "testing")]
+fn run_windowless(options: Options) {
+    let Some(node) = options.verify.clone() else {
+        // Such as another project opened from a session: nobody could close it.
+        eprintln!("Error: without a window, only a test or a session can run.");
+        std::process::exit(1);
+    };
+    let session = options.modes.session;
+    let host = headless::Host::new(window_size(&options), prepare, |window, cx| {
+        Workbench::open(options, window, cx).unwrap_or_else(|error| panic!("{error}"))
+    });
+    if session { session::run(host, &node) } else { host.run("QUIT PASS last window closed") }
+}
+
+/// Demonstrations use the default window size, so they look like a real session.
+/// Animation tests need the panel's default height for its rows and tracks.
+fn window_size(options: &Options) -> gpui::Size<Pixels> {
+    let animation_test = options.modes.animation
+        || options.modes.keys
+        || options.modes.values
+        || options.modes.tracks
+        || options.modes.clips
+        || options.modes.player
+        || options.modes.bezier
+        || options.modes.curves
+        || options.modes.properties
+        || options.modes.project
+        || options.modes.files
+        || options.modes.import
+        || options.modes.model
+        || options.modes.debugger
+        || options.modes.export
+        || options.modes.interface
+        || options.modes.presets
+        || options.modes.comfort
+        || options.modes.sprites
+        || options.modes.tree
+        || options.modes.particles
+        || options.modes.cells_edit
+        || options.modes.region
+        || options.modes.grid
+        || options.modes.tabs
+        || options.modes.level
+        || options.modes.session;
+    if options.modes.profiles {
+        // The size of the picture of Godot's own editor in docs/demos.
+        size(px(1440.), px(870.))
+    } else if options.verify.is_some() && !demo::enabled() && !animation_test {
+        size(px(820.), px(580.))
+    } else {
+        size(px(1240.), px(760.))
+    }
+}
+
 fn main() {
     let mut args = std::env::args_os().skip(1);
     // Without a scene, `open.sh` asks for one of these.
     match std::env::args().nth(1).as_deref() {
         Some("--start") => return start::run(args.nth(1)),
         Some("--scene") => return start::print_scene(args.nth(1)),
+        #[cfg(feature = "testing")]
+        Some("--do") => return session::ask(std::env::args().skip(2)),
         _ => {}
     }
     let mut next = || args.next().expect("launch with open.sh");
@@ -560,53 +648,20 @@ fn main() {
         demo::start(name.split(':').next().filter(|_| name.contains(':')).unwrap_or("inspector"));
     }
     let verify = options.verify.is_some();
+    TESTING.store(verify, Ordering::Relaxed);
+    #[cfg(feature = "testing")]
+    if windowless() {
+        return run_windowless(options);
+    }
+    assert!(!options.modes.session, "a session runs without a window, in the test build");
     let platform = platform(verify);
     if verify {
         verify_text_pixels(platform.as_ref());
     }
     gpui::Application::with_platform(platform).with_assets(icons::Assets).run(move |cx: &mut App| {
-        script::component::init(cx);
-        godot::load_font(cx);
-        let equivalents = commands::KeyEquivalents::current(cx);
-        let bindings = commands::bindings(commands::KeymapId::default(), &equivalents, cx);
-        cx.bind_keys(bindings);
+        prepare(cx);
         cx.set_menus(commands::menus(theme::godot(), |_| false));
-        // Demonstrations use the default window size, so they look like a real session.
-        // Animation tests need the panel's default height for its rows and tracks.
-        let animation_test = options.modes.animation
-            || options.modes.keys
-            || options.modes.values
-            || options.modes.tracks
-            || options.modes.clips
-            || options.modes.player
-            || options.modes.bezier
-            || options.modes.curves
-            || options.modes.properties
-            || options.modes.project
-            || options.modes.files
-            || options.modes.import
-            || options.modes.model
-            || options.modes.debugger
-            || options.modes.export
-            || options.modes.interface
-            || options.modes.presets
-            || options.modes.comfort
-            || options.modes.sprites
-            || options.modes.tree
-            || options.modes.particles
-            || options.modes.cells_edit
-            || options.modes.region
-            || options.modes.grid
-            || options.modes.tabs
-            || options.modes.level;
-        let viewport = if options.modes.profiles {
-            // The size of the picture of Godot's own editor in docs/demos.
-            size(px(1440.), px(870.))
-        } else if options.verify.is_some() && !demo::enabled() && !animation_test {
-            size(px(820.), px(580.))
-        } else {
-            size(px(1240.), px(760.))
-        };
+        let viewport = window_size(&options);
         let bounds = Bounds::centered(None, viewport, cx);
         cx.open_window(
             WindowOptions {

@@ -556,6 +556,12 @@ impl Workbench {
         Ok(())
     }
 
+    /// Its process and its files go with it.
+    #[cfg(feature = "testing")]
+    pub(crate) fn end_export(&mut self) {
+        self.exports.job = None;
+    }
+
     fn stop_export(&mut self) {
         // Its process and its files go with it.
         if self.exports.job.take().is_some() {
