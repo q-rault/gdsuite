@@ -46,7 +46,7 @@ pub(crate) struct Revival {
     /// What to say once the preview is back, when Workbench stopped it itself.
     reason: Option<String>,
     /// When Godot was asked for an answer that has not come.
-    ping: Option<Instant>,
+    pub(crate) ping: Option<Instant>,
     /// The user was told that Godot does not answer.
     pub(crate) silent: bool,
 }
@@ -207,6 +207,7 @@ impl Workbench {
                     if !matches!(this.revival.state, State::Running | State::Loading) {
                         return;
                     }
+                    this.limit_waiting(cx);
                     if this.external_idle() && !this.external.running() {
                         match this.sync_preview_renderer() {
                             Ok(true) => {
@@ -241,6 +242,8 @@ impl Workbench {
 
     /// Forgets every request Godot had not answered, and gives back what they held.
     pub(crate) fn drop_requests(&mut self) {
+        self.selecting.answered();
+        self.waiting.clear();
         self.pending_placement = None;
         self.placing = None;
         self.add_palette = false;

@@ -108,7 +108,9 @@ impl Workbench {
                             .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.duplicate_selection();
+                                if !this.command_waits(Command::Duplicate, cx) {
+                                    this.duplicate_selection();
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -120,7 +122,9 @@ impl Workbench {
                             .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.delete_selection();
+                                if !this.command_waits(Command::Delete, cx) {
+                                    this.delete_selection();
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -136,7 +140,9 @@ impl Workbench {
                             .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.history(false);
+                                if !this.command_waits(Command::Undo, cx) {
+                                    this.history(false);
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -148,7 +154,9 @@ impl Workbench {
                             .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.history(true);
+                                if !this.command_waits(Command::Redo, cx) {
+                                    this.history(true);
+                                }
                                 cx.notify();
                             }),
                         ),
@@ -164,7 +172,9 @@ impl Workbench {
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
-                                this.save();
+                                if !this.command_waits(Command::Save, cx) {
+                                    this.save();
+                                }
                                 cx.notify();
                             }),
                         ),

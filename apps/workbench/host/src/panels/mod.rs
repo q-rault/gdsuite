@@ -12,6 +12,7 @@ impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.workspace_controls.width = f32::from(window.viewport_size().width) - 8.;
         self.refresh_menus(cx);
+        self.time_held(cx);
         self.uncover_view();
         self.follow_selected_code();
         self.follow_script_panels(cx);
@@ -56,7 +57,8 @@ impl Render for Workbench {
         if self.typing() {
             key_context.add("typing");
         }
-        div()
+        let gate = Self::mouse_gate(cx);
+        let root = div()
             .key_context(key_context)
             .size_full()
             .flex()
@@ -99,16 +101,21 @@ impl Render for Workbench {
                 }
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                this.tree_dragging = false;
+                this.release_row();
                 this.finish_layout_resize(cx);
             }))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                this.tree_dragging = false;
+                this.release_row();
                 this.finish_layout_resize(cx);
             }))
             .on_modifiers_changed(cx.listener(|this, event: &gpui::ModifiersChangedEvent, window, cx| {
                 if this.capture_modifiers(event.modifiers) || this.turn_vertex_snap(event.modifiers, window) {
                     cx.notify();
+                }
+            }))
+            .capture_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, cx| {
+                if this.take_key_up(event) {
+                    cx.stop_propagation();
                 }
             }))
             .on_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, window, cx| {
@@ -298,6 +305,7 @@ impl Render for Workbench {
             .children(self.create_dialog(window, cx))
             .children(self.cutter_window(window, cx))
             .children(self.batch_rename_dialog(cx))
-            .children(self.external_dialog(cx))
+            .children(self.external_dialog(cx));
+        div().size_full().relative().child(gate).child(root)
     }
 }
