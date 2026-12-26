@@ -66,6 +66,13 @@ class Seeds(unittest.TestCase):
         editor.mkdir(parents=True)
         self.assertEqual(seed_build.worktrees(editor), [repo / "apps/workbench"])
 
+    def test_the_demo_build_starts_from_the_normal_one(self):
+        editor = self.built("editor", 1000)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        demo = editor / ".build/target-demo"
+        subprocess.run([sys.executable, str(TOOLS / "seed_build.py"), str(editor), str(demo)], check=True, capture_output=True)
+        self.assertEqual((demo / "release/gdsuite-workbench").read_text(), "editor")
+
     def test_never_fails_the_build(self):
         run = subprocess.run(
             [sys.executable, str(TOOLS / "seed_build.py"), str(self.root), str(self.target)],

@@ -35,11 +35,11 @@ def worktrees(editor):
     return [path / inside for path in paths if path.resolve() != Path(root).resolve()]
 
 
-def sources(editors):
+def sources(editors, name="target"):
     """The target directories that finished a build, the most recent first."""
     found = []
     for editor in editors:
-        target = editor / ".build/target"
+        target = editor / ".build" / name
         host = target / "release/gdsuite-workbench"
         if host.is_file() and (target / LOCK).is_file():
             found.append((host.stat().st_mtime, target))
@@ -77,7 +77,9 @@ def main():
     if target.exists():
         return
     try:
-        source = seed(target, sources(worktrees(editor)))
+        others = sources(worktrees(editor), target.name)
+        # The demo build shares most of its dependencies with the normal one.
+        source = seed(target, others or sources([editor]))
     except (OSError, ValueError, subprocess.CalledProcessError):
         return
     if source:
