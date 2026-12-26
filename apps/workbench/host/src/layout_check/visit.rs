@@ -306,9 +306,16 @@ impl Host<Workbench> {
     }
 
     fn visit_surfaces(&mut self, profile: ProfileId, place: &str, report: &mut Report) -> Result<(), String> {
-        for surface in surfaces(profile) {
+        let mut surfaces = surfaces(profile);
+        surfaces.sort_by_key(|surface| Panel::ALL.iter().position(|panel| *panel == surface.panel));
+        let mut shown = None;
+        for surface in surfaces {
             self.choose(if surface.name == RENAME { 2 } else { 1 })?;
-            self.show(surface.panel)?;
+            // The last one closed: the panel is as it was.
+            if shown.replace(surface.panel) != Some(surface.panel) {
+                self.show(surface.panel)?;
+            }
+            self.with(|this, _, _| this.status.clear());
             if surface.name.starts_with(NODE_MENU) {
                 // It also chooses the node: what that changes is not the menu's.
                 _ = (surface.open)(self);
