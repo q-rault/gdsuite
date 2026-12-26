@@ -7,8 +7,8 @@
     preview_cache.py save PROJECT SCRATCH CACHE KEY
         Keeps the import that just succeeded, before the editor changes it.
     preview_cache.py forget PROJECT CACHE [SCRATCH]
-        Drops the import of this project, or the one SCRATCH was copied for:
-        the next opening starts afresh.
+        Drops the import of this project: the next opening starts afresh. By
+        content (below), the entry is the one SCRATCH was copied for.
 
 An entry is only written here, between the import and the editor: a session
 works on its own copy (an APFS clone), so it cannot damage the entry. KEY names
@@ -266,7 +266,12 @@ def main(command, project, *rest):
     elif command == "forget":
         root, *scratch = map(Path, rest)
         with locked(root):
-            entry = root / (scratch[0] / "entry").read_text() if scratch else entry_of(root, project)
+            if BY_CONTENT:
+                # Only the copy knows the name: the project may have changed since.
+                entry = root / (scratch[0] / "entry").read_text()
+            else:
+                # Not from SCRATCH: macOS deletes the old files of /private/tmp.
+                entry = entry_of(root, project)
             shutil.rmtree(entry, ignore_errors=True)
     else:
         raise SystemExit(__doc__)

@@ -119,8 +119,10 @@ class Copies(unittest.TestCase):
         self.assertEqual(entries(), [])
 
     def test_forget(self):
-        self.import_and_keep()
-        cache.main("forget", self.project, self.root / "imports")
+        scratch = self.import_and_keep()
+        # macOS may delete it under a session left open for days.
+        (scratch / "entry").unlink()
+        cache.main("forget", self.project, self.root / "imports", scratch)
         self.assertEqual(self.open()[1], "new")
 
 
