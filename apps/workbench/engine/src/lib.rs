@@ -1,5 +1,7 @@
 //! Runs inside stock Godot: shares finished images and reads the host's input.
 
+mod background;
+
 use godot::classes::rendering_device::{
     DataFormat, DriverResource, TextureSamples, TextureType, TextureUsageBits,
 };
@@ -32,13 +34,12 @@ struct Bridge {
 impl Bridge {
     #[func]
     fn connect_to(&mut self, path: GString) {
-        // Only this preview establishes the workbench bridge. Stock Godot requests
-        // foreground activation during startup, so apply our policy to its live app.
+        // `background` has already done it, unless macOS did not load it early enough.
         if let Some(main_thread) = MainThreadMarker::new() {
             let app = NSApplication::sharedApplication(main_thread);
-            let changed = app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-            if !changed {
-                godot_warn!("Could not hide the preview from the macOS Dock.");
+            if app.activationPolicy() != NSApplicationActivationPolicy::Accessory {
+                godot_warn!("The preview took a Dock icon and the focus when it started.");
+                app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
             }
         }
         let socket = UnixStream::connect(path.to_string()).unwrap();

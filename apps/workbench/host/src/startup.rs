@@ -652,7 +652,7 @@ impl Workbench {
             pasting: None,
             context_menu: None,
             script: Default::default(),
-            launcher: launch::Launcher::new(options.godot),
+            launcher: launch::Launcher::new(options.godot, options.verify.is_some().then(|| options.preview.join(shared::BRIDGE))),
             debugger: debugger::Debugger::new(breakpoints),
             signal_picker: None,
             header_menu: None,

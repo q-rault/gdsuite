@@ -18,6 +18,23 @@ pub enum Event {
     Closed,
 }
 
+/// Where `open.sh` puts the engine library in the copy of the project.
+pub const BRIDGE: &str = "__workbench/bin/libengine.dylib";
+
+/// Starts this Godot without a Dock icon and without taking the focus.
+/// `library` is the engine library: its `background` module does the work.
+pub fn in_background(command: &mut Command, godot: &Path, library: &Path) {
+    command.env("DYLD_INSERT_LIBRARIES", library);
+    // Godot also forces itself in front when it is not started as an application.
+    if let Some(bundle) = godot.ancestors().nth(3)
+        && let Some(bundle) =
+            NSBundle::bundleWithPath(&NSString::from_str(&bundle.to_string_lossy()))
+        && let Some(identifier) = bundle.bundleIdentifier()
+    {
+        command.env("__CFBundleIdentifier", identifier.to_string());
+    }
+}
+
 pub struct Engine {
     child: Child,
     socket: UnixStream,
@@ -36,15 +53,7 @@ impl Engine {
         let listener = UnixListener::bind(&path)?;
         listener.set_nonblocking(true)?;
         let mut command = Command::new(godot);
-        // Godot promotes terminal-launched builds to foreground after startup.
-        // Match a bundled launch so the bridge can keep it in accessory mode.
-        if let Some(bundle) = godot.ancestors().nth(3)
-            && let Some(bundle) =
-                NSBundle::bundleWithPath(&NSString::from_str(&bundle.to_string_lossy()))
-            && let Some(identifier) = bundle.bundleIdentifier()
-        {
-            command.env("__CFBundleIdentifier", identifier.to_string());
-        }
+        in_background(&mut command, godot, &project.join(BRIDGE));
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

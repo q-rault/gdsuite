@@ -60,12 +60,20 @@ cache=${WORKBENCH_CACHE:-"$editor/.build"}
 mkdir -p "$cache"
 cache=$(CDPATH= cd -- "$cache" && pwd -P)
 target=${CARGO_TARGET_DIR:-"$cache/target"}
+# A new worktree starts from the build of another one instead of compiling everything.
+seed() {
+  if [ -z "${CARGO_TARGET_DIR:-}" ] && [ ! -e "$1" ]; then
+    python3 -B "$editor/tools/seed_build.py" "$editor" "$1"
+  fi
+}
+seed "$target"
 mkdir -p "$target"
 target=$(CDPATH= cd -- "$target" && pwd -P)
 features=
 if [ -n "${WORKBENCH_DEMO_DIR:-}" ]; then
   # Demo builds record GIFs. Keep them apart from the normal build.
   target="$target-demo"
+  seed "$target"
   mkdir -p "$target"
   features="--features demo"
 fi

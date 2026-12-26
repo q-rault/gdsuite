@@ -2571,7 +2571,10 @@ if [ "$mode" = shader ]; then
     grep -q '^RENDERER RESTART PASS' "$log"
   fi
   bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
-  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; exec @ARGV' "$godot" --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
+  # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
+  # variable when it starts Perl, so Perl sets it.
+  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target/release/libengine.dylib"
+  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
   echo "RENDERER PASS $sample"

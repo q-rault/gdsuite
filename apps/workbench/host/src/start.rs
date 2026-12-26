@@ -81,7 +81,7 @@ pub fn run(target: Option<OsString>) {
     if verify {
         demo::start_without_view("start");
     }
-    gpui::Application::with_platform(gpui_platform::current_platform(false)).run(move |cx: &mut App| {
+    gpui::Application::with_platform(crate::platform(verify)).run(move |cx: &mut App| {
         script::component::init(cx);
         let colors = &mut gpui_component::Theme::global_mut(cx).colors;
         let layout = layout::Layout::open(workspaces::settings_path(verify));

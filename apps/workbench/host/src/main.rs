@@ -208,6 +208,15 @@ struct NodePose {
 
 struct SceneRowDrag(String);
 
+/// Tests get no Dock icon, and stay behind the application the user is typing in.
+fn platform(verify: bool) -> std::rc::Rc<dyn gpui::Platform> {
+    let platform = gpui_platform::current_platform(false);
+    if verify {
+        platform.set_activation_policy(gpui::ActivationPolicy::Accessory);
+    }
+    platform
+}
+
 struct Options {
     godot: PathBuf,
     preview: PathBuf,
@@ -551,7 +560,7 @@ fn main() {
         demo::start(name.split(':').next().filter(|_| name.contains(':')).unwrap_or("inspector"));
     }
     let verify = options.verify.is_some();
-    let platform = gpui_platform::current_platform(false);
+    let platform = platform(verify);
     if verify {
         verify_text_pixels(platform.as_ref());
     }

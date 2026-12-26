@@ -2,7 +2,7 @@
 //! connection to Godot. Messages are lines of text on a Unix socket.
 
 mod host;
-pub use host::{Engine, Event};
+pub use host::{BRIDGE, Engine, Event, in_background};
 
 use objc2::{AllocAnyThread, rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSDictionary, NSNumber, NSString};

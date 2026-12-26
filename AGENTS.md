@@ -69,12 +69,8 @@ it on pull requests, up to the third attempt. Go on with other work meanwhile.
 - Try a local `gdsuite` build on a copy of a project: it can update the addon
   in the project it runs in.
 
-## On the maintainer's Mac
+## Keep the repository impersonal
 
-- The shell is zsh: it stops the command when a wildcard matches nothing. Quote
-  the patterns meant for a tool, such as `grep --include='*.rs'`.
-- `timeout`, `ffmpeg` and `actionlint` are installed. Give a time limit to
-  anything that opens Godot, and send its output to a file you can read if it hangs.
-- For Pillow or PyYAML, use `~/.venvs/agents/bin/python`: the default
-  `python3` has neither.
-- Heavy test runs in two threads at once make both several times slower.
+It is public. What describes one person or one computer never goes in it: paths,
+hardware, installed tools, accounts, preferred models. Put it in the instructions
+your agent reads on that computer, `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`.
