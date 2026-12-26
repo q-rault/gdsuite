@@ -2,6 +2,8 @@
 # Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|tree|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-tree|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+editor=$tests/..
+. "$editor/tools/system.sh"
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
 mode=${2:-inspector}
 case "$mode" in
@@ -130,7 +132,7 @@ if [ "$mode" = reopen ]; then
 else
   export WORKBENCH_IMPORT_BY_CONTENT=1
 fi
-tmp=$(mktemp -d /private/tmp/swb-test.XXXXXX)
+tmp=$(mktemp -d "$temporary"/swb-test.XXXXXX)
 # An editor that fails leaves the game it launched: it runs on this folder only.
 trap 'pkill -9 -f -- "--path $tmp/project" || true; rm -rf "$tmp"' EXIT
 # The editor's own output; check.sh keeps it next to its summary.
@@ -1779,11 +1781,11 @@ if [ "$mode" = start ]; then
   HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
   export GODOT_APP HOME WORKBENCH_STEP WORKBENCH_START_VERIFY WORKBENCH_SESSION
   games="$HOME/Jeux"
-  mkdir -p "$games/vide" "$HOME/Library/Application Support/Godot"
+  mkdir -p "$games/vide" "$HOME/$support/Godot"
   mv "$tmp/project" "$games/platformer"
   sed -i '' 's/^config\/name=.*/config\/name="Platformer 3D"/' "$games/platformer/project.godot"
   printf 'config_version=5\n\n[application]\n\nconfig/name="Prototype vide"\nconfig/features=PackedStringArray("4.6")\n' > "$games/vide/project.godot"
-  printf '[%s]\n\nfavorite=false\n\n[%s]\n\nfavorite=false\n' "$games/vide" "$games/disparu" > "$HOME/Library/Application Support/Godot/projects.cfg"
+  printf '[%s]\n\nfavorite=false\n\n[%s]\n\nfavorite=false\n' "$games/vide" "$games/disparu" > "$HOME/$support/Godot/projects.cfg"
   printf '{"projects": {"%s": {"tabs": ["stage/stage.tscn"], "active": "stage/stage.tscn"}}, "opened": {"%s": 4102444800}}\n' "$games/platformer" "$games/platformer" > "$WORKBENCH_SESSION"
   "$tests/../open.sh" $test_build > "$log" 2>&1 || { cat "$log"; exit 1; }
   cat "$log"
@@ -1802,8 +1804,8 @@ if [ "$mode" = start ]; then
   for step in OPENED MENU; do
     grep "^START $step PASS" "$tmp/again.log" || { cat "$tmp/again.log"; echo "missing START $step PASS"; exit 1; }
   done
-  grep -h 'ERROR' "$log" "$tmp/again.log" "$HOME/Library/Logs/GDSuite Workbench/"*.log && { echo "Godot reported errors"; exit 1; }
-  grep -q '^START OPENED PASS' "$HOME/Library/Logs/GDSuite Workbench/"*.log || { echo "the window did not open the new project"; exit 1; }
+  grep -h 'ERROR' "$log" "$tmp/again.log" "$HOME/$workbench_logs/"*.log && { echo "Godot reported errors"; exit 1; }
+  grep -q '^START OPENED PASS' "$HOME/$workbench_logs/"*.log || { echo "the window did not open the new project"; exit 1; }
   godot="$GODOT_APP/Contents/MacOS/Godot"
   cp -R "$game" "$tmp/before"
   perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$game" --import > "$tmp/import.log" 2>&1 || { cat "$tmp/import.log"; exit 1; }
@@ -2583,7 +2585,7 @@ if [ "$mode" = shader ]; then
   bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
   # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
   # variable when it starts Perl, so Perl sets it.
-  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/libengine.dylib"
+  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/$library"
   __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
@@ -2598,7 +2600,7 @@ if [ "$mode" = export ]; then
   if grep "^SCRIPT ERROR" "$log"; then exit 1; fi
   godot="$GODOT_APP/Contents/MacOS/Godot"
   [ -x "$tmp/sortie/jeu.x86_64" ] && grep -aq "Linux release" "$tmp/sortie/jeu.x86_64" || { echo "the game is not exported"; exit 1; }
-  [ -z "$(ls -A "$HOME/Library/Application Support/Godot/export_templates" | grep workbench)" ] || { echo "unpacked templates stay"; exit 1; }
+  [ -z "$(ls -A "$HOME/$support/Godot/export_templates" | grep workbench)" ] || { echo "unpacked templates stay"; exit 1; }
   # The pack holds the chosen scene, its script, and not the rest of the project.
   mkdir "$tmp/vide"
   (cd "$tmp/vide" && perl -e 'alarm 60; exec @ARGV' "$godot" --headless --main-pack "$tmp/sortie/jeu.pck") > "$tmp/game.log" 2>&1 || { cat "$tmp/game.log"; exit 1; }

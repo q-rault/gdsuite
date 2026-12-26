@@ -28,6 +28,7 @@
 # WORKBENCH_SESSION_IDLE (seconds after which an unused session ends: 900).
 set -eu
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$editor/tools/system.sh"
 cache=${WORKBENCH_CACHE:-"$editor/.build"}
 logs="$cache/check"
 platformer=${WORKBENCH_PLATFORMER:-"$HOME/Projects/gdanalyzer-corpus/godot-demo-projects/3d/platformer"}
@@ -261,8 +262,8 @@ godot() {
 }
 
 # An editor without a window, in a folder of its own directly under
-# /private/tmp: the path of a socket is limited to 104 bytes.
-sessions=/private/tmp/swb-session
+# $temporary: the path of a socket is limited to 104 bytes.
+sessions=$temporary/swb-session
 
 session() {
   local action=${1:-} name=${2:-}
@@ -282,7 +283,7 @@ session() {
 }
 
 session_known() {
-  [ -z "${1:-}" ] || [ ! -S "$sessions.$1/socket" ] || return 0
+  [ -z "${1:-}" ] || [ ! -e "$sessions.$1/socket" ] || return 0
   echo "no session ${1:-without a name}: it may have ended (its log: $logs/session-${1:-NAME}.log)" >&2
   return 1
 }

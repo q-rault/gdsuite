@@ -16,6 +16,7 @@ else
   unset WORKBENCH_HEADLESS WORKBENCH_DEMO_DIR
 fi
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$editor/tools/system.sh"
 start= start_target=
 if [ "$#" -eq 0 ] || [ "$1" = --start ]; then
   start=1
@@ -137,10 +138,10 @@ PY
   cp "$editor/host/Info.plist" "$workbench/Contents/"
   cp "$editor/host/Workbench.icns" "$workbench/Contents/Resources/"
   rsync -a --delete --exclude=update-godot.sh "$editor/host/icons/" "$workbench/Contents/Resources/icons/"
-  if ! cmp -s "$target/release/gdsuite-workbench" "$executable"; then
+  if ! cmp -s "$target/release/gdsuite-workbench$exe" "$executable$exe"; then
     staged=$(mktemp "$workbench/Contents/MacOS/workbench.XXXXXX")
-    cp -p "$target/release/gdsuite-workbench" "$staged"
-    mv -f "$staged" "$executable"
+    cp -p "$target/release/gdsuite-workbench$exe" "$staged"
+    mv -f "$staged" "$executable$exe"
   fi
   ;;
 esac
@@ -160,21 +161,21 @@ if [ -n "$start" ]; then
   if [ -n "$start_target" ]; then set -- "$start_target"; else set --; fi
   exec "$executable" --start "$@"
 fi
-scratch=$(mktemp -d /private/tmp/swb.XXXXXX)
+scratch=$(mktemp -d "$temporary"/swb.XXXXXX)
 if [ "${WORKBENCH_KEEP_PREVIEW:-}" = 1 ]; then
   printf 'Copie temporaire : %s\n' "$scratch"
 else
   trap 'rm -rf "$scratch"' EXIT
 fi
 # What the kept import depends on, besides the project itself.
-key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$target/release/libengine.dylib"; } | shasum | cut -d ' ' -f 1)
+key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$target/release/$library"; } | shasum | cut -d ' ' -f 1)
 imports="$cache/imports"
 # The tests keep theirs apart, found by content: see preview_cache.py.
 [ -z "${WORKBENCH_IMPORT_BY_CONTENT:-}" ] || imports="$cache/imports-tests"
 import=$(python3 "$editor/preview_cache.py" copy "$project" "$scratch" "$imports" "$key")
 mkdir -p "$scratch/project/__workbench/bin"
 cp "$editor/preview/"* "$scratch/project/__workbench/"
-cp "$target/release/libengine.dylib" "$scratch/project/__workbench/bin/"
+cp "$target/release/$library" "$scratch/project/__workbench/bin/"
 if [ "$import" = ready ]; then
   printf 'Importation inchangée depuis la dernière ouverture.\n'
 else

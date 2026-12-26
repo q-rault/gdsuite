@@ -11,7 +11,10 @@ only what differs.
 Never fails the build: without a usable source, Cargo compiles everything.
 """
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import os
 from pathlib import Path
 import shutil
@@ -56,7 +59,7 @@ def clone(source, target):
             return False
         try:
             # -c clones, and -p keeps the dates Cargo compares.
-            subprocess.run(["cp", "-Rcp", str(source), str(partial)], check=True, capture_output=True)
+            subprocess.run(["cp", *(["-Rcp"] if sys.platform == "darwin" else ["--reflink=auto", "-Rp"]), str(source), str(partial)], check=True, capture_output=True)
             partial.rename(target)
         except (OSError, subprocess.CalledProcessError):
             shutil.rmtree(partial, ignore_errors=True)
@@ -74,7 +77,7 @@ def seed(target, candidates):
 
 def main():
     editor, target = map(Path, sys.argv[1:])
-    if target.exists():
+    if target.exists() or fcntl is None:
         return
     try:
         others = sources(worktrees(editor), target.name)

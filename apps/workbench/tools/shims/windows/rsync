@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python "$(cygpath -m "$(dirname -- "$0")")/rsync.py" "$@"

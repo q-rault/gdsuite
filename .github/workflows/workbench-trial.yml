@@ -1,0 +1,97 @@
+name: workbench trial
+
+# The feasibility trial of Workbench on other systems. Only on its own branch: it goes
+# away with it.
+on:
+  push:
+    branches: [t3/workbench-cross-platform]
+    paths:
+      - .github/workflows/workbench-trial.yml
+      - apps/workbench/**
+      - '!apps/workbench/**/*.md'
+
+concurrency:
+  group: workbench-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MODES: inspector session interface files selection duplicate canvas shader script materials project
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: godotengine/godot-demo-projects
+          path: demos
+          sparse-checkout: 3d/platformer
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: '4.8'
+      - name: Packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends xvfb rsync mesa-vulkan-drivers vulkan-tools libvulkan1 \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
+            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-inter fonts-noto-core
+          vulkaninfo --summary || true
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target-demo
+          key: workbench-trial-linux-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          restore-keys: workbench-trial-linux-
+      - name: Godot as open.sh wants it
+        run: |
+          mkdir -p "$RUNNER_TEMP/Godot.app/Contents/MacOS"
+          cp "$GODOT_EXE" "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"
+          echo "GODOT_APP=$RUNNER_TEMP/Godot.app" >> "$GITHUB_ENV"
+          echo "WORKBENCH_PLATFORMER=$PWD/demos/3d/platformer" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: apps/workbench
+        run: time ./check.sh build test
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target-demo
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: A session
+        working-directory: apps/workbench
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          export DISPLAY=:99
+          mkdir -p "$RUNNER_TEMP/shots"
+          time ./check.sh session open | tee /tmp/opened
+          name=$(sed -n 's/^session \([^ ]*\) open.*/\1/p' /tmp/opened)
+          ./check.sh session do "$name" select ExtraFloor1
+          ./check.sh session do "$name" run Duplicate
+          ./check.sh session do "$name" shot "$RUNNER_TEMP/shots/linux.png"
+          ./check.sh session do "$name" run Undo
+          ./check.sh session close "$name"
+      - name: Modes
+        if: success() || failure()
+        working-directory: apps/workbench
+        run: time ./check.sh e2e -j 2 $MODES
+      - name: Summary
+        if: always()
+        working-directory: apps/workbench
+        run: cat .build/check/summary.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux
+          path: |
+            apps/workbench/.build/check/*.log
+            apps/workbench/.build/check/summary.txt
+            ${{ runner.temp }}/shots
