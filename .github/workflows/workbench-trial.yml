@@ -1,7 +1,7 @@
 name: workbench trial
 
 # The feasibility trial of Workbench on other systems. Only on its own branch: it goes
-# away with it.
+# away with it. One build per system, then the end-to-end tests in four parts.
 on:
   push:
     branches: [t3/workbench-cross-platform]
@@ -17,49 +17,49 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  # What the packages of a system need, for the build and for the tests.
+  LINUX_PACKAGES: >-
+    xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
+    libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev
+    libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+
 jobs:
-  linux:
-    runs-on: ubuntu-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with:
-          repository: godotengine/godot-demo-projects
-          path: demos
-          sparse-checkout: 3d/platformer
       - uses: dtolnay/rust-toolchain@stable
       - uses: ./.github/actions/setup-godot
         with:
           version: '4.8'
-      - name: Packages
+      - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends xvfb rsync mesa-vulkan-drivers vulkan-tools libvulkan1 \
-            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
-            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
-          vulkaninfo --summary || true
+          sudo apt-get install -qy --no-install-recommends $LINUX_PACKAGES
       - uses: actions/cache/restore@v4
         id: cache
         with:
           path: |
             ~/.cargo/registry
             apps/workbench/.build/target-demo
-          key: workbench-trial-linux-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
-          restore-keys: workbench-trial-linux-
-      - name: Godot as open.sh wants it
-        run: |
-          mkdir -p "$RUNNER_TEMP/Godot.app/Contents/MacOS"
-          cp "$GODOT_EXE" "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"
-          echo "GODOT_APP=$RUNNER_TEMP/Godot.app" >> "$GITHUB_ENV"
-          echo "WORKBENCH_PLATFORMER=$PWD/demos/3d/platformer" >> "$GITHUB_ENV"
+          key: workbench-trial-${{ matrix.os }}-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          restore-keys: workbench-trial-${{ matrix.os }}-
+      - run: bash .github/workflows/workbench-trial.sh godot
       - name: Build
         working-directory: apps/workbench
         run: time ./check.sh build test
       - name: gdsuite, for the mode that runs the project's tests
-        run: |
-          time cargo build --locked -p gdsuite
-          echo "GDSUITE_BIN=$PWD/target/debug/gdsuite" >> "$GITHUB_ENV"
+        run: time cargo build --locked -p gdsuite
       - uses: actions/cache/save@v4
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -67,33 +67,77 @@ jobs:
             ~/.cargo/registry
             apps/workbench/.build/target-demo
           key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: A session
-        working-directory: apps/workbench
+      - run: bash .github/workflows/workbench-trial.sh pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.os }}
+          path: built.tar
+          retention-days: 3
+
+  modes:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        part: [0, 1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: godotengine/godot-demo-projects
+          path: demos
+          sparse-checkout: 3d/platformer
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: '4.8'
+      - if: runner.os == 'Linux'
         run: |
-          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
-          echo "DISPLAY=:99" >> "$GITHUB_ENV"
-          export DISPLAY=:99
-          mkdir -p "$RUNNER_TEMP/shots"
-          time ./check.sh session open | tee /tmp/opened
-          name=$(sed -n 's/^session \([^ ]*\) open.*/\1/p' /tmp/opened)
-          ./check.sh session do "$name" select ExtraFloor1
-          ./check.sh session do "$name" run Duplicate
-          ./check.sh session do "$name" shot "$RUNNER_TEMP/shots/linux.png"
-          ./check.sh session do "$name" run Undo
-          ./check.sh session close "$name"
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends $LINUX_PACKAGES
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ matrix.os }}
+      - run: bash .github/workflows/workbench-trial.sh unpack
+      - run: bash .github/workflows/workbench-trial.sh godot
+      - name: A session
+        if: matrix.part == 0
+        run: bash .github/workflows/workbench-trial.sh session
       - name: Modes
         if: success() || failure()
-        working-directory: apps/workbench
-        run: time ./check.sh e2e -j 3
+        run: time bash .github/workflows/workbench-trial.sh modes ${{ matrix.part }}
       - name: Summary
         if: always()
-        working-directory: apps/workbench
-        run: cat .build/check/summary.txt || true
+        run: cat apps/workbench/.build/check/summary.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux
+          name: modes-${{ matrix.os }}-${{ matrix.part }}
           path: |
             apps/workbench/.build/check/*.log
             apps/workbench/.build/check/summary.txt
             ${{ runner.temp }}/shots
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: '4.8'
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends $LINUX_PACKAGES
+      - run: bash .github/workflows/workbench-trial.sh godot
+      - working-directory: apps/workbench
+        run: ./check.sh unit
+      - if: success() || failure()
+        working-directory: apps/workbench
+        run: ./check.sh lint
