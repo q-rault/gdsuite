@@ -2449,6 +2449,7 @@ if [ "$mode" = daylight ]; then
     grep -q "^DAYLIGHT $step PASS" "$log" || { echo "missing DAYLIGHT $step PASS"; exit 1; }
   done
   grep -q '^DAYLIGHT PASS$' "$log" || { echo "missing DAYLIGHT PASS"; exit 1; }
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
   "$godot" --headless --path "$tmp/project" --log-file "$tmp/daylight.log" --script "$tests/reopen_daylight.gd" > "$tmp/daylight-output.log" 2>&1
   cat "$tmp/daylight-output.log"
   grep -q '^GODOT DAYLIGHT REOPEN PASS' "$tmp/daylight-output.log" || exit 1
@@ -2460,6 +2461,7 @@ if [ "$mode" = handles ]; then
     grep -q "^HANDLES $step PASS" "$log" || { echo "missing HANDLES $step PASS"; exit 1; }
   done
   grep -q '^HANDLES PASS$' "$log" || { echo "missing HANDLES PASS"; exit 1; }
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
   "$godot" --headless --path "$tmp/project" --log-file "$tmp/handles.log" --script "$tests/reopen_handles.gd" > "$tmp/handles-output.log" 2>&1
   cat "$tmp/handles-output.log"
   grep -q '^GODOT HANDLES REOPEN PASS' "$tmp/handles-output.log" || exit 1

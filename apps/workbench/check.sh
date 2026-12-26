@@ -145,6 +145,7 @@ run_mode() {
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
+  [ -n "${WORKBENCH_ISOLATED:-}" ] || python3 -B "$editor/tools/kept_shaders.py" give "$cache/shaders-tests" "$home" || true
   rm -f "$logs/$mode.editor.log" "$dock"
   rm -rf "$times" && mkdir "$times" && : > "$times/start"
   began=$(date +%s)
@@ -165,7 +166,15 @@ run_mode() {
   code=$?
   set -e
   : > "$times/end"
+  if [ "$code" = 0 ] && [ -z "${WORKBENCH_ISOLATED:-}" ]; then
+    python3 -B "$editor/tools/kept_shaders.py" take "$cache/shaders-tests" "$home" || true
+  fi
   rm -rf "$home"
+  # macOS's sh ends well there when it has a trap for its end: the checks that follow never ran.
+  if grep ': unbound variable$' "$logs/$mode.log" > /dev/null; then
+    echo "FAIL the test stopped before its end" >> "$logs/$mode.log"
+    [ "$code" != 0 ] || code=1
+  fi
   # See shared::DOCK_REPORT: the user may be typing, so no mode passes with it.
   if [ -s "$dock" ]; then
     sed 's/^/FAIL /' "$dock" >> "$logs/$mode.log"

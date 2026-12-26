@@ -81,7 +81,7 @@ impl Test<'_> {
                 test_key("f5", self.window, self.cx);
             }
             2 => {
-                if !self.stopped_at("_ready", CALL) || self.row("0/start").is_none() {
+                if !self.stopped_at("_ready", CALL) || self.row("0/start").is_none() || self.row("1/health").is_none() {
                     return false;
                 }
                 self.with(|this| {

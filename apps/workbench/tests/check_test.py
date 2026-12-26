@@ -39,6 +39,17 @@ class Mode(unittest.TestCase):
         self.assertIn("exit=3 ", self.run_mode("start", "", 3)[0])
         self.assertIn("exit=3 ", self.run_mode("start", f"{MESSAGE}\n", 3)[0])
 
+    def test_a_script_that_stops_on_an_unset_variable_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tests").mkdir()
+            shutil.copy(EDITOR / "check.sh", root)
+            (root / "tests/platformer.sh").write_text('#!/bin/sh\nset -eu\ntrap true EXIT\n"$nothing" checks\n')
+            (root / "tests/platformer.sh").chmod(0o755)
+            environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache")}
+            subprocess.run([root / "check.sh", "_mode", "start"], env=environment, check=True)
+            self.assertNotIn("exit=0 ", (root / "cache/check/start.result").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()
