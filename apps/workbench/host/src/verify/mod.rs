@@ -505,7 +505,6 @@ impl State {
 
 /// How long a test may take. `WORKBENCH_PATIENCE` multiplies it, where no graphics card
 /// draws: these limits stop a test that hangs, they do not measure the editor.
-#[cfg(feature = "testing")]
 pub(crate) fn patience(seconds: u64) -> std::time::Duration {
     let times = std::env::var("WORKBENCH_PATIENCE").ok().and_then(|times| times.parse().ok()).unwrap_or(1);
     std::time::Duration::from_secs(seconds * times)

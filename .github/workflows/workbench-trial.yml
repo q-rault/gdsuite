@@ -146,3 +146,6 @@ jobs:
       - if: success() || failure()
         working-directory: apps/workbench
         run: ./check.sh lint
+      - name: Logs of what failed
+        if: failure()
+        run: tail -n 60 apps/workbench/.build/check/*.log
