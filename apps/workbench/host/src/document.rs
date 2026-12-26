@@ -1,3 +1,4 @@
+use crate::system::PathText as _;
 use crate::optics::{Property, PropertyValue};
 use crate::transform::{Axes, Component, Pose};
 use gdsyntax::resource::{self, AstNode, Section, Value};
@@ -379,7 +380,7 @@ impl Document {
     fn file_disk(&self, path: &str) -> Result<PathBuf, String> {
         let extension = if path.ends_with(".gd") { ".gd" } else { ".tres" };
         let disk = self.project_file(path, extension)?;
-        if extension == ".gd" && disk.canonicalize().ok().as_ref() != Some(&disk) {
+        if extension == ".gd" && disk.real().ok().as_ref() != Some(&disk) {
             return Err("Le script doit être un fichier du projet, sans lien symbolique.".into());
         }
         Ok(disk)
@@ -1625,7 +1626,7 @@ pub(crate) fn write_checked(path: &Path, saved: &str, text: &str, what: &str) ->
 
 fn check_saved_version(path: &Path, saved: &str, what: &str) -> Result<(), String> {
     let resolved = path
-        .canonicalize()
+        .real()
         .map_err(|error| error.to_string())?;
     if resolved != path
         || fs::read(path).map_err(|error| error.to_string())? != saved.as_bytes()
@@ -2431,7 +2432,7 @@ mod tests {
     #[test]
     fn visibility_round_trip_preserves_existing_properties_and_comments() {
         let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().canonicalize().unwrap().join("scene.tscn");
+        let path = directory.path().real().unwrap().join("scene.tscn");
         fs::write(&path, SCENE).unwrap();
         let mut document = Document::open(path.clone()).unwrap();
         assert!(document.set_visibility("P", true).unwrap().is_none());
@@ -2460,7 +2461,7 @@ mod tests {
     #[test]
     fn edits_a_resource_file_with_its_own_history_and_saves_it_with_the_scene() {
         let directory = tempfile::tempdir().unwrap();
-        let root = directory.path().canonicalize().unwrap();
+        let root = directory.path().real().unwrap();
         fs::write(root.join("project.godot"), "config_version=5\n").unwrap();
         fs::create_dir(root.join("stage")).unwrap();
         let scene = root.join("stage/scene.tscn");
@@ -2523,7 +2524,7 @@ mod tests {
     #[test]
     fn drops_a_file_and_creates_a_resource_inside_a_resource_file() {
         let directory = tempfile::tempdir().unwrap();
-        let root = directory.path().canonicalize().unwrap();
+        let root = directory.path().real().unwrap();
         fs::write(root.join("project.godot"), "config_version=5\n").unwrap();
         let scene = root.join("scene.tscn");
         fs::write(&scene, SCENE).unwrap();
@@ -2556,7 +2557,7 @@ mod tests {
     #[test]
     fn two_scenes_share_a_resource_file_one_edit_at_a_time() {
         let directory = tempfile::tempdir().unwrap();
-        let root = directory.path().canonicalize().unwrap();
+        let root = directory.path().real().unwrap();
         fs::write(root.join("project.godot"), "config_version=5\n").unwrap();
         fs::write(root.join("a.tscn"), SCENE).unwrap();
         fs::write(root.join("b.tscn"), SCENE).unwrap();
@@ -2589,7 +2590,7 @@ mod tests {
     #[test]
     fn moves_and_hides_a_child_of_an_editable_instance_in_override_sections() {
         let directory = tempfile::tempdir().unwrap();
-        let root = directory.path().canonicalize().unwrap();
+        let root = directory.path().real().unwrap();
         fs::write(root.join("project.godot"), "config_version=5\n").unwrap();
         let coin = "[gd_scene format=3]\n\n[node name=\"Coin\" type=\"Node3D\" unique_id=10]\n\n[node name=\"Circle\" type=\"Node3D\" parent=\".\" unique_id=11]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)\n";
         fs::write(root.join("coin.tscn"), coin).unwrap();
@@ -2622,7 +2623,7 @@ mod tests {
     #[test]
     fn changes_only_translation_and_refuses_external_overwrite() {
         let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().canonicalize().unwrap().join("scene.tscn");
+        let path = directory.path().real().unwrap().join("scene.tscn");
         fs::write(&path, SCENE).unwrap();
         let mut document = Document::open(path.clone()).unwrap();
         assert!(!document.save().unwrap());

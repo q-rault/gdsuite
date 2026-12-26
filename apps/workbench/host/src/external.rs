@@ -4,6 +4,7 @@
 //! newer on disk, or any file with edits, waits for a choice: reload it, or keep
 //! the version open here and write it over the other.
 
+use crate::system::PathText as _;
 use crate::messages::Update;
 use crate::process_import::import_copy;
 use crate::*;
@@ -384,7 +385,7 @@ impl Workbench {
             let ids: Vec<_> = changes
                 .written
                 .iter()
-                .filter_map(|path| Some((relocate::uid(&from, path).or_else(|| relocate::uid(&to, path))?, format!("res://{}", path.display()))))
+                .filter_map(|path| Some((relocate::uid(&from, path).or_else(|| relocate::uid(&to, path))?, format!("res://{}", path.slashed()))))
                 .collect();
             (changes, imported, ids)
         });
@@ -445,7 +446,7 @@ impl Workbench {
 
     /// The files an import added to the project: their list, their uids and who holds them.
     pub(crate) fn follow_brought(&mut self, files: &[PathBuf]) {
-        let ids: Vec<_> = files.iter().filter_map(|file| Some((relocate::uid(self.files.root(), file)?, format!("res://{}", file.display())))).collect();
+        let ids: Vec<_> = files.iter().filter_map(|file| Some((relocate::uid(self.files.root(), file)?, format!("res://{}", file.slashed())))).collect();
         for (uid, path) in &ids {
             self.revival.register(uid, path);
         }
@@ -461,7 +462,7 @@ impl Workbench {
     }
 
     pub(crate) fn tell_changed(&mut self, paths: &[PathBuf], ids: &[(String, String)]) {
-        let paths: Vec<_> = paths.iter().map(|path| format!("res://{}", path.display())).collect();
+        let paths: Vec<_> = paths.iter().map(|path| format!("res://{}", path.slashed())).collect();
         let ids: Vec<_> = ids.iter().map(|(uid, path)| serde_json::json!({ "uid": uid, "path": path })).collect();
         self.send(&format!("changed_files {}", serde_json::json!({ "paths": paths, "ids": ids })));
     }

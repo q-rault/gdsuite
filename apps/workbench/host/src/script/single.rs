@@ -3,6 +3,7 @@
 //! file opens the list of the open ones, its last part the list of what the
 //! file holds. The first lines of the blocks around the text stay in sight.
 
+use crate::system::PathText as _;
 use super::component::Component;
 use super::outline::{Language, Symbol};
 use super::{FONT, FONT_SIZE, LINE, OpenScript, Pos, highlight};
@@ -117,7 +118,7 @@ impl Workbench {
                 )
         };
         let name = open.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let folder = Path::new(open.resource.trim_start_matches("res://")).parent().map(|folder| folder.display().to_string()).filter(|folder| !folder.is_empty());
+        let folder = Path::new(open.resource.trim_start_matches("res://")).parent().map(|folder| folder.slashed().to_string()).filter(|folder| !folder.is_empty());
         let outline = open.outline();
         let here = outline.symbol_at(open.buffer.cursor.line).map(|symbol| symbol.label.clone());
         // The tabs of Documents and Linear already have the names of the files.
@@ -358,7 +359,7 @@ impl Workbench {
             self.status = "Choisissez un fichier.".into();
             return;
         };
-        let resource = relative.to_string_lossy().into_owned();
+        let resource = relative.slashed();
         if self.documents().any(|(scene, document)| scene == resource && document.scene_edited()) {
             self.status = "Enregistrez la scène avant de l’ouvrir comme texte.".into();
             return;
@@ -384,7 +385,7 @@ impl Workbench {
         // The script of an instance is in its own scene.
         let (name, resource) = (row.name.clone(), row.script_path.clone());
         self.script.follows.node = Some(node);
-        let file = resource.strip_prefix("res://").and_then(|relative| self.files.absolute(Path::new(relative)).ok()?.canonicalize().ok());
+        let file = resource.strip_prefix("res://").and_then(|relative| self.files.absolute(Path::new(relative)).ok()?.real().ok());
         let Some(file) = file else {
             self.script.follows.missing = Some(name);
             return;

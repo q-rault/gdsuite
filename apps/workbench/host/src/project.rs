@@ -5,6 +5,7 @@
 
 pub(crate) mod text;
 
+use crate::system::PathText as _;
 use crate::files::{ProjectFileDrag, SceneFileDrag};
 use crate::inspector::{InputTarget, NumberInput};
 use crate::properties::{NodeProperty, flatten};
@@ -975,7 +976,7 @@ impl Workbench {
     }
 
     fn drop_autoload(&mut self, path: &Path, cx: &mut Context<Self>) {
-        if let Err(error) = self.add_autoload("", &path.to_string_lossy()) {
+        if let Err(error) = self.add_autoload("", &path.slashed()) {
             self.status = error;
         }
         cx.notify();

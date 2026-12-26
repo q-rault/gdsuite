@@ -1,6 +1,7 @@
 //! The breakpoints of the project's scripts. They follow their line while the
 //! script is edited, and stay with this editor, outside the project's files.
 
+use crate::system::PathText as _;
 use super::variant::Value;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet};
@@ -81,7 +82,7 @@ impl Breakpoints {
             .into_iter()
             .map(|(script, lines)| {
                 let moved = script.strip_prefix("res://").and_then(|file| target(Path::new(file)));
-                (moved.map_or(script, |file| format!("res://{}", file.display())), lines)
+                (moved.map_or(script, |file| format!("res://{}", file.slashed())), lines)
             })
             .collect();
     }

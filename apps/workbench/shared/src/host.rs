@@ -1,3 +1,4 @@
+use crate::background::end_with_this;
 use crate::in_background;
 use crate::net::{UnixListener, UnixStream};
 use std::io::{self, BufRead, BufReader, Write};
@@ -73,6 +74,7 @@ impl Engine {
             .arg(&path)
             .arg(scene)
             .spawn()?;
+        end_with_this(&child);
         let stdout = child.stdout.take().expect("piped preview stdout");
         let stderr = child.stderr.take().expect("piped preview stderr");
         let output = Arc::new(output);

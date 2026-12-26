@@ -1,5 +1,6 @@
 //! Undo and redo through Godot's reloads, saving and closing.
 
+use crate::system::PathText as _;
 use crate::*;
 
 /// What the preview shows of a scene without any node.
@@ -51,7 +52,7 @@ impl Workbench {
             .and_then(|name| name.to_str())
             .ok_or("Nom de prévisualisation invalide.")?;
         let relative = directory.join(name);
-        let mut payload = serde_json::json!({"file": format!("res://{}", relative.display()), "paths": paths,
+        let mut payload = serde_json::json!({"file": format!("res://{}", relative.slashed()), "paths": paths,
             "resources": files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>()});
         if let Some(pose) = expected_world {
             payload["expected_world"] = serde_json::json!({"basis": pose.basis, "position": pose.position});
@@ -298,7 +299,7 @@ impl Workbench {
         if relative.extension().is_none_or(|extension| extension != "tscn") {
             return Err("Le nom doit finir par .tscn.".into());
         }
-        let scene = relative.to_string_lossy().into_owned();
+        let scene = relative.slashed();
         if scene == self.scene {
             self.save();
             return Ok(());

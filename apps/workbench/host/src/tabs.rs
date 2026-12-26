@@ -10,6 +10,7 @@
 //! with edits, whichever tab made them. Only that tab changes the file until
 //! it saves it, or closes without saving, which brings the saved version back.
 
+use crate::system::PathText as _;
 use crate::{Document, FileText, Pose, ReloadAction, SceneNode, Workbench, animation, properties, theme};
 use gpui::{Context, Div, div, prelude::*, px, rgb};
 use serde::{Deserialize, Serialize};
@@ -270,7 +271,7 @@ impl Workbench {
     /// Refuses to instance a scene another tab has unsaved edits in: the
     /// instance would show the saved file, not what that tab shows.
     pub(super) fn check_scene_saved(&self, relative: &Path) -> Result<(), String> {
-        let scene = relative.to_string_lossy();
+        let scene = relative.slashed();
         match self.tabs.entries.iter().flatten().find(|tab| tab.scene == scene && tab.document.dirty()) {
             Some(tab) => Err(format!("{} a des modifications non enregistrées : enregistrez-la avant de l’instancier.", tab.scene)),
             None => Ok(()),
@@ -376,7 +377,7 @@ impl Workbench {
 
     /// Shows a scene in its tab, with one node selected.
     pub(super) fn open_tab_at(&mut self, relative: &Path, node: &str) -> Result<(), String> {
-        let scene = relative.to_string_lossy().into_owned();
+        let scene = relative.slashed();
         if scene == self.scene {
             self.select(node, false);
             return Ok(());
@@ -406,7 +407,7 @@ impl Workbench {
 
     /// Opens a scene of the project in a tab, or shows its tab if it is open.
     pub(super) fn open_tab(&mut self, relative: &Path) -> Result<(), String> {
-        let scene = relative.to_string_lossy().into_owned();
+        let scene = relative.slashed();
         if let Some(index) = (0..self.tabs.entries.len()).find(|&index| self.tab_scene(index) == scene) {
             return self.switch_tab(index);
         }
@@ -695,7 +696,7 @@ mod tests {
         }
         std::fs::write(dir.path().join("project.godot"), "config_version=5\n").unwrap();
         // open.sh gives the real path, without links: /private/var on macOS.
-        let root = dir.path().canonicalize().unwrap();
+        let root = dir.path().real().unwrap();
         let files = crate::files::Files::open(&root.join("a.tscn"), Path::new("a.tscn"));
         (dir, files)
     }

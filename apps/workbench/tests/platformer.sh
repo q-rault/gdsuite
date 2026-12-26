@@ -4,6 +4,7 @@ set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 editor=$tests/..
 . "$editor/tools/system.sh"
+tests=$(CDPATH= cd -- "$tests" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
 mode=${2:-inspector}
 case "$mode" in
@@ -134,7 +135,7 @@ else
 fi
 tmp=$(mktemp -d "$temporary"/swb-test.XXXXXX)
 # An editor that fails leaves the game it launched: it runs on this folder only.
-trap 'pkill -9 -f -- "--path $tmp/project" || true; rm -rf "$tmp"' EXIT
+trap 'pkill -9 -f -- "--path $tmp/project" || true; remove "$tmp"' EXIT
 # The editor's own output; check.sh keeps it next to its summary.
 log=${WORKBENCH_LOG:-"$tmp/workbench.log"}
 rsync -a --exclude=.godot --exclude=.git "$source_project/" "$tmp/project/"
@@ -2435,6 +2436,7 @@ if [ "$mode" = daylight ]; then
     grep -q "^DAYLIGHT $step PASS" "$log" || { echo "missing DAYLIGHT $step PASS"; exit 1; }
   done
   grep -q '^DAYLIGHT PASS$' "$log" || { echo "missing DAYLIGHT PASS"; exit 1; }
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
   "$godot" --headless --path "$tmp/project" --log-file "$tmp/daylight.log" --script "$tests/reopen_daylight.gd" > "$tmp/daylight-output.log" 2>&1
   cat "$tmp/daylight-output.log"
   grep -q '^GODOT DAYLIGHT REOPEN PASS' "$tmp/daylight-output.log" || exit 1
@@ -2446,6 +2448,7 @@ if [ "$mode" = handles ]; then
     grep -q "^HANDLES $step PASS" "$log" || { echo "missing HANDLES $step PASS"; exit 1; }
   done
   grep -q '^HANDLES PASS$' "$log" || { echo "missing HANDLES PASS"; exit 1; }
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
   "$godot" --headless --path "$tmp/project" --log-file "$tmp/handles.log" --script "$tests/reopen_handles.gd" > "$tmp/handles-output.log" 2>&1
   cat "$tmp/handles-output.log"
   grep -q '^GODOT HANDLES REOPEN PASS' "$tmp/handles-output.log" || exit 1
@@ -2582,11 +2585,18 @@ if [ "$mode" = shader ]; then
     grep -q '^RENDERER mobile ' "$log"
     grep -q '^RENDERER RESTART PASS' "$log"
   fi
-  bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
+  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/$library"
+  bundle= inserted=LD_PRELOAD
+  if [ "$library" = libengine.dylib ]; then
+    bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
+    inserted=DYLD_INSERT_LIBRARIES
+  elif [ "$library" = engine.dll ]; then
+    # Nothing is inserted on Windows: the game's window refuses the focus itself.
+    printf '[display]\nwindow/size/no_focus=true\n' > "$tmp/project/override.cfg"
+  fi
   # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
   # variable when it starts Perl, so Perl sets it.
-  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/$library"
-  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
+  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{+shift} = shift; exec @ARGV' "$inserted" "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
   echo "RENDERER PASS $sample"

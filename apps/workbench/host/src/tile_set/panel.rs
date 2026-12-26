@@ -1,6 +1,7 @@
 //! The TileSet panel: its sources on the left, the image of the shown one in
 //! the middle, where the pointer works, and the settings of the view.
 
+use crate::system::PathText as _;
 use super::{CENTER, Drag, Source, TileSets, Version, View, away};
 use crate::files::{ProjectFileDrag, SceneFileDrag};
 use crate::{Workbench, icons, layout::Panel, theme};
@@ -267,7 +268,7 @@ impl Workbench {
                 cx.notify();
             }))
             .on_drop(cx.listener(|this, drag: &SceneFileDrag, _, cx| {
-                this.add_tile_source(&format!("res://{}", drag.0.display()));
+                this.add_tile_source(&format!("res://{}", drag.0.slashed()));
                 cx.notify();
             }))
             .children(rows)

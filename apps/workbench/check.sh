@@ -320,7 +320,7 @@ session_open() {
 # The session itself: it ends with its editor, and leaves nothing.
 run_session() {
   local folder=$1 project=$2 scene=$3
-  trap "rm -rf '$folder'" EXIT
+  trap "remove '$folder'" EXIT
   mkdir "$folder/home" "$folder/trash"
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"

@@ -3,6 +3,7 @@
 //! own elements, so a floating box would hide under it. The quick opening of
 //! a file by its name is the same bar.
 
+use crate::system::PathText as _;
 use crate::commands::Command;
 use crate::{TOOLBAR, Workbench, theme};
 use std::path::Path;
@@ -167,7 +168,7 @@ impl Workbench {
             _ => FILES,
         };
         self.open_command_search(window, cx);
-        let files = crate::find_files::files(self.files.root(), "", kinds).iter().map(|file| file.to_string_lossy().into_owned()).collect();
+        let files = crate::find_files::files(self.files.root(), "", kinds).iter().map(|file| file.slashed()).collect();
         self.command_search = Some(CommandSearch { files: Some(files), ..Default::default() });
         self.status = "Ouvrir un fichier · Entrée pour ouvrir · ← → pour choisir · Échap pour fermer".into();
     }

@@ -1,6 +1,7 @@
 //! Every node that the scenes of a project write, with the values it takes
 //! from the scene it is an instance of. The defaults come from Godot later.
 
+use crate::system::PathText as _;
 use crate::compare::scene::{self, Node};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -44,7 +45,7 @@ fn scenes(root: &Path, open: &HashMap<String, String>, cache: &Cache) -> (BTreeM
     let mut unread = Vec::new();
     let mut kept = cache.0.lock().unwrap();
     for file in crate::find_files::files(root, "", &["tscn"]) {
-        let name = file.to_string_lossy().into_owned();
+        let name = file.slashed();
         if let Some(text) = open.get(&name) {
             match scene::read(text) {
                 Ok(nodes) => drop(found.insert(name, Arc::new(nodes))),

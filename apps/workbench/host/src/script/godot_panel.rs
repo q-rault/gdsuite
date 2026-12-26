@@ -3,6 +3,7 @@
 //! text with its small map, then the zoom and the cursor's place. Sizes and
 //! words come from Godot 4.8.
 
+use crate::system::PathText as _;
 use super::buffer::gestures::{Gesture, follow_lines};
 use super::diagnostics::Severity;
 use super::outline::{Language, Outline};
@@ -748,15 +749,15 @@ impl Workbench {
             return Err(format!("Le nom doit finir par .{}.", from.extension().unwrap_or_default().to_string_lossy()));
         }
         if to != from && self.script.every().any(|open| open.path == to) {
-            return Err(format!("{} est ouvert : fermez-le d’abord.", relative.display()));
+            return Err(format!("{} est ouvert : fermez-le d’abord.", relative.slashed()));
         }
         let Some(open) = self.script.every_mut().find(|open| open.path == from) else { return Ok(()) };
         if to != from {
             let text = open.buffer.text();
             // The preview's copy of the project needs the file too.
-            std::fs::write(to, &text).and_then(|()| std::fs::write(self.preview.join(&relative), &text)).map_err(|error| format!("Impossible d’enregistrer {}. {error}", relative.display()))?;
+            std::fs::write(to, &text).and_then(|()| std::fs::write(self.preview.join(&relative), &text)).map_err(|error| format!("Impossible d’enregistrer {}. {error}", relative.slashed()))?;
             open.path = to.to_path_buf();
-            open.resource = format!("res://{}", relative.display());
+            open.resource = format!("res://{}", relative.slashed());
             open.checking = None;
             open.analyzed = None;
             self.files.refresh();

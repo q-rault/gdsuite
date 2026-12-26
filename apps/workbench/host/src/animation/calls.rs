@@ -1,6 +1,7 @@
 //! Tracks that call a method or play a sound: the method or the file of a new
 //! key, its arguments, and how the timeline draws them.
 
+use crate::system::PathText as _;
 use super::{KeyInfo, ROW, Track, strip_row};
 use crate::files::ProjectFileDrag;
 use crate::inspector::{InputTarget, NumberInput};
@@ -76,7 +77,7 @@ impl Workbench {
             self.animation.pending_methods = Some(request);
             self.send(&format!("animation_methods {}", json!({ "request": request, "player": player, "animation": clip, "track": index })));
         } else {
-            self.animation.sounds = find_files::files(self.files.root(), "", &SOUNDS).iter().map(|file| file.to_string_lossy().into_owned()).collect();
+            self.animation.sounds = find_files::files(self.files.root(), "", &SOUNDS).iter().map(|file| file.slashed()).collect();
         }
         self.number_input = Some(NumberInput { target: InputTarget::AnimationCall(Call::Choose { replace }), text: String::new(), select_all: false });
         self.status = "Tapez pour filtrer · Entrée prend le premier choix · Échap pour annuler".into();

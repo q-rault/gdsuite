@@ -47,3 +47,6 @@ pub fn without_dock_icon() {
         );
     }
 }
+
+/// The preview stops by itself when its socket closes.
+pub fn end_with_this(_: &std::process::Child) {}

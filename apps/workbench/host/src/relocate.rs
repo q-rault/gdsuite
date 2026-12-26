@@ -3,6 +3,7 @@
 //! path in the scenes, the resources and `project.godot`. Godot's own editor
 //! does not follow the paths written in scripts; here they follow too.
 
+use crate::system::PathText as _;
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -45,12 +46,12 @@ impl Move {
     }
 
     pub fn mentioned(&self, text: &str) -> bool {
-        !mentions(text, &self.from.to_string_lossy(), self.folder).is_empty()
+        !mentions(text, &self.from.slashed(), self.folder).is_empty()
     }
 
     /// The text with the new paths, or nothing when it names none.
     fn relink(&self, text: &str) -> Option<String> {
-        let from = self.from.to_string_lossy();
+        let from = self.from.slashed();
         let found = mentions(text, &from, self.folder);
         if found.is_empty() {
             return None;
@@ -60,7 +61,7 @@ impl Move {
         for at in found {
             linked.push_str(&text[last..at]);
             linked.push_str("res://");
-            linked.push_str(&self.to.to_string_lossy());
+            linked.push_str(&self.to.slashed());
             last = at + "res://".len() + from.len();
         }
         linked.push_str(&text[last..]);
@@ -253,7 +254,7 @@ mod tests {
 
     fn project(files: &[(&str, &str)]) -> (tempfile::TempDir, PathBuf) {
         let temporary = tempfile::tempdir().unwrap();
-        let root = temporary.path().canonicalize().unwrap();
+        let root = temporary.path().real().unwrap();
         for (name, text) in files {
             std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
             std::fs::write(root.join(name), text).unwrap();

@@ -70,3 +70,7 @@ pub(crate) fn headless_platform() -> std::rc::Rc<dyn gpui::Platform> {
 /// The process that started this one.
 #[cfg(feature = "testing")]
 pub(crate) use std::os::unix::process::parent_id;
+
+pub(super) fn plain(path: std::path::PathBuf) -> std::path::PathBuf {
+    path
+}

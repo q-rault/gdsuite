@@ -2,6 +2,7 @@
 //! one, and creating one. Opening a project starts `open.sh` in a process of
 //! its own; this window shows its progress, then closes.
 
+use crate::system::PathText as _;
 use crate::files::hit_point;
 use crate::projects::{self, NewProject, Project, Renderer, Root, home, short};
 use crate::{demo, icons, layout, script, tabs, theme, verify, workspaces};
@@ -36,7 +37,7 @@ pub fn print_scene(project: Option<OsString>) {
     let project = PathBuf::from(project.expect("launch with open.sh"));
     let last = tabs::last_scene(session_path().as_deref(), &project);
     match projects::scene_to_open(&project, last.as_deref()) {
-        Some(scene) => println!("{}", scene.display()),
+        Some(scene) => println!("{}", scene.slashed()),
         None => std::process::exit(3),
     }
 }
@@ -261,7 +262,7 @@ impl Start {
     }
 
     pub(crate) fn open_project(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = match folder.canonicalize() {
+        let folder = match folder.real() {
             Ok(folder) if folder.join("project.godot").is_file() => folder,
             _ => {
                 self.error = format!("Aucun projet Godot dans {}.", short(&folder));

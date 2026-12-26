@@ -3,6 +3,7 @@
 //! image, and to convert them for the other processor. Godot does the work;
 //! the host writes the scene.
 
+use crate::system::PathText as _;
 use crate::document::CanvasNode;
 use crate::files::ProjectFileDrag;
 use crate::inspector::InputTarget;
@@ -386,7 +387,7 @@ impl Workbench {
                         let Ok(Ok(Some(paths))) = answer.await else { return };
                         let _ = entity.update(cx, |this, cx| {
                             match paths.first().and_then(|path| path.strip_prefix(this.files.root()).ok()) {
-                                Some(path) => this.set_mask_file(format!("res://{}", path.display()), normals),
+                                Some(path) => this.set_mask_file(format!("res://{}", path.slashed()), normals),
                                 None => this.status = "Cette image n’est pas dans le projet ouvert.".into(),
                             }
                             cx.notify();

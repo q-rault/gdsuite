@@ -3,6 +3,7 @@
 //! their own undo, until Réimporter: a separate Godot then imports the
 //! preview's copy, and only what it accepted goes to the project.
 
+use crate::system::PathText as _;
 use crate::files::hit_point;
 use crate::launch::Process;
 use crate::project::text::{self, Change};
@@ -262,7 +263,7 @@ fn mark(import: &str) -> Option<PathBuf> {
 
 impl Workbench {
     fn import_text(&self, file: &Path) -> Result<Option<String>, String> {
-        let failed = |error: io::Error| format!("Impossible de lire les réglages d’import de {}. {error}", file.display());
+        let failed = |error: io::Error| format!("Impossible de lire les réglages d’import de {}. {error}", file.slashed());
         // The preview imported the files that Godot never opened in the project.
         match read(&self.files.root().join(beside(file))).map_err(failed)? {
             Some(text) => Ok(Some(text)),
@@ -453,7 +454,7 @@ impl Workbench {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         let file = self.imports.file.clone().ok_or("Choisissez un fichier.")?;
-        let failed = |error: io::Error| format!("Impossible de réimporter {}. {error}", file.display());
+        let failed = |error: io::Error| format!("Impossible de réimporter {}. {error}", file.slashed());
         let source = self.files.absolute(&file).map_err(failed)?;
         let before = read(&self.files.root().join(beside(&file))).map_err(failed)?;
         let target = self.preview.join(beside(&file));
@@ -472,7 +473,7 @@ impl Workbench {
         command.current_dir(&self.preview).args(["--headless", "--import", "--path"]).arg(&self.preview);
         let process = Process::start(command, &self.output.stream).map_err(failed)?;
         let steps = self.imports.drafts.get(&file).map_or(0, |draft| draft.steps.len());
-        self.status = format!("Réimportation de {}…", file.display());
+        self.status = format!("Réimportation de {}…", file.slashed());
         self.imports.job = Some(Job { process, file, before, copy, steps, done: None, files });
         cx.spawn(async move |entity, cx| {
             loop {
@@ -513,7 +514,7 @@ impl Workbench {
     }
 
     fn finish_import(&mut self, job: &Job, success: bool) -> Result<(), String> {
-        let name = job.file.display();
+        let name = job.file.slashed();
         let target = self.preview.join(beside(&job.file));
         let imported = read(&target).ok().flatten().filter(|text| success && text::value(text, "remap/valid") != Some("false"));
         let Some(imported) = imported else {

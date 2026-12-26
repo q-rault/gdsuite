@@ -13,6 +13,7 @@ pub mod scene_names;
 pub mod shader_highlight;
 pub(crate) mod godot_panel;
 mod single;
+use crate::system::PathText as _;
 pub(crate) use single::is_text;
 mod tabs;
 mod worker;
@@ -74,7 +75,7 @@ pub struct OpenScript {
 
 impl OpenScript {
     fn new(path: PathBuf, root: &Path, text: String) -> Self {
-        let resource = path.strip_prefix(root).map_or_else(|_| path.display().to_string(), |relative| format!("res://{}", relative.display()));
+        let resource = path.strip_prefix(root).map_or_else(|_| path.slashed().to_string(), |relative| format!("res://{}", relative.slashed()));
         Self {
             resource,
             buffer: Buffer::new(&text),
@@ -292,7 +293,7 @@ impl Workbench {
 
     /// Opens a file in its editor, without showing the panel. False when it cannot.
     fn load_script(&mut self, path: &Path) -> bool {
-        let path = match path.canonicalize() {
+        let path = match path.real() {
             Ok(path) => path,
             Err(error) => {
                 self.status = format!("Impossible d’ouvrir le script. {error}");
@@ -303,7 +304,7 @@ impl Workbench {
         if self.show_open_script(&path) {
             return true;
         }
-        let resource = path.strip_prefix(self.files.root()).ok().map(|relative| format!("res://{}", relative.display()));
+        let resource = path.strip_prefix(self.files.root()).ok().map(|relative| format!("res://{}", relative.slashed()));
         if let Some(resource) = &resource {
             if self.signal_script_pending(resource) {
                 self.status = "Attendez que la connexion soit appliquée.".into();
@@ -346,7 +347,7 @@ impl Workbench {
             let target = crate::relocate::target(changes, &relative);
             if let Some(target) = &target {
                 open.path = root.join(target);
-                open.resource = format!("res://{}", target.display());
+                open.resource = format!("res://{}", target.slashed());
             }
             if target.is_none() && !linked.contains(&relative) {
                 continue;
@@ -405,7 +406,7 @@ impl Workbench {
             return;
         }
         self.files.refresh();
-        let resource = format!("res://{}", relative.display());
+        let resource = format!("res://{}", relative.slashed());
         if let Err(error) = self.set_node_resource_file(&path, "script", Some(resource)) {
             self.status = error;
             return;
@@ -1020,7 +1021,7 @@ impl Workbench {
         (1..)
             .map(|count| folder.join(if count == 1 { format!("{stem}.gdshader") } else { format!("{stem}_{count}.gdshader") }))
             .find(|relative| self.files.new_file(relative).is_ok())
-            .map_or_else(String::new, |relative| relative.display().to_string())
+            .map_or_else(String::new, |relative| relative.slashed())
     }
 
     /// Opens a file of the project given by its res:// path.

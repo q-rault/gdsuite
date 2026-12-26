@@ -1,5 +1,6 @@
 //! Edits of the scene's structure: create, instance, rename, reparent, duplicate, delete.
 
+use crate::system::PathText as _;
 use crate::*;
 
 impl Workbench {
@@ -39,7 +40,7 @@ impl Workbench {
         self.gesture_id += 1;
         let request = self.gesture_id;
         self.send_command(&format!("instance_target {}", serde_json::json!({
-            "request": request, "resource": format!("res://{}", relative.display()),
+            "request": request, "resource": format!("res://{}", relative.slashed()),
             "scene": format!("res://{}", self.scene), "parent": parent,
         }))).map_err(|error| format!("Le viewport Godot est indisponible. {error}"))?;
         self.pending_tree_instance = Some((request, relative.to_path_buf(), text, parent.into()));
@@ -47,7 +48,7 @@ impl Workbench {
     }
 
     pub(crate) fn stage_instance(&mut self, relative: &Path, text: &str, placement: InstancePlacement<'_>) -> Result<(), String> {
-        let resource = format!("res://{}", relative.display());
+        let resource = format!("res://{}", relative.slashed());
         let change = self.document.instance_scene(
             &format!("res://{}", self.scene),
             &Instanced { resource: &resource, text },

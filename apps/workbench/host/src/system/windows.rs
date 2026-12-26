@@ -39,6 +39,14 @@ pub(crate) fn logs(home: &Path) -> PathBuf {
     home.join("AppData/Local/GDSuite Workbench/logs")
 }
 
+/// `C:\\…` rather than `\\\\?\\C:\\…`, which Godot does not read and nobody types.
+pub(super) fn plain(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        Some(text) if text.as_bytes().get(1) == Some(&b':') && text.len() < 260 => text.into(),
+        _ => path,
+    }
+}
+
 /// Whether two paths are the same file, as `Coin` and `coin`.
 pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)

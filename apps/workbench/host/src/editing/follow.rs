@@ -1,6 +1,7 @@
 //! Nodes that took another name or place: when their scene is saved, the other
 //! scenes that change them follow, open or not.
 
+use crate::system::PathText as _;
 use crate::document::{Scenes, follow, follow_path, write_checked};
 use crate::{Workbench, relocate};
 use std::collections::{HashMap, HashSet};
@@ -30,7 +31,7 @@ impl Workbench {
             return String::new();
         }
         let target = format!("res://{scene}");
-        let disk: HashMap<String, String> = relocate::scenes(self.files.root()).into_iter().map(|(file, text)| (format!("res://{}", file.display()), text)).collect();
+        let disk: HashMap<String, String> = relocate::scenes(self.files.root()).into_iter().map(|(file, text)| (format!("res://{}", file.slashed()), text)).collect();
         let open: Vec<(String, String)> = std::iter::once((&self.scene, &self.document))
             .chain(self.tabs.entries.iter().flatten().map(|tab| (&tab.scene, &tab.document)))
             .map(|(scene, document)| (format!("res://{scene}"), document.text().to_owned()))
@@ -92,7 +93,7 @@ impl Workbench {
         }
         let mut status = match written.len() {
             0 => String::new(),
-            1 => format!(" {} a suivi les nœuds renommés ou déplacés.", written[0].display()),
+            1 => format!(" {} a suivi les nœuds renommés ou déplacés.", written[0].slashed()),
             count => format!(" {count} autres scènes ont suivi les nœuds renommés ou déplacés."),
         };
         if !doubts.is_empty() {

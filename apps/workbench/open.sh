@@ -165,7 +165,7 @@ scratch=$(mktemp -d "$temporary"/swb.XXXXXX)
 if [ "${WORKBENCH_KEEP_PREVIEW:-}" = 1 ]; then
   printf 'Copie temporaire : %s\n' "$scratch"
 else
-  trap 'rm -rf "$scratch"' EXIT
+  trap 'remove "$scratch"' EXIT
 fi
 # What the kept import depends on, besides the project itself.
 key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$target/release/$library"; } | shasum | cut -d ' ' -f 1)

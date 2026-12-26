@@ -2,6 +2,7 @@
 //! that scene, and change this node or one under it, keep its path. Godot
 //! leaves the old one there and loses the change; here they follow.
 
+use crate::system::PathText as _;
 use super::duplicate::{remap_scene_path, replace_string_field, resolve_scene_path, split_path, visit_paths};
 use super::reparent::relative_path;
 use super::{scene_node_path, span};
@@ -310,7 +311,7 @@ mod tests {
     #[test]
     fn an_open_scene_follows_with_its_history() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().canonicalize().unwrap().join("stage.tscn");
+        let path = folder.path().real().unwrap().join("stage.tscn");
         std::fs::write(&path, STAGE).unwrap();
         let mut document = super::super::Document::open(path).unwrap();
         let change = document.rename("A/Body/Lamp", "Lampe", &[]).unwrap().unwrap();

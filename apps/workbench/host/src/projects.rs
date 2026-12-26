@@ -1,6 +1,7 @@
 //! The projects on this machine, without opening one: the recent ones, the
 //! scene to open in each, and new projects written as Godot 4.8 writes them.
 
+use crate::system::PathText as _;
 use crate::project::text;
 use std::collections::BTreeMap;
 use std::hash::{BuildHasher, Hasher};
@@ -93,7 +94,7 @@ impl Project {
     pub fn read(folder: &Path) -> Result<Self, String> {
         let file = folder.join("project.godot");
         let settings = std::fs::read_to_string(&file)
-            .map_err(|error| format!("Impossible de lire {}. {error}", file.display()))?;
+            .map_err(|error| format!("Impossible de lire {}. {error}", file.slashed()))?;
         let name = setting(&settings, "application/config/name")
             .or_else(|| folder.file_name().map(|name| name.to_string_lossy().into_owned()))
             .unwrap_or_default();
@@ -130,9 +131,9 @@ pub fn recent(opened: &BTreeMap<String, u64>, godot: Option<&Path>) -> Vec<Proje
     let list = godot.and_then(|path| std::fs::read_to_string(path).ok()).unwrap_or_default();
     let mut found: BTreeMap<PathBuf, Project> = BTreeMap::new();
     for folder in opened.keys().map(PathBuf::from).chain(godot_projects(&list)) {
-        let Ok(folder) = folder.canonicalize() else { continue };
+        let Ok(folder) = folder.real() else { continue };
         let Ok(mut project) = Project::read(&folder) else { continue };
-        if let Some(seconds) = opened.get(&*folder.to_string_lossy()) {
+        if let Some(seconds) = opened.get(&*folder.slashed()) {
             project.used = project.used.max(SystemTime::UNIX_EPOCH + Duration::from_secs(*seconds));
         }
         found.insert(folder, project);
@@ -513,7 +514,7 @@ mod tests {
     #[test]
     fn lists_the_last_used_projects_first_without_the_missing_ones() {
         let temporary = tempfile::tempdir().unwrap();
-        let root = temporary.path().canonicalize().unwrap();
+        let root = temporary.path().real().unwrap();
         for name in ["old", "new [1]"] {
             write(&root, &format!("{name}/project.godot"), "config_version=5\n");
         }

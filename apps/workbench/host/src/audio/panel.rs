@@ -2,6 +2,7 @@
 //! draws them, and the settings of the chosen effect in the inspector. The
 //! sizes and colors come from Godot's `editor_audio_buses.cpp`.
 
+use crate::system::PathText as _;
 use super::{AUDIO, Bus, BusDrag, Channel, Choice, EffectDrag, Field, Menu, decibels, height_of, shown_volume};
 use crate::inspector::InputTarget;
 use crate::popup::Entry;
@@ -525,7 +526,7 @@ impl Workbench {
             .px(px(10.))
             .gap(px(4.))
             .child(div().flex_none().mr(px(10.)).child("Disposition :"))
-            .child(div().id("audio-file").flex_1().min_w_0().truncate().tooltip(theme::hint(audio.file.display().to_string())).child(file))
+            .child(div().id("audio-file").flex_1().min_w_0().truncate().tooltip(theme::hint(audio.file.slashed())).child(file))
             // Not in Godot, which undoes the buses with the scene.
             .child(step(false, cx))
             .child(step(true, cx))

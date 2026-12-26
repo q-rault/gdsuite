@@ -2,6 +2,7 @@
 //! one the root, save a branch as a scene, rename several at once, answer to a
 //! unique name, and show the file of an instance.
 
+use crate::system::PathText as _;
 use crate::dimmed::Cover;
 use crate::document::Converted;
 use crate::inspector::{InputTarget, NumberInput};
@@ -192,8 +193,8 @@ impl Workbench {
         if relative.extension().is_none_or(|extension| extension != "tscn") {
             return Err("Le nom doit finir par .tscn.".into());
         }
-        let destination = self.files.new_file(relative).map_err(|error| format!("{} : {error}", relative.display()))?;
-        let (path, uid) = (format!("res://{}", relative.display()), crate::projects::new_uid());
+        let destination = self.files.new_file(relative).map_err(|error| format!("{} : {error}", relative.slashed()))?;
+        let (path, uid) = (format!("res://{}", relative.slashed()), crate::projects::new_uid());
         let (text, change, dropped) = self.document.save_branch(&self.selection, &path, &uid)?;
         let write = |file: &Path| file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(file, &text));
         write(&destination).and_then(|()| write(&self.preview.join(relative))).map_err(|error| format!("Impossible d’écrire {path}. {error}"))?;
@@ -201,9 +202,9 @@ impl Workbench {
         self.send(&format!("changed_files {}", json!({ "paths": [path], "ids": [{ "uid": uid, "path": path }] })));
         self.files.refresh();
         self.tree_message = match dropped {
-            0 => format!("La branche est dans {}.", relative.display()),
-            1 => format!("La branche est dans {}. Une connexion vers l’intérieur n’a pas pu suivre.", relative.display()),
-            count => format!("La branche est dans {}. {count} connexions vers l’intérieur n’ont pas pu suivre.", relative.display()),
+            0 => format!("La branche est dans {}.", relative.slashed()),
+            1 => format!("La branche est dans {}. Une connexion vers l’intérieur n’a pas pu suivre.", relative.slashed()),
+            count => format!("La branche est dans {}. {count} connexions vers l’intérieur n’ont pas pu suivre.", relative.slashed()),
         };
         self.stage_edit(change)
     }

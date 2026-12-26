@@ -3,6 +3,7 @@
 //! open script is searched and changed as it is in the editor, without saving
 //! it. The other files are written at once; one button takes that back.
 
+use crate::system::PathText as _;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::layout::Panel;
 use crate::script::buffer::{Pos, matches_in};
@@ -216,7 +217,7 @@ impl FindFiles {
 
     /// The files and the lines found, from 1, for the tests.
     pub(crate) fn places(&self) -> Vec<(String, Vec<usize>)> {
-        self.results.files.iter().map(|found| (found.file.display().to_string(), found.lines.iter().map(|line| line.number + 1).collect())).collect()
+        self.results.files.iter().map(|found| (found.file.slashed(), found.lines.iter().map(|line| line.number + 1).collect())).collect()
     }
 }
 
@@ -369,7 +370,7 @@ impl Workbench {
         let path = self.files.root().join(file);
         match self.script.every().find(|open| open.path == path) {
             Some(open) => Ok(open.buffer.text()),
-            None => std::fs::read_to_string(&path).map_err(|error| format!("{} : {error}", file.display())),
+            None => std::fs::read_to_string(&path).map_err(|error| format!("{} : {error}", file.slashed())),
         }
     }
 
@@ -380,12 +381,12 @@ impl Workbench {
             open.buffer.replace_all(text);
             return Ok(());
         }
-        let resource = format!("res://{}", file.display());
+        let resource = format!("res://{}", file.slashed());
         self.check_file_free(&resource)?;
         if self.document.file_changed(&resource) {
             return Err(format!("{resource} attend l’enregistrement de la scène."));
         }
-        self.write_script(&path, &resource, text).map_err(|error| format!("{} : {error}", file.display()))
+        self.write_script(&path, &resource, text).map_err(|error| format!("{} : {error}", file.slashed()))
     }
 
     /// Takes the last replacement back, in the files nothing changed since.
@@ -397,7 +398,7 @@ impl Workbench {
             if same && self.write_text(&change.file, &change.before).is_ok() {
                 count += 1;
             } else {
-                kept.push(change.file.display().to_string());
+                kept.push(change.file.slashed());
             }
         }
         self.status = format!("Remplacement annulé dans {}.", plural(count, "fichier", "fichiers"));
@@ -472,7 +473,7 @@ impl Workbench {
         let palette = theme::get();
         let row = div().relative().h(theme::tall(ROW)).w_full().px_3().flex().items_center().gap_2().text_size(theme::text(12.)).hover(|row| row.bg(rgb(palette.hover)));
         let Some(found) = self.find_files.results.files.get(file) else { return row };
-        let name = found.file.display().to_string();
+        let name = found.file.slashed();
         let act = |id: String, icon: &str, tip: &'static str, cx: &mut Context<Self>, run: fn(&mut Self, usize, Option<usize>)| {
             div().relative().flex_none().children(self.property_point(id.clone(), cx)).child(
                 theme::icon_quiet(icon).id(id).size(theme::tall(18.)).tooltip(theme::hint(tip)).on_mouse_down(
@@ -564,7 +565,7 @@ mod tests {
 
     fn places(results: &Results) -> Vec<(String, Vec<(usize, usize)>)> {
         let lines = |found: &Found| found.lines.iter().flat_map(|line| line.spans.iter().map(|span| (line.number, span.start))).collect();
-        results.files.iter().map(|found| (found.file.display().to_string(), lines(found))).collect()
+        results.files.iter().map(|found| (found.file.slashed(), lines(found))).collect()
     }
 
     #[test]

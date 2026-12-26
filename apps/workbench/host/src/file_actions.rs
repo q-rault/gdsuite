@@ -2,6 +2,7 @@
 //! Every change is made in the project and in the preview's copy of it, then
 //! the open scenes and the open script follow.
 
+use crate::system::PathText as _;
 use crate::files::{ProjectFileDrag, SceneFileDrag};
 use crate::inspector::{InputTarget, NumberInput};
 use crate::projects::Root;
@@ -78,7 +79,7 @@ impl Moves {
 
 /// The names of a few files, and how many more there are.
 fn named(files: &[PathBuf]) -> String {
-    let names: Vec<_> = files.iter().take(3).map(|file| file.display().to_string()).collect();
+    let names: Vec<_> = files.iter().take(3).map(|file| file.slashed()).collect();
     format!("{}{}", names.join(", "), if files.len() > 3 { "…" } else { "" })
 }
 
@@ -143,7 +144,7 @@ impl Workbench {
         let file = self.files.new_file(&relative).map_err(|error| error.to_string())?;
         let text = match new {
             NewFile::Folder => None,
-            NewFile::Scene(root) => Some(root.scene(&crate::project::autoload_name(&relative.to_string_lossy()))),
+            NewFile::Scene(root) => Some(root.scene(&crate::project::autoload_name(&relative.slashed()))),
             NewFile::Script => Some(script::template("Node")),
             NewFile::Shader => Some(script::shader_template("spatial")),
             // Godot creates it empty.
@@ -155,12 +156,12 @@ impl Workbench {
             Some(text) => std::fs::write(path, text),
             None => std::fs::create_dir(path),
         };
-        write(&file).and_then(|()| write(&copy)).map_err(|error| format!("Impossible de créer {}. {error}", relative.display()))?;
+        write(&file).and_then(|()| write(&copy)).map_err(|error| format!("Impossible de créer {}. {error}", relative.slashed()))?;
         self.files.unfold(relative.parent().unwrap_or(Path::new("")));
         self.files.refresh();
         self.files.choose(self.files.name_of(&relative));
         self.reopen_script_project();
-        self.status = format!("{} créé.", relative.display());
+        self.status = format!("{} créé.", relative.slashed());
         if new != NewFile::Folder {
             self.files.created = Some(relative);
         }
@@ -221,7 +222,7 @@ impl Workbench {
             if from == Path::new("project.godot") {
                 return Err("project.godot marque le dossier du projet : il reste à sa place.".into());
             }
-            let folder = self.files.absolute(&from).map_err(|error| format!("Impossible de déplacer {}. {error}", from.display()))?.is_dir();
+            let folder = self.files.absolute(&from).map_err(|error| format!("Impossible de déplacer {}. {error}", from.slashed()))?.is_dir();
             changes.push(Move { from, to, folder });
         }
         self.apply_moves(&changes)?;
@@ -234,7 +235,7 @@ impl Workbench {
     fn apply_moves(&mut self, changes: &[Move]) -> Result<(), String> {
         self.check_files_free()?;
         let what = |change: &Move| match changes.len() {
-            1 => change.from.display().to_string(),
+            1 => change.from.slashed(),
             count => format!("{count} éléments"),
         };
         let first = changes.first().ok_or("Choisissez un fichier.")?;
@@ -249,8 +250,8 @@ impl Workbench {
         let linked = relocate::relocate(self.files.root(), changes).map_err(failed)?;
         let copied = relocate::relocate(&self.preview, changes);
         let to = match changes {
-            [change] => change.to.display().to_string(),
-            _ => format!("res://{}", first.to.parent().unwrap_or(Path::new("")).display()),
+            [change] => change.to.slashed(),
+            _ => format!("res://{}", first.to.parent().unwrap_or(Path::new("")).slashed()),
         };
         let status = match linked.len() {
             0 => format!("{} → {to}", what(first)),
@@ -268,7 +269,7 @@ impl Workbench {
             let ids: Vec<_> = relocate::ids(self.files.root(), &change.to)
                 .into_iter()
                 .map(|(uid, file)| {
-                    let path = format!("res://{}", file.display());
+                    let path = format!("res://{}", file.slashed());
                     self.revival.register(&uid, &path);
                     serde_json::json!({ "uid": uid, "path": path })
                 })
@@ -346,7 +347,7 @@ impl Workbench {
             let target = relocate::target(changes, Path::new(&*scene));
             let changed = target.is_some() || linked.contains(&PathBuf::from(&*scene)) || changes.iter().any(|change| document.mentions(change, linked));
             if let Some(target) = target {
-                *scene = target.to_string_lossy().into_owned();
+                *scene = target.slashed();
             }
             if changed && let Ok(moved) = Document::open(root.join(&*scene)) {
                 *document = moved;
@@ -397,15 +398,15 @@ impl Workbench {
         let users = relocate::users(self.files.root(), &paths);
         let open: Vec<PathBuf> = (0..self.tabs.entries.len()).map(|index| PathBuf::from(self.tab_scene(index))).collect();
         if let Some(scene) = open.iter().find(|scene| paths.iter().any(|(path, _)| scene.starts_with(path))) {
-            return Err(format!("{} est ouverte : fermez son onglet d’abord.", scene.display()));
+            return Err(format!("{} est ouverte : fermez son onglet d’abord.", scene.slashed()));
         }
         // Godot could not show the scene again without the file.
         if let Some(scene) = open.iter().find(|scene| users.contains(scene)) {
             let what = match paths.as_slice() {
-                [(path, _)] => path.display().to_string(),
+                [(path, _)] => path.slashed(),
                 _ => "un de ces fichiers".to_owned(),
             };
-            return Err(format!("La scène ouverte {} utilise {what} : retirez-le de la scène d’abord.", scene.display()));
+            return Err(format!("La scène ouverte {} utilise {what} : retirez-le de la scène d’abord.", scene.slashed()));
         }
         self.files.deletion = Some(Deletion { paths, users });
         self.status.clear();
@@ -422,7 +423,7 @@ impl Workbench {
         let mut failed = None;
         for (path, _) in deletion.paths {
             if let Err(error) = relocate::trash(self.files.root(), &path) {
-                failed = Some(format!("Impossible de mettre {} à la corbeille. {error}", path.display()));
+                failed = Some(format!("Impossible de mettre {} à la corbeille. {error}", path.slashed()));
                 break;
             }
             let _ = relocate::remove(&self.preview, &path);
@@ -439,7 +440,7 @@ impl Workbench {
         self.files.refresh();
         self.status = match (failed, gone.as_slice()) {
             (Some(error), _) => error,
-            (None, [path]) => format!("{} est dans la corbeille.", path.display()),
+            (None, [path]) => format!("{} est dans la corbeille.", path.slashed()),
             (None, gone) => format!("{} éléments sont dans la corbeille.", gone.len()),
         };
     }
@@ -523,14 +524,14 @@ impl Workbench {
         }
         let deletion = self.files.deletion.as_ref()?;
         let (what, one) = match deletion.paths.as_slice() {
-            [(path, folder)] => (format!("{}{}", if *folder { "le dossier " } else { "" }, path.display()), true),
+            [(path, folder)] => (format!("{}{}", if *folder { "le dossier " } else { "" }, path.slashed()), true),
             paths => (format!("{} éléments", paths.len()), false),
         };
         let used = match (deletion.users.as_slice(), one) {
             ([], true) => "Aucun fichier du projet ne le nomme.".to_owned(),
             ([], false) => "Aucun autre fichier du projet ne les nomme.".to_owned(),
-            ([user], true) => format!("{} l’utilise et perdra son lien.", user.display()),
-            ([user], false) => format!("{} en utilise et perdra ses liens.", user.display()),
+            ([user], true) => format!("{} l’utilise et perdra son lien.", user.slashed()),
+            ([user], false) => format!("{} en utilise et perdra ses liens.", user.slashed()),
             (users, true) => format!("{} fichiers l’utilisent et perdront leur lien : {}", users.len(), named(users)),
             (users, false) => format!("{} fichiers en utilisent et perdront leurs liens : {}", users.len(), named(users)),
         };

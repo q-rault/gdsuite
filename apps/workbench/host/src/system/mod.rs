@@ -25,3 +25,22 @@ pub(crate) use linux::*;
 mod windows;
 #[cfg(windows)]
 pub(crate) use windows::*;
+
+/// Paths as Godot and the editor write them.
+pub(crate) trait PathText {
+    /// The path without links, in the form that other paths are compared with.
+    fn real(&self) -> std::io::Result<std::path::PathBuf>;
+    /// The path as text, with `/` as in `res://`.
+    fn slashed(&self) -> String;
+}
+
+impl PathText for std::path::Path {
+    fn real(&self) -> std::io::Result<std::path::PathBuf> {
+        self.canonicalize().map(plain)
+    }
+
+    fn slashed(&self) -> String {
+        let text = self.to_string_lossy();
+        if cfg!(windows) { text.replace('\\', "/") } else { text.into_owned() }
+    }
+}
