@@ -45,7 +45,6 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 ## Scène et nœuds
 
-- **Défaut connu :** une action lancée avant que Godot ait confirmé une sélection porte sur le nœud choisi avant. Sur un ordinateur chargé, un clic puis ⌘D très rapides peuvent dupliquer, ou supprimer, le mauvais nœud. La [PR 255](https://github.com/q-rault/gdsuite/pull/255) le corrige et le vérifie avec son mode `late`. En attendant, `external` attend la confirmation avant d’agir. *(sélection)*
 - Les nœuds à l’intérieur d’une instance restent en lecture seule tant que ses enfants ne sont pas modifiables. Ceux d’une instance plus profonde le restent toujours.
 - La racine, les nœuds hérités restent en lecture seule pour renommer, déplacer dans l’arbre ou supprimer. Un nœud à nom unique peut être renommé, mais ni déplacé ni supprimé.
 - ~~Déplacer ou renommer un nœud ne met pas à jour les références dans les fichiers externes.~~ Levée pour les scripts et les autres scènes, pas pour les ressources `.tres`.
