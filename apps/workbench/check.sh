@@ -355,7 +355,8 @@ layout() {
   opened=$(WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" session_open "$platformer" stage/stage.tscn) || { echo "$opened"; return 1; }
   name=${opened#session }
   name=${name%% *}
-  session do "$name" layout "$editor/tests/layout-known.json" "$logs/layout-found.json" > "$logs/layout.log" || code=1
+  session do "$name" layout "$editor/tests/layout-known.json" "$editor/tests/layout-screens.json" \
+    "$logs/layout-found.json" "$logs/layout-screens.json" > "$logs/layout.log" || code=1
   session_close "$name" > /dev/null
   # As for an end-to-end mode.
   if [ -s "$dock" ]; then
@@ -364,7 +365,7 @@ layout() {
   fi
   rm -f "$dock"
   cat "$logs/layout.log"
-  echo "in $(( $(date +%s) - began ))s (log: $logs/layout.log, all that was found: $logs/layout-found.json)"
+  echo "in $(( $(date +%s) - began ))s (log: $logs/layout.log, all that was found: $logs/layout-found.json and layout-screens.json)"
   return "$code"
 }
 

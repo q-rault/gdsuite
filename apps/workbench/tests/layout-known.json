@@ -1,9 +1,4 @@
 {
-  "visited": {
-    "screens": 741,
-    "controls": 49982,
-    "texts": 56027
-  },
   "known": [
     {
       "control": "clear:mesh",
@@ -1138,11 +1133,6 @@
       "control": "“Rechercher une commande · Entrée pour lancer · ← → pour choisir · Échap pour fermer” in the window",
       "problem": "text shortened",
       "places": [
-        "Godot 1240×760",
-        "Godot 1728×1080",
-        "Godot 820×480",
-        "Workbench 1240×760",
-        "Workbench 1728×1080",
         "Workbench 820×480"
       ],
       "why": "The help of the search is longer than its place in the status bar."

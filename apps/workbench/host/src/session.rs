@@ -6,7 +6,6 @@ use crate::commands::{Command, RunCommand};
 use crate::headless::Host;
 use crate::layout::Panel;
 use crate::*;
-use gpui::Hitbox;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -184,38 +183,6 @@ impl Host<Workbench> {
         }
     }
 
-    fn probe(&mut self, name: &str) -> Result<Hitbox, String> {
-        self.draw();
-        self.with(|this, _, _| {
-            this.test.probes.get(name).cloned().ok_or_else(|| {
-                let near: Vec<_> = this.test.probes.keys().filter(|key| key.to_lowercase().contains(&name.to_lowercase())).take(8).collect();
-                format!("{name} is not drawn. Near: {near:?}")
-            })
-        })
-    }
-
-    /// What a hand can do only: a control that is cut or covered is refused.
-    pub(crate) fn click(&mut self, name: &str, button: MouseButton) -> Result<(), String> {
-        let hitbox = self.probe(name)?;
-        let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
-        let position = seen.center();
-        if seen.is_empty() || !self.act(|window, _| hitbox.is_hovered_at(position, window)) {
-            return Err(format!("{name} cannot be clicked: hidden or covered at {position:?}"));
-        }
-        self.act(|window, cx| {
-            let down = gpui::MouseDownEvent { button, position, click_count: 1, ..Default::default() };
-            window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx);
-        });
-        // The press may have closed the window.
-        if self.open() {
-            self.act(|window, cx| {
-                let up = gpui::MouseUpEvent { button, position, click_count: 1, ..Default::default() };
-                window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
-            });
-        }
-        Ok(())
-    }
-
     fn answer(&mut self, arguments: &[String]) -> Result<Value, String> {
         let word = |index: usize| arguments.get(index).map(String::as_str).ok_or("an argument is missing".to_owned());
         match word(0)? {
@@ -285,9 +252,11 @@ impl Host<Workbench> {
                 return Ok(json!({ "shot": file }));
             }
             "layout" => {
-                let known = std::fs::read_to_string(word(1)?).map_err(|error| format!("{}: {error}", arguments[1]))?;
-                let (report, passes, list) = self.check_layout(&known)?;
-                std::fs::write(word(2)?, list).map_err(|error| format!("{}: {error}", arguments[2]))?;
+                let read = |index| word(index).and_then(|file| std::fs::read_to_string(file).map_err(|error| format!("{file}: {error}")));
+                let (report, passes, lists) = self.check_layout(&read(1)?, &read(2)?)?;
+                for (index, list) in lists.iter().enumerate() {
+                    std::fs::write(word(3 + index)?, list).map_err(|error| format!("{}: {error}", arguments[3 + index]))?;
+                }
                 return Ok(json!({ "report": report, "passes": passes }));
             }
             "return" => self.with(|this, window, cx| this.window_returned(window, cx)),

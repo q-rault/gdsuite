@@ -338,6 +338,8 @@ impl Workbench {
 
     pub(crate) fn add_palette(&self, cx: &mut Context<Self>) -> gpui::Div {
         div()
+            .relative()
+            .children(self.point_of("add-palette".into(), cx))
             .flex()
             .flex_wrap()
             .gap_1()

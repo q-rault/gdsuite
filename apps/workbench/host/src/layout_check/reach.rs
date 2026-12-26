@@ -5,7 +5,7 @@
 use super::ink::{Loss, Words};
 use crate::headless::Host;
 use crate::session::numbers;
-use gpui::{Bounds, Hitbox, Pixels, Point, Render, ScrollDelta, ScrollEvent, point, px};
+use gpui::{Bounds, Hitbox, MouseButton, Pixels, Point, Render, ScrollDelta, ScrollEvent, point, px};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A window whose controls have names.
@@ -21,6 +21,12 @@ pub(crate) trait Named: Render + Sized + 'static {
     /// Where a native view hides all that the window draws.
     fn native(&self) -> Option<Bounds<Pixels>> {
         None
+    }
+
+    /// Whether `cover` is a part of this control, so that it takes clicks there
+    /// without hiding it. Only what is written here is excused: a name says nothing.
+    fn own_part(_control: &str, _cover: &str) -> bool {
+        false
     }
 
     /// Whether a text there is the user's, such as the name of a file: it can
@@ -192,6 +198,33 @@ impl Look {
         format!("a box{part} at {:?}", numbers(clip))
     }
 
+    /// Whether these controls are there, and were not before. The first one
+    /// must show; `problems` tells whether the others can be reached.
+    pub(crate) fn opened(&self, base: &Self, shows: &[String]) -> Result<(), String> {
+        for (index, name) in shows.iter().enumerate() {
+            if base.controls.contains_key(name) {
+                return Err(format!("{name} was already there"));
+            }
+            let seen = |hitbox: &Hitbox| area(hitbox.bounds.intersect(&hitbox.content_mask.bounds).intersect(&self.screen)) > 0.;
+            if !self.controls.get(name).is_some_and(|hitbox| index > 0 || seen(hitbox)) {
+                return Err(format!("{name} does not show"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The names of the controls in this part of the window, or in none.
+    pub(crate) fn names_in(&self, part: Option<&str>) -> Vec<String> {
+        let place = |hitbox: &Hitbox| self.part(hitbox.content_mask.bounds.intersect(&self.screen).center());
+        self.controls.iter().filter(|(_, hitbox)| place(hitbox) == part).map(|(name, _)| name.clone()).collect()
+    }
+
+    /// Whether something of this part of the window is drawn.
+    pub(crate) fn draws(&self, part: &str) -> bool {
+        let text = |words: &Words| self.part(words.bounds.intersect(&words.clip).center()) == Some(part);
+        !self.names_in(Some(part)).is_empty() || self.words.iter().any(text)
+    }
+
     /// Without what was already there before a menu or a dialog opened: it may cover the rest.
     pub(crate) fn since(&self, base: &Self) -> Self {
         let kept = |name: &String, hitbox: &Hitbox| base.controls.get(name).is_none_or(|before| !same(before.bounds, hitbox.bounds));
@@ -208,6 +241,38 @@ impl Look {
 impl<V: Named> Host<V> {
     pub(crate) fn act<R>(&mut self, act: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> R {
         self.cx.update_window(self.window.into(), |_, window, cx| act(window, cx)).expect("the window is open")
+    }
+
+    fn probe(&mut self, name: &str) -> Result<Hitbox, String> {
+        self.draw();
+        self.root.update(&mut self.cx, |view, _| {
+            view.controls().get(name).cloned().ok_or_else(|| {
+                let near: Vec<_> = view.controls().keys().filter(|key| key.to_lowercase().contains(&name.to_lowercase())).take(8).collect();
+                format!("{name} is not drawn. Near: {near:?}")
+            })
+        })
+    }
+
+    /// What a hand can do only: a control that is cut or covered is refused.
+    pub(crate) fn click(&mut self, name: &str, button: MouseButton) -> Result<(), String> {
+        let hitbox = self.probe(name)?;
+        let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
+        let position = seen.center();
+        if seen.is_empty() || !self.act(|window, _| hitbox.is_hovered_at(position, window)) {
+            return Err(format!("{name} cannot be clicked: hidden or covered at {position:?}"));
+        }
+        self.act(|window, cx| {
+            let down = gpui::MouseDownEvent { button, position, click_count: 1, ..Default::default() };
+            window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx);
+        });
+        // The press may have closed the window.
+        if self.open() {
+            self.act(|window, cx| {
+                let up = gpui::MouseUpEvent { button, position, click_count: 1, ..Default::default() };
+                window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
+            });
+        }
+        Ok(())
     }
 
     pub(crate) fn draw(&mut self) {
@@ -369,8 +434,8 @@ impl<V: Named> Host<V> {
         self.draw();
     }
 
-    /// What is inside the control, such as the cross of a tab, does not cover
-    /// it. Neither does what was just `opened` over it.
+    /// Its own parts, such as the cross of a tab, do not cover it. Neither
+    /// does what was just `opened` over it.
     fn covers(&mut self, name: &str, hitbox: &Hitbox, look: &Look, opened: &[Bounds<Pixels>]) -> Covers {
         let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds).intersect(&look.screen);
         if area(seen) <= 0. {
@@ -387,12 +452,14 @@ impl<V: Named> Host<V> {
                         points.push(None);
                         continue;
                     }
-                    let above = on_top(at).filter(|(other, above)| *other != name && above.is_hovered_at(at, window));
-                    let above = above.min_by(|(_, a), (_, b)| area(a.bounds).total_cmp(&area(b.bounds)));
-                    match above {
-                        Some((_, above)) if inside(above.bounds, hitbox.bounds) => points.push(None),
-                        above => points.push(Some(above.map(|(name, _)| name.clone()))),
+                    let above: Vec<_> = on_top(at).filter(|(other, above)| *other != name && above.is_hovered_at(at, window)).collect();
+                    if above.iter().any(|(other, _)| V::own_part(name, other)) {
+                        points.push(None);
+                        continue;
                     }
+                    // The cover itself rather than what it holds.
+                    let cover = above.iter().max_by(|(_, a), (_, b)| area(a.bounds).total_cmp(&area(b.bounds)));
+                    points.push(Some(cover.map(|(name, _)| (*name).clone())));
                 }
             }
             points

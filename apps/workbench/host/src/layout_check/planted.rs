@@ -3,9 +3,9 @@
 //! are drawn like the editor, without a scene and without Godot.
 
 use super::reach::{FLOATING, Kind, Named, Problem};
-use super::{Entry, Ink, Known, Report, Visited};
+use super::{Entry, Ink, Known, Report, Screens};
 use crate::headless::Host;
-use gpui::{Bounds, Context, Div, Hitbox, IntoElement, Pixels, Render, Window, div, point, prelude::*, px, rgb, size};
+use gpui::{Bounds, Context, Div, Hitbox, IntoElement, MouseButton, Pixels, Render, Window, div, point, prelude::*, px, rgb, size};
 use std::collections::BTreeMap;
 
 const ROOM: (f32, f32) = (400., 300.);
@@ -17,8 +17,11 @@ enum Layout {
     ScrollingTabs,
     TabsWithoutScroll,
     CoveredButton,
+    ButtonUnderNamedTwin,
+    ButtonUnderItsChild,
     OffScreen,
     DialogBehindPanel,
+    DialogBehindTwin,
     DialogBehindView,
     MenuCutByItsPanel,
     DialogTooWide,
@@ -34,6 +37,8 @@ impl Layout {
             Self::Sound | Self::ScrollingTabs => &[],
             Self::TabsWithoutScroll => &[("tab:2", Kind::Cut, true), ("tab:3", Kind::Hidden, true), ("tab:4", Kind::Hidden, true)],
             Self::CoveredButton => &[("button", Kind::Covered, true)],
+            Self::ButtonUnderNamedTwin | Self::ButtonUnderItsChild => &[("button", Kind::Covered, true)],
+            Self::DialogBehindTwin => &[("choice", Kind::Covered, true), ("floating:dialog", Kind::Covered, true)],
             Self::OffScreen => &[("button", Kind::OffScreen, true)],
             Self::DialogBehindPanel => &[("floating:dialog", Kind::Covered, true)],
             Self::DialogBehindView => &[("floating:dialog", Kind::BehindView, true)],
@@ -45,13 +50,16 @@ impl Layout {
         }
     }
 
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 15] = [
         Self::Sound,
         Self::ScrollingTabs,
         Self::TabsWithoutScroll,
         Self::CoveredButton,
+        Self::ButtonUnderNamedTwin,
+        Self::ButtonUnderItsChild,
         Self::OffScreen,
         Self::DialogBehindPanel,
+        Self::DialogBehindTwin,
         Self::DialogBehindView,
         Self::MenuCutByItsPanel,
         Self::DialogTooWide,
@@ -63,6 +71,9 @@ impl Layout {
 
 struct Planted {
     layout: Layout,
+    /// A button that opens a menu, and whether its click does something.
+    opener: Option<bool>,
+    menu: bool,
     controls: BTreeMap<String, Hitbox>,
 }
 
@@ -73,6 +84,10 @@ impl Named for Planted {
 
     fn native(&self) -> Option<Bounds<Pixels>> {
         matches!(self.layout, Layout::DialogBehindView).then(|| Bounds::new(point(px(0.), px(0.)), size(px(200.), px(300.))))
+    }
+
+    fn own_part(control: &str, cover: &str) -> bool {
+        (control, cover) == ("button", "button:close")
     }
 
     fn own_text(&self, _: &str, text: &str) -> bool {
@@ -99,6 +114,13 @@ impl Render for Planted {
         let window = div().size_full().relative().bg(rgb(0x202020)).text_color(rgb(0xffffff)).text_size(px(13.));
         let button = |this: &Self, cx: &mut Context<Self>| this.named("button", cx).w(px(80.)).child("Annuler");
         let floating = |this: &Self, name: &str, cx: &mut Context<Self>| this.named(format!("{FLOATING}{name}"), cx).absolute().occlude().bg(rgb(0x404040));
+        if let Some(works) = self.opener {
+            let opener = self.named("opener", cx).w(px(80.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                this.menu |= works;
+                cx.notify();
+            }));
+            return window.child(opener).children(self.menu.then(|| floating(self, "menu", cx).left(px(20.)).top(px(40.)).size(px(120.))));
+        }
         match self.layout {
             Layout::Sound => window
                 .child(button(self, cx).child(self.named("button:close", cx).absolute().right_0().top_0().size(px(12.)).occlude()))
@@ -115,6 +137,11 @@ impl Render for Planted {
             Layout::ScrollingTabs => window.child(div().id("tabs").flex().w(px(250.)).overflow_x_scroll().children(self.tabs(cx))),
             Layout::TabsWithoutScroll => window.child(div().flex().w(px(250.)).overflow_hidden().children(self.tabs(cx))),
             Layout::CoveredButton => window.child(button(self, cx)).child(div().absolute().top_0().left_0().w(px(60.)).h(px(40.)).occlude().bg(rgb(0x404040))),
+            Layout::ButtonUnderNamedTwin => window.child(button(self, cx).absolute()).child(self.named("twin", cx).absolute().w(px(80.)).occlude().bg(rgb(0x404040))),
+            Layout::ButtonUnderItsChild => window.child(button(self, cx).child(self.named("inside", cx).absolute().inset_0().occlude().bg(rgb(0x404040)))),
+            Layout::DialogBehindTwin => window
+                .child(floating(self, "dialog", cx).left(px(50.)).top(px(50.)).size(px(200.)).child(self.named("choice", cx).w(px(80.))))
+                .child(self.named("twin", cx).absolute().left(px(50.)).top(px(50.)).size(px(200.)).occlude().bg(rgb(0x404040))),
             Layout::OffScreen => window.child(button(self, cx).absolute().left(px(ROOM.0 + 20.)).top_0()),
             Layout::DialogBehindPanel => {
                 window.child(floating(self, "dialog", cx).left(px(50.)).top(px(50.)).size(px(200.))).child(self.named("panel", cx).absolute().top(px(40.)).left_0().w_full().h(px(200.)).occlude())
@@ -131,7 +158,7 @@ impl Render for Planted {
 
 /// Fails the check when a fault is not found, or when a sound layout has one.
 pub(crate) fn run() {
-    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), |_| {}, |_, _| Planted { layout: Layout::Sound, controls: BTreeMap::new() });
+    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), |_| {}, |_, _| Planted { layout: Layout::Sound, opener: None, menu: false, controls: BTreeMap::new() });
     let mut wrong = 0;
     for layout in Layout::ALL {
         host.root.update(&mut host.cx, |view, cx| {
@@ -148,30 +175,78 @@ pub(crate) fn run() {
             println!("FAIL {layout:?}: expected {expected:?}, found {problems:#?}");
         }
     }
-    wrong += the_known_list_only_shrinks();
-    println!("layout: {} of {} planted layouts give what they must", Layout::ALL.len() - wrong.min(Layout::ALL.len()), Layout::ALL.len());
+    println!("layout: {} of {} planted layouts give what they must", Layout::ALL.len() - wrong, Layout::ALL.len());
+    wrong += a_dead_opener_is_found(&mut host) + the_known_list_only_shrinks() + nothing_is_lost_without_a_word();
     std::process::exit(i32::from(wrong > 0));
+}
+
+/// A click must open what it promises: how many times that is not seen.
+fn a_dead_opener_is_found(host: &mut Host<Planted>) -> usize {
+    let wrong = [true, false].into_iter().filter(|&works| {
+        host.root.update(&mut host.cx, |view, cx| {
+            (view.opener, view.menu) = (Some(works), false);
+            cx.notify();
+        });
+        let base = host.look();
+        host.click("opener", MouseButton::Left).expect("the opener takes the click");
+        let opened = host.look().opened(&base, &["floating:menu".into()]);
+        if opened.is_ok() != works {
+            println!("FAIL an opener that {}: {opened:?}", if works { "works" } else { "does nothing" });
+        }
+        opened.is_ok() != works
+    });
+    wrong.count()
+}
+
+/// A screen or a control that the visit no longer sees is told by its name.
+fn nothing_is_lost_without_a_word() -> usize {
+    let sizes = ["820×480".to_owned(), "1240×760".to_owned()];
+    let report = |visits: &[(&str, usize, &[&str])]| {
+        let mut report = Report::default();
+        for (screen, size, controls) in visits {
+            report.visit(screen, &sizes[*size], true, controls.iter().map(|&control| control.into()).collect());
+        }
+        report
+    };
+    let all: [(&str, usize, &[&str]); 4] = [("panel", 0, &["a"]), ("panel", 1, &["a", "b"]), ("menu", 0, &["c"]), ("menu", 1, &["c"])];
+    let before: Screens = serde_json::from_str(&report(&all).as_screens(&sizes)).expect("the list can be read again");
+    let cases: [(&str, Vec<(&str, usize, &[&str])>, Option<&str>); 6] = [
+        ("the same visit passes", all.to_vec(), None),
+        ("a new control passes", [all[0], all[1], all[2], ("menu", 1, &["c", "d"])].into(), None),
+        ("a screen that is not visited fails", [all[0], all[1]].into(), Some("the screen “menu” is no longer visited at 820×480")),
+        ("a screen that misses one size fails", [all[0], all[1], all[2]].into(), Some("the screen “menu” is no longer visited at 1240×760")),
+        ("a control that is gone at one size fails", [all[0], ("panel", 1, &["a"]), all[2], all[3]].into(), Some("the control “b” is no longer there: panel, 1240×760")),
+        ("a screen that is not listed fails", [all[0], all[1], all[2], all[3], ("new", 0, &[])].into(), Some("the screen “new” is not in the list")),
+    ];
+    let broken = cases.into_iter().filter(|(what, visits, told)| {
+        let (text, passes) = report(visits).against(&Known::default(), &before);
+        let right = passes == told.is_none() && told.is_none_or(|told| text.contains(told));
+        if !right {
+            println!("FAIL {what}: {text}");
+        }
+        !right
+    });
+    broken.count()
 }
 
 /// The rules of the list itself: how many are broken.
 fn the_known_list_only_shrinks() -> usize {
     let cut = Problem { control: "tab".into(), kind: Kind::Cut, serious: true, detail: String::new(), bounds: Bounds::default() };
-    let mut report = Report { visited: Visited { screens: 10, controls: 100, texts: 100 }, ..Default::default() };
+    let mut report = Report::default();
     report.add("Godot 820×480", "panel Scene", vec![cut]);
     let entry = |control: &str, places: &[&str], why: &str| Entry { control: control.into(), problem: "cut".into(), places: places.iter().map(|place| (*place).to_owned()).collect(), why: why.into() };
     let here = || entry("tab", &["Godot 820×480"], "a reason");
     let cases = [
-        ("a known problem passes", vec![here()], 10, true),
-        ("a new problem fails", vec![], 10, false),
-        ("a new place fails", vec![entry("tab", &["Godot 1240×760"], "a reason")], 10, false),
-        ("a place that is fixed fails", vec![entry("tab", &["Godot 820×480", "Godot 1240×760"], "a reason")], 10, false),
-        ("a problem that is fixed fails", vec![here(), entry("other", &["Godot 820×480"], "a reason")], 10, false),
-        ("a problem without a reason fails", vec![entry("tab", &["Godot 820×480"], " ")], 10, false),
-        ("a visit that sees less fails", vec![here()], 20, false),
+        ("a known problem passes", vec![here()], true),
+        ("a new problem fails", vec![], false),
+        ("a new place fails", vec![entry("tab", &["Godot 1240×760"], "a reason")], false),
+        ("a place that is fixed fails", vec![entry("tab", &["Godot 820×480", "Godot 1240×760"], "a reason")], false),
+        ("a problem that is fixed fails", vec![here(), entry("other", &["Godot 820×480"], "a reason")], false),
+        ("a problem without a reason fails", vec![entry("tab", &["Godot 820×480"], " ")], false),
     ];
-    let broken = cases.into_iter().filter(|(what, known, screens, passes)| {
-        let known = Known { visited: Visited { screens: *screens, ..report.visited }, known: known.clone() };
-        let (text, passed) = report.against(&known);
+    let broken = cases.into_iter().filter(|(what, known, passes)| {
+        let known = Known { known: known.clone() };
+        let (text, passed) = report.against(&known, &Screens::default());
         if passed != *passes {
             println!("FAIL {what}: {text}");
         }

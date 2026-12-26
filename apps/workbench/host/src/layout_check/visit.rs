@@ -1,7 +1,7 @@
 //! The screens that `check.sh layout` looks at.
 
 use super::reach::{Look, Problem};
-use super::{Known, Report, Kind, Named};
+use super::{Kind, Known, Named, Report, Screens};
 use crate::commands::{Command, ProfileId};
 use crate::external::Newer;
 use crate::headless::Host;
@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The smallest window that macOS allows, a new one, and a full screen.
-const SIZES: [(f32, f32); 3] = [crate::SMALLEST, (1240., 760.), (1728., 1080.)];
+const SIZES: [(f32, f32); 3] = [crate::SMALLEST, USUAL, (1728., 1080.)];
+const USUAL: (f32, f32) = (1240., 760.);
 
 /// The two interfaces whose menus and dialogs are opened. The others are
 /// presets: only their panels differ.
@@ -37,6 +38,12 @@ impl Named for Workbench {
 
     fn native(&self) -> Option<Bounds<Pixels>> {
         (self.panel_shown(Panel::Viewport) && !self.covered).then_some(self.view)
+    }
+
+    /// None is needed: the parts that take their own clicks leave the middle of
+    /// their control free, or are not named.
+    fn own_part(_: &str, _: &str) -> bool {
+        false
     }
 
     /// Names, values, code and paths of the project that is open. Numbers
@@ -68,96 +75,141 @@ struct Surface {
     name: String,
     /// Where it opens from.
     panel: Panel,
+    /// As a person does: clicks on named controls, or the command of a
+    /// shortcut when nothing on the screen opens it.
     open: Open,
+    /// Through the state, faster, for the sizes other than `USUAL`.
+    quick: Option<Open>,
+    /// Whether Godot may have to answer before all of it shows.
+    waits: bool,
+    /// The controls that show once it is open, and only then.
+    shows: Vec<String>,
 }
 
-fn surface(name: impl Into<String>, panel: Panel, open: impl Fn(&mut Host<Workbench>) -> Result<(), String> + 'static) -> Surface {
-    Surface { name: name.into(), panel, open: Box::new(open) }
-}
+impl Surface {
+    fn new(name: impl Into<String>, panel: Panel, shows: &[&str], open: impl Fn(&mut Host<Workbench>) -> Result<(), String> + 'static) -> Self {
+        Self { name: name.into(), panel, open: Box::new(open), quick: None, waits: true, shows: shows.iter().map(|&name| name.into()).collect() }
+    }
 
-fn command(name: &str, panel: Panel, command: Command) -> Surface {
-    surface(name, panel, move |host| {
-        host.command(command);
-        Ok(())
-    })
+    fn click(name: impl Into<String>, panel: Panel, openers: &[&str], shows: &[&str]) -> Self {
+        let openers: Vec<String> = openers.iter().map(|&name| name.into()).collect();
+        Self::new(name, panel, shows, move |host| openers.iter().try_for_each(|opener| host.press(opener)))
+    }
+
+    /// No control opens it, only a shortcut or the search of commands.
+    fn command(name: &str, panel: Panel, command: Command, shows: &[&str]) -> Self {
+        Self::new(name, panel, shows, move |host| {
+            host.command(command);
+            Ok(())
+        })
+    }
+
+    /// Nothing that a person does opens it: `_why` says what does. The next
+    /// answer of Godot can close it.
+    fn state_only(name: &str, panel: Panel, _why: &str, shows: &[&str], open: impl Fn(&mut Workbench) + 'static) -> Self {
+        let surface = Self::new(name, panel, shows, move |host| {
+            host.with(|this, _, _| open(this));
+            Ok(())
+        });
+        Self { waits: false, ..surface }
+    }
+
+    fn quick(mut self, open: impl Fn(&mut Host<Workbench>) -> Result<(), String> + 'static) -> Self {
+        self.quick = Some(Box::new(open));
+        self
+    }
 }
 
 fn surfaces(profile: ProfileId) -> Vec<Surface> {
-    let tree = Panel::Scene;
-    let view = Panel::Viewport;
+    let godot = profile == ProfileId::Godot;
+    let (tree, view, files) = (Panel::Scene, Panel::Viewport, Panel::Files);
+    const MENU: &[&str] = &["floating:context-menu"];
     let mut surfaces = vec![
-        command("layouts", view, Command::Layouts),
-        surface("layouts, all choices", view, |host| {
-            host.with(|this, _, _| this.workspace_controls.parts = true);
-            host.command(Command::Layouts);
-            Ok(())
+        Surface::click("layouts", view, &["space:layouts"], &["floating:layouts", "look:parts"]),
+        Surface::click("layouts, all choices", view, &["space:layouts", "look:parts"], &["floating:layouts", "style:Godot"]),
+        Surface::command("search", view, Command::Search, &["search:Rechercher une commande…"]),
+        Surface::command("quick open", view, Command::QuickOpen, &["search:Nom du fichier…"]),
+        Surface::command("snapping", view, Command::SnapSettings, &["snap:position"]),
+        Surface::click("daylight", view, &["daylight:DaylightSettings"], &["daylight-panel"]),
+        if godot {
+            Surface::click("add a node", tree, &["godot:Ajouter un nœud…"], &["floating:create", "create:create"])
+        } else {
+            Surface::click("add a node", view, &["toolbar:add-node"], &["add-palette"])
+        },
+        Surface::command("create a node", tree, Command::CreateNode, &["floating:create", "create:create"]),
+        Surface::command(RENAME, tree, Command::BatchRename, &["floating:rename"]),
+        Surface::state_only("newer files", view, "another program has to change open files", &["floating:newer-files"], |this| {
+            this.external.asked = Some(vec![Newer { file: "stage/stage.tscn".into(), edited: true }, Newer { file: "stage/stage.gd".into(), edited: false }]);
         }),
-        command("search", view, Command::Search),
-        command("quick open", view, Command::QuickOpen),
-        command("snapping", view, Command::SnapSettings),
-        command("daylight", view, Command::DaylightSettings),
-        command("add a node", view, Command::AddNode),
-        command("create a node", tree, Command::CreateNode),
-        surface(RENAME, tree, |host| {
-            host.with(|this, _, cx| this.open_batch_rename(cx));
-            Ok(())
-        }),
-        surface("newer files", view, |host| {
-            host.with(|this, _, _| this.external.asked = Some(vec![Newer { file: "stage/stage.tscn".into(), edited: true }, Newer { file: "stage/stage.gd".into(), edited: false }]));
-            Ok(())
-        }),
-        surface("silent preview", view, |host| {
-            host.with(|this, _, _| this.revival.silent = true);
-            Ok(())
-        }),
-        surface(NODE_MENU, tree, |host| {
+        Surface::state_only("silent preview", view, "Godot has to stop answering for several seconds", &["banner:restart"], |this| this.revival.silent = true),
+        Surface::new(NODE_MENU, tree, MENU, |host| {
             let first = host.edge("row:", false)?;
             host.menu(&first)
         }),
-        surface(format!("{NODE_MENU}, last row"), tree, |host| {
+        Surface::new(format!("{NODE_MENU}, last row"), tree, MENU, |host| {
             let last = host.edge("row:", true)?;
             host.menu(&last)
         }),
-        surface("file menu", Panel::Files, |host| {
+        Surface::new("file menu", files, MENU, |host| {
             let last = host.edge("file:", true)?;
             host.menu(&last)
         }),
-        surface("files, order", Panel::Files, |host| host.press("files-sort")),
+        Surface::click("files, order", files, &["files-sort"], &["floating:files", "files:menu:Relire les fichiers du projet"]),
     ];
-    if profile != ProfileId::Godot {
-        surfaces.push(surface("files, favorites", Panel::Files, |host| host.press("files-favorites")));
+    if !godot {
+        surfaces.push(Surface::click("files, favorites", files, &["files-favorites"], &["floating:files"]));
     }
     for panel in Panel::ALL {
-        for (index, (name, _)) in panel_menus::menus(panel).iter().enumerate() {
+        for (index, (name, commands)) in panel_menus::menus(panel).iter().enumerate() {
             // Godot's scripts have menus of their own.
-            if profile == ProfileId::Godot && matches!(panel, Panel::Script | Panel::Shader) {
+            if godot && matches!(panel, Panel::Script | Panel::Shader) {
                 continue;
             }
-            surfaces.push(surface(format!("{panel:?} › {name}"), panel, move |host| {
+            let opener = if godot && panel == tree { "godot:scene-menu".to_owned() } else { format!("header:{panel:?}:{name}") };
+            let entries: Vec<String> = commands.iter().map(|command| format!("header-entry:{}", command.label())).collect();
+            let surface = Surface::click(format!("{panel:?} › {name}"), panel, &[&opener], &[]).quick(move |host| {
                 host.with(|this, _, _| this.header_menu = Some((panel, index)));
                 Ok(())
-            }));
+            });
+            surfaces.push(Surface { shows: entries, ..surface });
         }
-        surfaces.push(surface(format!("panel menu, {panel:?}"), panel, move |host| {
+        // In Godot's interface, only the panels of a dock have a button for this menu.
+        if godot && !matches!(panel, Panel::Scene | Panel::Import | Panel::Files | Panel::History | Panel::Inspector | Panel::Groups) {
+            continue;
+        }
+        let opener = if godot { format!("dock-menu:{}", panel.godot_label()) } else { format!("grip:{panel:?}") };
+        surfaces.push(Surface::click(format!("panel menu, {panel:?}"), panel, &[&opener], &["floating:panel-menu", "panel-menu:menu:Masquer ce panneau"]).quick(move |host| {
             let corner = host.with(|this, _, _| this.workspace_controls.areas.borrow().iter().find(|(shown, _)| *shown == panel).map(|(_, bounds)| bounds.top_right()));
             let at = corner.ok_or("the panel is not shown")? - gpui::point(px(12.), px(-12.));
             host.with(|this, _, cx| this.open_panel_menu(panel, at, cx));
             Ok(())
         }));
     }
-    if profile == ProfileId::Godot {
-        for (panel, tag) in [(Panel::Script, "script"), (Panel::Shader, "shader")] {
-            for menu in ["Fichier", "Édition", "Rechercher", "Atteindre", "Débogage", "zoom", "indentation"] {
-                if (tag, menu) != ("shader", "Débogage") {
-                    surfaces.push(surface(format!("{tag} › {menu}"), panel, move |host| host.press(&format!("{tag}:{menu}"))));
-                }
+    if godot {
+        let menus = [
+            ("Fichier", ["Nouveau script…", "Nouveau shader…"]),
+            ("Édition", ["Annuler", "Annuler"]),
+            ("Rechercher", ["Suivant", "Suivant"]),
+            ("Atteindre", ["Atteindre la ligne…", "Atteindre la ligne…"]),
+            ("Débogage", ["Continuer", ""]),
+            ("zoom", ["100 %", "100 %"]),
+            ("indentation", ["Convertir en espaces", "Convertir en espaces"]),
+        ];
+        for (index, (panel, tag)) in [(Panel::Script, "script"), (Panel::Shader, "shader")].into_iter().enumerate() {
+            for (menu, first) in menus.iter().filter(|(_, first)| !first[index].is_empty()) {
+                surfaces.push(Surface::click(format!("{tag} › {menu}"), panel, &[&format!("{tag}:{menu}")], &[&format!("floating:{tag}"), &format!("{tag}:menu:{}", first[index])]));
             }
         }
-        for (menu, more) in [("Fichier", "Ouvrir un fichier récent"), ("Édition", "Ligne"), ("Édition", "Repli"), ("Atteindre", "Signets"), ("Atteindre", "Points d’arrêt")] {
-            surfaces.push(surface(format!("script › {menu} › {more}"), Panel::Script, move |host| {
-                host.press(&format!("script:{menu}"))?;
-                host.press(&format!("script:menu:{more}"))
-            }));
+        // “Indentation” is the menu of the bar at the bottom. “Changer la casse” needs a selection.
+        for (menu, more, first) in [
+            ("Fichier", "Ouvrir un fichier récent", "stage/stage.gd"),
+            ("Édition", "Ligne", "Joindre les lignes"),
+            ("Édition", "Repli", "Replier toutes les lignes"),
+            ("Atteindre", "Signets", "Signet suivant"),
+            ("Atteindre", "Points d’arrêt", "Point d’arrêt suivant"),
+        ] {
+            let openers = [format!("script:{menu}"), format!("script:menu:{more}")];
+            surfaces.push(Surface::click(format!("script › {menu} › {more}"), Panel::Script, &[&openers[0], &openers[1]], &["floating:script", &format!("script:menu:{first}")]));
         }
     }
     surfaces
@@ -216,8 +268,9 @@ impl Host<Workbench> {
     }
 
     /// Every screen, and what is wrong there: the text for a person, whether
-    /// it passes, and the list as it would be if all of it was known.
-    pub(crate) fn check_layout(&mut self, known: &str) -> Result<(String, bool, String), String> {
+    /// it passes, and both lists as they would be if all of it was known.
+    pub(crate) fn check_layout(&mut self, known: &str, screens: &str) -> Result<(String, bool, [String; 2]), String> {
+        let screens: Screens = serde_json::from_str(screens).map_err(|error| format!("the list of screens cannot be read: {error}"))?;
         let known: Known = serde_json::from_str(known).map_err(|error| format!("the known list cannot be read: {error}"))?;
         let mut report = Report::default();
         self.prepare_visit()?;
@@ -225,17 +278,16 @@ impl Host<Workbench> {
             self.command(Command::Profile(profile));
             for room in SIZES {
                 self.resize(room);
-                let place = format!("{profile:?} {}×{}", room.0, room.1);
                 self.choose(1)?;
-                self.visit_panels(&place, &mut report)?;
+                self.visit_panels(profile, room, &mut report)?;
                 if INTERFACES.contains(&profile) {
-                    self.visit_surfaces(profile, &place, &mut report)?;
+                    self.visit_surfaces(profile, room, &mut report)?;
                 }
             }
         }
-        let (text, passes) = report.against(&known);
+        let (text, passes) = report.against(&known, &screens);
         let list = serde_json::to_string_pretty(&report.as_known(&known)).expect("JSON");
-        Ok((text, passes, list + "\n"))
+        Ok((text, passes, [list + "\n", report.as_screens(&SIZES.map(size_name))]))
     }
 
     /// The same scene, scripts and selection every time, once all that they start has ended.
@@ -289,23 +341,33 @@ impl Host<Workbench> {
         Ok(())
     }
 
-    fn visit_panels(&mut self, place: &str, report: &mut Report) -> Result<(), String> {
+    fn visit_panels(&mut self, profile: ProfileId, room: (f32, f32), report: &mut Report) -> Result<(), String> {
         for panel in Panel::ALL {
             self.show(panel)?;
-            let look = self.look();
-            let problems = self.problems(&look, None);
-            report.seen(place, &format!("panel {panel:?}"), &look, problems);
+            self.visit_panel(profile, room, panel, &format!("panel {panel:?}"), report);
         }
         // Its fields are not those of the first node.
         self.select(&[NUMBERS])?;
         self.show(Panel::Inspector)?;
-        let look = self.look();
-        let problems = self.problems(&look, None);
-        report.seen(place, &format!("panel Inspector, {NUMBERS}"), &look, problems);
+        self.visit_panel(profile, room, Panel::Inspector, &format!("panel Inspector, {NUMBERS}"), report);
         self.choose(1)
     }
 
-    fn visit_surfaces(&mut self, profile: ProfileId, place: &str, report: &mut Report) -> Result<(), String> {
+    fn visit_panel(&mut self, profile: ProfileId, room: (f32, f32), panel: Panel, screen: &str, report: &mut Report) {
+        let look = self.look();
+        let part = format!("the panel {panel:?}");
+        let mut problems = self.problems(&look, None);
+        let drawn = look.draws(&part);
+        if !drawn {
+            problems.push(not_opened(screen, "nothing of it is drawn".into()));
+        }
+        // What is around the panels is the same for all of them: told once.
+        report.visit(&format!("{profile:?}, around the panels"), &size_name(room), true, look.names_in(None));
+        report.visit(&format!("{profile:?}, {screen}"), &size_name(room), drawn, look.names_in(Some(&part)));
+        report.seen(profile, room, screen, &look, problems);
+    }
+
+    fn visit_surfaces(&mut self, profile: ProfileId, room: (f32, f32), report: &mut Report) -> Result<(), String> {
         let mut surfaces = surfaces(profile);
         surfaces.sort_by_key(|surface| Panel::ALL.iter().position(|panel| *panel == surface.panel));
         let mut shown = None;
@@ -316,40 +378,47 @@ impl Host<Workbench> {
                 self.show(surface.panel)?;
             }
             self.with(|this, _, _| this.status.clear());
+            let open = surface.quick.as_ref().filter(|_| room != USUAL).unwrap_or(&surface.open);
             if surface.name.starts_with(NODE_MENU) {
                 // It also chooses the node: what that changes is not the menu's.
-                _ = (surface.open)(self);
+                _ = open(self);
                 self.wait()?;
                 self.close();
             }
             let base = self.look();
-            let opened = (surface.open)(self);
-            self.wait()?;
+            let opened = open(self);
+            if surface.waits {
+                self.wait()?;
+            }
             let look = self.look();
-            let new = look.since(&base);
-            let nothing = new.controls.is_empty() && new.words.is_empty();
-            let missing = match opened {
-                Err(error) => Some(error),
-                Ok(()) if nothing => Some("nothing new shows".to_owned()),
-                Ok(()) => None,
+            let opened = opened.and_then(|()| look.opened(&base, &surface.shows));
+            let problems = match &opened {
+                Err(error) => vec![not_opened(&surface.name, error.clone())],
+                Ok(()) => self.problems(&look, Some(&base)),
             };
-            let problems = match missing {
-                Some(detail) => vec![Problem { control: format!("the menu “{}”", surface.name), kind: Kind::NotOpened, serious: true, detail, bounds: Bounds::default() }],
-                None => self.problems(&look, Some(&base)),
-            };
-            report.seen(place, &surface.name, &look, problems);
+            let new = look.controls.keys().filter(|name| !base.controls.contains_key(*name)).cloned().collect();
+            report.visit(&format!("{profile:?}, {}", surface.name), &size_name(room), opened.is_ok(), new);
+            report.seen(profile, room, &surface.name, &look, problems);
             self.close();
         }
         Ok(())
     }
 }
 
+fn size_name(room: (f32, f32)) -> String {
+    format!("{}×{}", room.0, room.1)
+}
+
+fn not_opened(screen: &str, detail: String) -> Problem {
+    Problem { control: format!("“{screen}”"), kind: Kind::NotOpened, serious: true, detail, bounds: Bounds::default() }
+}
+
 impl Report {
-    fn seen(&mut self, place: &str, screen: &str, look: &Look, problems: Vec<Problem>) {
+    fn seen(&mut self, profile: ProfileId, room: (f32, f32), screen: &str, look: &Look, problems: Vec<Problem>) {
         self.visited.screens += 1;
         self.visited.controls += look.controls.len();
         // Godot says more or less, depending on how fast it goes.
         self.visited.texts += look.words.iter().filter(|words| look.part(words.bounds.center()) != Some("the panel Output")).count();
-        self.add(place, screen, problems);
+        self.add(&format!("{profile:?} {}", size_name(room)), screen, problems);
     }
 }

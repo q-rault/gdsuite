@@ -7,6 +7,8 @@
 //! - `planted` proves on small layouts that each kind of problem is found.
 //!
 //! The known problems are in `tests/layout-known.json`, each with its reason.
+//! What the visit must see is in `tests/layout-screens.json`: every screen, and
+//! the named controls of each.
 
 mod ink;
 pub(crate) mod planted;
@@ -21,8 +23,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-/// How much was looked at. A visit that opens nothing finds nothing either.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+/// How much was looked at.
+#[derive(Clone, Copy, Debug, Default)]
 struct Visited {
     screens: usize,
     controls: usize,
@@ -32,9 +34,27 @@ struct Visited {
 /// What `tests/layout-known.json` holds.
 #[derive(Default, Deserialize, Serialize)]
 struct Known {
-    /// Of the last time the list was made.
-    visited: Visited,
     known: Vec<Entry>,
+}
+
+/// What `tests/layout-screens.json` holds. A visit that opens nothing finds
+/// nothing either: it must see all of this again.
+#[derive(Clone, Default, Deserialize, Serialize)]
+struct Screens {
+    /// Every screen is visited at each of them.
+    sizes: Vec<String>,
+    /// The controls of each screen, as `NAME` when they show at every size,
+    /// or as `NAME @SIZE @SIZE`.
+    screens: BTreeMap<String, Vec<String>>,
+}
+
+/// One screen of one interface, at every size.
+#[derive(Default)]
+struct Screen {
+    sizes: BTreeSet<String>,
+    /// The sizes where it did not open. That is a problem already.
+    failed: BTreeSet<String>,
+    controls: BTreeMap<String, BTreeSet<String>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -59,6 +79,7 @@ struct Found {
 #[derive(Default)]
 struct Report {
     visited: Visited,
+    screens: BTreeMap<String, Screen>,
     found: BTreeMap<(String, Kind), Found>,
 }
 
@@ -74,18 +95,86 @@ impl Report {
         }
     }
 
+    /// Keeps that a screen was visited at this size, with the names of its controls.
+    fn visit(&mut self, screen: &str, size: &str, opened: bool, controls: Vec<String>) {
+        let screen = self.screens.entry(screen.to_owned()).or_default();
+        screen.sizes.insert(size.to_owned());
+        if !opened {
+            screen.failed.insert(size.to_owned());
+        }
+        for control in controls {
+            screen.controls.entry(control).or_default().insert(size.to_owned());
+        }
+    }
+
+    /// What the visit no longer sees, by name. A control is told once, with all
+    /// the screens that lost it: a change of the toolbar is one line. New
+    /// controls are only counted, since adding one is no fault.
+    fn lost(&self, before: &Screens) -> (Vec<String>, usize) {
+        let mut lines = Vec::new();
+        let mut lost = BTreeMap::<&str, Vec<String>>::new();
+        let mut new = BTreeSet::new();
+        for (name, controls) in &before.screens {
+            let screen = self.screens.get(name);
+            for size in &before.sizes {
+                if !screen.is_some_and(|screen| screen.sizes.contains(size)) {
+                    lines.push(format!("the screen “{name}” is no longer visited at {size}"));
+                }
+            }
+            let Some(screen) = screen else { continue };
+            let mut listed = BTreeSet::new();
+            for control in controls {
+                let mut parts = control.split(" @");
+                let control = parts.next().unwrap_or_default();
+                listed.insert(control);
+                let mut sizes: Vec<&str> = parts.collect();
+                if sizes.is_empty() {
+                    sizes = before.sizes.iter().map(String::as_str).collect();
+                }
+                let seen = |size: &str| screen.controls.get(control).is_some_and(|sizes| sizes.contains(size));
+                let gone: Vec<_> = sizes.into_iter().filter(|size| screen.sizes.contains(*size) && !screen.failed.contains(*size) && !seen(size)).collect();
+                if !gone.is_empty() {
+                    lost.entry(control).or_default().push(format!("{name}, {}", gone.join(", ")));
+                }
+            }
+            new.extend(screen.controls.keys().filter(|control| !listed.contains(control.as_str())));
+        }
+        lines.extend(self.screens.keys().filter(|name| !before.screens.contains_key(*name)).map(|name| format!("the screen “{name}” is not in the list of screens: add it")));
+        for (control, places) in lost {
+            let more = if places.len() > 4 { format!("; and {} other screens", places.len() - 4) } else { String::new() };
+            lines.push(format!("the control “{control}” is no longer there: {}{more}", places[..places.len().min(4)].join("; ")));
+        }
+        (lines, new.len())
+    }
+
+    /// This visit as a list of screens, one line each.
+    fn as_screens(&self, sizes: &[String]) -> String {
+        let line = |(name, screen): (&String, &Screen)| {
+            let controls: Vec<String> = screen
+                .controls
+                .iter()
+                .map(|(control, seen)| if seen.len() == sizes.len() { control.clone() } else { sizes.iter().filter(|size| seen.contains(*size)).fold(control.clone(), |text, size| text + " @" + size) })
+                .collect();
+            format!("    {}: {}", serde_json::json!(name), serde_json::json!(controls))
+        };
+        let screens: Vec<String> = self.screens.iter().map(line).collect();
+        format!("{{\n  \"sizes\": {},\n  \"screens\": {{\n{}\n  }}\n}}\n", serde_json::json!(sizes), screens.join(",\n"))
+    }
+
     /// The text for a person, and whether the check passes: every problem is
-    /// known, every known problem is still there, and the visit saw enough.
-    fn against(&self, known: &Known) -> (String, bool) {
+    /// known, every known problem is still there, and so is every screen.
+    fn against(&self, known: &Known, before: &Screens) -> (String, bool) {
         let mut text = String::new();
         let Visited { screens, controls, texts } = self.visited;
         let _ = writeln!(text, "layout: {screens} screens visited, {controls} controls and {texts} texts checked");
         let mut failed = false;
-        for (what, now, before) in [("screens", screens, known.visited.screens), ("controls", controls, known.visited.controls), ("texts", texts, known.visited.texts)] {
-            if now * 10 < before * 9 || now == 0 {
-                failed = true;
-                let _ = writeln!(text, "FAIL only {now} {what} instead of {before}: the visit no longer opens everything");
-            }
+        let (lost, new) = self.lost(before);
+        for line in lost {
+            failed = true;
+            let _ = writeln!(text, "FAIL {line}");
+        }
+        if new > 0 {
+            let _ = writeln!(text, "{new} controls are not in the list of screens yet");
         }
         let mut left: BTreeMap<(&str, &str), &Entry> = known.known.iter().map(|entry| ((entry.control.as_str(), entry.problem.as_str()), entry)).collect();
         if left.len() < known.known.len() {
@@ -139,6 +228,6 @@ impl Report {
             places: found.places.keys().cloned().collect(),
             why: why(control, kind.words()),
         };
-        Known { visited: self.visited, known: self.found.iter().map(entry).collect() }
+        Known { known: self.found.iter().map(entry).collect() }
     }
 }
