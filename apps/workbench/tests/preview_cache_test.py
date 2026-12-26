@@ -97,8 +97,10 @@ class Copies(unittest.TestCase):
         os.symlink("a.gd", self.project / "inside.gd")
         os.symlink("../outside", self.project / "outside")
         os.symlink("/private/tmp", self.project / "absolute")
-        os.chflags(self.project / "a.gd", 2)
-        self.addCleanup(os.chflags, self.project / "a.gd", 0)
+        # Locked, as in the Finder: only macOS has it.
+        if hasattr(os, "chflags"):
+            os.chflags(self.project / "a.gd", 2)
+            self.addCleanup(os.chflags, self.project / "a.gd", 0)
         copy = self.open()[0] / "project"
         names = {path.relative_to(copy).as_posix() for path in copy.rglob("*")}
         self.assertEqual(names, {"project.godot", "a.tscn", "a.gd", "inside.gd", "sub"})
