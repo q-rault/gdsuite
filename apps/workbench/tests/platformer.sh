@@ -2239,7 +2239,7 @@ if [ "$mode" = compare ]; then
 fi
 if [ "$mode" = late ]; then
   if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
-  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART; do
+  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART DRAG; do
     grep -q "^LATE $step PASS" "$log" || { echo "missing LATE $step PASS"; exit 1; }
   done
   diff -r -x .godot "$tmp/late-before" "$tmp/project" || { echo "a late answer changed the project"; exit 1; }

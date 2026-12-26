@@ -232,13 +232,28 @@ impl Test<'_> {
                 self.run_now(Command::Undo);
             }
             32 => self.with(|this| assert!(!this.document.dirty(), "{}", this.status)),
+            33 => self.click_row(SECOND),
+            34 => {
+                // The inspector keeps the fields a node can be dropped on.
+                self.click_row(SECOND);
+                let (start, end) = self.with(|this| (this.test.points[&format!("row:{FIRST}")], this.inspector_pane.center()));
+                run_test_input(TestInput::BoxPreview { start, end }, self.window, self.cx);
+                self.with(|this| assert!(this.tree_dragging && this.selected_paths.as_slice() == [SECOND]));
+                test_key("escape", self.window, self.cx);
+                run_test_input(TestInput::Release(end), self.window, self.cx);
+            }
+            35 => {
+                assert_eq!(self.selected(), [SECOND]);
+                self.with(|this| assert!(!this.tree_dragging && !this.document.dirty(), "{}", this.status));
+                println!("LATE DRAG PASS a node dragged from the tree is not selected");
+            }
             _ => unreachable!(),
         }
         None
     }
 }
 
-const STEPS: usize = 33;
+const STEPS: usize = 36;
 
 pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &mut App) {
     let entity = entity.clone();

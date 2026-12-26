@@ -165,9 +165,10 @@ impl Workbench {
                                         })
                                     }
                                 })
-                                .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                                // Not when pressed: a node dragged to a field of the inspector must leave it there.
+                                .on_click(move |event, _, cx| {
                                     tree.update(cx, |this, cx| {
-                                        this.select(&path, event.modifiers.shift);
+                                        this.select(&path, event.modifiers().shift);
                                         cx.notify();
                                     })
                                 })
@@ -286,10 +287,10 @@ impl Workbench {
                                         cx.notify();
                                     })
                                 })
-                                .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                                .on_click(move |event, _, cx| {
                                     // Godot adds to the selection with ⌘ too.
                                     select.update(cx, |this, cx| {
-                                        this.select(&clicked, event.modifiers.shift || event.modifiers.platform);
+                                        this.select(&clicked, event.modifiers().shift || event.modifiers().platform);
                                         cx.notify();
                                     })
                                 })
