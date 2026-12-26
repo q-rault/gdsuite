@@ -563,9 +563,10 @@ impl Workbench {
         let Some(at) = layers.iter().position(|layer| Some(*layer) == self.cells.path.as_deref()) else { return false };
         let next = layers[(at + if down { 1 } else { layers.len() - 1 }) % layers.len()].to_owned();
         if self.cells.path.as_ref() != Some(&next) && !self.busy() {
+            // The brush looks for it as soon as the selection changes.
+            self.cells.next = Some(next.clone());
             self.select(&next, false);
             self.status = format!("Couche : {next}");
-            self.cells.next = Some(next);
         }
         true
     }

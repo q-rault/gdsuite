@@ -28,6 +28,7 @@ pub(crate) mod files;
 pub(crate) mod debugger;
 pub(crate) mod export;
 pub(crate) mod external;
+pub(crate) mod late;
 pub(crate) mod import;
 pub(crate) mod model;
 pub(crate) mod project;
@@ -175,6 +176,7 @@ pub(crate) struct Modes {
     pub(crate) crash: bool,
     /// Files changed by another program while they are open.
     pub(crate) external: bool,
+    pub(crate) late: bool,
     /// What spans several scripts: search, tabs, completion of the scene, renames.
     pub(crate) scripts: bool,
     /// Everyday gestures: copy, paste and order nodes, save as, save all, quick opening.
@@ -274,6 +276,7 @@ impl Modes {
                 | "export"
                 | "crash"
                 | "external"
+                | "late"
                 | "scripts"
                 | "daily"
                 | "classes"
@@ -359,6 +362,7 @@ impl Modes {
         modes.export = mode == "export";
         modes.crash = mode == "crash";
         modes.external = mode == "external";
+        modes.late = mode == "late";
         modes.scripts = mode == "scripts";
         modes.daily = mode == "daily";
         modes.classes = mode == "classes";
@@ -411,6 +415,7 @@ impl Modes {
             && !modes.export
             && !modes.crash
             && !modes.external
+            && !modes.late
             && !modes.scripts
             && !modes.daily
             && !modes.classes

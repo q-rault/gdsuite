@@ -232,6 +232,7 @@ impl Workbench {
         let Some(pending) = self.pending_reload.take() else {
             return Flow::Break(None);
         };
+        self.selecting.answered();
         // The marks went away with the scene Godot had.
         self.compare.drawn = false;
         let visibility = matches!(&pending.action,
@@ -540,6 +541,8 @@ impl Workbench {
         if self.modes.session {
             self.test.errors.push(message.clone());
         }
+        // What waits was meant for the scene this would have given.
+        self.waiting.clear();
         if self.pending_placement.take().is_some() || self.pending_reload.is_some() {
             self.update_gizmo();
         }

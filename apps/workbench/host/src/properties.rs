@@ -297,6 +297,9 @@ impl Properties {
 impl Workbench {
     /// Asks Godot for the properties of the single selected node.
     pub(super) fn request_properties(&mut self) {
+        if self.selecting.pressing() {
+            return;
+        }
         let [path] = self.selected_paths.as_slice() else {
             self.properties.path = None;
             self.properties.groups.clear();
@@ -312,6 +315,8 @@ impl Workbench {
             }
             self.properties.expanded = self.properties.expanded_elsewhere.remove(&path).unwrap_or_default();
             self.properties.expanded.extend(settings);
+            // Nothing may change the new node with the values of the last one.
+            self.properties.groups.clear();
         }
         self.properties.request += 1;
         let request = self.properties.request;
@@ -392,12 +397,20 @@ impl Workbench {
         }
     }
 
+    /// The node the inspector changes. Its properties may still be on their way.
+    fn edited_path(&self) -> Result<String, String> {
+        match self.inspected().paths.as_slice() {
+            [path] => Ok(path.clone()),
+            _ => Err("Sélectionnez un seul nœud.".into()),
+        }
+    }
+
     /// Asks Godot whether the empty slot takes this class, then writes it as an embedded resource.
     pub(super) fn new_resource(&mut self, name: &str, class: &str) -> Result<(), String> {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.properties.request += 1;
         let request = self.properties.request;
         self.properties.pending_edit = Some(request);
@@ -421,7 +434,7 @@ impl Workbench {
         if name.starts_with(export::PREFIX) {
             return self.edit_export(name, serde_json::json!(file.unwrap_or_default()));
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.set_node_resource_file(&path, name, file)
     }
 
@@ -484,7 +497,7 @@ impl Workbench {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         let owner = self.owner_resource(name);
         let property = name.rsplit('›').next().unwrap_or(name);
         let change = self.document.make_resource_unique(&path, &owner, property, resource_id, &[])?;
@@ -502,7 +515,7 @@ impl Workbench {
             return Err("Entrez un chemin de fichier .tres dans le projet, par exemple stage/sol.tres.".into());
         }
         self.files.new_file(std::path::Path::new(file)).map_err(|error| error.to_string())?;
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.properties.request += 1;
         let request = self.properties.request;
         self.properties.pending_edit = Some(request);
@@ -553,7 +566,7 @@ impl Workbench {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.properties.request += 1;
         let request = self.properties.request;
         let command = if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
@@ -625,7 +638,8 @@ impl Workbench {
     pub(super) fn godot_properties(&self, row: &crate::SceneNode, transform: Option<[Div; 3]>, visibility: bool, cx: &mut Context<Self>) -> Vec<Div> {
         let filter = self.property_filter();
         let found = |text: &str| filter.is_empty() || text.to_lowercase().contains(&filter);
-        let ready = self.selected_paths.len() == 1 && self.properties.path.as_deref() == Some(self.selection.as_str());
+        let inspected = self.inspected();
+        let ready = inspected.paths.len() == 1 && self.properties.path.as_ref() == Some(&inspected.path);
         let mut transform = transform;
         let mut sections = Vec::new();
         for (group_index, group) in self.properties.groups.iter().enumerate().rev().filter(|_| ready) {
@@ -714,7 +728,8 @@ impl Workbench {
 
     /// One collapsible section per class, under the inspector's own sections.
     pub(super) fn property_sections(&self, cx: &mut Context<Self>) -> Vec<Div> {
-        if self.selected_paths.len() != 1 || self.properties.path.as_deref() != Some(self.selection.as_str()) {
+        let inspected = self.inspected();
+        if inspected.paths.len() != 1 || self.properties.path.as_ref() != Some(&inspected.path) {
             return Vec::new();
         }
         let mut sections = Vec::new();
@@ -1236,10 +1251,10 @@ impl Workbench {
                     field
                         .drag_over::<crate::SceneRowDrag>(|style, _, _, _| style.border_color(rgb(theme::get().accent)).bg(rgb(theme::get().selected)))
                         .on_drop(cx.listener(move |this, drag: &crate::SceneRowDrag, _, cx| {
-                            this.tree_dragging = false;
                             if let Err(error) = this.edit_property(&name, serde_json::json!({ "node": drag.0 })) {
                                 this.status = error;
                             }
+                            this.release_row();
                             cx.notify();
                         }))
                 }),

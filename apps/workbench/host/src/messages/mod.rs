@@ -164,6 +164,8 @@ impl Workbench {
     pub(crate) fn receive(&mut self, update: Update, cx: &mut Context<Self>) -> Option<TestInput> {
         if matches!(&update, Update::Message(message) if matches!(**message, Message::Pong)) {
             self.test.pongs += 1;
+            let asked = self.revival.ping;
+            self.find_lost_answer(asked, cx);
             if self.revival.answered() {
                 self.status = "L’aperçu répond de nouveau.".into();
                 cx.notify();

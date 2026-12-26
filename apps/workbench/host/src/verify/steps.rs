@@ -108,6 +108,11 @@ impl Workbench {
                     self.test.step = 2;
                     return Some(TestInput::External);
                 }
+            } else if self.test.selection_ack && self.modes.late {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::Late);
+                }
             } else if self.test.selection_ack && self.modes.crash {
                 if self.test.step == 1 {
                     self.test.step = 2;

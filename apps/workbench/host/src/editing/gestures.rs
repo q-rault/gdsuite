@@ -203,6 +203,10 @@ impl Workbench {
 
         drag.ending = true;
         let id = drag.id;
+        // A stroke or a move of the gizmo is an edit: its answer is not only a selection.
+        if target != "cells" && drag.started.is_none() && drag.modal.is_none() {
+            self.selecting.ended = Some((id, std::time::Instant::now()));
+        }
         let command = match point {
             Some((point, scale, keys, outside)) => {
                 let [x, y] = self.point_in_viewport(point, scale);

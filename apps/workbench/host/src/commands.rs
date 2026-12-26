@@ -825,7 +825,7 @@ impl Command {
     }
 
     /// These commands also work from text fields.
-    fn global(self) -> bool {
+    pub(crate) fn global(self) -> bool {
         matches!(self, Self::Quit | Self::OpenProject | Self::NewProject | Self::NextSpace) || self.menu() == MenuName::Game
     }
 
@@ -1178,6 +1178,9 @@ impl Workbench {
         }
         if self.typing() && !self.script.editing && !command.global() {
             cx.propagate();
+            return;
+        }
+        if self.command_waits(command, cx) {
             return;
         }
         if self.cells_command(command) {

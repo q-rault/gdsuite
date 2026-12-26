@@ -342,6 +342,8 @@ impl Workbench {
         self.frames
             && (!self.busy() || gesture)
             && !self.external.working()
+            && !self.selecting.awaiting()
+            && self.waiting.is_empty()
             && self.properties.pending.is_none()
             && self.properties.pending_edit.is_none()
     }
