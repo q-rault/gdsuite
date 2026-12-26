@@ -19,6 +19,8 @@ import sys
 import tempfile
 import time
 
+# Windows does not run a script by its first line.
+SHELL = ["sh"] if sys.platform == "win32" else []
 editor = Path(__file__).resolve().parent.parent
 project, scene = Path(sys.argv[1]).resolve(), sys.argv[2]
 sys.dont_write_bytecode = True
@@ -39,7 +41,7 @@ def prepare():
     env = dict(os.environ, WORKBENCH_STEP="import", WORKBENCH_KEEP_PREVIEW="1")
     began = time.monotonic()
     test_build = ["--test"] if os.environ.get("WORKBENCH_HEADLESS") else []
-    run = subprocess.run([editor / "open.sh", *test_build, project, scene], env=env, capture_output=True, text=True)
+    run = subprocess.run([*SHELL, editor / "open.sh", *test_build, project, scene], env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stdout + run.stderr
     scratch = Path(re.search(r"^Copie temporaire : (.*)$", run.stdout, re.M)[1])
     did = [state for state, text in SAID.items() if text in run.stdout]

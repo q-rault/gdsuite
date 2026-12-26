@@ -1780,8 +1780,8 @@ if [ "$mode" = start ]; then
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" $test_build "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the test never lists nor shows the user's projects.
   GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
-  HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
-  export GODOT_APP HOME WORKBENCH_STEP WORKBENCH_START_VERIFY WORKBENCH_SESSION
+  HOME="$tmp/home" APPDATA="$tmp/home/AppData/Roaming" LOCALAPPDATA="$tmp/home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
+  export GODOT_APP HOME APPDATA LOCALAPPDATA WORKBENCH_STEP WORKBENCH_START_VERIFY WORKBENCH_SESSION
   games="$HOME/Jeux"
   mkdir -p "$games/vide" "$HOME/$support/Godot"
   mv "$tmp/project" "$games/platformer"
@@ -1874,8 +1874,8 @@ if [ "$mode" = export ]; then
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" $test_build "$tmp/project" stage/stage.tscn > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the templates of the test never go among the user's.
   GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
-  HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_EXPORT_FILES="$tmp/fichiers"
-  export GODOT_APP HOME WORKBENCH_STEP WORKBENCH_EXPORT_FILES
+  HOME="$tmp/home" APPDATA="$tmp/home/AppData/Roaming" LOCALAPPDATA="$tmp/home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_EXPORT_FILES="$tmp/fichiers"
+  export GODOT_APP HOME APPDATA LOCALAPPDATA WORKBENCH_STEP WORKBENCH_EXPORT_FILES
   mkdir -p "$HOME" "$tmp/fichiers" "$tmp/project/export"
   # Godot copies a template without running it: the head of a program for x86_64 does.
   python3 - "$tmp/fichiers" "$tmp/project/project.godot" <<'PY_EXPORT'

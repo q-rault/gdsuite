@@ -157,7 +157,7 @@ run_mode() {
   rm -f "$logs/$mode.editor.log" "$dock"
   began=$(date +%s)
   set +e
-  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -324,7 +324,7 @@ run_session() {
   mkdir "$folder/home" "$folder/trash"
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"
-  HOME="$folder/home" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
+  HOME="$folder/home" APPDATA="$folder/home/AppData/Roaming" LOCALAPPDATA="$folder/home/AppData/Local" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
     WORKBENCH_IMPORT_BY_CONTENT=1 \
     WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" --test "$folder/project" "$scene" "session:$folder/socket"
 }
