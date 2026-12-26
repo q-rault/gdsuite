@@ -1,0 +1,53 @@
+# Reruns a pull request's run whose only failures are jobs that no runner
+# picked up: GitHub cancels them after 15 minutes, mostly on macOS. On main and
+# auto/* branches, alert-on-failure.yml does it.
+name: rerun no runner
+
+on:
+  workflow_run:
+    workflows: [ci, workbench]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && !startsWith(github.event.workflow_run.head_branch, 'auto/')
+      && contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion)
+      && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun the jobs no runner picked up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # Rerunning an old commit would cancel the run of the newer one.
+          head=$(gh api "repos/$HEAD_REPO/git/ref/heads/$BRANCH" --jq .object.sha) || head="" # deleted
+          if [ "$head" != "$SHA" ]; then
+            echo "The branch has moved on: nothing to rerun"
+            exit 0
+          fi
+          # A job cancelled by hand or by a push has no step either, but it
+          # did not wait the whole 15 minutes. ci's check only sums up the others.
+          verdict=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+            [.jobs[]
+              | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
+              | select([.steps[]? | select(.conclusion == "failure") | .name] != ["Require all checks to pass"])
+              | .conclusion == "cancelled" and (.steps | length) == 0
+                and (.completed_at | fromdate) - (.created_at | fromdate) >= 840]
+            | length > 0 and all')
+          if [ "$verdict" = true ]; then
+            gh run rerun "$RUN_ID" -R "$REPO" --failed
+          else
+            echo "Something else failed: nothing to rerun"
+          fi

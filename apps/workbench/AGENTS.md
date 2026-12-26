@@ -9,8 +9,12 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
 `.build/check/` : lisez seulement celui d’une commande qui échoue.
 
 - `./check.sh unit` et `./check.sh lint` après chaque changement du host.
-- `./check.sh e2e <mode…>` pour les modes touchés, puis `./check.sh e2e`
-  pour tous les modes avant un commit. Ils tournent quatre à la fois, sans prendre le focus.
+- `./check.sh e2e --changed` avant un commit : les modes qui portent le nom d’un fichier
+  modifié. Ajoutez vous-même ceux que touchent les fichiers partagés qu’il liste.
+- `./check.sh e2e` pour tous les modes, une fois, avant d’ouvrir la PR. Si des modes
+  échouent, corrigez puis lancez `./check.sh e2e --failed`, pas toute la suite. Relancez
+  tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois,
+  sans prendre le focus.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec

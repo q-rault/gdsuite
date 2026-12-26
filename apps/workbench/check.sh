@@ -5,6 +5,8 @@
 #   unit               unit tests of the host and of the kept imports
 #   lint               Clippy on the host, counting warnings in our code
 #   e2e [-j N] [mode…] end-to-end tests, N at a time (default 4, all modes)
+#   e2e --failed       only the modes that did not pass on their last run
+#   e2e --changed      only the modes named after a file this branch changed
 #   demo mode…         record the GIFs of docs/demos for these modes
 #   godot              what we have of Godot's editor: godot-tools.toml against
 #                      its list, and docs/couverture.md
@@ -61,6 +63,11 @@ unit() {
   if ! python3 "$editor/tests/preview_cache_test.py" > "$logs/unit-imports.log" 2>&1; then
     tail -n 30 "$logs/unit-imports.log"
     echo "unit FAILED (log: $logs/unit-imports.log)"
+    return 1
+  fi
+  if ! python3 "$editor/tests/e2e_modes_test.py" > "$logs/unit-modes.log" 2>&1; then
+    tail -n 30 "$logs/unit-modes.log"
+    echo "unit FAILED (log: $logs/unit-modes.log)"
     return 1
   fi
   build > /dev/null || { echo "build FAILED (log: $logs/build.log)"; return 1; }
@@ -129,12 +136,24 @@ run_mode() {
 e2e() {
   jobs=4
   if [ "${1:-}" = -j ]; then jobs=$2; shift 2; fi
+  case "${1:-}" in
+    --failed|--changed)
+      if [ "$1" = --failed ]; then set -- failed "$logs"; else set -- changed; fi
+      picked=$(python3 -B "$editor/tools/e2e_modes.py" "$@" $(all_modes)) || return 1
+      [ -n "$picked" ] || { echo "e2e: no mode to run ($1)"; return 0; }
+      set -- $picked
+      echo "e2e: $# modes:" "$@"
+      ;;
+    -*) echo "e2e: unknown option $1" >&2; return 2 ;;
+  esac
   [ "$#" -gt 0 ] || set -- $(all_modes)
   build || return 1
   case " $* " in *" profiles "*) build demo || return 1 ;; esac
   parallel=() last=()
   for mode in "$@"; do
     rm -f "$logs/$mode.result"
+    # Without a result, --failed runs it again if this run is stopped.
+    : > "$logs/$mode.log"
     case " $alone " in *" $mode "*) last+=("$mode") ;; *) parallel+=("$mode") ;; esac
   done
   start=$(date +%s)
@@ -196,5 +215,5 @@ case "$command" in
   leftovers) leftovers ;;
   all) build && unit && lint && godot && e2e "$@" && leftovers ;;
   _mode) run_mode "$1" ;;
-  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
