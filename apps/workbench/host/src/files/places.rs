@@ -285,7 +285,7 @@ impl Workbench {
     }
 
     /// The menu open over the files, if any.
-    pub(super) fn files_popup(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    pub(super) fn files_popup(&self, cx: &mut Context<Self>) -> Option<gpui::Deferred> {
         let (menu, at) = self.files.menu?;
         let mut entries = match menu {
             FilesMenu::Sort => Sort::ALL.map(|(sort, label)| popup::Entry { checked: sort == self.files.sort, ..popup::Entry::new(label, FilesChoice::Sort(sort)) }).into(),
@@ -296,7 +296,7 @@ impl Workbench {
             FilesMenu::Favorites if entries.is_empty() => entries.push(popup::Entry { label: "Aucun favori".into(), ..Default::default() }),
             FilesMenu::Favorites => {}
         }
-        Some(self.popup("files", at, self.files.pane, entries, Self::choose_in_files, cx))
+        Some(self.popup("files", at, self.files.pane, entries, Self::choose_in_files, |menu| menu, cx))
     }
 
     pub(super) fn files_menu_button(&self, menu: FilesMenu, button: Div, cx: &mut Context<Self>) -> Stateful<Div> {

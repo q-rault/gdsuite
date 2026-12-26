@@ -191,7 +191,7 @@ impl Workbench {
             .border_color(rgb(if input.is_some() { palette.accent } else { palette.border }))
             .text_size(theme::text(11.))
             .children(self.debug_point("debug:expression".into(), cx))
-            .child(input.map(typed).unwrap_or_else(|| div().truncate().text_color(rgb(if stopped { palette.muted } else { palette.disabled })).child(hint)))
+            .child(input.map(|input| typed(input).into_any_element()).unwrap_or_else(|| div().id("expression-hint").tooltip(theme::hint(hint)).truncate().text_color(rgb(if stopped { palette.muted } else { palette.disabled })).child(hint).into_any_element()))
             .when(stopped, |field| {
                 field.cursor_pointer().on_mouse_down(
                     MouseButton::Left,

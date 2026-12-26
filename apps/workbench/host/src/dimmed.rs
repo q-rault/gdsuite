@@ -81,13 +81,18 @@ fn cut(layer: &Layer, view: Bounds<Pixels>, cover: Option<(Bounds<Pixels>, Cover
 impl crate::Workbench {
     /// Whether something floats over the panels in this frame.
     fn floating(&self) -> bool {
-        self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some() || self.workspace_controls.floats()
+        self.external.asked.is_some() || self.node_classes.dialog.is_some() || self.sprites.cutter.is_some() || self.tree_tools.renaming.is_some() || self.workspace_controls.floats() || self.menu_open()
+    }
+
+    /// Whether a menu is open under the pointer: it may leave its panel.
+    fn menu_open(&self) -> bool {
+        self.files.menu.is_some() || self.context_menu.is_some() || self.audio.menu_open() || self.script.menu_open()
     }
 
     /// The view is whole again when nothing floats over it any more.
     pub(crate) fn uncover_view(&mut self) {
-        if self.covered && !self.floating() {
-            self.covered = false;
+        if self.covered.is_some() && !self.floating() {
+            self.covered = None;
             dim(&self.layer, self.view, None);
             crate::demo::set_cover(None);
         }
@@ -100,7 +105,7 @@ impl crate::Workbench {
         gpui::canvas(
             move |bounds, _, cx| {
                 entity.update(cx, |this, _| {
-                    this.covered = true;
+                    this.covered = Some((bounds, cover));
                     cut(&this.layer, this.view, Some((bounds, cover)));
                     crate::demo::set_cover(Some((bounds, cover)));
                 });

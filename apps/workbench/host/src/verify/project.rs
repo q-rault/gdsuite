@@ -26,6 +26,9 @@ impl Test<'_> {
             "sprites:open" => "bottom:SpriteFrames",
             _ => name,
         };
+        if godot != name && self.with(|this| this.test.points.contains_key(godot)) {
+            return self.press(godot);
+        }
         let at = self.with(|this| *this.properties.verify_points.get(name).or_else(|| this.test.points.get(godot)).unwrap_or_else(|| panic!("{name} was not drawn")));
         assert!(at.y < self.window.viewport_size().height, "{name} is under the window: {at:?}");
         // A point from an earlier list would click elsewhere.

@@ -163,7 +163,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Dans une petite fenêtre, il ne reste que quelques lignes de texte : agrandissez le panneau en tirant son bord du haut. *(éditeur de shader)*
 - ~~L’éditeur de scripts garde ses onglets et son menu : seul celui des shaders a la disposition de Godot.~~ Levée : voir **Éditeur de scripts dans l’interface Godot**. *(éditeur de shader de Godot)*
 - Absents des menus : **Thème**, **Coloration syntaxique**, **Aperçus de shader**, la complétion, **Ouvrir dans l’inspecteur** et **Inspecter le code natif du shader**. *(éditeur de shader de Godot)*
-- Les menus restent dans le panneau, car la vue 3D les cacherait : s’il est bas, ils défilent. Un sous-menu remplace le menu ouvert. *(éditeur de shader de Godot)*
+- ~~Les menus restent dans le panneau, car la vue 3D les cacherait : s’il est bas, ils défilent.~~ Levée : un menu trop grand pour son panneau passe sur les autres, et ne défile que s’il est plus haut que la fenêtre. Un sous-menu remplace le menu ouvert. *(éditeur de shader de Godot)*
 - Les flèches de repli n’apparaissent qu’au survol des numéros et sur la ligne du curseur. Dans Godot, elles se voient toujours. *(éditeur de shader de Godot)*
 - Les symboles de tabulation que Godot dessine dans le texte manquent. *(éditeur de shader de Godot)*
 - Un signet teinte sa ligne en bleu, sans l’icône de Godot à côté du numéro. Les signets, les fichiers récents et le zoom se perdent à la fermeture de l’éditeur. *(éditeur de shader de Godot)*
@@ -183,7 +183,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Renommer un bus corrige les envois des autres bus, mais pas les nœuds, les scripts ni les scènes qui utilisent l’ancien nom, comme dans Godot. Leur son passe alors par Master. *(audio)*
 - Les graphes de Godot pour certains effets, comme l’égaliseur ou le spectre, n’existent pas : leurs réglages sont des nombres. *(audio)*
 - Les gestes sont enregistrés tout de suite dans le fichier. Leur annulation se vide à la fermeture du projet, ou quand une autre disposition s’ouvre. *(audio)*
-- Les menus du panneau restent dans le panneau : s’il est bas, la liste des effets défile. *(panneau Audio de Godot)*
+- ~~Les menus du panneau restent dans le panneau : s’il est bas, la liste des effets défile.~~ Levée : ils passent sur les autres panneaux, comme ceux des scripts. *(panneau Audio de Godot)*
 - Le raccourci **⌥A** de Godot, qui ouvre et ferme le panneau, manque. *(panneau Audio de Godot)*
 
 ## Aperçus des ressources (L4)
@@ -458,7 +458,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Un contrôle sans nom qui disparaît n’est pas signalé. *(contrôle de mise en page)*
 - Une seule scène 3D, une taille de texte et un thème : une autre scène ou un texte plus grand peuvent couper d’autres contrôles. *(contrôle de mise en page)*
 - Un texte coupé en haut ou en bas n’est pas signalé : c’est aussi l’aspect d’une ligne au bord d’une liste qui défile. *(contrôle de mise en page)*
-- Les noms, les valeurs, les chemins et le code du projet peuvent être raccourcis : c’est écrit dans `own_text` (`layout_check/visit.rs`). Un nombre, ou un texte dont il ne reste aucune lettre, est signalé. *(contrôle de mise en page)*
+- Les noms, les valeurs, les chemins et le code du projet peuvent être raccourcis : c’est écrit dans `own_text` (`layout_check/visit.rs`). Un nombre, ou un texte dont il ne reste aucune lettre, est signalé. Le nom d’une propriété et l’indication d’un champ vide peuvent aussi être raccourcis, comme dans Godot : une infobulle les donne en entier. *(contrôle de mise en page)*
 - La vue 3D est une vue de macOS, posée sur la fenêtre. Sans fenêtre, le contrôle compare seulement les rectangles : ce qui est sur la vue 3D pendant qu’elle est affichée est dit caché. *(contrôle de mise en page)*
 - Les couleurs et les contrastes ne sont pas contrôlés. *(contrôle de mise en page)*
 - GitHub ne le lance pas : il faudrait compiler une deuxième fois Workbench, avec `testing`, puis y installer Godot et le projet Platformer. *(contrôle de mise en page)*
@@ -618,7 +618,8 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - Juste après l’ouverture, la vue passe encore un court instant par une lumière fausse, claire puis sombre, le temps que les reflets se calculent. *(gestes de tous les jours)*
 - Dans une scène qui a des sondes de réflexion, chaque action redessine jusqu’à 240 images avant que l’aperçu se repose. Le nombre d’images nécessaires est estimé, car Godot ne dit pas quand elles sont finies. *(limites prioritaires)*
 - Absents : la bibliothèque d’assets, le mode film, **Lancer une scène personnalisée**. ~~L’**Éditeur de shader** et le panneau **Audio** manquaient aussi.~~ Levée : voir **Éditeur de shader** et **Audio**. *(interface Godot)*
-- Dans une fenêtre étroite, les noms de la barre du bas sont coupés ; le nom entier est dans l’infobulle. Godot les fait défiler. *(audio)*
+- ~~Dans une fenêtre étroite, les noms de la barre du bas sont coupés ; le nom entier est dans l’infobulle. Godot les fait défiler.~~ Levée : ils défilent aussi, avec deux flèches. *(audio)*
+- Une rangée d’onglets trop longue ne se fait pas défiler en glissant un onglet vers son bord : utilisez d’abord les flèches ou la molette. *(contrôle de mise en page)*
 - **Jeu** ouvre le débogueur : le jeu garde sa propre fenêtre. **⌘,** ouvre les dispositions, car il n’y a pas de fenêtre de réglages de l’éditeur. ~~**⌘N** crée tout de suite le fichier de la scène.~~ Levée : une nouvelle scène est vide et propose sa racine, comme dans Godot. *(interface Godot, panneaux et nouvelle scène)*
 - ~~Les fichiers n’ont ni favoris, ni tri, ni historique.~~ Levée. Sous l’arbre, une ligne d’actions apparaît pour le fichier choisi. *(interface Godot, favoris)*
 - Un favori marqué pendant que l’éditeur Godot est ouvert sur le même projet peut être perdu : Godot garde sa liste en mémoire et récrit le fichier entier. *(favoris)*

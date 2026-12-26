@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// The rows keep this height, however low the panel is.
+const LEAST: f32 = 46.;
 /// The side of a large picture, and the space a file takes in the grid.
 const PICTURE: f32 = 64.;
 const TILE: f32 = 92.;
@@ -96,6 +98,9 @@ impl Files {
             false => index,
         };
         self.scroll.scroll_to_item(row, gpui::ScrollStrategy::Nearest);
+        // The rows come after the two bars, and what may be said over them.
+        let over = 2 + usize::from(self.error.is_some()) + usize::from(self.entries.is_empty() && !self.shows_tree());
+        self.panel_scroll.scroll_to_item(over);
     }
 }
 
@@ -154,7 +159,7 @@ impl Workbench {
         })
         .track_scroll(&files.scroll)
         .flex_1()
-        .min_h_0()
+        .min_h(px(LEAST))
         .w_full()
         .into_any_element()
     }
@@ -204,7 +209,7 @@ impl Workbench {
         })
         .track_scroll(&self.files.scroll)
         .flex_1()
-        .min_h_0()
+        .min_h(px(LEAST))
         .w_full()
         .mt(px(10.))
     }

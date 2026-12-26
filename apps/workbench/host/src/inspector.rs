@@ -989,6 +989,9 @@ impl Workbench {
                     )
                     .children(editable.then(|| {
                         theme::quiet(format!("Pas {step}{unit}"))
+                            // The name of the row needs the room in a narrow panel.
+                            .when(self.inspector_pane.size.width < px(190.), |button| button.px(px(2.)))
+                            .flex_none()
                             .text_size(theme::text(10.))
                             .h(theme::tall(21.))
                             .id(format!("step-{}", component.key()))

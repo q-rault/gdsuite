@@ -215,6 +215,10 @@ fn follow(chosen: Option<Place>, op: &str, from: Place, to: Place) -> Option<Pla
 }
 
 impl Audio {
+    pub(crate) fn menu_open(&self) -> bool {
+        self.menu.is_some()
+    }
+
     /// Godot stopped before it answered, or the file changed.
     pub(crate) fn ask_again(&mut self) {
         self.pending = None;

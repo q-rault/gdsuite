@@ -95,6 +95,7 @@ mod panel_menus;
 mod popup;
 mod search;
 mod start;
+mod strip;
 mod theme;
 mod vertex_snap;
 mod workspaces;
@@ -305,7 +306,7 @@ struct Workbench {
     events: mpsc::UnboundedSender<Update>,
     layer: Layer,
     /// Something floats over the 3D view, which has a hole.
-    covered: bool,
+    covered: Option<(Bounds<Pixels>, dimmed::Cover)>,
     revival: revival::Revival,
     classes: classes::Classes,
     node_classes: create_dialog::NodeClasses,

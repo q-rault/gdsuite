@@ -8,7 +8,7 @@ use crate::layout::Panel;
 use crate::transform::Component;
 use crate::views::ViewAxis;
 use crate::{Workbench, theme, workspaces::hit_box};
-use gpui::{Context, Div, MouseButton, div, prelude::*, px, rgb};
+use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*, px, rgb};
 
 /// The menu of the active view, named after how it looks at the scene.
 const VIEW: (&str, &[Command]) = ("Perspective", &[Command::View(ViewAxis::Top), Command::View(ViewAxis::Bottom), Command::View(ViewAxis::Left), Command::View(ViewAxis::Right), Command::View(ViewAxis::Front), Command::View(ViewAxis::Rear), Command::View(ViewAxis::Perspective), Command::View(ViewAxis::Orthogonal), Command::FrameOrigin]);
@@ -112,7 +112,7 @@ impl Workbench {
     }
 
     /// The entries of the open menu, under the header of its panel.
-    pub(super) fn header_menu_strip(&self, panel: Panel, cx: &mut Context<Self>) -> Option<Div> {
+    pub(super) fn header_menu_strip(&self, panel: Panel, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let (open, index) = self.header_menu?;
         if open != panel || (panel == Panel::Viewport && self.canvas_scene()) {
             return None;
@@ -122,6 +122,11 @@ impl Workbench {
         let verify = self.verify.is_some();
         Some(
             div()
+                .id("header-menu")
+                // In a low panel it scrolls, and leaves the rows under it out.
+                .flex_initial()
+                .min_h_0()
+                .overflow_y_scroll()
                 .flex()
                 .flex_wrap()
                 .gap_1()

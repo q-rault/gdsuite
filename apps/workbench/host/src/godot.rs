@@ -348,6 +348,43 @@ impl Workbench {
         };
         let signals = active == Panel::Inspector && self.godot.signals;
         let moving = self.panel_menu_open(active);
+        let current = Some(if signals { panels.len() } else { panels.iter().position(|panel| *panel == active).unwrap_or(0) });
+        let mut tabs: Vec<gpui::AnyElement> = Vec::new();
+        tabs.extend(panels.iter().copied().map(|panel| {
+            let entity = cx.entity();
+            tab(panel.godot_label(), panel == active && !signals, cx)
+                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                    this.godot.signals = false;
+                    if event.click_count() == 2 {
+                        this.expand_panel(panel, cx);
+                    } else {
+                        this.update_layout(cx, |layout| layout.activate(panel));
+                    }
+                }))
+                .on_drag(panel, move |panel, _, _, cx| {
+                    entity.update(cx, |this, cx| this.start_moving(*panel, cx));
+                    cx.new(|_| DragLabel(panel.godot_label().into()))
+                })
+        }).map(IntoElement::into_any_element));
+        tabs.extend((active == Panel::Inspector).then(|| {
+            tab("Signaux", signals, cx).on_click(cx.listener(|this, _, _, cx| {
+                this.godot.signals = true;
+                this.signal_picker.get_or_insert_default();
+                cx.notify();
+            }))
+        }).map(IntoElement::into_any_element));
+        tabs.extend(import.then(|| {
+            tab("Importer", false, cx).on_click(cx.listener(|this, _, _, cx| {
+                this.show_import(cx);
+                cx.notify();
+            }))
+        }).map(IntoElement::into_any_element));
+        tabs.extend(beside.map(|panel| {
+            tab(panel.godot_label(), false, cx).on_click(cx.listener(move |this, _, _, cx| {
+                this.reveal_panel(panel, cx);
+                cx.notify();
+            }))
+        }).map(IntoElement::into_any_element));
         div()
             .flex()
             .flex_none()
@@ -355,50 +392,8 @@ impl Workbench {
             .h(theme::tall(TAB_BAR))
             .bg(rgb(palette.window))
             // In a narrow dock the tabs scroll: its menu stays in reach.
-            .child(
-                div()
-                    .id(SharedString::from(format!("dock-tabs-{active:?}")))
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_x_scroll()
-                    .children(panels.iter().copied().map(|panel| {
-                        let entity = cx.entity();
-                        tab(panel.godot_label(), panel == active && !signals, cx)
-                            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-                                this.godot.signals = false;
-                                if event.click_count() == 2 {
-                                    this.expand_panel(panel, cx);
-                                } else {
-                                    this.update_layout(cx, |layout| layout.activate(panel));
-                                }
-                            }))
-                            .on_drag(panel, move |panel, _, _, cx| {
-                                entity.update(cx, |this, cx| this.start_moving(*panel, cx));
-                                cx.new(|_| DragLabel(panel.godot_label().into()))
-                            })
-                    }))
-                    .children((active == Panel::Inspector).then(|| {
-                        tab("Signaux", signals, cx).on_click(cx.listener(|this, _, _, cx| {
-                            this.godot.signals = true;
-                            this.signal_picker.get_or_insert_default();
-                            cx.notify();
-                        }))
-                    }))
-                    .children(import.then(|| {
-                        tab("Importer", false, cx).on_click(cx.listener(|this, _, _, cx| {
-                            this.show_import(cx);
-                            cx.notify();
-                        }))
-                    }))
-                    .children(beside.map(|panel| {
-                        tab(panel.godot_label(), false, cx).on_click(cx.listener(move |this, _, _, cx| {
-                            this.reveal_panel(panel, cx);
-                            cx.notify();
-                        }))
-                    })),
-            )
+            .child(self.strip(crate::workspaces::strip_name("dock", panels), current, (0., if several { 8. } else { 15. }), tabs, cx).h_full())
+            .child(div().flex_1())
             .child(
                 theme::icon_quiet("GuiTabMenuHl")
                     .h(theme::tall(TAB_BAR))
@@ -428,13 +423,7 @@ impl Workbench {
     pub(crate) fn godot_scene_tabs(&self, cx: &mut Context<Self>) -> Div {
         let palette = theme::get();
         let one = self.tabs.entries.len() < 2;
-        div()
-            .flex()
-            .flex_none()
-            .w_full()
-            .h(theme::tall(TAB_BAR))
-            .bg(rgb(palette.window))
-            .children((0..self.tabs.entries.len()).map(|index| {
+        let tabs = (0..self.tabs.entries.len()).map(|index| {
                 let active = index == self.tabs.active;
                 let scene = self.tab_scene(index).to_owned();
                 let name = self.new_scene_title(index).map_or_else(|| Path::new(&scene).file_stem().unwrap_or_default().to_string_lossy().into_owned(), str::to_owned);
@@ -444,6 +433,7 @@ impl Workbench {
                 div()
                     .id(("godot-scene-tab", index))
                     .relative()
+                    .h_full()
                     .flex()
                     .flex_none()
                     .items_center()
@@ -478,7 +468,15 @@ impl Workbench {
                                 cx.notify();
                             }))
                     }))
-            }))
+                    .into_any_element()
+            }).collect();
+        div()
+            .flex()
+            .flex_none()
+            .w_full()
+            .h(theme::tall(TAB_BAR))
+            .bg(rgb(palette.window))
+            .child(self.strip("scenes", Some(self.tabs.active), (0., 1.), tabs, cx).h_full())
             .child(self.command_button(icons::ADD, "Ajouter une nouvelle scène", Command::NewScene, true, cx).h(theme::tall(TAB_BAR)))
             .child(div().flex_1())
             .child(self.command_button(icons::MAXIMIZE, "Activer/désactiver le mode sans distraction", Command::DistractionFree, true, cx).h(theme::tall(TAB_BAR)))
@@ -499,16 +497,9 @@ impl Workbench {
                 // The other ones have a name here only while they are open.
                 || panel.bottom() && open(*panel)
         });
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .w_full()
-            .h(theme::tall(BOTTOM_BAR))
-            .px(px(MARGIN))
-            .rounded(px(4.))
-            .bg(rgb(palette.panel))
-            .children(panels.map(|panel| {
+        let panels: Vec<_> = panels.collect();
+        let current = panels.iter().position(|panel| self.panel_shown(*panel));
+        let names = panels.into_iter().map(|panel| {
                 let shown = self.panel_shown(panel);
                 let label = match panel {
                     Panel::Output if problems > 0 => format!("Sortie ({problems})"),
@@ -520,9 +511,7 @@ impl Workbench {
                     .id(SharedString::from(format!("bottom-{panel:?}")))
                     .relative()
                     .flex()
-                    // In a narrow window the names shorten, so that each stays in reach.
-                    .flex_shrink(1.)
-                    .min_w_0()
+                    .flex_none()
                     .items_center()
                     .h(theme::tall(32.))
                     .px(px(10.))
@@ -533,9 +522,20 @@ impl Workbench {
                     .when(!shown, |name| name.hover(|style| style.bg(rgb(theme::get().over_panel(CATEGORY)))))
                     .text_color(rgb(if warning { palette.warning } else if shown { palette.accent_text } else { palette.text }))
                     .children(self.point_of(format!("bottom:{}", panel.godot_label()), cx))
-                    .child(div().min_w_0().truncate().child(label))
+                    .child(label)
                     .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.choose_bottom(panel, cx)))
-            }))
+                    .into_any_element()
+            }).collect();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .w_full()
+            .h(theme::tall(BOTTOM_BAR))
+            .px(px(MARGIN))
+            .rounded(px(4.))
+            .bg(rgb(palette.panel))
+            .child(self.strip("bottom", current, (0., 9.), names, cx))
             .child(
                 div()
                     .flex_1()
@@ -607,7 +607,8 @@ impl Workbench {
             .cursor_text()
             .text_color(rgb(if filled { palette.text } else { palette.disabled }))
             .children(self.point_of(format!("filter:{hint}"), cx))
-            .child(div().flex_1().min_w_0().truncate().child(text))
+            // In a narrow panel the hint is cut, as in Godot: the pointer shows it whole.
+            .child(div().id(SharedString::from(format!("hint-{hint}"))).tooltip(theme::hint(hint)).flex_1().min_w_0().truncate().child(text))
             .child(if filled && !value.is_empty() {
                 theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();

@@ -456,6 +456,10 @@ impl ScriptEditor {
         self.ui.menu.take().or(self.aside.ui.menu.take()).is_some()
     }
 
+    pub(crate) fn menu_open(&self) -> bool {
+        self.ui.menu.is_some() || self.aside.ui.menu.is_some()
+    }
+
     /// Changes the order of the files; the one shown stays.
     pub(super) fn arrange(&mut self, change: impl FnOnce(&mut Vec<OpenScript>)) {
         let Some(open) = self.open.take() else { return };
@@ -985,6 +989,11 @@ impl Workbench {
                 .children((width > from).then_some(label))
                 .on_mouse_down(MouseButton::Left, cx.listener(move |_, _, _, cx| cx.open_url(&page)))
         };
+        let mut menus = vec![menu("Fichier", Menu::File, cx), menu("Édition", Menu::Edit, cx), menu("Rechercher", Menu::Search, cx), menu("Atteindre", Menu::Goto, cx)];
+        if !shaders {
+            menus.push(menu("Débogage", Menu::Debug, cx));
+        }
+        let menus = menus.into_iter().map(IntoElement::into_any_element).collect();
         let shown = self.script.shown_of(shaders);
         let name = shown.map(|open| open.path.file_name().unwrap_or_default().to_string_lossy().into_owned()).unwrap_or_default();
         div()
@@ -1017,11 +1026,7 @@ impl Workbench {
                     ),
             )
             .child(separator())
-            .child(menu("Fichier", Menu::File, cx))
-            .child(menu("Édition", Menu::Edit, cx))
-            .child(menu("Rechercher", Menu::Search, cx))
-            .child(menu("Atteindre", Menu::Goto, cx))
-            .children((!shaders).then(|| menu("Débogage", Menu::Debug, cx)))
+            .child(self.strip(format!("{tag}-menus"), None, (0., 4.), menus, cx))
             .child(div().flex_1().min_w_0().px_2().truncate().text_center().children((!narrow).then_some(name)))
             .children((!narrow).then(|| {
                 let page = format!("{DOCUMENTATION}{}", if shaders { SHADERS } else { "/index.html" });
@@ -1296,21 +1301,12 @@ impl Workbench {
         let cursor = open.buffer.cursor;
         let place = format!("{:>4} : {:>3}", cursor.line + 1, column(open.buffer.line(cursor.line), cursor.col));
         let cell = || div().h(theme::tall(24.)).px(px(6.)).whitespace_nowrap();
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .h(theme::tall(32.))
-            .gap(px(6.))
-            .px(px(6.))
-            .child(self.script_diagnostic(open, cx))
-            .children(errors)
-            .children(warnings)
-            .child(separator())
-            .child(self.code_opener(cell(), shaders, "zoom", Menu::Zoom, cx).font_family(super::FONT).text_size(theme::text(13.)).child(format!("{} %", ui.zoom)))
-            .child(separator())
-            .child(
-                cell()
+        let mut entries: Vec<_> = errors.into_iter().chain(warnings).map(IntoElement::into_any_element).collect();
+        entries.push(separator().into_any_element());
+        entries.extend([
+            self.code_opener(cell(), shaders, "zoom", Menu::Zoom, cx).font_family(super::FONT).text_size(theme::text(13.)).child(format!("{} %", ui.zoom)).into_any_element(),
+            separator().into_any_element(),
+            cell()
                     .id(format!("{tag}-place"))
                     .relative()
                     .flex()
@@ -1331,15 +1327,22 @@ impl Workbench {
                             this.open_goto_line();
                             cx.notify();
                         }),
-                    ),
-            )
-            .child(separator())
-            .child(
-                self.code_opener(cell(), shaders, "indentation", Menu::Indentation, cx)
+                    ).into_any_element(),
+            separator().into_any_element(),
+            self.code_opener(cell(), shaders, "indentation", Menu::Indentation, cx)
                     .font_family(super::FONT)
                     .text_size(theme::text(13.))
-                    .child(if open.buffer.spaces() { "Espaces" } else { "Tabulations" }),
-            )
+                    .child(if open.buffer.spaces() { "Espaces" } else { "Tabulations" }).into_any_element(),
+        ]);
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(theme::tall(32.))
+            .gap(px(6.))
+            .px(px(6.))
+            .child(self.script_diagnostic(open, cx))
+            .child(self.strip(format!("{tag}-status"), None, (6., 5.), entries, cx))
     }
 
     /// The errors or the warnings, under the text. A click goes to one.
@@ -1408,7 +1411,7 @@ impl Workbench {
             .children(if held { self.script_prompt_bar(cx) } else { None })
             .children(open.map(|open| self.code_status(open, shaders, cx)));
         let entity = cx.entity();
-        let menu = ui.menu.filter(|_| held).map(|(menu, at)| self.popup(tag(shaders), at, ui.pane, self.code_entries(menu), Self::code_act, cx));
+        let menu = ui.menu.filter(|_| held).map(|(menu, at)| self.popup(tag(shaders), at, ui.pane, self.code_entries(menu), Self::code_act, |menu| menu, cx));
         div()
             .relative()
             .size_full()

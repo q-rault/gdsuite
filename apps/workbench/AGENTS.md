@@ -98,7 +98,7 @@ hors de l’écran ou hors d’atteinte. Lancez-le quand un changement touche l�
   menu ou une liste qui s’ouvre se nomme `floating:NOM`. Ajoutez son ouverture à `surfaces`, dans
   `host/src/layout_check/visit.rs`.
 - `python3 tools/unnamed_controls.py list` donne les contrôles cliquables sans nom.
-- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît.
+- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît. Le nom d’une propriété et l’indication d’un champ vide aussi, comme dans Godot, s’ils sont entiers dans une infobulle.
 
 ## Documenter
 

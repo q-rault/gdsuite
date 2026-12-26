@@ -34,8 +34,15 @@ impl Interface<'_> {
     }
 
     pub(super) fn at(&mut self, name: &str) -> Point<Pixels> {
-        self.with(|this| this.test.points.clear());
+        self.with(|this| this.test.forget());
         self.draw();
+        // A tab out of a narrow row: its arrow brings it.
+        for _ in 0..12 {
+            let Some(arrow) = self.with(|this| this.test.arrow_to(name).map(|arrow| this.test.points[&arrow])) else { break };
+            run_test_input(TestInput::Click(arrow), self.window, self.cx);
+            self.with(|this| this.test.forget());
+            self.draw();
+        }
         self.with(|this| *this.test.points.get(name).unwrap_or_else(|| panic!("{name} was not drawn")))
     }
 

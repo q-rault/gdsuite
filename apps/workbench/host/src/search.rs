@@ -213,6 +213,10 @@ impl Workbench {
             return false;
         };
         let count = search.found().len().min(SHOWN);
+        if !matches!(key.key.as_str(), "left" | "up" | "right" | "down" | "tab") {
+            // Other results: they show from the first one.
+            self.workspace_controls.strips.borrow_mut().remove("search");
+        }
         match key.key.as_str() {
             "escape" => {
                 self.command_search = None;
@@ -257,6 +261,30 @@ impl Workbench {
         let results = search.found();
         let files = search.files.is_some();
         let hint = if files { "Nom du fichier…" } else { "Rechercher une commande…" };
+        let empty = results.is_empty();
+        let shown = results.into_iter().take(SHOWN).enumerate().map(|(index, found)| {
+            // A command and its shortcut, or a file and its folder.
+            let (label, shortcut) = match &found {
+                Found::Command(command) => (command.label(), self.shortcut_text(*command)),
+                Found::File(file) => match file.rsplit_once('/') {
+                    Some((folder, name)) => (name.to_owned(), Some(folder.to_owned())),
+                    None => (file.clone(), None),
+                },
+            };
+            theme::control(label, index == search.selected)
+                .flex_none()
+                .gap_2()
+                .children(shortcut.map(|shortcut| {
+                    div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(shortcut)
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, window, cx| {
+                        this.take_found(found.clone(), window, cx);
+                    }),
+                )
+                .into_any_element()
+        }).collect();
         div()
             .h(px(if theme::godot() { crate::godot::TITLE_BAR } else { TOOLBAR }))
             .flex_none()
@@ -289,31 +317,10 @@ impl Workbench {
                     })
                     .when(!search.query.is_empty(), |field| field.child(format!("{}▏", search.query))),
             )
-            .when(results.is_empty(), |bar| {
+            .when(empty, |bar| {
                 bar.child(div().text_color(rgb(palette.muted)).child(if files { "Aucun fichier" } else { "Aucune commande" }))
             })
-            .children(results.into_iter().take(SHOWN).enumerate().map(|(index, found)| {
-                // A command and its shortcut, or a file and its folder.
-                let (label, shortcut) = match &found {
-                    Found::Command(command) => (command.label(), self.shortcut_text(*command)),
-                    Found::File(file) => match file.rsplit_once('/') {
-                        Some((folder, name)) => (name.to_owned(), Some(folder.to_owned())),
-                        None => (file.clone(), None),
-                    },
-                };
-                theme::control(label, index == search.selected)
-                    .flex_none()
-                    .gap_2()
-                    .children(shortcut.map(|shortcut| {
-                        div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(shortcut)
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| {
-                            this.take_found(found.clone(), window, cx);
-                        }),
-                    )
-            }))
+            .child(self.strip("search", Some(search.selected), (8., 1.), shown, cx))
     }
 }
 

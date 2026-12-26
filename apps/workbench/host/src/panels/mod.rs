@@ -51,6 +51,8 @@ impl Render for Workbench {
             key_context.add("animation");
         }
         let godot = theme::godot();
+        // The help of the search takes the place of the pointer's in a narrow window.
+        let searching = self.command_search.is_some() && window.viewport_size().width < px(1000.);
         // The gaps and the margins are parts of this size.
         window.set_rem_size(px(16. * theme::density().scale()));
         if self.typing() {
@@ -280,7 +282,7 @@ impl Render for Workbench {
                             .flex_none()
                             .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
-                            .children(self.panel_shown(Panel::Viewport).then_some(
+                            .children((self.panel_shown(Panel::Viewport) && !searching).then_some(
                                 if self.camera_view.is_some() { "Échap  Quitter l’aperçu caméra".to_owned() }
                                 else if self.painting() { self.cells_hint().to_owned() }
                                 else {

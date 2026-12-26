@@ -86,6 +86,8 @@ pub struct Files {
     /// The panel's place in the window.
     pub(crate) pane: gpui::Bounds<Pixels>,
     scroll: UniformListScrollHandle,
+    /// Of the bars and the rows together, in a low panel.
+    panel_scroll: gpui::ScrollHandle,
     error: Option<String>,
     verify_folder: Option<Point<Pixels>>,
     verify_scene: Option<Point<Pixels>>,
@@ -125,6 +127,7 @@ impl Files {
             created: None,
             pane: Default::default(),
             scroll: UniformListScrollHandle::new(),
+            panel_scroll: gpui::ScrollHandle::new(),
             error: None,
             verify_folder: None,
             verify_scene: None,
@@ -374,22 +377,18 @@ impl Workbench {
         let geometry = cx.entity();
         let parent = files.directory.parent().map(Path::to_path_buf);
         let entity_target = cx.entity();
-        div()
+        // In a low panel, the toolbars scroll with the rows, which keep a few lines.
+        if prompted {
+            files.panel_scroll.scroll_to_bottom();
+        }
+        let rows = div()
+            .id("files-panel")
+            .track_scroll(&files.panel_scroll)
             .size_full()
-            .relative()
+            .min_h_0()
             .flex()
             .flex_col()
-            .bg(rgb(theme::surface(true)))
-            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.files_clicked()))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                this.open_files_menu(None, event.position);
-                cx.notify();
-            }))
-            .child(
-                gpui::canvas(move |bounds, _, cx| geometry.update(cx, |this, _| this.files.pane = bounds), |_, _, _, _| {})
-                    .absolute()
-                    .inset_0(),
-            )
+            .overflow_y_scroll()
             .child(self.pane_header(Panel::Files, "", None, cx))
             .children(files.shows_tree().then(|| self.godot_file_tools(cx)))
             .children((!files.shows_tree()).then(|| {
@@ -556,7 +555,24 @@ impl Workbench {
                                 }),
                             )
                     }))
+            }));
+        div()
+            .size_full()
+            .relative()
+            .flex()
+            .flex_col()
+            .bg(rgb(theme::surface(true)))
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.files_clicked()))
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                this.open_files_menu(None, event.position);
+                cx.notify();
             }))
+            .child(
+                gpui::canvas(move |bounds, _, cx| geometry.update(cx, |this, _| this.files.pane = bounds), |_, _, _, _| {})
+                    .absolute()
+                    .inset_0(),
+            )
+            .child(rows)
             .children(self.context_menu_view(Panel::Files, files.pane, cx))
             .children(self.files_popup(cx))
     }

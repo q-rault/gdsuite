@@ -42,7 +42,7 @@ impl Test<'_> {
         self.redraw_files();
         let entry = self.with(|this| {
             let entry = this.test.points[&format!("menu:{}", command.label())];
-            assert!(this.files.pane.contains(&entry), "the menu stays inside Fichiers");
+            assert!(this.workspace_controls.body.get().contains(&entry), "the menu stays inside the window");
             entry
         });
         run_test_input(TestInput::Click(entry), self.window, self.cx);

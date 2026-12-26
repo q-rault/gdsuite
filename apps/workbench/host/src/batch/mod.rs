@@ -616,7 +616,9 @@ impl Workbench {
                     div()
                         .id(("batch-example", index))
                         .flex()
-                        .gap_2()
+                        // In a narrow panel, what it means goes under it.
+                        .flex_wrap()
+                        .gap_x_2()
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(palette.hover)))
                         .child(div().font_family("Menlo").text_color(rgb(palette.accent_text)).child(*query))

@@ -244,9 +244,9 @@ impl Host<Workbench> {
                 let file = word(1)?;
                 self.settle();
                 let mut image = self.cx.capture_screenshot(self.window.into()).map_err(|error| error.to_string())?;
-                let (view, shown) = self.with(|this, _, _| (this.view, this.panel_shown(Panel::Viewport)));
+                let (view, shown, cover) = self.with(|this, _, _| (this.view, this.panel_shown(Panel::Viewport), this.covered));
                 if shown {
-                    demo::under(&mut image, view, SCALE);
+                    demo::under(&mut image, view, cover, SCALE);
                 }
                 image.save(file).map_err(|error| error.to_string())?;
                 return Ok(json!({ "shot": file }));

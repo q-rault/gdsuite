@@ -8,6 +8,8 @@ use crate::{Workbench, icons, theme};
 use gpui::{Context, Div, MouseButton, Stateful, Window, div, prelude::*, px, rgb, uniform_list};
 
 const ROW: f32 = 22.;
+/// The width that shows the name of the last column.
+const LEAST: f32 = 96.;
 
 impl Debugger {
     /// Why the game stopped, in one line.
@@ -117,6 +119,7 @@ impl Workbench {
                 div()
                     .flex_none()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap_2()
                     .px_1()
@@ -149,7 +152,7 @@ impl Workbench {
             .flex()
             .child(column().w(gpui::relative(0.28)).child(title("Pile d’appels")).child(self.stack_rows(cx)))
             .child(variables)
-            .child(column().w(gpui::relative(0.24)).child(title("Points d’arrêt")).child(self.breakpoint_rows(cx)))
+            .child(column().w(gpui::relative(0.24)).min_w(theme::tall(LEAST)).child(title("Points d’arrêt")).child(self.breakpoint_rows(cx)))
     }
 
     fn stack_rows(&self, cx: &mut Context<Self>) -> impl IntoElement {

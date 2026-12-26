@@ -1,11 +1,10 @@
 //! The menu opened by a right click, made of entries from the command list.
-//! It stays inside the panel that opened it: the 3D view is a native layer
-//! above the window's own elements, so a menu crossing it would be cut.
+//! `floating_menu` places it.
 
 use crate::commands::Command;
 use crate::layout::Panel;
 use crate::{Workbench, theme};
-use gpui::{Bounds, Context, MouseButton, Pixels, Point, div, point, prelude::*, px, rgb};
+use gpui::{Bounds, Context, MouseButton, Pixels, Point, div, prelude::*, px, rgb};
 
 /// The menu of a node in the scene tree. `None` marks a separator.
 pub const TREE: &[Option<Command>] = &[
@@ -63,13 +62,7 @@ pub struct ContextMenu {
 }
 
 fn height(entries: &[Option<Command>]) -> f32 {
-    2. * PADDING + entries.iter().map(|entry| if entry.is_some() { theme::scaled(ROW) } else { SEPARATOR }).sum::<f32>()
-}
-
-/// The menu's start along one axis, from the pane's start: at the pointer,
-/// moved back so that it ends inside the pane, and never before its start.
-fn clamp(pointer: f32, start: f32, length: f32, size: f32) -> f32 {
-    (pointer - start).min(length - size).max(0.)
+    2. * PADDING + 2. + entries.iter().map(|entry| if entry.is_some() { theme::scaled(ROW) } else { SEPARATOR }).sum::<f32>()
 }
 
 impl Workbench {
@@ -123,32 +116,17 @@ impl Workbench {
     }
 
     /// The open menu, placed inside `pane`, the bounds of the panel drawing it.
-    pub(super) fn context_menu_view(&self, panel: Panel, pane: Bounds<Pixels>, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+    pub(super) fn context_menu_view(&self, panel: Panel, pane: Bounds<Pixels>, cx: &mut Context<Self>) -> Option<gpui::Deferred> {
         let menu = self.context_menu.as_ref().filter(|menu| menu.panel == panel)?;
         let palette = theme::get();
         // Godot shows only the one that would change something.
         let useful = |command: Command| !matches!(command, Command::AddFavorite | Command::RemoveFavorite | Command::OpenAsText | Command::BatchRename | Command::ShowInFiles | Command::LockNodes | Command::UnlockNodes | Command::GroupNodes | Command::UngroupNodes) || self.can_run(command);
         let mut entries: Vec<Option<Command>> = menu.entries.iter().copied().filter(|entry| entry.is_none_or(useful)).collect();
         entries.dedup_by(|next, last| next.is_none() && last.is_none());
-        let origin = point(
-            px(clamp(f32::from(menu.position.x), f32::from(pane.origin.x), f32::from(pane.size.width), theme::wide(WIDTH))),
-            px(clamp(
-                f32::from(menu.position.y),
-                f32::from(pane.origin.y),
-                f32::from(pane.size.height),
-                height(&entries),
-            )),
-        );
-        Some(
-            div()
+        let height = height(&entries);
+        let view = div()
                 .id("context-menu")
                 .children(self.point_of("floating:context-menu".into(), cx))
-                .absolute()
-                .max_h(pane.size.height)
-                .overflow_y_scroll()
-                .left(origin.x)
-                .top(origin.y)
-                .w(px(theme::wide(WIDTH)))
                 .py(px(PADDING))
                 .flex()
                 .flex_col()
@@ -181,6 +159,7 @@ impl Workbench {
                         .flex()
                         .items_center()
                         .justify_between()
+                        .gap_3()
                         .rounded(crate::theme::small())
                         .text_color(rgb(if enabled { palette.text } else { palette.disabled }))
                         .when(enabled, |row| {
@@ -202,8 +181,8 @@ impl Workbench {
                                 this.run_command(command, window, cx);
                             }),
                         )
-                })),
-        )
+                }));
+        Some(self.floating_menu(menu.position, pane, theme::wide(WIDTH), height, view, cx))
     }
 }
 
@@ -269,7 +248,7 @@ pub(super) fn verify_tree_menu(
     let entry = entity
         .update(cx, |this, _| {
             let entry = this.test.points[&format!("menu:{label}")];
-            assert!(this.scene_pane.contains(&entry), "the menu stays inside the tree");
+            assert!(this.workspace_controls.body.get().contains(&entry), "the menu stays inside the window");
             entry
         })
         .unwrap();
@@ -285,13 +264,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_stays_inside_its_pane() {
-        // Room after the pointer: the menu opens at the pointer.
-        assert_eq!(clamp(130., 100., 300., 50.), 30.);
-        // Too close to the end: it moves back to end at the pane's edge.
-        assert_eq!(clamp(390., 100., 300., 50.), 250.);
-        // A pane smaller than the menu: it starts at the pane's start.
-        assert_eq!(clamp(120., 100., 30., 50.), 0.);
-        assert_eq!(height(TREE), 2. * PADDING + 17. * ROW + 4. * SEPARATOR);
+    fn the_height_counts_each_entry() {
+        assert_eq!(height(TREE), 2. * PADDING + 2. + 17. * ROW + 4. * SEPARATOR);
     }
 }

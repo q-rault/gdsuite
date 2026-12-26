@@ -33,6 +33,8 @@ pub struct WorkspaceControls {
     /// The rows of documents, and the tab each one last scrolled to: with the
     /// view, and of the code beside it.
     pub(crate) documents: [(gpui::ScrollHandle, std::cell::Cell<Option<usize>>); 2],
+    /// The rows of tabs that scroll.
+    pub(crate) strips: crate::strip::Strips,
     pub(super) name: Option<String>,
     /// The parts of the look are shown under the presets.
     pub(crate) parts: bool,
@@ -738,7 +740,7 @@ impl Workbench {
     }
 
     /// The menu of a panel: the places its drag reaches, without a drag.
-    pub(crate) fn panel_menu(&self, window: &Window, cx: &mut Context<Self>) -> Option<gpui::Stateful<Div>> {
+    pub(crate) fn panel_menu(&self, window: &Window, cx: &mut Context<Self>) -> Option<gpui::Deferred> {
         use crate::popup::Entry;
         let (_, at) = self.workspace_controls.panel_menu?;
         let solo = self.workspace_controls.solo.is_some();
@@ -769,9 +771,7 @@ impl Workbench {
             }
         };
         Some(
-            self.popup("panel-menu", at, pane, entries, run, cx)
-                .child(canvas(move |bounds, _, _| place.set(bounds), |_, _, _, _| {}).absolute().inset_0())
-                .child(self.cover(Cover::Menu, cx)),
+            self.popup("panel-menu", at, pane, entries, run, |menu| menu.child(canvas(move |bounds, _, _| place.set(bounds), |_, _, _, _| {}).absolute().inset_0()), cx),
         )
     }
 
@@ -1064,7 +1064,7 @@ impl Workbench {
                     .child(div().flex_1())
                     .child(div().min_w_0().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).truncate().child(detail))
             });
-            return div().flex_none().w_full().flex().flex_col().children(tools).children(strip);
+            return div().map(|top| if strip.is_some() { top.flex_initial().min_h_0() } else { top.flex_none() }).w_full().flex().flex_col().children(tools).children(strip);
         }
         let interface = self.layout.interface();
         let zones = interface == ProfileId::Zones;
@@ -1139,7 +1139,7 @@ impl Workbench {
             );
         let types = self.area_types(panel, cx);
         div()
-            .map(|top| if types.is_some() { top.flex_initial().min_h_0() } else { top.flex_none() })
+            .map(|top| if types.is_some() || strip.is_some() { top.flex_initial().min_h_0() } else { top.flex_none() })
             .w_full()
             .flex()
             .flex_col()
@@ -1418,24 +1418,23 @@ impl Workbench {
             .children(documents.then(|| self.document_tabs(active, panels, cx)))
             .children((self.layout.interface() == ProfileId::Object && panels.len() > 1).then(|| self.object_tabs(active, panels, cx)))
             .children((panels.len() > 1 && !theme::godot() && !documents && self.layout.interface() != ProfileId::Object).then(|| {
-                div()
-                    .id(active.label())
-                    .flex()
-                    .flex_none()
-                    .items_end()
-                    .gap_1()
-                    .h(theme::tall(32.))
-                    .px_2()
-                    .bg(rgb(theme::head(active.sidebar())))
-                    .overflow_x_scroll()
-                    .children(panels.iter().copied().map(|panel| {
+                let current = panels.iter().position(|panel| *panel == active);
+                let tabs = panels.iter().copied().map(|panel| {
                         theme::workspace_tab(panel.label(), panel == active).relative().children(self.point_of(format!("tab:{panel:?}"), cx)).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 this.update_layout(cx, |layout| layout.activate(panel));
                             }),
-                        )
-                    }))
+                        ).into_any_element()
+                    }).collect();
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_end()
+                    .h(theme::tall(32.))
+                    .px_2()
+                    .bg(rgb(theme::head(active.sidebar())))
+                    .child(self.strip(strip_name("tabs", panels), current, (4., 11.), tabs, cx))
             }))
             .child(
                 div()
@@ -1446,6 +1445,11 @@ impl Workbench {
                     .child(content),
             )
     }
+}
+
+/// The same row for the same panels, whichever is shown.
+pub(crate) fn strip_name(kind: &str, panels: &[Panel]) -> String {
+    format!("{kind}:{:?}", panels[0])
 }
 
 fn control(label: impl Into<SharedString>, active: bool) -> Div {
