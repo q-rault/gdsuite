@@ -1,7 +1,7 @@
 {
-  "gdanalyzer": "0.10.1",
+  "gdanalyzer": "0.12.2",
   "godot": "4.8",
-  "date": "2026-12-12",
+  "date": "2026-12-21",
   "corpus": {
     "projects": 149,
     "scripts": 483
