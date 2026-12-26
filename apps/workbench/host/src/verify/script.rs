@@ -296,7 +296,7 @@ fn verify_error(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, cx: &
     println!("SCRIPT DIAGNOSTICS PASS");
 
     // The line replaced by one gdtidy formats, with ⌥⇧F.
-    crate::test_key("cmd-shift-left", window, cx);
+    crate::test_key(if crate::keys::MAC { "cmd-shift-left" } else { "shift-home" }, window, cx);
     type_text("var count=1", window, cx);
     assert_eq!(line(entity, cx, 1), "var count=1");
     crate::test_key("alt-shift-f", window, cx);
@@ -401,7 +401,7 @@ fn verify_find(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, cx: &m
 
 /// A click with ⌘ held.
 fn cmd_click(position: gpui::Point<gpui::Pixels>, window: &mut Window, cx: &mut App) {
-    let modifiers = gpui::Modifiers { platform: true, ..Default::default() };
+    let modifiers = crate::keys::COMMAND;
     let button = gpui::MouseButton::Left;
     window.dispatch_event(
         gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button, position, modifiers, click_count: 1, ..Default::default() }),

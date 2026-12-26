@@ -497,7 +497,7 @@ impl Workbench {
             return false;
         }
         let act = keys(self.script.shaders).find(|(keys, act)| {
-            !native(act) && Keystroke::parse_with_os(&self.key_equivalents.apply(keys), gpui::OperatingSystem::Mac).is_ok_and(|keys| keys.modifiers == key.modifiers && keys.key == key.key)
+            !native(act) && Keystroke::parse_with_os(&self.key_equivalents.apply(&crate::keys::local(keys)), gpui::OperatingSystem::Mac).is_ok_and(|keys| keys.modifiers == key.modifiers && keys.key == key.key)
         });
         let Some((_, act)) = act else { return false };
         self.code_act(act.clone(), window, cx);
@@ -771,7 +771,7 @@ impl Workbench {
 
     fn code_entries(&self, menu: Menu) -> Vec<Entry<Act>> {
         let shaders = self.script.shaders;
-        let keys = |act: &Act| keys(shaders).find(|(_, other)| other == act).map(|(keys, _)| crate::search::display(&self.key_equivalents.apply(keys)));
+        let keys = |act: &Act| keys(shaders).find(|(_, other)| other == act).map(|(keys, _)| crate::keys::display(&self.key_equivalents.apply(&crate::keys::local(keys))));
         let entry = |label: &str, act: Act| Entry { keys: keys(&act), ..Entry::new(label, act) };
         let more = |label: &str, menu: Menu| Entry { more: true, ..Entry::new(label, Act::Menu(menu)) };
         let line = |entry: Entry<Act>| Entry { line: true, ..entry };
@@ -1436,6 +1436,8 @@ mod tests {
             for (index, (key, act)) in keys(shaders).enumerate() {
                 assert!(Keystroke::parse(key).is_ok(), "{key}");
                 assert!(keys(shaders).take(index).all(|(other, done)| other != key && done != act), "{key} twice");
+                let elsewhere = crate::keys::elsewhere(key);
+                assert!(keys(shaders).take(index).all(|(other, _)| crate::keys::elsewhere(other) != elsewhere), "{elsewhere} twice outside macOS");
             }
         }
     }

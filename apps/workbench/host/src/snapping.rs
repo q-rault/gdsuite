@@ -33,7 +33,7 @@ impl Snapping {
     /// The step of a gesture with these keys held, or 0 when it moves freely.
     fn held(&self, component: Component, keys: Modifiers, interface: ProfileId) -> f64 {
         let step = self.step(component, interface);
-        if self.on != keys.platform {
+        if self.on != crate::keys::command(keys) {
             // Godot divides its three steps by these.
             let finer = [10., 3., 2.][component.index()];
             if keys.shift { step / finer } else { step }
@@ -50,7 +50,7 @@ impl Workbench {
     /// the 2D one (1 for ⌘ and 2 for ⇧), 1 with ⇧ while painting.
     /// The keys held during a drag, as the 2D view and the handles read them.
     pub(crate) fn drag_keys(keys: Modifiers) -> u8 {
-        u8::from(keys.platform) | u8::from(keys.shift) << 1 | u8::from(keys.alt) << 2
+        u8::from(crate::keys::command(keys)) | u8::from(keys.shift) << 1 | u8::from(keys.alt) << 2
     }
 
     pub(crate) fn snap_step(&self, keys: Modifiers) -> f64 {
@@ -121,14 +121,15 @@ impl Workbench {
 mod tests {
     use super::*;
 
-    fn keys(platform: bool, shift: bool) -> Modifiers {
-        Modifiers { platform, shift, ..Modifiers::default() }
+    fn keys(command: bool, shift: bool) -> Modifiers {
+        let held = if command { crate::keys::COMMAND } else { Modifiers::default() };
+        Modifiers { shift, ..held }
     }
 
     #[test]
     fn the_switch_and_the_held_keys_follow_godot() {
         let mut snapping = Snapping::default();
-        let step = |snapping: &Snapping, component, platform, shift| snapping.held(component, keys(platform, shift), ProfileId::Godot);
+        let step = |snapping: &Snapping, component, command, shift| snapping.held(component, keys(command, shift), ProfileId::Godot);
         assert_eq!(step(&snapping, Component::Position, false, false), 0.);
         assert_eq!(step(&snapping, Component::Position, false, true), 0.);
         assert_eq!(step(&snapping, Component::Position, true, false), 1.);

@@ -12,7 +12,7 @@ use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpE
 const STEPS: usize = 22;
 const FREE: Modifiers = Modifiers { control: false, alt: false, shift: false, platform: false, function: false };
 const SHIFT: Modifiers = Modifiers { shift: true, ..FREE };
-const COMMAND: Modifiers = Modifiers { platform: true, ..FREE };
+const COMMAND: Modifiers = crate::keys::COMMAND;
 
 impl Interface<'_> {
     /// Where a point of the scene is in the window, once the whole scene is framed.

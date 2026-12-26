@@ -77,7 +77,7 @@ impl Test<'_> {
             }
             5 => {
                 assert_eq!(self.with(|this| this.cells_chosen()), 5, "⇧ adds");
-                self.drag_cells((-5, 2), (-4, 4), Modifiers::command());
+                self.drag_cells((-5, 2), (-4, 4), crate::keys::COMMAND);
             }
             6 => {
                 assert_eq!(self.with(|this| this.cells_chosen()), 3, "⌘ takes away");
@@ -167,7 +167,7 @@ impl Test<'_> {
             }
             23 => {
                 test_key("d", self.window, self.cx);
-                self.drag_cells((2, 2), (4, 4), Modifiers::command());
+                self.drag_cells((2, 2), (4, 4), crate::keys::COMMAND);
             }
             24 => self.drag_cells((-2, -2), (-2, -2), none),
             25 => {

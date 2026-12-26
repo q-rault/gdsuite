@@ -463,7 +463,7 @@ impl Workbench {
             return false;
         }
         // With the keys of Workbench, ⇧D and ⇧A are commands of the scene.
-        let from_start = modifiers.shift && !modifiers.platform;
+        let from_start = modifiers.shift && !crate::keys::command(modifiers);
         let result = match command {
             Command::Duplicate | Command::AddNode if from_start => {
                 self.play_sprite(command == Command::AddNode, true, cx);
@@ -507,7 +507,7 @@ impl Workbench {
         if !self.sprites.active || !self.panel_shown(Panel::SpriteFrames) || self.typing() {
             return false;
         }
-        let held = (key.modifiers.platform, key.modifiers.alt, key.modifiers.shift);
+        let held = (crate::keys::command(key.modifiers), key.modifiers.alt, key.modifiers.shift);
         match (key.key.as_str(), held) {
             ("d", (false, false, from)) => self.play_sprite(false, from, cx),
             ("a", (false, false, from)) => self.play_sprite(true, from, cx),

@@ -72,7 +72,7 @@ impl Workbench {
         }
         let Some(open) = open else {
             return panel_box.child(
-                div().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child("Double-cliquez sur un fichier texte dans Fichiers, ou cherchez-le avec ⌘P. Scripts, shaders, scènes et réglages s’ouvrent tous ici."),
+                div().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child(crate::keys::label("Double-cliquez sur un fichier texte dans Fichiers, ou cherchez-le avec ⌘P. Scripts, shaders, scènes et réglages s’ouvrent tous ici.")),
             );
         };
         // The editor is created on the first render after the file opens.

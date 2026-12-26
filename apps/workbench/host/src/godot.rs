@@ -547,7 +547,7 @@ impl Workbench {
                     .text_color(rgb(palette.muted))
                     .relative()
                     .children(self.point_of("godot:status".into(), cx))
-                    .child(self.status.clone()),
+                    .child(crate::keys::label(self.status.clone())),
             )
             .child(div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(palette.window)))
             .child(div().flex_none().px_2().text_color(rgb(palette.muted)).child("4.8.stable"))

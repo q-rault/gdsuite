@@ -48,6 +48,7 @@ mod sprites;
 mod tile_set;
 mod tree_tools;
 mod inspector;
+mod keys;
 mod groups;
 mod handles;
 #[cfg(feature = "testing")]

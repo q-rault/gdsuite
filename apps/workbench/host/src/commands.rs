@@ -836,12 +836,15 @@ impl Command {
             _ if self.global() => None,
             Self::CloseScript | Self::PreviousScript | Self::NextScript | Self::FindInScript | Self::NewScriptFile | Self::GotoLine => Some("Workbench && !typing && scripts"),
             Self::CloseScene | Self::ProjectSettings | Self::FilterNodes | Self::NewScene | Self::LockNodes | Self::UnlockNodes | Self::GroupNodes | Self::UngroupNodes => Some("Workbench && !typing && !scripts"),
+            // Their keys outside macOS also restart particles and add an empty frame.
+            Self::ReplaceInScript | Self::GoBack if !crate::keys::MAC => Some("Workbench && !typing && scripts"),
             Self::PlayAnimation | Self::StopAnimation => Some("Workbench && !typing && animation"),
             _ => Some(BINDING_CONTEXT),
         }
     }
 
-    /// The shortcuts in `keymap`, as gpui keystrokes. The first one is shown in menus.
+    /// The shortcuts in `keymap`, as gpui keystrokes of macOS: `keys::local` has
+    /// those of the other systems. The first one is shown in menus.
     pub fn shortcuts(self, keymap: KeymapId) -> &'static [&'static str] {
         let godot = keymap == KeymapId::Godot;
         match self {
@@ -924,6 +927,7 @@ impl Command {
             Self::NextSpace => &["cmd-e"],
             Self::OpenScript => &["cmd-enter"],
             Self::Undo => &["cmd-z"],
+            Self::Redo if !crate::keys::MAC => &["cmd-shift-z", "ctrl-y"],
             Self::Redo => &["cmd-shift-z"],
             Self::Rename if godot => &["enter", "f2"],
             // Godot has another key on macOS.
@@ -1026,7 +1030,7 @@ pub(super) fn bindings(keymap: KeymapId, equivalents: &KeyEquivalents, cx: &App)
             command.shortcuts(keymap).iter().map(move |keys| {
                 let context = context.clone();
                 KeyBinding::load(
-                    &equivalents.apply(keys), Box::new(RunCommand(command)), context, false, None, cx,
+                    &equivalents.apply(&crate::keys::local(keys)), Box::new(RunCommand(command)), context, false, None, cx,
                 )
                 .expect("valid built-in shortcut")
             })
@@ -1455,10 +1459,10 @@ impl Workbench {
         self.layout.keymap()
     }
 
-    /// The first shortcut of `command`, as macOS writes it.
+    /// The first shortcut of `command`, as the system writes it.
     pub(super) fn shortcut_text(&self, command: Command) -> Option<String> {
         let keys = command.shortcuts(self.keymap()).first()?;
-        Some(crate::search::display(&self.key_equivalents.apply(keys)))
+        Some(crate::keys::display(&self.key_equivalents.apply(&crate::keys::local(keys))))
     }
 
     /// A button's tooltip: Godot's words, then the shortcut, as Godot shows it.
@@ -1783,6 +1787,52 @@ mod tests {
     }
 
     #[test]
+    fn outside_macos_no_two_commands_have_the_same_keys() {
+        for keymap in KeymapId::ALL {
+            let mut keys: HashMap<(&str, String), Command> = HashMap::new();
+            for command in Command::all() {
+                let places: &[&str] = match command.context() {
+                    Some(context) if context.ends_with("&& scripts") => &["scripts"],
+                    Some(context) if context.ends_with("!scripts") => &["scene"],
+                    _ => &["scripts", "scene"],
+                };
+                for key in command.shortcuts(keymap) {
+                    let key = crate::keys::elsewhere(key);
+                    assert!(!gpui::Keystroke::parse_with_os(&key, gpui::OperatingSystem::Windows).unwrap().modifiers.platform, "{key} has no ⌘");
+                    for place in places {
+                        let other = keys.insert((place, key.to_string()), command);
+                        assert!(other.is_none_or(|other| other == command), "{key} runs both {other:?} and {command:?} in {keymap:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// As Godot 4.8 lists them on Windows, for the keys that are not just Ctrl for ⌘.
+    #[test]
+    fn outside_macos_the_other_keys_are_those_of_godot() {
+        for (name, key, command) in [
+            ("editor/quick_open", "alt-shift-o", Command::QuickOpen),
+            ("editor/editor_2d", "ctrl-f1", Command::ShowView),
+            ("editor/editor_3d", "ctrl-f2", Command::ShowView),
+            ("editor/editor_script", "ctrl-f3", Command::ShowScript),
+            ("editor/editor_game", "ctrl-f4", Command::ShowGame),
+            ("editor/fullscreen_mode", "shift-f11", Command::FullScreen),
+            ("editor/pause_running_project", "f7", Command::DebugPause),
+            ("editor/run_project", "f5", Command::RunProject),
+            ("editor/run_current_scene", "f6", Command::RunScene),
+            ("editor/stop_running_project", "f8", Command::StopRun),
+            ("editor/quit_to_project_list", "ctrl-shift-q", Command::OpenProject),
+            ("script_editor/history_previous", "alt-left", Command::GoBack),
+            ("script_text_editor/goto_function", "ctrl-alt-f", Command::GotoFunction),
+            ("script_text_editor/replace", "ctrl-r", Command::ReplaceInScript),
+        ] {
+            let keys = command.shortcuts(KeymapId::Godot);
+            assert!(keys.iter().any(|keys| crate::keys::elsewhere(keys) == key), "{name} is {key} in Godot, {command:?} here has {keys:?}");
+        }
+    }
+
+    #[test]
     fn a_layout_moves_the_shortcuts_of_its_shifted_characters() {
         // Part of the French AZERTY table that macOS menus use.
         let french = KeyEquivalents(vec![('1', '&'), ('2', 'é'), ('4', '\''), ('/', ':'), ('#', '£')]);
@@ -1793,7 +1843,7 @@ mod tests {
         assert_eq!(french.apply("f3"), "f3");
         assert_eq!(french.apply("#"), "#", "typed as it is");
         assert_eq!(french.apply("cmd--"), "cmd--");
-        assert_eq!(crate::search::display(&french.apply("cmd-2")), "⌘É");
+        assert_eq!(crate::keys::display_on(true, &french.apply("cmd-2")), "⌘É");
         for (count, key) in [(1, "cmd-&"), (2, "cmd-é"), (4, "cmd-'")] {
             let keys = Command::Views(count).shortcuts(KeymapId::Godot)[0];
             let binding = gpui::Keystroke::parse_with_os(&french.apply(keys), gpui::OperatingSystem::Mac).unwrap();

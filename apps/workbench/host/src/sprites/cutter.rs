@@ -410,7 +410,7 @@ impl Cutter {
                     let found = region.slices.iter().flatten().find(|slice| inside(slice, pixel)).copied();
                     if let Some(slice) = found {
                         // ⌘ takes this drawing with the others.
-                        let next = if modifiers.platform {
+                        let next = if crate::keys::command(modifiers) {
                             let [x, y, width, height] = region.area;
                             let far = |area: Area, axis: usize| area[axis] + area[axis + 2];
                             between([x.min(slice[0]), y.min(slice[1])], [(x + width).max(far(slice, 0)), (y + height).max(far(slice, 1))])
@@ -620,7 +620,7 @@ impl Workbench {
             }
             "enter" if !cutter.live() => self.add_sheet(),
             "enter" => self.close_cutter(),
-            "a" if key.modifiers.platform => self.choose_sheet(true),
+            "a" if crate::keys::command(key.modifiers) => self.choose_sheet(true),
             "=" | "+" => self.zoom_cutter(1.5),
             "-" => self.zoom_cutter(1. / 1.5),
             "0" => cutter.zoom = None,
@@ -964,7 +964,7 @@ impl Workbench {
             wrap()
                 .child(self.tile_button("Tout", "cut:all".into(), false, cx, |this| this.choose_sheet(true)))
                 .child(self.tile_button("Rien", "cut:none".into(), false, cx, |this| this.choose_sheet(false))),
-            div().flex_none().text_color(muted).child("Cliquez sur une image, ou glissez sur plusieurs. ⇧ prend toutes celles jusqu’à la dernière."),
+            div().flex_none().text_color(muted).child(crate::keys::label("Cliquez sur une image, ou glissez sur plusieurs. ⇧ prend toutes celles jusqu’à la dernière.")),
             title("Ordre"),
             wrap().child(order("Comme choisi", By::Choice, cx)).child(order("Par ligne", By::Rows, cx)).child(order("Par colonne", By::Columns, cx)),
         ];
@@ -1025,7 +1025,7 @@ impl Workbench {
             Snap::Slices => "Cliquez sur un dessin pour prendre son contour. ⌘ l’ajoute à la région.",
             _ => "Glissez un coin, un côté ou la région. ⇧ garde les proportions, ⌥ garde le centre. Glissez ailleurs pour en tracer une autre.",
         };
-        rows.push(div().flex_none().text_color(rgb(theme::get().muted)).child(hint));
+        rows.push(div().flex_none().text_color(rgb(theme::get().muted)).child(crate::keys::label(hint)));
         rows
     }
 

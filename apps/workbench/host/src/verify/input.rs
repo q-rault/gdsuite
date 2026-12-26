@@ -297,7 +297,7 @@ pub(crate) fn test_text(text: &str, window: &mut Window, cx: &mut App) {
 pub(crate) fn test_key(key: &str, window: &mut Window, cx: &mut App) {
     window.dispatch_event(
         gpui::PlatformInput::KeyDown(gpui::KeyDownEvent {
-            keystroke: gpui::Keystroke::parse_with_os(key, cx.platform_info().os).unwrap(),
+            keystroke: gpui::Keystroke::parse_with_os(&crate::keys::local(key), cx.platform_info().os).unwrap(),
             is_held: false,
             prefer_character_input: false,
         }),
