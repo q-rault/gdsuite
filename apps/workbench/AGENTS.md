@@ -20,7 +20,8 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   ou quand un changement touche la fenêtre elle-même.
 - L’utilisateur écrit pendant que les tests tournent. Aucun processus de test ne doit prendre le
   focus ni une icône du Dock, ni faire de bruit : lancez Godot avec `shared::in_background` et
-  `shared::SILENT`, ou avec `--headless`. Un jeu lancé doit s’arrêter avec son test.
+  `shared::SILENT`, ou avec `--headless`. Un mode échoue si son journal contient « Godot took a Dock
+  icon » : le message en donne la cause. Un jeu lancé doit s’arrêter avec son test.
 - La première compilation d’un nouveau worktree clone celle d’un autre (`tools/seed_build.py`).
   Elle prend environ une minute, au lieu de six et demie.
 - Les tests et les sessions retrouvent leurs imports par le contenu des fichiers, dans `.build/imports-tests` :

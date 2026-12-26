@@ -5,10 +5,13 @@
 //! `DYLD_INSERT_LIBRARIES`, so that it is there first and refuses both. Without
 //! that variable, as for the user's own Godot, nothing changes.
 //!
+//! Godot first registers with macOS, then asks for its Dock icon. Refusing the second
+//! is not enough: see `shared::without_dock_icon`, which prepares the first.
+//!
 //! It also ends the games that the tests start: see `GAME_LIMIT`.
 
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
-use objc2::{ClassType, sel};
+use objc2::{ClassType, msg_send, sel};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use std::os::unix::process::parent_id;
 use std::sync::OnceLock;
@@ -21,11 +24,58 @@ type Activate = extern "C-unwind" fn(*mut AnyObject, Sel, Bool);
 
 static SET_POLICY: OnceLock<SetPolicy> = OnceLock::new();
 
+/// How macOS loaded this library.
+struct Loaded {
+    /// `DYLD_INSERT_LIBRARIES` was in the environment.
+    named: bool,
+    /// Godot had not created its application yet.
+    early: bool,
+}
+static LOADED: OnceLock<Loaded> = OnceLock::new();
+/// The policy that Godot's application had before Godot chose one.
+static REGISTERED: OnceLock<NSApplicationActivationPolicy> = OnceLock::new();
+
+unsafe extern "C" {
+    /// AppKit's own variable: null until the application exists.
+    static NSApp: *mut AnyObject;
+}
+
+/// What explains a Dock icon, for the log.
+fn evidence() -> String {
+    let (named, early) = LOADED
+        .get()
+        .map_or((false, false), |loaded| (loaded.named, loaded.early));
+    let registered = match REGISTERED.get() {
+        Some(&NSApplicationActivationPolicy::Regular) => "an ordinary application",
+        Some(&NSApplicationActivationPolicy::Accessory) => "an accessory",
+        Some(_) => "a background process",
+        None => "unknown, Godot's request was not seen",
+    };
+    format!(
+        "{INSERTED} present: {named}, library loaded before the application: {early}, registered as: {registered}"
+    )
+}
+
+/// Takes the Dock icon away if Godot has one now, and says why it had it.
+pub fn check(app: &NSApplication) -> Option<String> {
+    if app.activationPolicy() == NSApplicationActivationPolicy::Accessory {
+        return None;
+    }
+    let focus = if app.isActive() { " and the focus" } else { "" };
+    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    Some(format!("{}{focus}. {}", shared::DOCK_ICON, evidence()))
+}
+
 extern "C-unwind" fn set_policy(
     app: *mut AnyObject,
     selector: Sel,
     _: NSApplicationActivationPolicy,
 ) -> Bool {
+    // Safety: Godot calls this method on its own application.
+    let before: NSApplicationActivationPolicy = unsafe { msg_send![app, activationPolicy] };
+    if REGISTERED.set(before).is_ok() && before == NSApplicationActivationPolicy::Regular {
+        eprintln!("{} while it started. {}", shared::DOCK_ICON, evidence());
+    }
     match SET_POLICY.get() {
         Some(original) => original(app, selector, NSApplicationActivationPolicy::Accessory),
         None => Bool::NO,
@@ -62,9 +112,14 @@ extern "C-unwind" fn activate(_: *mut AnyObject, _: Sel, _: Bool) {}
 #[unsafe(link_section = "__DATA,__mod_init_func")]
 static START: extern "C" fn() = {
     extern "C" fn start() {
-        if std::env::var_os(INSERTED).is_none() {
+        let named = std::env::var_os(INSERTED).is_some();
+        // Safety: this only reads the pointer.
+        let early = unsafe { NSApp.is_null() };
+        let _ = LOADED.set(Loaded { named, early });
+        if !named {
             return;
         }
+        shared::without_dock_icon();
         // Safety: no other thread runs yet. What Godot starts must not inherit it.
         unsafe { std::env::remove_var(INSERTED) };
         let limit = std::env::var(shared::GAME_LIMIT).ok();

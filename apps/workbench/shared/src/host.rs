@@ -1,3 +1,4 @@
+use objc2_core_foundation::{CFBundle, CFMutableDictionary, CFString};
 use objc2_foundation::{NSBundle, NSString};
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -36,6 +37,36 @@ pub fn in_background(command: &mut Command, godot: &Path, library: &Path) {
         command.env("__CFBundleIdentifier", identifier.to_string());
     }
 }
+
+/// Declares this process as an application without a Dock icon, like `LSUIElement`
+/// in an `Info.plist`. To call before anything creates its `NSApplication`.
+///
+/// Changing the activation policy afterwards is not enough: macOS has already begun
+/// to register an ordinary application, and may finish after the change and undo it.
+pub fn without_dock_icon() {
+    let Some(information) = CFBundle::main_bundle().and_then(|bundle| bundle.info_dictionary())
+    else {
+        return;
+    };
+    let (key, value) = (
+        CFString::from_static_str("LSUIElement"),
+        CFString::from_static_str("1"),
+    );
+    // Safety: the dictionary of the main bundle is a mutable one, which AppKit reads
+    // when it registers the application. It retains both strings.
+    unsafe {
+        let information = &*(&raw const *information).cast::<CFMutableDictionary>();
+        CFMutableDictionary::set_value(
+            Some(information),
+            (&raw const *key).cast(),
+            (&raw const *value).cast(),
+        );
+    }
+}
+
+/// Begins the message of a Godot that `in_background` did not keep out of the Dock.
+/// `check.sh` fails the test whose log contains it.
+pub const DOCK_ICON: &str = "Godot took a Dock icon";
 
 /// What makes Godot play into nothing, while its mixer still runs.
 pub const SILENT: [&str; 2] = ["--audio-driver", "Dummy"];

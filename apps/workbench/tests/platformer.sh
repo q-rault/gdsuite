@@ -2585,6 +2585,7 @@ if [ "$mode" = shader ]; then
   # variable when it starts Perl, so Perl sets it.
   engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/libengine.dylib"
   __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
+  if grep 'Godot took a Dock icon' "$tmp/render.log"; then exit 1; fi
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
   echo "RENDERER PASS $sample"

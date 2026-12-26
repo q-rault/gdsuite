@@ -147,6 +147,7 @@ run_mode() {
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
+  rm -f "$logs/$mode.editor.log"
   began=$(date +%s)
   set +e
   HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
@@ -165,6 +166,12 @@ run_mode() {
   code=$?
   set -e
   rm -rf "$home"
+  # What shared::DOCK_ICON says: the user may be typing, so no mode passes with it.
+  if [ "$code" = 0 ] && grep -hs -m 1 'Godot took a Dock icon' "$logs/$mode.log" "$logs/$mode.editor.log" > "$logs/$mode.dock"; then
+    echo "FAIL $(head -n 1 "$logs/$mode.dock")" >> "$logs/$mode.log"
+    code=1
+  fi
+  rm -f "$logs/$mode.dock"
   warnings=$(grep -c 'WARNING\|ERROR' "$logs/$mode.log" || true)
   printf '%s exit=%s warn=%s %ss\n' "$mode" "$code" "$warnings" "$(( $(date +%s) - began ))" > "$logs/$mode.result"
 }
