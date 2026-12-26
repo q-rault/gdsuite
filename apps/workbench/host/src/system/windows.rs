@@ -139,6 +139,13 @@ pub(crate) fn parent_id() -> u32 {
     0
 }
 
+/// The platform that draws text for an editor without a window. GPUI's headless one
+/// draws none on Windows; the ordinary one shows nothing before a window opens.
+#[cfg(feature = "testing")]
+pub(crate) fn headless_platform() -> std::rc::Rc<dyn gpui::Platform> {
+    gpui_platform::current_platform(false)
+}
+
 #[cfg(feature = "testing")]
 pub(crate) fn stay_hidden() {}
 
