@@ -139,6 +139,8 @@ run_mode() {
   fi
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
+  # Without a graphics card, everything takes longer.
+  limit=$((limit * ${WORKBENCH_PATIENCE:-1}))
   rm -rf "$home" && mkdir -p "$home"
   rm -f "$logs/$mode.editor.log" "$dock"
   began=$(date +%s)

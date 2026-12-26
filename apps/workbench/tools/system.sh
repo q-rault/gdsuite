@@ -42,4 +42,7 @@ case "$(uname -s)" in
     ;;
   *) echo "GDSuite Workbench does not know this system: $(uname -s)" >&2; exit 2 ;;
 esac
+# Godot's own folder, in a HOME: in lowercase on Linux only.
+godot_data=$support/Godot
+[ "$support" != .local/share ] || godot_data=$support/godot
 export PATH WORKBENCH_TEMPORARY="$temporary"

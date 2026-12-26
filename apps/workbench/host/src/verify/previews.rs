@@ -43,7 +43,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             cx.background_executor().timer(Duration::from_millis(50)).await;
             let done = cx.update(|window, cx| {
                 entity.update(cx, |this, cx| {
-                    assert!(start.elapsed() < Duration::from_secs(40), "previews step {step}: {}", this.status);
+                    assert!(start.elapsed() < crate::verify::patience(40), "previews step {step}: {}", this.status);
                     if this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() {
                         return;
                     }

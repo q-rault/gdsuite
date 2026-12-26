@@ -449,7 +449,7 @@ pub(super) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     if ready && marker == "Scène · terminé." {
                         scene_verified = this.output.stream.contains("LAUNCH SCENE SIGNAL");
                     }
-                    assert!(ready || start.elapsed() < Duration::from_secs(60), "waiting for {marker}: {}", this.status);
+                    assert!(ready || start.elapsed() < crate::verify::patience(60), "waiting for {marker}: {}", this.status);
                     ready
                 }).unwrap()).unwrap();
                 if ready { break; }

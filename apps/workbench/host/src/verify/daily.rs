@@ -156,7 +156,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "daily step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(80), "daily step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some()
                         })
                         .unwrap();

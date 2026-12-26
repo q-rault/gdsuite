@@ -206,7 +206,8 @@ static func _user_data() -> String:
 	for mark in ["_sc_", "._sc_"]:
 		if not program.is_empty() and FileAccess.file_exists(program.get_base_dir().path_join(mark)):
 			return program.get_base_dir().path_join("../../../editor_data").simplify_path()
-	return OS.get_data_dir().path_join("Godot")
+	# Godot writes its folder in lowercase on Linux only.
+	return OS.get_data_dir().path_join("godot" if OS.get_name() == "Linux" else "Godot")
 
 ## The version of Godot in the name of its folder of templates, and the files that miss there.
 func _templates(platform: String, at: Callable) -> Dictionary:

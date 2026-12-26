@@ -144,7 +144,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     cx.background_executor().timer(Duration::from_millis(if asked { 50 } else { 300 })).await;
                     let rows = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "grid step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(80), "grid step {step}: {}", this.status);
                             if asked {
                                 return this.guides_seen.take();
                             }

@@ -138,7 +138,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     cx.background_executor().timer(Duration::from_millis(50)).await;
                     seen = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(60), "perspective step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(60), "perspective step {step}: {}", this.status);
                             this.views.get(this.active_view).cloned()
                         })
                         .unwrap();

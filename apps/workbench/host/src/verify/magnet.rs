@@ -179,7 +179,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     cx.background_executor().timer(Duration::from_millis(if demo::enabled() { 300 } else { 60 })).await;
                     let ready = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(60), "magnet step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(60), "magnet step {step}: {}", this.status);
                             !this.busy() && !this.revival.active() && (step == 0 || this.test.handle.is_some())
                         })
                         .unwrap();

@@ -34,7 +34,7 @@ case "$step" in
       Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
       export DISPLAY=:99
     fi
-    export WORKBENCH_STEP=prebuilt
+    export WORKBENCH_STEP=prebuilt WORKBENCH_PATIENCE=3
     cd apps/workbench
     if [ "$step" = session ]; then
       mkdir -p "$temporary/shots"

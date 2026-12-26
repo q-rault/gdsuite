@@ -1783,11 +1783,11 @@ if [ "$mode" = start ]; then
   HOME="$tmp/home" APPDATA="$tmp/home/AppData/Roaming" LOCALAPPDATA="$tmp/home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
   export GODOT_APP HOME APPDATA LOCALAPPDATA WORKBENCH_STEP WORKBENCH_START_VERIFY WORKBENCH_SESSION
   games="$HOME/Jeux"
-  mkdir -p "$games/vide" "$HOME/$support/Godot"
+  mkdir -p "$games/vide" "$HOME/$godot_data"
   mv "$tmp/project" "$games/platformer"
   sed -i '' 's/^config\/name=.*/config\/name="Platformer 3D"/' "$games/platformer/project.godot"
   printf 'config_version=5\n\n[application]\n\nconfig/name="Prototype vide"\nconfig/features=PackedStringArray("4.6")\n' > "$games/vide/project.godot"
-  printf '[%s]\n\nfavorite=false\n\n[%s]\n\nfavorite=false\n' "$games/vide" "$games/disparu" > "$HOME/$support/Godot/projects.cfg"
+  printf '[%s]\n\nfavorite=false\n\n[%s]\n\nfavorite=false\n' "$games/vide" "$games/disparu" > "$HOME/$godot_data/projects.cfg"
   printf '{"projects": {"%s": {"tabs": ["stage/stage.tscn"], "active": "stage/stage.tscn"}}, "opened": {"%s": 4102444800}}\n' "$games/platformer" "$games/platformer" > "$WORKBENCH_SESSION"
   "$tests/../open.sh" $test_build > "$log" 2>&1 || { cat "$log"; exit 1; }
   cat "$log"
@@ -2609,7 +2609,7 @@ if [ "$mode" = export ]; then
   godot="$GODOT_APP/Contents/MacOS/Godot"
   # Windows does not mark the files that can run.
   { [ -x "$tmp/sortie/jeu.x86_64" ] || [ "$library" = engine.dll ]; } && grep -aq "Linux release" "$tmp/sortie/jeu.x86_64" || { echo "the game is not exported"; exit 1; }
-  [ -z "$(ls -A "$HOME/$support/Godot/export_templates" | grep workbench)" ] || { echo "unpacked templates stay"; exit 1; }
+  [ -z "$(ls -A "$HOME/$godot_data/export_templates" | grep workbench)" ] || { echo "unpacked templates stay"; exit 1; }
   # The pack holds the chosen scene, its script, and not the rest of the project.
   mkdir "$tmp/vide"
   (cd "$tmp/vide" && perl -e 'alarm 60; exec @ARGV' "$godot" --headless --main-pack "$tmp/sortie/jeu.pck") > "$tmp/game.log" 2>&1 || { cat "$tmp/game.log"; exit 1; }

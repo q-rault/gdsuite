@@ -311,7 +311,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.background_executor().timer(Duration::from_millis(50)).await;
                 cx.update(|window, cx| {
                     entity
-                        .update(cx, |this, _| assert!(start.elapsed() < Duration::from_secs(100), "debugger step {step}: {}", this.status))
+                        .update(cx, |this, _| assert!(start.elapsed() < crate::verify::patience(100), "debugger step {step}: {}", this.status))
                         .unwrap();
                     if (Test { entity: &entity, window, cx }).debugger_step(step) {
                         step += 1;
