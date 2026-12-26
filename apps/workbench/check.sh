@@ -271,7 +271,7 @@ session_open() {
   [ -f "$project/project.godot" ] || { echo "no project.godot in $project" >&2; return 2; }
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || build test > /dev/null || { build test; return 1; }
   session_list > /dev/null
-  find "$logs" -name 'session-*.log' -mtime +2 -delete
+  find "$logs" -maxdepth 1 -name 'session-*.log' -mtime +2 -delete
   began=$(date +%s)
   folder=$(mktemp -d "$sessions.XXXXXX")
   name=${folder##*.}
