@@ -2,7 +2,6 @@
 //! that scene, and change this node or one under it, keep its path. Godot
 //! leaves the old one there and loses the change; here they follow.
 
-use crate::system::PathText as _;
 use super::duplicate::{remap_scene_path, replace_string_field, resolve_scene_path, split_path, visit_paths};
 use super::reparent::relative_path;
 use super::{scene_node_path, span};
@@ -230,6 +229,7 @@ impl super::Document {
 
 #[cfg(test)]
 mod tests {
+    use crate::system::PathText as _;
     use super::*;
 
     const COIN: &str = "[gd_scene format=3]\n\n[node name=\"Coin\" type=\"Area3D\"]\n\n[node name=\"Body\" type=\"Node3D\" parent=\".\"]\n\n[node name=\"Mesh\" type=\"Node3D\" parent=\"Body\"]\n";

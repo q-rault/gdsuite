@@ -356,7 +356,8 @@ session_list() {
 
 # Only processes run from this checkout's build: never the user's own Godot.
 leftovers() {
-  found=$(ps -axo pid=,command= | grep -F -e "$cache/GDSuite Workbench.app" -e "$cache/demo/GDSuite Workbench.app" -e "$cache/Godot.app" -e swb-test. | grep -v grep || true)
+  listed=$(processes) || { echo "leftovers: the processes cannot be listed" >&2; return 1; }
+  found=$(printf '%s\n' "$listed" | grep -F -e "$cache/GDSuite Workbench.app" -e "$cache/demo/GDSuite Workbench.app" -e "$cache/Godot.app" -e swb-test. | grep -v grep || true)
   if [ -n "$found" ]; then echo "$found"; return 1; fi
   echo "leftovers: none"
 }

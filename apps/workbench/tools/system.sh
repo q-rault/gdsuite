@@ -11,6 +11,8 @@
 exe=
 # Removes a folder, also when a program that just ended still holds it.
 remove() { rm -rf "$@"; }
+# Every process, with its id and its command.
+processes() { ps -axo pid=,command=; }
 case "$(uname -s)" in
   Darwin) temporary=/private/tmp library=libengine.dylib support="Library/Application Support" workbench_logs="Library/Logs/GDSuite Workbench" ;;
   Linux)
@@ -26,6 +28,9 @@ case "$(uname -s)" in
         sleep 0.2
       done
       rm -rf "$@"
+    }
+    processes() {
+      powershell.exe -NoProfile -Command 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)".Replace("\", "/") }'
     }
     export MSYS2_ARG_CONV_EXCL='*' PYTHONUTF8=1
     pwd() { command pwd -W; }

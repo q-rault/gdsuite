@@ -519,7 +519,7 @@ mod tests {
             write(&root, &format!("{name}/project.godot"), "config_version=5\n");
         }
         let list = root.join("projects.cfg");
-        let folder = |name: &str| root.join(name).to_string_lossy().into_owned();
+        let folder = |name: &str| root.join(name).slashed();
         write(&root, "projects.cfg", &format!("[{}]\n\nfavorite=false\n\n[{}]\n\nfavorite=true\n", folder("new [1]"), folder("gone")));
         let far = 32_503_680_000;
         let projects = recent(&BTreeMap::from([(folder("old"), far), (folder("gone"), far)]), Some(&list));

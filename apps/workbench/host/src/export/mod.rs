@@ -226,7 +226,7 @@ fn from_project(root: &Path, file: &Path) -> String {
         return file.slashed();
     }
     let up = root.components().skip(shared).map(|_| Component::ParentDir);
-    up.chain(file.components().skip(shared)).collect::<PathBuf>().display().to_string()
+    up.chain(file.components().skip(shared)).collect::<PathBuf>().slashed()
 }
 
 fn size(path: &Path) -> String {
