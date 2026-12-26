@@ -6,7 +6,8 @@
 #   unit               unit tests of the host and of the kept imports
 #   lint               Clippy on the host, for the build that users run and for the
 #                      test build, counting warnings in our code
-#   e2e [-j N] [mode…] end-to-end tests, N at a time (default 4, all modes)
+#   e2e [-j N] [mode…] end-to-end tests, N at a time (all modes). Without -j,
+#                      three for four cores
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
 #   e2e --isolated …   the slow way: each check imports its project from scratch, and
@@ -82,7 +83,7 @@ cargo_host() {
 
 unit() {
   local test
-  for test in preview_cache e2e_modes check seed_build open unnamed_controls; do
+  for test in preview_cache e2e_modes e2e_tools check seed_build open unnamed_controls; do
     if ! python3 -B "$editor/tests/${test}_test.py" > "$logs/unit-$test.log" 2>&1; then
       tail -n 30 "$logs/unit-$test.log"
       echo "unit FAILED (log: $logs/unit-$test.log)"
@@ -186,7 +187,9 @@ run_mode() {
 }
 
 e2e() {
-  jobs=4 shuffle=
+  shuffle=
+  # A mode is an editor, a Godot and their checks, which often wait for each other.
+  jobs=$(python3 -c 'import os; print(max(2, (os.cpu_count() or 4) * 3 // 4))')
   # The modes read this one.
   export WORKBENCH_HEADLESS=1
   while :; do

@@ -136,8 +136,9 @@ mark() { [ -z "${WORKBENCH_TIMES:-}" ] || : > "$WORKBENCH_TIMES/$1"; }
 tmp=$(mktemp -d /private/tmp/swb-test.XXXXXX)
 # Godot imports the project the mode left, for its own checks. `started` is what the
 # mode began with: its import is kept between modes. See tools/check_import.py.
+# `scratch` for the modes that read what the import says of every file.
 import_project() {
-  if [ -n "${WORKBENCH_ISOLATED:-}" ]; then
+  if [ -n "${WORKBENCH_ISOLATED:-}" ] || [ "${2:-}" = scratch ]; then
     perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$1" 2>&1
   else
     python3 "$tests/../tools/check_import.py" "$tmp/started" "$tmp/project" "${WORKBENCH_CACHE:-"$tests/../.build"}/imports-checks" "$godot" "$1"
@@ -1989,7 +1990,7 @@ PY_IMPORT
   rm "$tmp/project/import/casse.png"
   cp -R "$tmp/project" "$tmp/import-after"
   godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
-  import_project "$tmp/import.log" || { cat "$tmp/import.log"; exit 1; }
+  import_project "$tmp/import.log" scratch || { cat "$tmp/import.log"; exit 1; }
   perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_import.gd" > "$tmp/reimport.log" 2>&1 || { cat "$tmp/reimport.log"; exit 1; }
   grep '^IMPORT GODOT PASS' "$tmp/reimport.log" || { cat "$tmp/reimport.log"; exit 1; }
   if grep 'ERROR' "$tmp/import.log" "$tmp/reimport.log"; then exit 1; fi
@@ -2020,7 +2021,7 @@ PY_MODEL
   cp "$tests/../preview/import_model.gd" "$tmp/project/model/import_model.gd"
   perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_model.gd" -- write > "$tmp/names.log" 2>&1 || { cat "$tmp/names.log"; exit 1; }
   cp "$tmp/project/enemy/enemy.glb.import" "$tmp/model.import"
-  import_project "$tmp/import.log" || { cat "$tmp/import.log"; exit 1; }
+  import_project "$tmp/import.log" scratch || { cat "$tmp/import.log"; exit 1; }
   perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_model.gd" > "$tmp/model.log" 2>&1 || { cat "$tmp/model.log"; exit 1; }
   grep '^MODEL GODOT PASS' "$tmp/model.log" || { cat "$tmp/model.log"; exit 1; }
   if grep 'ERROR' "$tmp/import.log" "$tmp/model.log"; then exit 1; fi
@@ -2397,7 +2398,7 @@ assert new["stage/copie.tscn"].replace(uids[1], uids[0]) == old["stage/stage.tsc
 print("DAILY FILES PASS only the two scenes and the copy changed")
 PY_DAILY
   godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
-  import_project "$tmp/import.log" || { cat "$tmp/import.log"; exit 1; }
+  import_project "$tmp/import.log" scratch || { cat "$tmp/import.log"; exit 1; }
   perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_daily.gd" > "$tmp/daily.log" 2>&1 || { cat "$tmp/daily.log"; exit 1; }
   grep '^DAILY GODOT PASS' "$tmp/daily.log" || { cat "$tmp/daily.log"; exit 1; }
   if grep 'ERROR\|invalid UID' "$tmp/import.log" "$tmp/daily.log"; then exit 1; fi
@@ -2451,7 +2452,7 @@ for name in listed(before):
         sys.exit(f"{name} changed besides its links")
 PY_FILES
   godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
-  import_project "$tmp/import.log" || { cat "$tmp/import.log"; exit 1; }
+  import_project "$tmp/import.log" scratch || { cat "$tmp/import.log"; exit 1; }
   perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_files.gd" > "$tmp/files.log" 2>&1 || { cat "$tmp/files.log"; exit 1; }
   grep '^FILES GODOT PASS' "$tmp/files.log" || { cat "$tmp/files.log"; exit 1; }
   if grep 'ERROR\|invalid UID' "$tmp/import.log" "$tmp/files.log"; then exit 1; fi

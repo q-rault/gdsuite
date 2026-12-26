@@ -41,6 +41,9 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Une action attend les réponses de Godot, pas les travaux de fond comme l’analyse des scripts, la recherche ou Git : redemandez `state`. *(sans fenêtre)*
 - Pendant un test ou une session, Godot joue le son dans le vide : personne n’entend un défaut du son lui-même. Le mode `audio` mesure les niveaux des bus. *(sans fenêtre)*
 - Avec `--window`, un jeu lancé n’a pas de limite de temps : seule la version de test en pose une. Si le test est tué, vérifiez avec `./check.sh leftovers`. *(sans fenêtre)*
+- Pour la plupart des modes, le contrôle final de Godot n’importe que ce que le mode a changé. Un défaut qui n’apparaît que dans un import complet du projet se voit avec `./check.sh e2e --isolated`, ou dans les modes `import`, `model`, `daily`, `files`, `classes` et `start`, qui importent toujours tout. *(suite plus rapide)*
+- Les modes n’attendent plus de temps fixe après une action, mais la réponse de Godot : un travail de fond lancé par l’action peut être encore en cours à l’étape suivante. *(suite plus rapide)*
+- `reopen` ouvre un projet une dizaine de fois et `crash` attend deux fois le silence de Godot : ils fixent la durée minimale de la suite. *(suite plus rapide)*
 - La copie du projet d’une session n’a pas de dépôt Git : **Comparaison** n’y montre rien. *(sans fenêtre)*
 
 ## Scène et nœuds
