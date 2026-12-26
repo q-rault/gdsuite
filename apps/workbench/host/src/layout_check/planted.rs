@@ -198,19 +198,22 @@ fn a_dead_opener_is_found(host: &mut Host<Planted>) -> usize {
     wrong.count()
 }
 
+/// A screen, the index of a size, and the controls.
+type Visit = (&'static str, usize, &'static [&'static str]);
+
 /// A screen or a control that the visit no longer sees is told by its name.
 fn nothing_is_lost_without_a_word() -> usize {
     let sizes = ["820×480".to_owned(), "1240×760".to_owned()];
-    let report = |visits: &[(&str, usize, &[&str])]| {
+    let report = |visits: &[Visit]| {
         let mut report = Report::default();
         for (screen, size, controls) in visits {
             report.visit(screen, &sizes[*size], true, controls.iter().map(|&control| control.into()).collect());
         }
         report
     };
-    let all: [(&str, usize, &[&str]); 4] = [("panel", 0, &["a"]), ("panel", 1, &["a", "b"]), ("menu", 0, &["c"]), ("menu", 1, &["c"])];
+    let all: [Visit; 4] = [("panel", 0, &["a"]), ("panel", 1, &["a", "b"]), ("menu", 0, &["c"]), ("menu", 1, &["c"])];
     let before: Screens = serde_json::from_str(&report(&all).as_screens(&sizes)).expect("the list can be read again");
-    let cases: [(&str, Vec<(&str, usize, &[&str])>, Option<&str>); 6] = [
+    let cases: [(&str, Vec<Visit>, Option<&str>); 6] = [
         ("the same visit passes", all.to_vec(), None),
         ("a new control passes", [all[0], all[1], all[2], ("menu", 1, &["c", "d"])].into(), None),
         ("a screen that is not visited fails", [all[0], all[1]].into(), Some("the screen “menu” is no longer visited at 820×480")),

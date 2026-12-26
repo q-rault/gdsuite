@@ -10,6 +10,7 @@ use crate::{Workbench, panel_menus};
 use gpui::{Bounds, Hitbox, MouseButton, Pixels, px, size};
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 /// The smallest window that macOS allows, a new one, and a full screen.
 const SIZES: [(f32, f32); 3] = [crate::SMALLEST, USUAL, (1728., 1080.)];
@@ -316,14 +317,37 @@ impl Host<Workbench> {
         self.select(&[NODE, OTHER_NODE][..count])
     }
 
+    /// Godot answers a ping before it tells a new selection, now and then, and
+    /// loses a message when too many wait: this looks at what is chosen.
     fn select(&mut self, nodes: &[&str]) -> Result<(), String> {
-        self.wait()?;
-        for (index, node) in nodes.iter().enumerate() {
-            self.with(|this, _, _| this.select(node, index > 0));
-            self.wait()?;
+        for _ in 0..3 {
+            // The first one replaces what was chosen, so starting again is safe.
+            let mut all = true;
+            for index in 0..nodes.len() {
+                self.wait()?;
+                self.with(|this, _, _| this.select(nodes[index], index > 0));
+                all = all && self.chosen(&nodes[..=index])?;
+            }
+            if all {
+                return Ok(());
+            }
         }
         let chosen = self.with(|this, _, _| this.selected_paths.clone());
-        (chosen.len() == nodes.len()).then_some(()).ok_or(format!("{chosen:?} is chosen instead of {nodes:?}"))
+        Err(format!("{chosen:?} is chosen instead of {nodes:?}"))
+    }
+
+    /// Whether these nodes are chosen, within two seconds.
+    fn chosen(&mut self, nodes: &[&str]) -> Result<bool, String> {
+        let asked = Instant::now();
+        loop {
+            self.wait()?;
+            if self.with(|this, _, _| this.selected_paths.len() == nodes.len() && nodes.iter().all(|node| this.selected_paths.iter().any(|path| path.ends_with(node)))) {
+                return Ok(true);
+            }
+            if asked.elapsed() > Duration::from_secs(2) {
+                return Ok(false);
+            }
+        }
     }
 
     fn wait(&mut self) -> Result<(), String> {
