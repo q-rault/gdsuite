@@ -123,12 +123,14 @@ struct Job {
 
 pub(super) struct Launcher {
     godot: PathBuf,
+    /// In tests, the engine library, which keeps the game behind the user's application.
+    background: Option<PathBuf>,
     job: Option<Job>,
 }
 
 impl Launcher {
-    pub fn new(godot: PathBuf) -> Self {
-        Self { godot, job: None }
+    pub fn new(godot: PathBuf, background: Option<PathBuf>) -> Self {
+        Self { godot, background, job: None }
     }
 
     pub(crate) fn godot(&self) -> &Path {
@@ -148,6 +150,7 @@ impl Launcher {
                 .args(["test", "--godot-exe"])
                 .arg(&self.godot);
             command.env("NO_COLOR", "1");
+            self.hide(&mut command);
             return command;
         }
         let mut command = ProcessCommand::new(&self.godot);
@@ -157,7 +160,14 @@ impl Launcher {
         } else if let Target::Scene(scene) = target {
             command.arg(format!("res://{scene}"));
         }
+        self.hide(&mut command);
         command
+    }
+
+    fn hide(&self, command: &mut ProcessCommand) {
+        if let Some(library) = &self.background {
+            shared::in_background(command, &self.godot, library);
+        }
     }
 
     fn start(&mut self, root: &Path, target: Target, stream: &Stream) -> io::Result<()> {

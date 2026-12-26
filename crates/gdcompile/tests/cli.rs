@@ -114,8 +114,22 @@ struct Run {
     stderr: String,
 }
 
+/// gdcompile, with a Godot profile of its own in `profile`. On Windows, Godot
+/// 4.7.2 crashes at the end of an import when it can't write to the profile, as
+/// in a sandbox, and Windows shows an error box for each crash.
+fn gdcompile(profile: &TempDir) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_gdcompile"));
+    if cfg!(windows) {
+        command
+            .env("APPDATA", profile.path())
+            .env("LOCALAPPDATA", profile.path());
+    }
+    command
+}
+
 fn run_in(root: &Path, args: &[&str]) -> Run {
-    let output: Output = Command::new(env!("CARGO_BIN_EXE_gdcompile"))
+    let profile = TempDir::new().unwrap();
+    let output: Output = gdcompile(&profile)
         .current_dir(root)
         .args(args)
         .output()
@@ -666,7 +680,8 @@ func f() -> void:
 	var unused := 1
 ",
     );
-    let mut check = Command::new(env!("CARGO_BIN_EXE_gdcompile"))
+    let profile = TempDir::new().unwrap();
+    let mut check = gdcompile(&profile)
         .current_dir(&p.root)
         .arg("--warnings-as-errors")
         .stdout(Stdio::null())

@@ -70,6 +70,11 @@ unit() {
     echo "unit FAILED (log: $logs/unit-modes.log)"
     return 1
   fi
+  if ! python3 "$editor/tests/seed_build_test.py" > "$logs/unit-seed.log" 2>&1; then
+    tail -n 30 "$logs/unit-seed.log"
+    echo "unit FAILED (log: $logs/unit-seed.log)"
+    return 1
+  fi
   build > /dev/null || { echo "build FAILED (log: $logs/build.log)"; return 1; }
   if ! CARGO_TARGET_DIR="$cache/target" cargo test --offline --locked --release -p shared \
     --manifest-path "$cache/build/Cargo.toml" > "$logs/unit-shared.log" 2>&1; then

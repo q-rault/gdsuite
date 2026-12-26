@@ -44,6 +44,24 @@ Local path dependencies let all packages use the current checkout. Keep
 the root lockfile in sync with dependency changes. Follow RELEASING.md for
 version changes and publishing.
 
+## Choose the machine, model and effort
+
+The maintainer has two machines linked in T3 Code: a Mac and a Windows PC with
+twice the cores and four times the memory. `t3_environment_links` lists them.
+
+- Workbench only builds and runs on macOS. Keep its threads, and little else, on the Mac.
+- Start other work on the PC: the CLI, the crates, the docs, and Rust or Godot
+  tests. From a thread on the Mac, push the branch, then use `delegate_task` with
+  the PC as `target.environmentId`. If the PC doesn't answer, work on the Mac.
+- Never run Opus 5.6 or Sol 6.2 above `medium`. `low` is enough when the steps are known:
+  merging, releasing, following CI, rerunning tests, renaming, fixing a typo,
+  reporting a status. Use `medium` to design, debug, review or write code.
+- Both machines share one OpenAI quota. Sol at `medium` can empty its 5-hour window in
+  about 90 minutes: give it tasks with a clear end, such as a review or an
+  investigation, and commit before starting a long one.
+- Long threads cost more than effort does, since each call reads the whole
+  context again. Past about 200k tokens, finish the step and suggest a new thread.
+
 ## Commit, push and open the pull request
 
 When a change is finished and its checks pass, commit it, push its branch and
@@ -78,3 +96,16 @@ it on pull requests, up to the third attempt. Go on with other work meanwhile.
 - For Pillow or PyYAML, use `~/.venvs/agents/bin/python`: the default
   `python3` has neither.
 - Heavy test runs in two threads at once make both several times slower.
+
+## On the maintainer's Windows PC
+
+- Godot 4.6.3, 4.7.2 and 4.8 are in `%USERPROFILE%\Projects\godot-builds\<version>\`.
+  Set `GODOT_EXE` to the `_console.exe` of one of them: the Godot on the PATH is an
+  older 4.7. After one `cargo test -p gdcompile --no-run`, the three versions can be
+  tested at once, each with its own `TEMP`.
+- Use `python`, not `python3`, which opens a broken Store alias. Git Bash is in
+  `C:\Program Files\Git\bin`, outside the PATH.
+- If Clippy fails there but not in CI, run `rustup update stable` first.
+- Godot 4.7.2 crashes there when it can't write to the user's profile, as in Codex's
+  sandbox, and each crash opens an error box. Before running it by hand, set `APPDATA`
+  and `LOCALAPPDATA` to a scratch folder. gdcompile's tests already do.

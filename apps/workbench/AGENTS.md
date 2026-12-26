@@ -13,8 +13,12 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   modifié. Ajoutez vous-même ceux que touchent les fichiers partagés qu’il liste.
 - `./check.sh e2e` pour tous les modes, une fois, avant d’ouvrir la PR. Si des modes
   échouent, corrigez puis lancez `./check.sh e2e --failed`, pas toute la suite. Relancez
-  tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois,
-  sans prendre le focus.
+  tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois :
+  sur le M1 du mainteneur, six ou huit prennent plus de temps et font échouer `sprites`.
+- L’utilisateur écrit pendant que les tests tournent. Aucun processus de test ne doit prendre le
+  focus ni une icône du Dock : lancez Godot avec `shared::in_background`, ou `--headless`.
+- La première compilation d’un nouveau worktree clone celle d’un autre (`tools/seed_build.py`).
+  Elle prend environ une minute, au lieu de six et demie.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec
