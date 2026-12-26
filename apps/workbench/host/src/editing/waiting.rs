@@ -10,7 +10,7 @@
 //! Nothing waits for more than `LIMIT`, nor after Escape, an error, a new process
 //! or another scene. To lose a key is better than to act on another node.
 
-use crate::commands::{Command, RunCommand};
+use crate::commands::{Command, MenuName, RunCommand};
 use crate::*;
 use gpui::{Keystroke, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PlatformInput, ScrollEvent};
 use std::collections::VecDeque;
@@ -73,9 +73,44 @@ impl Waiting {
 }
 
 impl Command {
-    /// Quitting, the game and stopping the preview never wait.
-    fn waits(self) -> bool {
-        !self.global() && self != Self::RestartPreview
+    /// Whether it waits, `behind` something that waits already or not. Quitting,
+    /// the game and stopping the preview never do.
+    fn waits(self, behind: bool) -> bool {
+        !self.global() && self != Self::RestartPreview && (behind || !self.apart())
+    }
+
+    /// Whether the scene and its selection change nothing for this command.
+    fn apart(self) -> bool {
+        matches!(self.menu(), MenuName::Window | MenuName::Look)
+            || matches!(
+                self,
+                Self::Search
+                    | Self::QuickOpen
+                    | Self::QuickOpenScene
+                    | Self::QuickOpenScript
+                    | Self::SaveScript
+                    | Self::FormatScript
+                    | Self::FindInScript
+                    | Self::ReplaceInScript
+                    | Self::FindInFiles
+                    | Self::ReplaceInFiles
+                    | Self::GotoLine
+                    | Self::GotoFunction
+                    | Self::GotoDefinition
+                    | Self::GoBack
+                    | Self::NextScript
+                    | Self::PreviousScript
+                    | Self::Snap
+                    | Self::SmartSnap
+                    | Self::GridSnap
+                    | Self::SnapSettings
+                    | Self::LocalSpace
+                    | Self::ShowOrigin
+                    | Self::ShowGrid
+                    | Self::PreviewSun
+                    | Self::PreviewEnvironment
+                    | Self::DaylightSettings
+            )
     }
 
     /// Whether Godot must have the pose of the selected node first.
@@ -120,7 +155,7 @@ impl Workbench {
 
     /// Whether this command waits for its turn.
     pub(crate) fn command_waits(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
-        let waits = command.waits() && (self.waits() || command.needs_pose() && self.selecting.awaiting());
+        let waits = command.waits(self.waiting.behind()) && (self.waits() || command.needs_pose() && self.selecting.awaiting());
         if waits {
             self.hold_for(Act::Command(command), cx);
         }
@@ -138,7 +173,8 @@ impl Workbench {
             return false;
         }
         if self.waiting.is_empty() {
-            if !self.unknown() || self.writing() {
+            // Escape closes what is open. What it selects waits by itself.
+            if key.key == "escape" || !self.unknown() || self.writing() {
                 return false;
             }
         } else if key.key == "escape" {
@@ -147,7 +183,8 @@ impl Workbench {
             cx.notify();
             return true;
         }
-        let now = |binding: gpui::KeyBinding| binding.action().as_any().downcast_ref::<RunCommand>().is_some_and(|run| !run.0.waits());
+        let behind = !self.waiting.is_empty();
+        let now = |binding: gpui::KeyBinding| binding.action().as_any().downcast_ref::<RunCommand>().is_some_and(|run| !run.0.waits(behind));
         if cx.all_bindings_for_input(std::slice::from_ref(key)).into_iter().any(now) {
             return false;
         }
