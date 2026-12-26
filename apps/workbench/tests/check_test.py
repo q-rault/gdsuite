@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 EDITOR = Path(__file__).resolve().parent.parent
+# Windows does not run a script by its first line.
+SHELL = ["bash"] if os.name == "nt" else []
 MESSAGE = "Godot took a Dock icon while it started."
 
 
@@ -18,12 +20,13 @@ class Mode(unittest.TestCase):
             root = Path(folder)
             (root / "tests").mkdir()
             shutil.copy(EDITOR / "check.sh", root)
+            shutil.copytree(EDITOR / "tools", root / "tools")
             program = f'import os, sys\nopen(os.environ["WORKBENCH_DOCK_REPORT"], "a").write({report!r})\nsys.exit({code})\n'
             (root / "tests/session.py").write_text(program)
             (root / "tests/platformer.sh").write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/session.py"\n')
             (root / "tests/platformer.sh").chmod(0o755)
             environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache")}
-            subprocess.run([root / "check.sh", "_mode", mode], env=environment, check=True)
+            subprocess.run([*SHELL, root / "check.sh", "_mode", mode], env=environment, check=True)
             logs = root / "cache/check"
             return (logs / f"{mode}.result").read_text(), (logs / f"{mode}.log").read_text()
 

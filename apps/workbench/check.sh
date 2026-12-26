@@ -53,6 +53,8 @@ alone="script"
 # The build that users run, or `build test`: the one that runs without a window.
 build() {
   local name=build test=
+  # The caller says that this build is there: a runner that received it, for example.
+  [ "${WORKBENCH_STEP:-}" != prebuilt ] || return 0
   if [ "${1:-}" = test ]; then name=build-test test=--test; fi
   if WORKBENCH_STEP=build "$editor/open.sh" $test --start > "$logs/$name.log" 2>&1; then
     echo "$name ok"
