@@ -15,11 +15,14 @@
 #                      the project (default: the platformer). Prints its name
 #   session do NAME command…         drive it: see AGENTS.md
 #   session close NAME | session list
+#   layout             visit the interface at three window sizes, without a
+#                      window: what is cut, covered or out of reach. The
+#                      known problems are in tests/layout-known.json
 #   demo mode…         record the GIFs of docs/demos for these modes
 #   godot              what we have of Godot's editor: godot-tools.toml against
 #                      its list, and docs/couverture.md
 #   leftovers          list the editor and Godot processes the tests left
-#   all                build, unit, lint, godot, then every end-to-end test
+#   all                build, unit, lint, godot, layout, then every end-to-end test
 #
 # Each command prints a short summary and keeps the full logs in
 # .build/check/, so a failure can be read without running it again.
@@ -75,31 +78,14 @@ cargo_host() {
 }
 
 unit() {
-  if ! python3 "$editor/tests/preview_cache_test.py" > "$logs/unit-imports.log" 2>&1; then
-    tail -n 30 "$logs/unit-imports.log"
-    echo "unit FAILED (log: $logs/unit-imports.log)"
-    return 1
-  fi
-  if ! python3 "$editor/tests/e2e_modes_test.py" > "$logs/unit-modes.log" 2>&1; then
-    tail -n 30 "$logs/unit-modes.log"
-    echo "unit FAILED (log: $logs/unit-modes.log)"
-    return 1
-  fi
-  if ! python3 "$editor/tests/check_test.py" > "$logs/unit-check.log" 2>&1; then
-    tail -n 30 "$logs/unit-check.log"
-    echo "unit FAILED (log: $logs/unit-check.log)"
-    return 1
-  fi
-  if ! python3 "$editor/tests/seed_build_test.py" > "$logs/unit-seed.log" 2>&1; then
-    tail -n 30 "$logs/unit-seed.log"
-    echo "unit FAILED (log: $logs/unit-seed.log)"
-    return 1
-  fi
-  if ! python3 "$editor/tests/open_test.py" > "$logs/unit-open.log" 2>&1; then
-    tail -n 30 "$logs/unit-open.log"
-    echo "unit FAILED (log: $logs/unit-open.log)"
-    return 1
-  fi
+  local test
+  for test in preview_cache e2e_modes check seed_build open unnamed_controls; do
+    if ! python3 -B "$editor/tests/${test}_test.py" > "$logs/unit-$test.log" 2>&1; then
+      tail -n 30 "$logs/unit-$test.log"
+      echo "unit FAILED (log: $logs/unit-$test.log)"
+      return 1
+    fi
+  done
   sources || return 1
   if ! CARGO_TARGET_DIR="$cache/target" cargo test --locked --release -p shared \
     --manifest-path "$cache/build/Cargo.toml" > "$logs/unit-shared.log" 2>&1; then
@@ -294,7 +280,7 @@ session_open() {
   [ -f "$project/project.godot" ] || { echo "no project.godot in $project" >&2; return 2; }
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || build test > /dev/null || { build test; return 1; }
   session_list > /dev/null
-  find "$logs" -name 'session-*.log' -mtime +2 -delete
+  find "$logs" -maxdepth 1 -name 'session-*.log' -mtime +2 -delete
   began=$(date +%s)
   folder=$(mktemp -d "$sessions.XXXXXX")
   name=${folder##*.}
@@ -354,6 +340,36 @@ session_list() {
   done
 }
 
+# First on small layouts with planted faults, then on the editor.
+layout() {
+  local app="$cache/demo/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench" opened name began dock code=0
+  dock="$(cd "$logs" && pwd)/layout.dock"
+  build test || return 1
+  if ! WORKBENCH_HEADLESS=1 "$app" --planted > "$logs/layout-planted.log" 2>&1; then
+    grep -A 12 'FAIL\|panicked' "$logs/layout-planted.log" | head -n 60
+    echo "layout FAILED (log: $logs/layout-planted.log)"
+    return 1
+  fi
+  tail -n 1 "$logs/layout-planted.log"
+  began=$(date +%s)
+  rm -f "$dock"
+  opened=$(WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" session_open "$platformer" stage/stage.tscn) || { echo "$opened"; return 1; }
+  name=${opened#session }
+  name=${name%% *}
+  session do "$name" layout "$editor/tests/layout-known.json" "$editor/tests/layout-screens.json" \
+    "$logs/layout-found.json" "$logs/layout-screens.json" > "$logs/layout.log" || code=1
+  session_close "$name" > /dev/null
+  # As for an end-to-end mode.
+  if [ -s "$dock" ]; then
+    sed 's/^/FAIL /' "$dock" >> "$logs/layout.log"
+    code=1
+  fi
+  rm -f "$dock"
+  cat "$logs/layout.log"
+  echo "in $(( $(date +%s) - began ))s (log: $logs/layout.log, all that was found: $logs/layout-found.json and layout-screens.json)"
+  return "$code"
+}
+
 # Only processes run from this checkout's build: never the user's own Godot.
 leftovers() {
   listed=$(processes) || { echo "leftovers: the processes cannot be listed" >&2; return 1; }
@@ -369,12 +385,13 @@ case "$command" in
   unit) unit ;;
   lint) lint ;;
   e2e) e2e "$@" ;;
+  layout) layout ;;
   demo) demo "$@" ;;
   godot) godot ;;
   session) session "$@" ;;
   _session) run_session "$@" ;;
   leftovers) leftovers ;;
-  all) build && unit && lint && godot && e2e "$@" && leftovers ;;
+  all) build && unit && lint && godot && layout && e2e "$@" && leftovers ;;
   _mode) run_mode "$1" ;;
   *) sed -n '2,/^# Each command/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

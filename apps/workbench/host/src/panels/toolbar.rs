@@ -90,6 +90,8 @@ impl Workbench {
                     .child(
                         theme::icon_control(icons::ADD, self.add_palette || self.placing.is_some())
                             .id("add-node")
+                            .relative()
+                            .children(self.point_of("toolbar:add-node".into(), cx))
                             .tooltip(theme::hint(self.tip("Ajouter/Créer un nouveau nœud.", Command::AddNode)))
                             .on_mouse_down(
                                 MouseButton::Left,

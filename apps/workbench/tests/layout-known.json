@@ -1,0 +1,1211 @@
+{
+  "known": [
+    {
+      "control": "clear:mesh",
+      "problem": "hidden",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "clear:mesh",
+      "problem": "cut",
+      "places": [
+        "Duo 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "clear:setting:application/config/icon",
+      "problem": "hidden",
+      "places": [
+        "Duo 820×480",
+        "Godot 820×480",
+        "Object 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "files-sort",
+      "problem": "cut",
+      "places": [
+        "Zones 820×480"
+      ],
+      "why": "The toolbars of the Files panel take all its height in a short window."
+    },
+    {
+      "control": "files:menu:Relire les fichiers du projet",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "files:menu:Trier par dernière modification",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "files:menu:Trier par nom (croissant)",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "files:menu:Trier par nom (décroissant)",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "files:menu:Trier par première modification",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "files:menu:Trier par type (croissant)",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "files:menu:Trier par type (décroissant)",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "filter:Filtrer les fichiers",
+      "problem": "cut",
+      "places": [
+        "Zones 820×480"
+      ],
+      "why": "The toolbars of the Files panel take all its height in a short window."
+    },
+    {
+      "control": "floating:files",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menu stays inside the Files panel, and is wider than it."
+    },
+    {
+      "control": "header-entry:Attacher un script",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Cadrer la sélection",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Coller à côté",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Descendre le nœud",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Dupliquer",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Monter le nœud",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Ne plus regrouper les enfants",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Ouvrir le script",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Regrouper les enfants",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Renommer",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "header-entry:Supprimer",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The entries of a header menu go on several rows in a narrow panel, which cuts them and cannot scroll."
+    },
+    {
+      "control": "object:Animations",
+      "problem": "cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Audio",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Comparaison",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Comparaison",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Débogueur",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Débogueur",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Export",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Groupes",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Groupes",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Historique",
+      "problem": "cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Import",
+      "problem": "cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Nœuds du projet",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Nœuds du projet",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Projet",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Recherche",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Recherche",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Sortie",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:SpriteFrames",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:SpriteFrames",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:TileSet",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Éditeur de shader",
+      "problem": "hidden",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "object:Éditeur de shader",
+      "problem": "cut",
+      "places": [
+        "Object 1240×760"
+      ],
+      "why": "The tab row of the Object layout hides what does not fit and cannot scroll."
+    },
+    {
+      "control": "player-add",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The buttons of the Animation panel do not wrap in a narrow panel."
+    },
+    {
+      "control": "prop:ambient_color",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:ambient_color_energy",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:ambient_mode",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:blend_distance",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:box_projection",
+      "problem": "cut",
+      "places": [
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:enable_shadows",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:intensity",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:interior",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:max_distance",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:mesh",
+      "problem": "squashed",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:mesh_lod_threshold",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:origin_offset:0",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:origin_offset:1",
+      "problem": "hidden",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:origin_offset:1",
+      "problem": "cut",
+      "places": [
+        "Duo 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:origin_offset:2",
+      "problem": "hidden",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:setting:application/config/description",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:setting:application/config/icon",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:setting:application/config/name",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:setting:application/config/version",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:size:0",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:size:1",
+      "problem": "hidden",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:size:1",
+      "problem": "cut",
+      "places": [
+        "Duo 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:size:2",
+      "problem": "hidden",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:skeleton",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:skin",
+      "problem": "hidden",
+      "places": [
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:skin",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:surface_material_override/0",
+      "problem": "hidden",
+      "places": [
+        "Linear 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:surface_material_override/0",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Godot 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "prop:update_mode",
+      "problem": "cut",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The rows of the Inspector are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "revert:setting:application/config/description",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "revert:setting:application/config/icon",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "revert:setting:application/config/name",
+      "problem": "hidden",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The rows of the project settings are wider than a narrow panel, which does not scroll sideways."
+    },
+    {
+      "control": "script:Débogage",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menus and the bottom bar of the script editor do not wrap or scroll in a narrow panel."
+    },
+    {
+      "control": "script:indentation",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The menus and the bottom bar of the script editor do not wrap or scroll in a narrow panel."
+    },
+    {
+      "control": "shader:indentation",
+      "problem": "cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The bottom bar of the shader editor does not wrap or scroll in a narrow panel."
+    },
+    {
+      "control": "text of bottom:Animation",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Audio",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Comparaison",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Débogueur",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Nœuds du projet",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Résultats de recherche",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Sortie",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:SpriteFrames",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:TileSet",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of bottom:Éditeur de shader",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The names of the bottom bar are shortened when they do not fit; the tooltip has the whole name. Godot scrolls them."
+    },
+    {
+      "control": "text of debug:expression",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480",
+        "Object 1240×760",
+        "Object 820×480"
+      ],
+      "why": "The hint is longer than the field."
+    },
+    {
+      "control": "text of filter:Filtrer les documents",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The hint of the filter is longer than a narrow field."
+    },
+    {
+      "control": "text of filter:Filtrer les fichiers",
+      "problem": "text shortened",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Linear 820×480",
+        "Object 820×480"
+      ],
+      "why": "The hint of the filter is longer than a narrow field."
+    },
+    {
+      "control": "text of filter:Filtrer les méthodes",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The hint of the filter is longer than a narrow field."
+    },
+    {
+      "control": "text of filter:Filtrer les nœuds",
+      "problem": "text shortened",
+      "places": [
+        "Documents 820×480",
+        "Duo 820×480",
+        "Godot 820×480",
+        "Linear 1240×760",
+        "Linear 820×480",
+        "Object 1240×760",
+        "Object 820×480",
+        "Zones 820×480"
+      ],
+      "why": "The hint of the filter is longer than a narrow field."
+    },
+    {
+      "control": "text of find:folder",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The folder has no room left next to the other options of the search."
+    },
+    {
+      "control": "text of godot:status",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480"
+      ],
+      "why": "The help of the search bar has no room left next to the bottom bar."
+    },
+    {
+      "control": "text of grip:History",
+      "problem": "text shortened",
+      "places": [
+        "Documents 820×480"
+      ],
+      "why": "The name of the panel is shortened to leave room for its buttons."
+    },
+    {
+      "control": "text of grip:Inspector",
+      "problem": "text shortened",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The name of the panel is shortened to leave room for its buttons."
+    },
+    {
+      "control": "text of grip:Scene",
+      "problem": "text shortened",
+      "places": [
+        "Documents 1240×760",
+        "Documents 820×480",
+        "Duo 820×480",
+        "Object 1240×760",
+        "Workbench 820×480"
+      ],
+      "why": "The name of the panel is shortened to leave room for its buttons."
+    },
+    {
+      "control": "text of menu:Enregistrer la branche comme scène…",
+      "problem": "text cut",
+      "places": [
+        "Godot 1240×760",
+        "Godot 1728×1080",
+        "Godot 820×480",
+        "Workbench 1240×760",
+        "Workbench 1728×1080",
+        "Workbench 820×480"
+      ],
+      "why": "The context menu has one width, a little too small for this label."
+    },
+    {
+      "control": "text of prop:mesh",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The fields of the Inspector are too narrow for their value in a small window."
+    },
+    {
+      "control": "text of prop:origin_offset:1",
+      "problem": "text shortened",
+      "places": [
+        "Documents 1240×760",
+        "Godot 1240×760",
+        "Godot 1728×1080",
+        "Godot 820×480",
+        "Linear 1240×760"
+      ],
+      "why": "The fields of the Inspector are too narrow for their value in a small window."
+    },
+    {
+      "control": "text of prop:size:0",
+      "problem": "text shortened",
+      "places": [
+        "Documents 1240×760",
+        "Duo 1240×760",
+        "Godot 1240×760",
+        "Godot 1728×1080",
+        "Godot 820×480",
+        "Linear 1240×760"
+      ],
+      "why": "The fields of the Inspector are too narrow for their value in a small window."
+    },
+    {
+      "control": "text of prop:size:1",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 820×480",
+        "Linear 1240×760"
+      ],
+      "why": "The fields of the Inspector are too narrow for their value in a small window."
+    },
+    {
+      "control": "text of prop:size:2",
+      "problem": "text shortened",
+      "places": [
+        "Documents 1240×760",
+        "Duo 1240×760",
+        "Godot 1240×760",
+        "Godot 1728×1080",
+        "Godot 820×480",
+        "Linear 1240×760"
+      ],
+      "why": "The fields of the Inspector are too narrow for their value in a small window."
+    },
+    {
+      "control": "text of script:menu:Retirer les espaces en fin de ligne",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 1728×1080"
+      ],
+      "why": "The menu has one width, a little too small for this label."
+    },
+    {
+      "control": "text of shader:menu:Charger une inclusion de shader…",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Godot 1728×1080",
+        "Godot 820×480"
+      ],
+      "why": "The menu has one width, a little too small for this label."
+    },
+    {
+      "control": "text of shader:menu:Retirer les espaces en fin de ligne",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1728×1080"
+      ],
+      "why": "The menu has one width, a little too small for this label."
+    },
+    {
+      "control": "text of tab:Files",
+      "problem": "text cut",
+      "places": [
+        "Linear 820×480"
+      ],
+      "why": "The tabs of a narrow column in Linear do not scroll: the last one is almost out."
+    },
+    {
+      "control": "text of tab:History",
+      "problem": "text cut",
+      "places": [
+        "Linear 1240×760"
+      ],
+      "why": "The tabs of a narrow column in Linear do not scroll: the last one is almost out."
+    },
+    {
+      "control": "text of tab:Import",
+      "problem": "text cut",
+      "places": [
+        "Linear 1240×760"
+      ],
+      "why": "The tabs of a narrow column in Linear do not scroll: the last one is almost out."
+    },
+    {
+      "control": "“14 nœuds” in the panel Scene",
+      "problem": "text shortened",
+      "places": [
+        "Workbench 820×480"
+      ],
+      "why": "The count of nodes has little room left in a narrow panel."
+    },
+    {
+      "control": "“Arrêter le lancement” in the window",
+      "problem": "text cut",
+      "places": [
+        "Workbench 1240×760"
+      ],
+      "why": "The results of the search are on one row, cut by the window: ← and → bring the next ones, the wheel does not."
+    },
+    {
+      "control": "“Aucun jeu lancé.” in the panel Debugger",
+      "problem": "text shortened",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The Debugger keeps its columns side by side in a narrow panel."
+    },
+    {
+      "control": "“Box Projection” in the panel Inspector",
+      "problem": "text shortened",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The Inspector shortens the name of a property that does not fit in half of its width."
+    },
+    {
+      "control": "“Ce projet n’est pas dans un dépôt Git.” in the panel Compare",
+      "problem": "text cut",
+      "places": [
+        "Godot 820×480",
+        "Object 1240×760",
+        "Object 820×480"
+      ],
+      "why": "This message stays on one line, wider than a narrow panel."
+    },
+    {
+      "control": "“Continuer le jeu” in the window",
+      "problem": "text cut",
+      "places": [
+        "Godot 1728×1080"
+      ],
+      "why": "The results of the search are on one row, cut by the window: ← and → bring the next ones, the wheel does not."
+    },
+    {
+      "control": "“Exporter le projet…” in the window",
+      "problem": "text cut",
+      "places": [
+        "Godot 1240×760"
+      ],
+      "why": "The results of the search are on one row, cut by the window: ← and → bring the next ones, the wheel does not."
+    },
+    {
+      "control": "“Lancer le projet” in the window",
+      "problem": "text cut",
+      "places": [
+        "Workbench 820×480"
+      ],
+      "why": "The results of the search are on one row, cut by the window: ← and → bring the next ones, the wheel does not."
+    },
+    {
+      "control": "“Lance” in the window",
+      "problem": "text cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The results of the search are on one row, cut by the window: ← and → bring the next ones, the wheel does not."
+    },
+    {
+      "control": "“Mesh Lod Threshold” in the panel Inspector",
+      "problem": "text shortened",
+      "places": [
+        "Godot 1240×760",
+        "Linear 1728×1080"
+      ],
+      "why": "The Inspector shortens the name of a property that does not fit in half of its width."
+    },
+    {
+      "control": "“MeshInstance3D” in the panel Inspector",
+      "problem": "text shortened",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The Inspector shortens the name of a property that does not fit in half of its width."
+    },
+    {
+      "control": "“Ouvrir un fichier · Entrée pour ouvrir · ← → pour choisir · Échap pour fermer” in the window",
+      "problem": "text shortened",
+      "places": [
+        "Workbench 820×480"
+      ],
+      "why": "The help of the search is longer than its place in the status bar."
+    },
+    {
+      "control": "“Points d’arrêt” in the panel Debugger",
+      "problem": "text cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The Debugger keeps its columns side by side in a narrow panel."
+    },
+    {
+      "control": "“Position” in the panel Inspector",
+      "problem": "text shortened",
+      "places": [
+        "Documents 820×480",
+        "Linear 820×480"
+      ],
+      "why": "The Inspector shortens the name of a property that does not fit in half of its width."
+    },
+    {
+      "control": "“Rechercher une commande · Entrée pour lancer · ← → pour choisir · Échap pour fermer” in the window",
+      "problem": "text shortened",
+      "places": [
+        "Workbench 820×480"
+      ],
+      "why": "The help of the search is longer than its place in the status bar."
+    },
+    {
+      "control": "“Surface Material Override/0” in the panel Inspector",
+      "problem": "text shortened",
+      "places": [
+        "Documents 1240×760",
+        "Documents 1728×1080",
+        "Duo 1240×760",
+        "Duo 1728×1080",
+        "Godot 1240×760",
+        "Godot 1728×1080",
+        "Godot 820×480",
+        "Linear 1240×760",
+        "Linear 1728×1080",
+        "Object 1240×760",
+        "Object 1728×1080",
+        "Workbench 1240×760",
+        "Workbench 1728×1080"
+      ],
+      "why": "The Inspector shortens the name of a property that does not fit in half of its width."
+    },
+    {
+      "control": "“les lumières fortes” in the panel Nodes",
+      "problem": "text cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The examples of searches stay on one line, wider than a narrow panel."
+    },
+    {
+      "control": "“les nœuds cachés d’un groupe” in the panel Nodes",
+      "problem": "text cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The examples of searches stay on one line, wider than a narrow panel."
+    },
+    {
+      "control": "“les textes des scènes dont le nom contient « hud »” in the panel Nodes",
+      "problem": "text cut",
+      "places": [
+        "Godot 820×480",
+        "Object 820×480"
+      ],
+      "why": "The examples of searches stay on one line, wider than a narrow panel."
+    },
+    {
+      "control": "“particle.webp” in the window",
+      "problem": "text cut",
+      "places": [
+        "Godot 820×480"
+      ],
+      "why": "The results of the search are on one row, cut by the window: ← and → bring the next ones, the wheel does not."
+    },
+    {
+      "control": "“tous les personnages, avec leur masque de collision” in the panel Nodes",
+      "problem": "text cut",
+      "places": [
+        "Godot 820×480",
+        "Object 1240×760"
+      ],
+      "why": "The examples of searches stay on one line, wider than a narrow panel."
+    },
+    {
+      "control": "“to” in the panel Nodes",
+      "problem": "text cut",
+      "places": [
+        "Object 820×480"
+      ],
+      "why": "The examples of searches stay on one line, wider than a narrow panel."
+    }
+  ]
+}

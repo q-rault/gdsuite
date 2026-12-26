@@ -6,7 +6,6 @@ use crate::commands::{Command, RunCommand};
 use crate::headless::Host;
 use crate::layout::Panel;
 use crate::*;
-use gpui::Hitbox;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use shared::net::{UnixListener, UnixStream};
@@ -15,7 +14,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc as channel;
 use std::time::{Duration, Instant};
 
-const SCALE: f32 = 2.;
+pub(crate) const SCALE: f32 = 2.;
 /// How long Godot can take to answer one command.
 const ANSWER: Duration = Duration::from_secs(20);
 /// A session that nobody asks anything ends after this long, or after
@@ -100,6 +99,10 @@ pub(crate) fn ask(mut arguments: impl Iterator<Item = String>) {
         *file = whole.to_string_lossy().into_owned();
     }
     let answer = exchange(&socket, &words).unwrap_or_else(|error| json!({ "error": format!("the session does not answer: {error}"), "ended": true }));
+    if let Some(report) = answer["report"].as_str() {
+        print!("{report}");
+        std::process::exit(i32::from(answer["passes"] != true));
+    }
     println!("{}", serde_json::to_string_pretty(&answer).expect("JSON"));
     if !answer["error"].is_null() || !answer["errors"].is_null() {
         std::process::exit(1);
@@ -108,8 +111,8 @@ pub(crate) fn ask(mut arguments: impl Iterator<Item = String>) {
 
 fn exchange(socket: &str, words: &[String]) -> std::io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
-    // More than one command can wait for its turn.
-    stream.set_read_timeout(Some(ANSWER * 4))?;
+    // More than one command can wait for its turn, and `layout` is many of them.
+    stream.set_read_timeout(Some(ANSWER * if words.first().is_some_and(|name| name == "layout") { 15 } else { 4 }))?;
     writeln!(stream, "{}", json!(words))?;
     let mut answer = String::new();
     BufReader::new(stream).read_line(&mut answer)?;
@@ -143,26 +146,15 @@ impl Host<Workbench> {
         std::process::exit(status);
     }
 
-    fn with<R>(&mut self, read: impl FnOnce(&mut Workbench, &mut Window, &mut Context<Workbench>) -> R) -> R {
+    pub(crate) fn with<R>(&mut self, read: impl FnOnce(&mut Workbench, &mut Window, &mut Context<Workbench>) -> R) -> R {
         let root = self.root.clone();
         self.act(|window, cx| root.update(cx, |this, cx| read(this, window, cx)))
-    }
-
-    fn act<R>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
-        self.cx.update_window(self.window.into(), |_, window, cx| act(window, cx)).expect("the window is open")
-    }
-
-    fn draw(&mut self) {
-        self.with(|this, _, _| this.test.probes.clear());
-        for _ in 0..2 {
-            self.act(|window, cx| window.draw(cx).clear(cx));
-        }
     }
 
     /// Godot answers in order: once it answers a `ping`, it has answered all
     /// that came before. Again, until an answer asks nothing more. Whether
     /// that happened in time, with the window still open.
-    fn settle(&mut self) -> bool {
+    pub(crate) fn settle(&mut self) -> bool {
         let deadline = Instant::now() + ANSWER;
         loop {
             if !self.open() {
@@ -189,38 +181,6 @@ impl Host<Workbench> {
                 return true;
             }
         }
-    }
-
-    fn probe(&mut self, name: &str) -> Result<Hitbox, String> {
-        self.draw();
-        self.with(|this, _, _| {
-            this.test.probes.get(name).cloned().ok_or_else(|| {
-                let near: Vec<_> = this.test.probes.keys().filter(|key| key.to_lowercase().contains(&name.to_lowercase())).take(8).collect();
-                format!("{name} is not drawn. Near: {near:?}")
-            })
-        })
-    }
-
-    /// What a hand can do only: a control that is cut or covered is refused.
-    fn click(&mut self, name: &str, button: MouseButton) -> Result<(), String> {
-        let hitbox = self.probe(name)?;
-        let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
-        let position = seen.center();
-        if seen.is_empty() || !self.act(|window, _| hitbox.is_hovered_at(position, window)) {
-            return Err(format!("{name} cannot be clicked: hidden or covered at {position:?}"));
-        }
-        self.act(|window, cx| {
-            let down = gpui::MouseDownEvent { button, position, click_count: 1, ..Default::default() };
-            window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx);
-        });
-        // The press may have closed the window.
-        if self.open() {
-            self.act(|window, cx| {
-                let up = gpui::MouseUpEvent { button, position, click_count: 1, ..Default::default() };
-                window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
-            });
-        }
-        Ok(())
     }
 
     fn answer(&mut self, arguments: &[String]) -> Result<Value, String> {
@@ -291,6 +251,14 @@ impl Host<Workbench> {
                 image.save(file).map_err(|error| error.to_string())?;
                 return Ok(json!({ "shot": file }));
             }
+            "layout" => {
+                let read = |index| word(index).and_then(|file| std::fs::read_to_string(file).map_err(|error| format!("{file}: {error}")));
+                let (report, passes, lists) = self.check_layout(&read(1)?, &read(2)?)?;
+                for (index, list) in lists.iter().enumerate() {
+                    std::fs::write(word(3 + index)?, list).map_err(|error| format!("{}: {error}", arguments[3 + index]))?;
+                }
+                return Ok(json!({ "report": report, "passes": passes }));
+            }
             "return" => self.with(|this, window, cx| this.window_returned(window, cx)),
             "state" => {}
             "quit" => return Ok(json!({ "ended": true })),
@@ -344,9 +312,10 @@ impl Workbench {
             && !self.external.working()
             && self.properties.pending.is_none()
             && self.properties.pending_edit.is_none()
+            && !self.exports.listing()
     }
 }
 
-fn numbers(bounds: Bounds<Pixels>) -> [i32; 4] {
+pub(crate) fn numbers(bounds: Bounds<Pixels>) -> [i32; 4] {
     [bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height].map(|value| f32::from(value).round() as i32)
 }

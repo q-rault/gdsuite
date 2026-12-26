@@ -692,6 +692,7 @@ impl Workbench {
             .bg(rgb(palette.panel))
             .text_size(theme::text(12.))
             .child(self.cover(Cover::Dialog, cx))
+            .children(self.point_of("floating:cutter".into(), cx))
             .child(
                 div()
                     .flex()

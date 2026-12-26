@@ -286,7 +286,7 @@ impl Workbench {
                 cx.notify();
             })).into_any_element()
         }));
-        div().bg(rgb(theme::get().chrome)).border_b_1().border_color(rgb(theme::get().border)).text_size(theme::text(11.)).text_color(rgb(theme::get().muted))
+        div().relative().children(self.point_of("daylight-panel".into(), cx)).bg(rgb(theme::get().chrome)).border_b_1().border_color(rgb(theme::get().border)).text_size(theme::text(11.)).text_color(rgb(theme::get().muted))
             .child(self.daylight_line(true, light.sun, lit, sun_fields, cx))
             .child(self.daylight_line(false, light.environment, sky, fields, cx))
             .children((light != Daylight { sun: light.sun, environment: light.environment, ..Daylight::default() }).then(|| {

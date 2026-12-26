@@ -163,6 +163,12 @@ impl Exports {
         !self.listed || self.pending.is_some() || self.next.is_some()
     }
 
+    /// Whether Godot still has to list the presets.
+    #[cfg(feature = "testing")]
+    pub(crate) fn listing(&self) -> bool {
+        self.pending.is_some()
+    }
+
     /// An export, or the installation of templates.
     pub(crate) fn working(&self) -> bool {
         self.job.is_some()

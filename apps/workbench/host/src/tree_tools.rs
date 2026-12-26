@@ -349,6 +349,7 @@ impl Workbench {
             .border_color(rgb(palette.border))
             .text_size(theme::text(12.))
             .child(self.cover(Cover::Dialog, cx))
+            .children(self.point_of("floating:rename".into(), cx))
             .child(div().flex_none().font_weight(gpui::FontWeight::SEMIBOLD).child("Renommer en lot"))
             .children(fields)
             .child(div().id("rename-names").max_h(px(180.)).overflow_y_scroll().flex().flex_col().gap_1().p_2().rounded(theme::small()).bg(rgb(palette.field)).children(list))

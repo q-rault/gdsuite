@@ -637,9 +637,10 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 ./check.sh e2e -j 2     # deux à la fois
 ./check.sh e2e --window # dans de vraies fenêtres, avec l’application des utilisateurs
 ./check.sh session open # un éditeur sans fenêtre, à piloter en ligne de commande
+./check.sh layout       # ce qui est coupé, couvert ou hors d’atteinte, à trois tailles de fenêtre
 ./check.sh demo shader  # enregistre docs/demos/shader.gif
 ./check.sh leftovers    # éditeurs ou Godot laissés par les tests
-./check.sh all          # build, unit, lint, e2e puis leftovers
+./check.sh all          # build, unit, lint, layout, e2e puis leftovers
 ```
 
 `WORKBENCH_PLATFORMER` donne le dossier `3d/platformer` de godot-demo-projects s’il n’est pas dans `~/Projects/gdanalyzer-corpus/godot-demo-projects`.

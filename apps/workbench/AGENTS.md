@@ -76,6 +76,30 @@ autre worktree teste.
 
 Pour qu’un contrôle soit cliquable par `press`, donnez-lui un nom avec `point_of` ou `hit_box`.
 
+## Vérifier la mise en page
+
+`./check.sh layout` ouvre une session sans fenêtre et visite les panneaux, les menus, les listes
+et les dialogues à trois tailles de fenêtre. Il échoue si un contrôle ou un texte est coupé, couvert,
+hors de l’écran ou hors d’atteinte. Lancez-le quand un changement touche l’interface.
+
+- Il commence par des petites interfaces au défaut connu (`host/src/layout_check/planted.rs`) : il
+  prouve ainsi qu’il voit encore chaque sorte de problème.
+- Les problèmes connus sont dans `tests/layout-known.json`, chacun avec sa raison. Un nouveau problème
+  fait échouer le contrôle, et une entrée qui ne se produit plus aussi : la liste ne fait que raccourcir.
+  Corrigez d’abord. `.build/check/layout-found.json` est la liste telle qu’elle serait maintenant.
+- `tests/layout-screens.json` donne les écrans visités et leurs contrôles nommés. Le contrôle échoue,
+  avec le nom, si l’un d’eux disparaît ; un contrôle nouveau est seulement compté. Après un changement
+  voulu, copiez `.build/check/layout-screens.json`.
+- À 1240×760, chaque menu ou dialogue s’ouvre comme à la main : par un clic sur son bouton, ou par sa
+  commande s’il n’en a pas. Les noms donnés dans `shows` doivent alors apparaître.
+- Un contrôle sous un autre est signalé, même si l’autre est nommé ou dessiné dans le premier. Une
+  partie qui prend ses propres clics s’excuse dans `own_part`.
+- Il ne voit que ce qui porte un nom, donné avec `point_of` ou `hit_box`, et les textes. Un dialogue, un
+  menu ou une liste qui s’ouvre se nomme `floating:NOM`. Ajoutez son ouverture à `surfaces`, dans
+  `host/src/layout_check/visit.rs`.
+- `python3 tools/unnamed_controls.py list` donne les contrôles cliquables sans nom.
+- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît.
+
 ## Documenter
 
 À chaque étape, ajoutez ses limites connues à `docs/limites.md` dans le même commit,

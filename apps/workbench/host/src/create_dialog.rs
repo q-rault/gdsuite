@@ -548,6 +548,7 @@ impl Workbench {
             .border_1()
             .border_color(rgb(palette.border))
             .child(self.cover(Cover::Dialog, cx))
+            .children(self.point_of("floating:create".into(), cx))
             .child(div().flex_none().text_center().font_weight(gpui::FontWeight::SEMIBOLD).child(if dialog.change { "Changer le type" } else if self.document.is_empty() { "Créer le nœud racine" } else { "Créer un nouveau Node" }))
             .child(
                 div()

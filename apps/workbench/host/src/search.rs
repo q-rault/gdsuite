@@ -257,6 +257,7 @@ impl Workbench {
         let palette = theme::get();
         let results = search.found();
         let files = search.files.is_some();
+        let hint = if files { "Nom du fichier…" } else { "Rechercher une commande…" };
         div()
             .h(px(if theme::godot() { crate::godot::TITLE_BAR } else { TOOLBAR }))
             .flex_none()
@@ -282,8 +283,10 @@ impl Workbench {
                     .bg(rgb(palette.field))
                     .border_1()
                     .border_color(rgb(palette.accent))
+                    .relative()
+                    .children(self.point_of(format!("search:{hint}"), cx))
                     .when(search.query.is_empty(), |field| {
-                        field.text_color(rgb(palette.muted)).child(if files { "Nom du fichier…" } else { "Rechercher une commande…" })
+                        field.text_color(rgb(palette.muted)).child(hint)
                     })
                     .when(!search.query.is_empty(), |field| field.child(format!("{}▏", search.query))),
             )
