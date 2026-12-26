@@ -1,0 +1,103 @@
+name: workbench e2e trial
+
+# Temporary: can Workbench's end-to-end tests run on GitHub's macOS runners?
+on:
+  push:
+    branches: [t3/workbench-e2e-ci]
+    paths:
+      - .github/workflows/workbench-e2e-trial.yml
+      - .github/e2e-trial/**
+
+concurrency:
+  group: workbench-e2e-trial
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The last commit that changed 3d/platformer.
+  DEMOS: b761b4cd5718a7118f2c95eb55f181d0a5f004f1
+
+jobs:
+  trial:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: What the runner offers
+        run: |
+          sw_vers
+          sysctl hw.model hw.ncpu hw.memsize kern.hv_vmm_present
+          vm_stat
+          df -h /
+          system_profiler SPDisplaysDataType
+          rsync --version | head -n 1
+          swift .github/e2e-trial/probe.swift || true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: '4.8'
+      - uses: actions/cache@v4
+        id: platformer
+        with:
+          path: ${{ runner.temp }}/godot-demo-projects
+          key: platformer-${{ env.DEMOS }}
+      - name: Fetch the Platformer
+        if: steps.platformer.outputs.cache-hit != 'true'
+        run: |
+          repo="$RUNNER_TEMP/godot-demo-projects"
+          git init -q "$repo"
+          git -C "$repo" remote add origin https://github.com/godotengine/godot-demo-projects
+          git -C "$repo" sparse-checkout set 3d/platformer
+          git -C "$repo" fetch -q --depth 1 --filter=blob:none origin "$DEMOS"
+          git -C "$repo" checkout -q FETCH_HEAD
+          rm -rf "$repo/.git"
+          du -sh "$repo"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target
+          key: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          restore-keys: workbench-
+      - name: Build the test build
+        working-directory: apps/workbench
+        run: |
+          echo "GODOT_APP=${GODOT_EXE%/Contents/MacOS/Godot}" >> "$GITHUB_ENV"
+          export GODOT_APP="${GODOT_EXE%/Contents/MacOS/Godot}"
+          [ ! -d .build/target ] || cp -Rcp .build/target .build/target-demo
+          time ./check.sh build test
+          du -sh .build/*
+      - name: Install gdsuite
+        run: GDSUITE_INSTALL_DIR="$RUNNER_TEMP/bin" sh scripts/install.sh && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Four modes
+        id: four
+        working-directory: apps/workbench
+        env:
+          WORKBENCH_PLATFORMER: ${{ runner.temp }}/godot-demo-projects/3d/platformer
+        run: |
+          ./check.sh e2e -j 1 files profiles canvas session || code=$?
+          cat .build/check/summary.txt
+          grep -h '^RENDERER' .build/check/*.editor.log | sort | uniq -c || true
+          exit "${code:-0}"
+      # The build costs more than the modes: learn everything from one runner.
+      - name: Every mode
+        if: ${{ !cancelled() && steps.four.outcome != 'skipped' }}
+        working-directory: apps/workbench
+        env:
+          WORKBENCH_PLATFORMER: ${{ runner.temp }}/godot-demo-projects/3d/platformer
+        run: |
+          cp -R .build/check .build/check-four
+          ./check.sh e2e -j 2 || code=$?
+          cat .build/check/summary.txt
+          ./check.sh leftovers || true
+          exit "${code:-0}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: trial
+          path: |
+            apps/workbench/.build/check
+            apps/workbench/.build/check-four
+            ~/Library/Logs/DiagnosticReports
