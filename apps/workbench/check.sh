@@ -311,6 +311,7 @@ run_session() {
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"
   HOME="$folder/home" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
+    WORKBENCH_IMPORT_BY_CONTENT=1 \
     WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" --test "$folder/project" "$scene" "session:$folder/socket"
 }
 

@@ -23,6 +23,8 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   `shared::SILENT`, ou avec `--headless`. Un jeu lancé doit s’arrêter avec son test.
 - La première compilation d’un nouveau worktree clone celle d’un autre (`tools/seed_build.py`).
   Elle prend environ une minute, au lieu de six et demie.
+- Les tests et les sessions retrouvent leurs imports par le contenu des fichiers, dans `.build/imports-tests` :
+  supprimez ce dossier pour repartir de zéro. `reopen` vérifie le cache de l’utilisateur.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec
