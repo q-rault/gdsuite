@@ -1249,11 +1249,12 @@ impl Workbench {
             "resource" if !property.choices.is_empty() => div()
                 .flex()
                 .items_center()
-                .gap(px(6.))
+                .gap(px(4.))
                 .child(div().min_w_0().truncate().text_size(px(theme::field().1)).text_color(rgb(theme::get().disabled)).child(property.display()))
                 .child(
                     theme::action("Nouveau", editable)
                         .flex_none()
+                        .pl(px(5.))
                         .pr(px(1.))
                         .gap_1()
                         .child(theme::menu_arrow())
