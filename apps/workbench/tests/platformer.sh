@@ -1947,7 +1947,7 @@ if [ "$mode" = late ]; then
   WORKBENCH_STEP=prebuilt WORKBENCH_CACHE=${WORKBENCH_CACHE:-"$editor/.build"}
   export WORKBENCH_STEP WORKBENCH_CACHE
   mkdir "$tmp/editor"
-  cp -R "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview" "$tmp/editor/"
+  cp -R "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview" "$editor/tools" "$tmp/editor/"
   python3 "$tests/late_answers.py" "$tmp/editor/preview/engine.gd"
   cp -R "$tmp/project" "$tmp/late-before"
   open="$tmp/editor/open.sh"
