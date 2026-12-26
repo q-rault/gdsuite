@@ -13,8 +13,8 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   modifié. Ajoutez vous-même ceux que touchent les fichiers partagés qu’il liste.
 - `./check.sh e2e` pour tous les modes, une fois, avant d’ouvrir la PR. Si des modes
   échouent, corrigez puis lancez `./check.sh e2e --failed`, pas toute la suite. Relancez
-  tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois :
-  sur le M1 du mainteneur, six ou huit prennent plus de temps et font échouer `sprites`.
+  tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois ;
+  `-j` change ce nombre, mais trop de modes à la fois ralentissent la suite et font échouer `sprites`.
 - L’utilisateur écrit pendant que les tests tournent. Aucun processus de test ne doit prendre le
   focus ni une icône du Dock : lancez Godot avec `shared::in_background`, ou `--headless`.
 - La première compilation d’un nouveau worktree clone celle d’un autre (`tools/seed_build.py`).
