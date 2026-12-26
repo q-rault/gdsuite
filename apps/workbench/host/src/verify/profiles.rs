@@ -1,6 +1,6 @@
 //! The test of the two interfaces: each one, chosen from the menu bar, must
 //! paint the window with its own theme and none of the other's. The window
-//! image comes from the demo build, which can render the window to pixels.
+//! image comes from the test build, which can render the window to pixels.
 //! Its recording, profiles.gif, shows the Godot interface then the Workbench one.
 
 use crate::Workbench;
@@ -82,14 +82,14 @@ fn verify_each(entity: &gpui::WeakEntity<Workbench>, window: &mut gpui::Window, 
 }
 
 /// The window's pixels, without the 3D view, which is a native layer.
-#[cfg(feature = "demo")]
+#[cfg(feature = "testing")]
 fn render(window: &mut gpui::Window, _: ProfileId) -> Vec<u8> {
     window.render_to_image().expect("the window renders to an image").into_raw()
 }
 
-#[cfg(not(feature = "demo"))]
+#[cfg(not(feature = "testing"))]
 fn render(_: &mut gpui::Window, _: ProfileId) -> Vec<u8> {
-    panic!("the profiles test needs the demo build, which platformer.sh selects for it")
+    panic!("the profiles test needs the test build, which platformer.sh selects for it")
 }
 
 #[cfg(test)]

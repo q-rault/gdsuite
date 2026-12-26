@@ -70,12 +70,13 @@ seed "$target"
 mkdir -p "$target"
 target=$(CDPATH= cd -- "$target" && pwd -P)
 features=
-if [ -n "${WORKBENCH_DEMO_DIR:-}" ]; then
-  # Demo builds record GIFs. Keep them apart from the normal build.
+if [ -n "${WORKBENCH_DEMO_DIR:-}${WORKBENCH_HEADLESS:-}" ]; then
+  # The test build records GIFs and runs without a window. It contains GPUI's
+  # code for tests: keep it apart from the build that users run.
   target="$target-demo"
   seed "$target"
   mkdir -p "$target"
-  features="--features demo"
+  features="--features testing"
 fi
 case "$("$godot_app/Contents/MacOS/Godot" --version)" in
   4.8.*) ;;
@@ -93,10 +94,11 @@ test "$("$godot" --version)" = "$("$godot_app/Contents/MacOS/Godot" --version)" 
   printf 'The cached Godot build differs. Use a fresh WORKBENCH_CACHE.\n' >&2; exit 2;
 }
 workbench="$cache/GDSuite Workbench.app"
-# The demo build has its own app, so both builds can run side by side.
+# The test build has its own app, so both builds can run side by side.
 [ -n "$features" ] && workbench="$cache/demo/GDSuite Workbench.app"
 executable="$workbench/Contents/MacOS/gdsuite-workbench"
-# WORKBENCH_STEP=build compiles and stops. WORKBENCH_STEP=prebuilt reuses that
+# WORKBENCH_STEP=sources stops before compiling, for the checks that compile
+# something else. WORKBENCH_STEP=build compiles and stops. WORKBENCH_STEP=prebuilt reuses that
 # build, so several tests can run at once without compiling over each other.
 # WORKBENCH_STEP=import reuses it too, and stops before the window.
 case "${WORKBENCH_STEP:-}" in
@@ -118,6 +120,7 @@ for crate in ("gdsyntax", "gdanalyzer", "gdtidy"):
     text = text.replace(f"@{crate.upper()}@", json.dumps(str((crates / crate).resolve())))
 manifest.write_text(text)
 PY
+  [ "${WORKBENCH_STEP:-}" != sources ] || exit 0
   CARGO_TARGET_DIR="$target" cargo build --locked --release --manifest-path "$cache/build/Cargo.toml" -p engine
   CARGO_TARGET_DIR="$target" cargo build --locked --release --manifest-path "$cache/build/host/Cargo.toml" $features
   mkdir -p "$workbench/Contents/MacOS" "$workbench/Contents/Resources"

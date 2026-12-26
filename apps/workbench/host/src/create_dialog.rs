@@ -472,8 +472,11 @@ impl Workbench {
                         .hover(|line| line.bg(rgb(palette.hover)))
                         .children(test.then(|| {
                             let (entity, name) = (entity.clone(), name.clone());
-                            crate::workspaces::hit_point(move |point, cx| {
-                                entity.update(cx, |this, _| _ = this.test.points.insert(format!("create:row:{name}"), point));
+                            crate::workspaces::hit_box(move |hitbox, cx| {
+                                entity.update(cx, |this, _| {
+                                    let point = this.test.mark(format!("create:row:{name}"), hitbox);
+                                    this.test.points.insert(format!("create:row:{name}"), point);
+                                });
                             })
                         }))
                         .child(div().flex_none().size(px(14.)).children(row.parent.then(|| {

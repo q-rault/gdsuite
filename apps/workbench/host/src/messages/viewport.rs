@@ -167,7 +167,7 @@ impl Workbench {
                     Err("La sélection a changé pendant le déplacement du groupe.".into())
                 };
                 if let Err(error) = result {
-                    if self.verify.is_some() {
+                    if self.verify.is_some() && !self.modes.session {
                         panic!("{error}");
                     }
                     if self.restore_group(&before) {

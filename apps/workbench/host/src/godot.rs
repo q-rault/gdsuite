@@ -184,8 +184,9 @@ impl Workbench {
     pub(crate) fn point_of(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         self.verify.is_some().then(|| {
             let entity = cx.entity();
-            hit_point(move |point, cx| {
+            crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
+                    let point = this.test.mark(name.clone(), hitbox);
                     this.test.points.insert(name.clone(), point);
                 });
             })
@@ -234,7 +235,7 @@ impl Workbench {
             .items_center()
             .bg(rgb(palette.window))
             .on_mouse_down(MouseButton::Left, |event, window, _| {
-                if event.click_count == 2 { window.titlebar_double_click() } else { window.start_window_move() }
+                if event.click_count == 2 { window.titlebar_double_click() } else { crate::move_window(window) }
             })
             .child(
                 // Room for the window's three buttons, which full screen hides. The

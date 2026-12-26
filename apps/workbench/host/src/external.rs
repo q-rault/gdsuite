@@ -163,6 +163,12 @@ impl External {
     pub(crate) fn running(&self) -> bool {
         self.running
     }
+
+    /// Whether it works on its own, without a question for the user.
+    #[cfg(feature = "testing")]
+    pub(crate) fn working(&self) -> bool {
+        self.running && self.asked.is_none()
+    }
 }
 
 impl Workbench {

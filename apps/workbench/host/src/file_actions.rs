@@ -2,7 +2,7 @@
 //! Every change is made in the project and in the preview's copy of it, then
 //! the open scenes and the open script follow.
 
-use crate::files::{ProjectFileDrag, SceneFileDrag, hit_point};
+use crate::files::{ProjectFileDrag, SceneFileDrag};
 use crate::inspector::{InputTarget, NumberInput};
 use crate::projects::Root;
 use crate::relocate::{self, Move, valid_name};
@@ -464,8 +464,11 @@ impl Workbench {
             .relative()
             .text_size(theme::text(11.))
             .children(self.verify.is_some().then(|| {
-                hit_point(move |point, cx| {
-                    entity.update(cx, |this, _| this.files.verify_files.insert(name.into(), point));
+                crate::workspaces::hit_box(move |hitbox, cx| {
+                    entity.update(cx, |this, _| {
+                        let point = this.test.mark(name.into(), hitbox);
+                        this.files.verify_files.insert(name.into(), point);
+                    });
                 })
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {

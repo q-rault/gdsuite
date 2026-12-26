@@ -35,6 +35,13 @@ pub fn in_background(command: &mut Command, godot: &Path, library: &Path) {
     }
 }
 
+/// What makes Godot play into nothing, while its mixer still runs.
+pub const SILENT: [&str; 2] = ["--audio-driver", "Dummy"];
+
+/// Asks the engine library to stop a game after this many seconds, or as soon
+/// as the process that started it ends. The game must lead a process group.
+pub const GAME_LIMIT: &str = "WORKBENCH_GAME_LIMIT";
+
 pub struct Engine {
     child: Child,
     socket: UnixStream,
@@ -46,6 +53,7 @@ impl Engine {
         godot: &Path,
         project: &Path,
         scene: &str,
+        silent: bool,
         output: impl Fn(bool, String) + Send + Sync + 'static,
         mut notify: impl FnMut(Event) + Send + 'static,
     ) -> io::Result<Self> {
@@ -58,6 +66,7 @@ impl Engine {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
+            .args(silent.then_some(SILENT).into_iter().flatten())
             .args(["--path"])
             .arg(project)
             .args(["res://__workbench/engine.tscn", "--"])

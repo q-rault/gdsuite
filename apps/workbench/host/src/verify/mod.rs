@@ -183,6 +183,8 @@ pub(crate) struct Modes {
     pub(crate) classes: bool,
     /// A project that the `start` test has just created.
     pub(crate) start: bool,
+    /// Driven from outside, by `session`.
+    pub(crate) session: bool,
 }
 
 impl Modes {
@@ -276,6 +278,7 @@ impl Modes {
                 | "daily"
                 | "classes"
                 | "start"
+                | "session"
         ) {
             return None;
         }
@@ -360,6 +363,7 @@ impl Modes {
         modes.daily = mode == "daily";
         modes.classes = mode == "classes";
         modes.start = mode == "start";
+        modes.session = mode == "session";
         modes.gizmo = !modes.selection
             && !modes.script
             && !modes.signals
@@ -411,6 +415,7 @@ impl Modes {
             && !modes.daily
             && !modes.classes
             && !modes.start
+            && !modes.session
             && !modes.modal
             && !modes.profiles
             && !modes.box_selection
@@ -442,6 +447,13 @@ impl Modes {
 /// What the running end-to-end test remembers between its steps.
 #[derive(Default)]
 pub(crate) struct State {
+    /// Where each named control is, and what lets it be clicked.
+    pub(crate) probes: std::collections::BTreeMap<String, gpui::Hitbox>,
+    /// The messages of Godot, and its answers to `ping`.
+    pub(crate) messages: usize,
+    pub(crate) pongs: usize,
+    /// What Godot refused, until `session` reports it.
+    pub(crate) errors: Vec<String>,
     /// Godot acknowledged the test node's selection in this message.
     pub(crate) selection_ack: bool,
     pub(crate) scene_row: Option<Point<Pixels>>,
@@ -475,6 +487,15 @@ pub(crate) struct State {
     pub(crate) places_asked: bool,
     pub(crate) create_button: Option<Point<Pixels>>,
     pub(crate) create_position: Option<Axes>,
+}
+
+impl State {
+    /// Keeps where a named control is, so that `session` can click it. Its middle.
+    pub(crate) fn mark(&mut self, name: String, hitbox: gpui::Hitbox) -> Point<Pixels> {
+        let point = hitbox.bounds.center();
+        self.probes.insert(name, hitbox);
+        point
+    }
 }
 
 /// The placeholder macOS text backend reports layout metrics but no pixels.

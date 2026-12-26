@@ -1754,7 +1754,7 @@ json.dump({"projects": {"/elsewhere": {"tabs": ["main.tscn"], "active": "main.ts
     sys.argv[2]: {"tabs": ["coin/coin.tscn", "stage/stage.tscn"], "active": "coin/coin.tscn"}}}, open(sys.argv[1], "w"))
 PY_SESSION
 fi
-# The profiles test reads the window's pixels, which only the demo build can render.
+# The profiles test reads the window's pixels, which only the test build can render.
 if [ "$mode" = profiles ] && [ -z "${WORKBENCH_DEMO_DIR:-}" ]; then
   WORKBENCH_DEMO_DIR="$tmp/demo"
   export WORKBENCH_DEMO_DIR
@@ -2574,7 +2574,7 @@ if [ "$mode" = shader ]; then
   # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
   # variable when it starts Perl, so Perl sets it.
   engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target/release/libengine.dylib"
-  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
+  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
   echo "RENDERER PASS $sample"

@@ -1,12 +1,19 @@
 #!/bin/bash
 # Usage: check.sh <command> [arguments]
 #
-#   build              compile the editor once (release), like open.sh does
+#   build [test]       compile the editor once (release), like open.sh does.
+#                      `test`: the build that runs without a window
 #   unit               unit tests of the host and of the kept imports
 #   lint               Clippy on the host, counting warnings in our code
 #   e2e [-j N] [mode…] end-to-end tests, N at a time (default 4, all modes)
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
+#   e2e --window …     the same in real windows, with the build that users run:
+#                      the reference before a release
+#   session open [project [scene]]   an editor without a window, on a copy of
+#                      the project (default: the platformer). Prints its name
+#   session do NAME command…         drive it: see AGENTS.md
+#   session close NAME | session list
 #   demo mode…         record the GIFs of docs/demos for these modes
 #   godot              what we have of Godot's editor: godot-tools.toml against
 #                      its list, and docs/couverture.md
@@ -16,46 +23,52 @@
 # Each command prints a short summary and keeps the full logs in
 # .build/check/, so a failure can be read without running it again.
 # Environment: WORKBENCH_PLATFORMER (the godot-demo-projects 3d/platformer
-# directory, for e2e and demo), GODOT_APP, WORKBENCH_CACHE.
+# directory, for e2e, demo and session), GODOT_APP, WORKBENCH_CACHE,
+# WORKBENCH_SESSION_IDLE (seconds after which an unused session ends: 900).
 set -eu
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cache=${WORKBENCH_CACHE:-"$editor/.build"}
 logs="$cache/check"
 platformer=${WORKBENCH_PLATFORMER:-"$HOME/Projects/gdanalyzer-corpus/godot-demo-projects/3d/platformer"}
+# The end-to-end tests have a HOME of their own.
+export WORKBENCH_PLATFORMER=$platformer
 export GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
 export GDSUITE_BIN=${GDSUITE_BIN:-$(command -v gdsuite || printf '%s/.cargo/bin/gdsuite' "$HOME")}
 mkdir -p "$logs"
 
 # Every mode platformer.sh knows, read from its usage line, plus the default.
 all_modes() {
-  printf 'inspector '
+  printf 'inspector session '
   sed -n 2p "$editor/tests/platformer.sh" | sed 's/.*\[\(.*\)\]/\1/' | tr '|' ' '
 }
 
 # These measure their own speed: they run alone, after the others.
 alone="script"
 
+# The build that users run, or `build test`: the one that runs without a window.
 build() {
-  if [ "${1:-}" = demo ]; then
-    WORKBENCH_DEMO_DIR="$logs/demo" WORKBENCH_STEP=build "$editor/open.sh" --start > "$logs/build-demo.log" 2>&1 || {
-      tail -n 30 "$logs/build-demo.log"; echo "demo build FAILED (log: $logs/build-demo.log)"; return 1;
-    }
-    echo "demo build ok"
-    return
-  fi
-  if WORKBENCH_STEP=build "$editor/open.sh" --start > "$logs/build.log" 2>&1; then
-    echo "build ok"
+  local name=build headless=
+  if [ "${1:-}" = test ]; then name=build-test headless=1; fi
+  if WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=$headless WORKBENCH_STEP=build "$editor/open.sh" --start > "$logs/$name.log" 2>&1; then
+    echo "$name ok"
   else
     # Compiler errors first; otherwise the end of the log (Godot, rsync…).
-    grep -A 12 '^error' "$logs/build.log" | head -n 40 || true
-    grep -q '^error' "$logs/build.log" || tail -n 30 "$logs/build.log"
-    echo "build FAILED (log: $logs/build.log)"
+    grep -A 12 '^error' "$logs/$name.log" | head -n 40 || true
+    grep -q '^error' "$logs/$name.log" || tail -n 30 "$logs/$name.log"
+    echo "$name FAILED (log: $logs/$name.log)"
     return 1
   fi
 }
 
+# What unit and lint compile, without the editor itself.
+sources() {
+  WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS= WORKBENCH_STEP=sources "$editor/open.sh" --start > "$logs/sources.log" 2>&1 || {
+    tail -n 30 "$logs/sources.log"; echo "sources FAILED (log: $logs/sources.log)"; return 1;
+  }
+}
+
 cargo_host() {
-  CARGO_TARGET_DIR="$cache/target" cargo "$@" --offline --locked --release \
+  CARGO_TARGET_DIR="$cache/target" cargo "$@" --locked --release \
     --manifest-path "$cache/build/host/Cargo.toml"
 }
 
@@ -75,8 +88,8 @@ unit() {
     echo "unit FAILED (log: $logs/unit-seed.log)"
     return 1
   fi
-  build > /dev/null || { echo "build FAILED (log: $logs/build.log)"; return 1; }
-  if ! CARGO_TARGET_DIR="$cache/target" cargo test --offline --locked --release -p shared \
+  sources || return 1
+  if ! CARGO_TARGET_DIR="$cache/target" cargo test --locked --release -p shared \
     --manifest-path "$cache/build/Cargo.toml" > "$logs/unit-shared.log" 2>&1; then
     tail -n 30 "$logs/unit-shared.log"
     echo "unit FAILED (log: $logs/unit-shared.log)"
@@ -92,8 +105,9 @@ unit() {
 }
 
 lint() {
-  build > /dev/null || { echo "build FAILED (log: $logs/build.log)"; return 1; }
-  if ! cargo_host clippy --no-deps --all-targets > "$logs/lint.log" 2>&1; then
+  sources || return 1
+  # With the code of the test build; `build` and `unit` compile without it.
+  if ! cargo_host clippy --features testing --no-deps --all-targets > "$logs/lint.log" 2>&1; then
     grep -A 8 '^error' "$logs/lint.log" | head -n 40
     echo "lint FAILED (log: $logs/lint.log)"
     return 1
@@ -113,6 +127,11 @@ lint() {
 # Writes <mode>.log and <mode>.result.
 run_mode() {
   local mode=$1 home="$logs/home-$1" limit=120 began
+  if [ "$mode" = session ]; then
+    set -- python3 -B "$editor/tests/session.py"
+  else
+    set -- "$editor/tests/platformer.sh" "$platformer" "$mode"
+  fi
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
@@ -130,7 +149,7 @@ run_mode() {
     # Whatever the test left open belongs to its group.
     kill "TERM", -$pid;
     exit $code;
-  ' "$limit" "$editor/tests/platformer.sh" "$platformer" "$mode" > "$logs/$mode.log" 2>&1
+  ' "$limit" "$@" > "$logs/$mode.log" 2>&1
   code=$?
   set -e
   rm -rf "$home"
@@ -140,7 +159,15 @@ run_mode() {
 
 e2e() {
   jobs=4
-  if [ "${1:-}" = -j ]; then jobs=$2; shift 2; fi
+  # The modes read this one.
+  export WORKBENCH_HEADLESS=1
+  while :; do
+    case "${1:-}" in
+      -j) jobs=$2; shift 2 ;;
+      --window) WORKBENCH_HEADLESS=; shift ;;
+      *) break ;;
+    esac
+  done
   case "${1:-}" in
     --failed|--changed)
       if [ "$1" = --failed ]; then set -- failed "$logs"; else set -- changed; fi
@@ -152,8 +179,15 @@ e2e() {
     -*) echo "e2e: unknown option $1" >&2; return 2 ;;
   esac
   [ "$#" -gt 0 ] || set -- $(all_modes)
-  build || return 1
-  case " $* " in *" profiles "*) build demo || return 1 ;; esac
+  if [ -n "$WORKBENCH_HEADLESS" ]; then
+    build test || return 1
+  else
+    # A session never has a window.
+    set -- $(printf '%s\n' "$@" | grep -vx session)
+    [ "$#" -gt 0 ] || { echo "e2e: no mode to run in a window"; return 0; }
+    build || return 1
+    case " $* " in *" profiles "*) build test || return 1 ;; esac
+  fi
   parallel=() last=()
   for mode in "$@"; do
     rm -f "$logs/$mode.result"
@@ -184,7 +218,7 @@ e2e() {
 
 demo() {
   [ "$#" -gt 0 ] || { echo "demo needs at least one mode" >&2; return 2; }
-  "$editor/tests/demos.sh" "$platformer" "$@" > "$logs/demo.log" 2>&1 || {
+  WORKBENCH_HEADLESS= "$editor/tests/demos.sh" "$platformer" "$@" > "$logs/demo.log" 2>&1 || {
     tail -n 30 "$logs/demo.log"; echo "demo FAILED (log: $logs/demo.log)"; return 1;
   }
   grep '^DEMO \|^== ' "$logs/demo.log"
@@ -201,9 +235,101 @@ godot() {
   python3 "$editor/tools/godot_tools.py" check
 }
 
+# An editor without a window, in a folder of its own directly under
+# /private/tmp: the path of a socket is limited to 104 bytes.
+sessions=/private/tmp/swb-session
+
+session() {
+  local action=${1:-} name=${2:-}
+  [ "$#" -eq 0 ] || shift
+  case "$action" in
+    open) session_open "$@" ;;
+    do)
+      [ "$#" -ge 2 ] || { echo "Usage: session do NAME command…" >&2; return 2; }
+      shift
+      session_known "$name" || return 1
+      "$cache/demo/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench" --do "$sessions.$name/socket" "$@"
+      ;;
+    close) session_known "$name" && session_close "$name" ;;
+    list) session_list ;;
+    *) echo "Usage: session open [project [scene]] | do NAME command… | close NAME | list" >&2; return 2 ;;
+  esac
+}
+
+session_known() {
+  [ -z "${1:-}" ] || [ ! -S "$sessions.$1/socket" ] || return 0
+  echo "no session ${1:-without a name}: it may have ended (its log: $logs/session-${1:-NAME}.log)" >&2
+  return 1
+}
+
+session_open() {
+  local project=${1:-$platformer} scene=${2:-} folder name log pid began
+  [ "$#" -gt 0 ] || scene=stage/stage.tscn
+  [ -f "$project/project.godot" ] || { echo "no project.godot in $project" >&2; return 2; }
+  [ "${WORKBENCH_STEP:-}" = prebuilt ] || build test > /dev/null || { build test; return 1; }
+  session_list > /dev/null
+  find "$logs" -name 'session-*.log' -mtime +2 -delete
+  began=$(date +%s)
+  folder=$(mktemp -d "$sessions.XXXXXX")
+  name=${folder##*.}
+  log="$logs/session-$name.log"
+  # In a process group of its own: it outlives this command, and `close` can stop all of it.
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$0" _session "$folder" "$project" "$scene" > "$log" 2>&1 < /dev/null &
+  pid=$!
+  echo "$pid" > "$folder/pid"
+  echo "$editor" > "$folder/checkout"
+  while ! grep -q '^SESSION READY' "$log"; do
+    if ! kill -0 "$pid" 2> /dev/null || [ "$(( $(date +%s) - began ))" -gt 180 ]; then
+      kill -TERM -- "-$pid" 2> /dev/null || true
+      rm -rf "$folder"
+      tail -n 20 "$log"
+      echo "session FAILED (log: $log)"
+      return 1
+    fi
+    sleep 0.1
+  done
+  echo "session $name open in $(( $(date +%s) - began ))s (log: $log)"
+}
+
+# The session itself: it ends with its editor, and leaves nothing.
+run_session() {
+  local folder=$1 project=$2 scene=$3
+  trap "rm -rf '$folder'" EXIT
+  mkdir "$folder/home" "$folder/trash"
+  # A link that leaves the project becomes a file: saving never reaches the original.
+  rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"
+  HOME="$folder/home" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
+    WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" "$folder/project" "$scene" "session:$folder/socket"
+}
+
+session_close() {
+  local folder="$sessions.$1" pid
+  pid=$(cat "$folder/pid")
+  session do "$1" quit > /dev/null || true
+  for _ in $(seq 50); do
+    [ -d "$folder" ] || { echo "session $1 closed"; return; }
+    sleep 0.1
+  done
+  kill -TERM -- "-$pid" 2> /dev/null || true
+  sleep 1
+  kill -KILL -- "-$pid" 2> /dev/null || true
+  rm -rf "$folder"
+  echo "session $1 stopped: it did not answer"
+}
+
+# The sessions of this checkout. Forgets those that were killed.
+session_list() {
+  local folder pid
+  for folder in "$sessions".*; do
+    [ "$(cat "$folder/checkout" 2> /dev/null)" = "$editor" ] || continue
+    pid=$(cat "$folder/pid")
+    if kill -0 "$pid" 2> /dev/null; then echo "${folder##*.}"; else rm -rf "$folder"; fi
+  done
+}
+
 # Only processes run from this checkout's build: never the user's own Godot.
 leftovers() {
-  found=$(ps -axo pid=,command= | grep -F -e "$cache/GDSuite Workbench.app" -e "$cache/Godot.app" -e swb-test. | grep -v grep || true)
+  found=$(ps -axo pid=,command= | grep -F -e "$cache/GDSuite Workbench.app" -e "$cache/demo/GDSuite Workbench.app" -e "$cache/Godot.app" -e swb-test. | grep -v grep || true)
   if [ -n "$found" ]; then echo "$found"; return 1; fi
   echo "leftovers: none"
 }
@@ -211,14 +337,16 @@ leftovers() {
 command=${1:-}
 [ "$#" -gt 0 ] && shift
 case "$command" in
-  build) build ;;
+  build) build "$@" ;;
   unit) unit ;;
   lint) lint ;;
   e2e) e2e "$@" ;;
   demo) demo "$@" ;;
   godot) godot ;;
+  session) session "$@" ;;
+  _session) run_session "$@" ;;
   leftovers) leftovers ;;
   all) build && unit && lint && godot && e2e "$@" && leftovers ;;
   _mode) run_mode "$1" ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,/^# Each command/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
