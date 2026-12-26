@@ -649,6 +649,9 @@ fn main() {
     }
     let verify = options.verify.is_some();
     TESTING.store(verify, Ordering::Relaxed);
+    if verify {
+        shared::without_dock_icon();
+    }
     #[cfg(feature = "testing")]
     if windowless() {
         return run_windowless(options);

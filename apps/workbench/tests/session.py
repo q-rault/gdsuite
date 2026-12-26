@@ -128,6 +128,7 @@ def main():
     library = CACHE / "target-demo/release/libengine.dylib"
     godot = CACHE / "Godot.app/Contents/MacOS/Godot"
     subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
+    subprocess.run([sys.executable, "-B", EDITOR / "tests/dock.py", godot, library], check=True, timeout=40)
     began = time.time()
     # Only a game has a time limit: this one must not reach the preview, nor the editor.
     session = start(WORKBENCH_GAME_LIMIT="2")
