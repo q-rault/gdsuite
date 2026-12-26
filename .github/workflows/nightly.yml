@@ -71,10 +71,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || {
-            echo "::error::main moved during the build. Run Nightly again."
-            exit 1
-          }
+          git fetch -q origin main
+          python3 scripts/nightly.py check-main FETCH_HEAD
           python3 scripts/nightly.py check-order
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "GDSuite $TAG" --notes "Nightly from $GITHUB_SHA. Use gdsuite update --channel stable to switch back."

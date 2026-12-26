@@ -28,6 +28,7 @@ changes in GDSuite.
 
 ## Verify the change
 
+`.github/workflows/README.md` says what each CI workflow checks and when it runs.
 Run Cargo from the repository root. Start with the affected packages,
 for example `cargo test --locked -p gdcompile -p gdsuite`. Use
 `cargo tree --workspace --locked --invert gdsyntax` to trace consumers.

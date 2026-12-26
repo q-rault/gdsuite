@@ -26,7 +26,32 @@ permissions:
   contents: read
 
 jobs:
+  # A merged pull request was usually tested with exactly the files main then
+  # has. Testing them again would hold a macOS runner, which are scarce: other
+  # runs have failed for want of one. main tests what no pull request did, and
+  # when its cache is missing.
+  plan:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The same key as the cache steps below.
+          CACHE_KEY: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+        run: python3 -B scripts/ci_plan.py workbench
+
   check:
+    needs: plan
+    # Also when the plan was skipped or failed.
+    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     # Apple Silicon.
     runs-on: macos-latest
     timeout-minutes: 60

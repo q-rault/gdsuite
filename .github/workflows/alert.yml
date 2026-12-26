@@ -14,7 +14,9 @@ on:
       - zed
       - differential
       - engine-data
+      - godot-releases
       - godot-sync
+      - setup-godot
       - upstream-api-coverage
       - upstream-migration-e2e
       - workbench
@@ -24,6 +26,8 @@ on:
       - Cut release
       - Publish release
     types: [completed]
+    # The runs it acts on. Without this, every pull request's runs start it.
+    branches: [main, 'auto/**']
 
 permissions:
   issues: write

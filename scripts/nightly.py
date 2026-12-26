@@ -89,6 +89,13 @@ def due(items, sha, now):
     return True
 
 
+def check_main(sha, main):
+    """Refuse a build main has moved past, unless only Workbench did."""
+    require_ancestor(sha, main)
+    if not only_apps(sha, main):
+        raise SystemExit("main moved during the build. Run Nightly again.")
+
+
 def check_order(tag, items):
     version = order(tag)
     for item in items:
@@ -150,6 +157,8 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["plan"]:
             plan()
+        case ["check-main", main]:
+            check_main(os.environ["GITHUB_SHA"], main)
         case ["check-order"]:
             # Re-running only failed jobs can reuse a previous plan.
             items = history()
@@ -163,4 +172,4 @@ if __name__ == "__main__":
         case ["promote"]:
             promote()
         case _:
-            raise SystemExit("usage: nightly.py plan|check-order|verify|promote")
+            raise SystemExit("usage: nightly.py plan|check-main REF|check-order|verify|promote")

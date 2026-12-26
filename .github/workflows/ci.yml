@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 # A new push to a PR cancels the run of the previous one.
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,20 +21,35 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  # A warning, not a failure: a pull request that changes what users see
-  # (commands, settings, messages, the editor addon) and no page of the docs.
-  docs-touched:
-    if: github.event_name == 'pull_request'
+  # What to test. A change to GDSuite Workbench alone (apps/) has nothing to test
+  # here: it has its own Cargo workspace and workflow. The run still ends green,
+  # as Nightly and Cut release ask for one on main's last commit.
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      matrix: ${{ steps.versions.outputs.matrix }}
+      latest: ${{ steps.versions.outputs.latest }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Docs changed with user-facing code?
+      - id: plan
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/ci_plan.py gdsuite
+      - id: versions
+        uses: ./.github/actions/godot-versions
+        with:
+          # Linux covers each series. Add macOS after merge.
+          latest-on: ${{ github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]' }}
+          deprecated: 'true'
+      # A warning, not a failure: a pull request that changes what users see
+      # (commands, settings, messages, the editor addon) and no page of the docs.
+      - name: Docs changed with user-facing code?
+        if: github.event_name == 'pull_request'
         run: |
-          changed=$(git diff --name-only "$BASE"...HEAD)
+          changed=$(git diff --name-only HEAD^1 HEAD)
           user_facing=$(echo "$changed" | grep -E '^(src/(cli|config|app|config_command)\.rs|editor/)' || true)
           docs=$(echo "$changed" | grep -E '^(docs/content/|README\.md)' || true)
           if [ -n "$user_facing" ] && [ -z "$docs" ]; then
@@ -41,6 +60,8 @@ jobs:
   # type-checks, so it lints the Windows and macOS code (cfg(windows) and the
   # like) from Linux without their linkers. The OS jobs below only test.
   lint:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -56,6 +77,7 @@ jobs:
       - run: python3 scripts/release.py check-version-sync
       - run: python3 -B scripts/test_publish_workspace.py
       - run: python3 -B scripts/test_nightly.py
+      - run: python3 -B scripts/test_ci_plan.py
       # Two versions of a GD* crate means a tool was built against an older
       # library: the binary would carry both (gdanalyzer's engine data is
       # 1.6 MB per Godot version) and they could disagree.
@@ -96,27 +118,15 @@ jobs:
           touch "${{ runner.temp }}/archives/gdsuite-v${version}-x86_64-pc-windows-msvc.zip"
           python3 scripts/addon_zip.py "v${version}" "${{ runner.temp }}/archives" "${{ runner.temp }}/dist"
 
-  versions:
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.versions.outputs.matrix }}
-      latest: ${{ steps.versions.outputs.latest }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: versions
-        uses: ./.github/actions/godot-versions
-        with:
-          # Linux covers each series. Add macOS after merge.
-          latest-on: ${{ github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]' }}
-          deprecated: 'true'
-
   test:
     name: ${{ matrix.os }} / Godot ${{ matrix.godot }}
-    needs: versions
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       # The runner's own Rust, not the latest stable: updating it costs 5-20s
@@ -128,9 +138,9 @@ jobs:
         with:
           # e2e.yml restores this cache too.
           shared-key: test
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.godot == needs.versions.outputs.latest }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.godot == needs.plan.outputs.latest }}
       # Run the engine-independent tests once per OS, before setting GODOT_EXE.
-      - if: matrix.godot == needs.versions.outputs.latest
+      - if: matrix.godot == needs.plan.outputs.latest
         run: cargo test --workspace --exclude gdcompile --locked
       - uses: ./.github/actions/setup-godot
         with:
@@ -156,6 +166,8 @@ jobs:
   # latest release: the archive's SHA-256 checked, gdsuite runs.
   install-scripts:
     name: install script (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -176,13 +188,18 @@ jobs:
           ./scripts/install.ps1
           & (Join-Path $env:GDSUITE_INSTALL_DIR 'gdsuite.exe') --version
 
-  # One status for branch protection, including failures in matrix generation.
+  # One status for branch protection, including failures in the plan.
   check:
     if: always()
-    needs: [versions, lint, test, install-scripts]
+    needs: [plan, lint, test, install-scripts]
     runs-on: ubuntu-latest
     steps:
+      # alert-on-failure.yml knows this step by its name.
       - name: Require all checks to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+        run: |
+          jq -e '
+            (if .plan.outputs.run == "false" then "skipped" else "success" end) as $expected
+            | .plan.result == "success" and all(del(.plan)[]; .result == $expected)
+          ' <<< "$RESULTS"

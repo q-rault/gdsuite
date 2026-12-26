@@ -62,6 +62,12 @@ class Nightly(unittest.TestCase):
         with chdir(self.root), patch.object(nightly, "commit", return_value=first):
             self.assertFalse(nightly.due(items, workbench, noon))
             self.assertTrue(nightly.due(items, both, noon))
+            # The same for commits merged while a nightly builds.
+            nightly.check_main(first, first)
+            nightly.check_main(first, workbench)
+            for sha, main in [(first, both), (workbench, first)]:
+                with self.assertRaises(SystemExit):
+                    nightly.check_main(sha, main)
 
     def test_no_ci_no_publish(self):
         for result in ('[]', '[{"conclusion":"failure"}]', '[{"conclusion":null}]'):

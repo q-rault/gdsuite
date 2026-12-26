@@ -25,6 +25,7 @@ Set `PAUSE_NIGHTLY=true` to suspend the schedule. Manual runs on main
 default to a dry run. Clear **dry_run** to publish without waiting for the
 interval or another commit. Before building and again before publishing,
 the workflow rejects stale versions and retries from older runs.
+It also stops if main moved during the build, unless only `apps/` changed.
 
 A green CI run for the source commit and the full Godot E2E matrix are
 required. Each build stamps the next patch candidate in its own checkout,
