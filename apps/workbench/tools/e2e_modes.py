@@ -2,12 +2,16 @@
 
     e2e_modes.py failed  <logs> <mode…>   those that did not pass on their last run
     e2e_modes.py changed <mode…>          those named after a file this branch changed
+    e2e_modes.py longest <logs> <mode…>   all of them, those that took longest last time first
+    e2e_modes.py shuffled <seed> <mode…>  all of them, in an order that the seed gives
 
 A file tells its modes by its name or its folder's: host/src/sprites/cutter.rs
 runs sprites and godot-sprites. Many files belong to no single mode: `changed`
 lists them on stderr, and picks every mode when no file names one.
 """
 from pathlib import Path, PurePosixPath
+import random
+import re
 import subprocess
 import sys
 
@@ -24,6 +28,20 @@ def failed(logs, modes):
     # A log without a result: the run was stopped before the end of the mode.
     ran = [mode for mode in modes if (logs / f"{mode}.log").exists() or (logs / f"{mode}.result").exists()]
     return [mode for mode in ran if not (logs / f"{mode}.result").exists() or not passed(mode)]
+
+
+def longest(logs, modes):
+    """A long mode started last would run alone at the end. An unknown one may be long."""
+    def seconds(mode):
+        result = logs / f"{mode}.result"
+        spent = re.search(r" (\d+)s$", result.read_text().strip()) if result.exists() else None
+        return int(spent[1]) if spent else 1000
+
+    return sorted(modes, key=seconds, reverse=True)
+
+
+def shuffled(seed, modes):
+    return random.Random(seed).sample(modes, len(modes))
 
 
 def plain(name):
@@ -77,6 +95,10 @@ def main(args):
     match args:
         case ["failed", logs, *modes]:
             picked = failed(Path(logs), modes)
+        case ["longest", logs, *modes]:
+            picked = longest(Path(logs), modes)
+        case ["shuffled", seed, *modes]:
+            picked = shuffled(seed, modes)
         case ["changed", *modes]:
             picked, shared = changed(branch_files(), modes)
             if shared:

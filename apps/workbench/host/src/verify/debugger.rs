@@ -308,7 +308,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             let start = Instant::now();
             let mut step = 0;
             while step < 24 {
-                cx.background_executor().timer(Duration::from_millis(50)).await;
+                super::turn(&entity, cx, 50).await;
                 cx.update(|window, cx| {
                     entity
                         .update(cx, |this, _| assert!(start.elapsed() < Duration::from_secs(100), "debugger step {step}: {}", this.status))

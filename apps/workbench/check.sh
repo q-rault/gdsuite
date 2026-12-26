@@ -9,6 +9,10 @@
 #   e2e [-j N] [mode…] end-to-end tests, N at a time (default 4, all modes)
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
+#   e2e --isolated …   the slow way: each check imports its project from scratch, and
+#                      the modes wait fixed times. The reference before a release
+#   e2e --shuffle N …  in another order, the same for the same number. Without it,
+#                      the longest modes of the last run start first
 #   e2e --window …     the same in real windows, with the build that users run:
 #                      the reference before a release
 #   session open [project [scene]]   an editor without a window, on a copy of
@@ -173,13 +177,15 @@ run_mode() {
 }
 
 e2e() {
-  jobs=4
+  jobs=4 shuffle=
   # The modes read this one.
   export WORKBENCH_HEADLESS=1
   while :; do
     case "${1:-}" in
       -j) jobs=$2; shift 2 ;;
       --window) WORKBENCH_HEADLESS=; shift ;;
+      --isolated) export WORKBENCH_ISOLATED=1; shift ;;
+      --shuffle) shuffle=$2; shift 2 ;;
       *) break ;;
     esac
   done
@@ -204,6 +210,8 @@ e2e() {
     case " $* " in *" profiles "*) build test || return 1 ;; esac
   fi
   parallel=() last=()
+  if [ -n "$shuffle" ]; then set -- shuffled "$shuffle" "$@"; else set -- longest "$logs" "$@"; fi
+  set -- $(python3 -B "$editor/tools/e2e_modes.py" "$@") || return 1
   for mode in "$@"; do
     rm -f "$logs/$mode.result"
     # Without a result, --failed runs it again if this run is stopped.

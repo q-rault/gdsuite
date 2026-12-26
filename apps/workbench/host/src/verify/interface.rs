@@ -283,7 +283,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             let start = Instant::now();
             for step in 0..STEPS {
                 loop {
-                    cx.background_executor().timer(Duration::from_millis(100)).await;
+                    super::turn(&entity, cx, 100).await;
                     let waiting = cx
                         .update(|window, cx| {
                             window.refresh();

@@ -135,7 +135,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     })
                     .unwrap();
                 loop {
-                    cx.background_executor().timer(Duration::from_millis(50)).await;
+                    super::turn(&entity, cx, 50).await;
                     seen = entity
                         .update(cx, |this, _| {
                             assert!(start.elapsed() < Duration::from_secs(60), "perspective step {step}: {}", this.status);
@@ -148,7 +148,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 }
                 // The menu bar learns it as the window draws.
                 cx.update(|window, cx| window.draw(cx).clear(cx)).unwrap();
-                cx.background_executor().timer(Duration::from_millis(if demo::enabled() { 500 } else { 150 })).await;
+                super::turn(&entity, cx, if demo::enabled() { 500 } else { 150 }).await;
             }
             println!("PERSPECTIVE PASS");
             cx.update(|window, _| window.remove_window()).unwrap();

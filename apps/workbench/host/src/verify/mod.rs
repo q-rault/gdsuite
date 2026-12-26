@@ -498,6 +498,30 @@ impl State {
     }
 }
 
+/// Until Godot has answered all that the test asked before: it answers in order, so the
+/// answer to a `ping` comes last. The conditions of the test then see what its last step
+/// did, however slow the computer. Without a preview to ask, for a demo, or
+/// with `check.sh e2e --isolated`, `rest` milliseconds.
+pub(crate) async fn turn(entity: &gpui::WeakEntity<Workbench>, cx: &mut gpui::AsyncWindowContext, rest: u64) {
+    use std::time::{Duration, Instant};
+    let runs = |this: &Workbench| matches!(this.revival.state, revival::State::Running | revival::State::Loading) && !this.revival.silent;
+    let asked = entity.update(cx, |this, _| {
+        (!demo::enabled() && std::env::var_os("WORKBENCH_ISOLATED").is_none() && runs(this) && this.engine.send("ping").is_ok()).then_some(this.test.pongs)
+    });
+    let start = Instant::now();
+    loop {
+        // One look of the windowless editor at what came: see `headless::PAUSE`.
+        cx.background_executor().timer(Duration::from_millis(4)).await;
+        let answered = match asked {
+            Ok(Some(pongs)) => entity.update(cx, |this, _| this.test.pongs > pongs || !runs(this)).unwrap_or(true) || start.elapsed() > Duration::from_secs(2),
+            _ => start.elapsed() >= Duration::from_millis(rest),
+        };
+        if answered {
+            return;
+        }
+    }
+}
+
 /// The end of a part of the test, for the times that `check.sh` reports.
 pub(crate) fn mark(name: &str) {
     if let Some(folder) = std::env::var_os("WORKBENCH_TIMES") {

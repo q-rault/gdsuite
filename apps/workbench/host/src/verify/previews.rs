@@ -40,7 +40,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
         let start = Instant::now();
         let mut step = 0;
         loop {
-            cx.background_executor().timer(Duration::from_millis(50)).await;
+            super::turn(&entity, cx, 50).await;
             let done = cx.update(|window, cx| {
                 entity.update(cx, |this, cx| {
                     assert!(start.elapsed() < Duration::from_secs(40), "previews step {step}: {}", this.status);

@@ -38,7 +38,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
         let mut project_before = String::new();
         let mut pid = 0;
         loop {
-            cx.background_executor().timer(Duration::from_millis(50)).await;
+            super::turn(&entity, cx, 50).await;
             let done = cx.update(|window, cx| {
                 entity.update(cx, |this, cx| {
                     assert!(start.elapsed() < Duration::from_secs(40), "shader step {step}: {}", this.status);
