@@ -78,7 +78,7 @@ def main():
         return
     try:
         others = sources(worktrees(editor), target.name)
-        # The demo build shares most of its dependencies with the normal one.
+        # The test build shares most of its dependencies with the normal one.
         source = seed(target, others or sources([editor]))
     except (OSError, ValueError, subprocess.CalledProcessError):
         return

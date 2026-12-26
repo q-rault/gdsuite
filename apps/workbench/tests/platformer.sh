@@ -1761,16 +1761,19 @@ json.dump({"projects": {"/elsewhere": {"tabs": ["main.tscn"], "active": "main.ts
     sys.argv[2]: {"tabs": ["coin/coin.tscn", "stage/stage.tscn"], "active": "coin/coin.tscn"}}}, open(sys.argv[1], "w"))
 PY_SESSION
 fi
-# The profiles test reads the window's pixels, which only the demo build can render.
+# The profiles test reads the window's pixels, which only the test build can render.
 if [ "$mode" = profiles ] && [ -z "${WORKBENCH_DEMO_DIR:-}" ]; then
   WORKBENCH_DEMO_DIR="$tmp/demo"
   export WORKBENCH_DEMO_DIR
   mkdir -p "$WORKBENCH_DEMO_DIR"
 fi
+# Without a window, or to record: the test build, which open.sh runs only when asked.
+test_build=
+[ -z "${WORKBENCH_HEADLESS:-}${WORKBENCH_DEMO_DIR:-}" ] || test_build=--test
 # These start in Godot's interface; the other tests start in the Workbench one.
 case "$mode" in profiles|interface|grid|magnet|perspective|layers|groups|handles|daylight|shader-editor|script-editor|canvas-edit|resize|follow|file-places|placing|audio) export WORKBENCH_INTERFACE=godot ;; esac
 if [ "$mode" = start ]; then
-  [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
+  [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" $test_build "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the test never lists nor shows the user's projects.
   GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
   HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
@@ -1782,7 +1785,7 @@ if [ "$mode" = start ]; then
   printf 'config_version=5\n\n[application]\n\nconfig/name="Prototype vide"\nconfig/features=PackedStringArray("4.6")\n' > "$games/vide/project.godot"
   printf '[%s]\n\nfavorite=false\n\n[%s]\n\nfavorite=false\n' "$games/vide" "$games/disparu" > "$HOME/Library/Application Support/Godot/projects.cfg"
   printf '{"projects": {"%s": {"tabs": ["stage/stage.tscn"], "active": "stage/stage.tscn"}}, "opened": {"%s": 4102444800}}\n' "$games/platformer" "$games/platformer" > "$WORKBENCH_SESSION"
-  "$tests/../open.sh" > "$log" 2>&1 || { cat "$log"; exit 1; }
+  "$tests/../open.sh" $test_build > "$log" 2>&1 || { cat "$log"; exit 1; }
   cat "$log"
   for step in LIST CREATE; do
     grep -q "^START $step PASS" "$log" || { echo "missing START $step PASS"; exit 1; }
@@ -1791,7 +1794,7 @@ if [ "$mode" = start ]; then
   game="$games/mon-jeu-d-ete"
   # The project alone opens on its main scene, and the editor's menu opens the window again.
   unset WORKBENCH_SESSION
-  "$tests/../open.sh" "$game" "" "$target" > "$tmp/again.log" 2>&1 || { cat "$tmp/again.log"; exit 1; }
+  "$tests/../open.sh" $test_build "$game" "" "$target" > "$tmp/again.log" 2>&1 || { cat "$tmp/again.log"; exit 1; }
   for _ in $(seq 100); do
     grep -q '^START MENU PASS' "$tmp/again.log" && break
     sleep 0.1
@@ -1819,7 +1822,7 @@ if [ "$mode" = crash ]; then
   WORKBENCH_RECOVERY="$tmp/recovery"
   export WORKBENCH_RECOVERY
   cp -R "$tmp/project" "$tmp/crash-before"
-  if "$tests/../open.sh" "$tmp/project" "$scene" "$target" > "$log" 2>&1; then cat "$log"; echo "the editor did not stop"; exit 1; fi
+  if "$tests/../open.sh" $test_build "$tmp/project" "$scene" "$target" > "$log" 2>&1; then cat "$log"; echo "the editor did not stop"; exit 1; fi
   cat "$log"
   for step in "RESTART PASS" "BANNER PASS" "FROZEN PASS" KILL; do
     grep -q "^CRASH $step" "$log" || { echo "missing CRASH $step"; exit 1; }
@@ -1864,7 +1867,7 @@ TSCN_MODEL
   cp -R "$tmp/project" "$tmp/model-before"
 fi
 if [ "$mode" = export ]; then
-  [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" "$tmp/project" stage/stage.tscn > "$log" 2>&1 || { cat "$log"; exit 1; }
+  [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" $test_build "$tmp/project" stage/stage.tscn > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the templates of the test never go among the user's.
   GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
   HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_EXPORT_FILES="$tmp/fichiers"
@@ -1911,7 +1914,7 @@ TSCN_EXPORT
   "$GODOT_APP/Contents/MacOS/Godot" --headless --path "$tmp/project" --import > "$tmp/first.log" 2>&1 || { cat "$tmp/first.log"; exit 1; }
   cp -R "$tmp/project" "$tmp/export-before"
 fi
-"$tests/../open.sh" "$tmp/project" "$scene" "$target" > "$log" 2>&1 || {
+"$tests/../open.sh" $test_build "$tmp/project" "$scene" "$target" > "$log" 2>&1 || {
   cat "$log"
   exit 1
 }
@@ -2580,8 +2583,8 @@ if [ "$mode" = shader ]; then
   bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
   # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
   # variable when it starts Perl, so Perl sets it.
-  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target/release/libengine.dylib"
-  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
+  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/libengine.dylib"
+  __CFBundleIdentifier="$bundle" perl -e 'alarm 30; $ENV{DYLD_INSERT_LIBRARIES} = shift; exec @ARGV' "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
   echo "RENDERER PASS $sample"

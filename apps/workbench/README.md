@@ -627,13 +627,16 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 
 ```sh
 ./check.sh build        # compile une fois, comme open.sh
+./check.sh build test   # la version qui tourne sans fenêtre
 ./check.sh unit         # tests unitaires de l’éditeur
-./check.sh lint         # Clippy : aucun avertissement accepté dans l’éditeur
+./check.sh lint         # Clippy sur les deux versions : aucun avertissement accepté dans l’éditeur
 ./check.sh e2e          # tous les modes de bout en bout, quatre à la fois
 ./check.sh e2e shader previews   # quelques modes seulement
 ./check.sh e2e --changed  # les modes qui portent le nom d’un fichier modifié dans la branche
 ./check.sh e2e --failed   # les modes qui n’ont pas réussi la dernière fois
 ./check.sh e2e -j 2     # deux à la fois
+./check.sh e2e --window # dans de vraies fenêtres, avec l’application des utilisateurs
+./check.sh session open # un éditeur sans fenêtre, à piloter en ligne de commande
 ./check.sh demo shader  # enregistre docs/demos/shader.gif
 ./check.sh leftovers    # éditeurs ou Godot laissés par les tests
 ./check.sh all          # build, unit, lint, e2e puis leftovers
@@ -643,7 +646,9 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 
 `check.sh e2e` compile une seule fois, puis lance chaque mode avec `WORKBENCH_STEP=prebuilt` : `open.sh` réutilise alors cette compilation au lieu de recompiler. Chaque mode a sa copie du projet, son socket, son dossier HOME temporaire et son propre groupe de processus. Au bout de 120 s, `check.sh` arrête tout le groupe. Le mode `script` mesure sa propre vitesse, il tourne donc seul, après les autres. Les 63 modes prennent environ 4 min 15 à quatre à la fois, contre environ 10 min l’un après l’autre. Six à la fois ne vont pas plus vite sur un Mac à 8 cœurs.
 
-En test, la fenêtre s’ouvre derrière l’application active et ne prend pas le clavier : on peut continuer à travailler pendant les tests. macOS arrête de dessiner une fenêtre entièrement cachée. En test, l’éditeur dessine donc lui-même toutes les 50 ms tant que sa fenêtre est cachée.
+Par défaut, les modes tournent sans fenêtre : `host/src/headless.rs` place l’interface sur la plateforme de test de GPUI, avec les polices et le rendu de macOS. Godot, l’analyseur et les fichiers restent les vrais. Ce code n’existe que dans la version de test, compilée à part avec la fonction Cargo `testing`. L’application des utilisateurs ne le contient pas. `check.sh session` garde un tel éditeur ouvert et le pilote par un socket : voir `AGENTS.md`.
+
+Avec `--window`, la fenêtre s’ouvre derrière l’application active et ne prend pas le clavier : on peut continuer à travailler pendant les tests. macOS arrête de dessiner une fenêtre entièrement cachée. En test, l’éditeur dessine donc lui-même toutes les 50 ms tant que sa fenêtre est cachée.
 
 Chaque mode attend ses conditions toutes les 50 ms et passe à l’étape suivante dès qu’elles sont remplies. Les durées de 30 à 40 s écrites dans les tests sont des limites, au-delà desquelles le test échoue, pas des attentes.
 
@@ -807,7 +812,7 @@ Le mode `tracks` sélectionne `RayFloor`, ajoute une piste de position à `walk`
 
 ### Démos
 
-`./tests/demos.sh /chemin/vers/godot-demo-projects/3d/platformer [mode…]` relance les tests avec la fonctionnalité Cargo `demo` et écrit un GIF par mode réussi dans `docs/demos`, que Git ignore : les démos publiées sont les fichiers de la release `workbench-demos`. Avec `WORKBENCH_DEMO_DIR`, `open.sh` compile cette variante dans un dossier séparé. La fenêtre passe à 1 240 × 760 points, une image est prise avant et après chaque geste de test et à chaque changement de statut, et un disque blanc marque les clics. `WORKBENCH_DEMO_SHEET=1` ajoute une planche PNG des images pour la relecture.
+`./tests/demos.sh /chemin/vers/godot-demo-projects/3d/platformer [mode…]` relance les tests avec la fonction Cargo `testing` et écrit un GIF par mode réussi dans `docs/demos`, que Git ignore : les démos publiées sont les fichiers de la release `workbench-demos`. Avec `--test` en premier argument, `open.sh` compile cette variante dans un dossier séparé. Seuls les tests et `check.sh session` le passent : sans lui, `open.sh` ignore `WORKBENCH_HEADLESS` et `WORKBENCH_DEMO_DIR`. La fenêtre passe à 1 240 × 760 points, une image est prise avant et après chaque geste de test et à chaque changement de statut, et un disque blanc marque les clics. `WORKBENCH_DEMO_SHEET=1` ajoute une planche PNG des images pour la relecture.
 
 ## Suivre les outils de Godot
 

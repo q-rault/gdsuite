@@ -15,8 +15,12 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   échouent, corrigez puis lancez `./check.sh e2e --failed`, pas toute la suite. Relancez
   tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois ;
   `-j` change ce nombre, mais trop de modes à la fois ralentissent la suite et font échouer `sprites`.
+- Les modes tournent sans fenêtre. `./check.sh e2e --window` les lance dans de vraies
+  fenêtres, avec l’application que les gens utilisent : c’est la référence avant une release,
+  ou quand un changement touche la fenêtre elle-même.
 - L’utilisateur écrit pendant que les tests tournent. Aucun processus de test ne doit prendre le
-  focus ni une icône du Dock : lancez Godot avec `shared::in_background`, ou `--headless`.
+  focus ni une icône du Dock, ni faire de bruit : lancez Godot avec `shared::in_background` et
+  `shared::SILENT`, ou avec `--headless`. Un jeu lancé doit s’arrêter avec son test.
 - La première compilation d’un nouveau worktree clone celle d’un autre (`tools/seed_build.py`).
   Elle prend environ une minute, au lieu de six et demie.
 - Les tests retrouvent leurs imports par le contenu des fichiers, dans `.build/imports-tests` :
@@ -31,6 +35,45 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
 
 Un nouveau mode de bout en bout s’ajoute à la ligne d’usage de
 `tests/platformer.sh` : `check.sh` y lit la liste des modes.
+
+## Piloter l’éditeur sans fenêtre
+
+Pour voir l’effet d’un changement, ouvrez une session plutôt que d’écrire un nouveau mode.
+C’est le vrai éditeur : mêmes commandes, mêmes clics, mêmes touches. Chaque action prend
+0,1 à 0,2 s et répond en JSON.
+
+```sh
+./check.sh session open                     # compile, ouvre le Platformer, donne un nom : Ab12Cd
+./check.sh session open PROJET [SCENE]      # un autre projet, sur sa scène principale ou sur SCENE
+./check.sh session do Ab12Cd select ExtraFloor1
+./check.sh session do Ab12Cd run Duplicate
+./check.sh session do Ab12Cd shot /tmp/vue.png
+./check.sh session close Ab12Cd
+```
+
+- `commands [texte]` liste les commandes, et `run COMMANDE` en lance une.
+- `elements [texte]` donne le nom et la place des contrôles dessinés. `press NOM` y clique, et
+  `menu NOM` fait un clic droit. Un contrôle caché ou couvert est refusé, comme pour une main.
+- `select CHEMIN…` choisit des nœuds. `key cmd-s` envoie un raccourci, `type TEXTE` écrit.
+- `state` redonne l’état : statut, sélection, historique, panneaux. Les actions le renvoient aussi.
+- `return` relit le projet, comme quand on revient d’une autre application : après avoir changé
+  un fichier de la copie, dans `/private/tmp/swb-session.NOM/project`.
+- `text` donne le texte de la scène, `resize LARGEUR HAUTEUR` change la taille, `shot FICHIER.png`
+  photographie la fenêtre avec la vue 3D.
+- Une commande refusée (`error`) ou une erreur de Godot (`errors`) sort avec le code 1. La session
+  continue, sauf si la réponse contient `ended`.
+
+La session travaille sur une copie du projet : enregistrer ne touche jamais l’original. Plusieurs
+sessions peuvent tourner à la fois. L’interface est celle de Godot, sauf avec
+`WORKBENCH_INTERFACE=workbench` devant `session open`. `session list` donne celles de ce worktree. Une session oubliée
+s’arrête après 15 minutes sans commande (`WORKBENCH_SESSION_IDLE`, en secondes). Son journal reste
+dans `.build/check/session-NOM.log`. Après un changement du code, ouvrez une nouvelle session.
+
+`run RunProject` lance le vrai jeu, sans le son : arrêtez-le ensuite avec `run StopRun`. Il s’arrête
+de toute façon avec la session, ou après deux minutes. N’ouvrez qu’une session à la fois quand un
+autre worktree teste.
+
+Pour qu’un contrôle soit cliquable par `press`, donnez-lui un nom avec `point_of` ou `hit_box`.
 
 ## Documenter
 

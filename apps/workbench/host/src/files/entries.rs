@@ -516,8 +516,9 @@ impl Shown {
         let (entity, name, kind) = (self.entity.clone(), entry.name.clone(), entry.kind);
         let folder = self.directory.as_os_str().is_empty() && name == "stage";
         let scene = self.current(entry);
-        hit_point(move |point, cx| {
+        crate::workspaces::hit_box(move |hitbox, cx| {
             entity.update(cx, |this, _| {
+                let point = this.test.mark(format!("file:{name}"), hitbox);
                 let files = &mut this.files;
                 files.verify_files.insert(name.clone(), point);
                 if folder {

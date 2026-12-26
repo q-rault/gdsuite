@@ -1467,6 +1467,19 @@ fn slot(fraction: f32) -> Div {
         .overflow_hidden()
 }
 
+/// Like `hit_point`, with what tells whether a click reaches it.
+pub(crate) fn hit_box(read: impl Fn(gpui::Hitbox, &mut gpui::App) + 'static) -> impl IntoElement {
+    canvas(
+        move |bounds, window, cx| {
+            let hitbox = window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal);
+            read(hitbox, cx);
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
 pub(crate) fn hit_point(read: impl Fn(gpui::Point<Pixels>, &mut gpui::App) + 'static) -> impl IntoElement {
     canvas(
         move |bounds, _, cx| read(bounds.center(), cx),

@@ -537,6 +537,9 @@ impl Workbench {
 
     pub(crate) fn on_error(&mut self, message: payload::Error, cx: &mut Context<Self>) -> Flow {
         let payload::Error { message } = message;
+        if self.modes.session {
+            self.test.errors.push(message.clone());
+        }
         if self.pending_placement.take().is_some() || self.pending_reload.is_some() {
             self.update_gizmo();
         }
@@ -564,7 +567,7 @@ impl Workbench {
         }
         self.pending_pose = false;
         self.pending_edit = None;
-        if self.verify.is_some() {
+        if self.verify.is_some() && !self.modes.session {
             panic!("{message}");
         }
         self.output.stream.note(true, message.clone());

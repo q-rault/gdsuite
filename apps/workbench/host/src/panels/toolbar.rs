@@ -43,7 +43,7 @@ impl Workbench {
                     // The title moves the window; the tabs of scenes are dragged themselves.
                     .when(!scenes, |title| {
                         title.on_mouse_down(MouseButton::Left, |event, window, _| {
-                            if event.click_count == 2 { window.titlebar_double_click() } else { window.start_window_move() }
+                            if event.click_count == 2 { window.titlebar_double_click() } else { crate::move_window(window) }
                         })
                     })
                     .child(

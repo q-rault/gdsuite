@@ -1,9 +1,9 @@
 //! Short GIF demonstrations recorded while an end-to-end test runs.
-//! Build with `--features demo` and set WORKBENCH_DEMO_DIR. Frames come from
+//! Build with `--features testing` and set WORKBENCH_DEMO_DIR. Frames come from
 //! the window, with Godot's shared image composited where the 3D view is, and
 //! a cursor drawn where the test clicks or drags.
 
-#[cfg(feature = "demo")]
+#[cfg(feature = "testing")]
 mod recorder {
     use crate::dimmed::Cover;
     use gpui::{Bounds, Pixels, Point, Window};
@@ -30,7 +30,7 @@ mod recorder {
     static SURFACE: AtomicU32 = AtomicU32::new(0);
 
     fn directory() -> Option<PathBuf> {
-        std::env::var_os("WORKBENCH_DEMO_DIR").map(PathBuf::from)
+        std::env::var_os("WORKBENCH_DEMO_DIR").filter(|value| !value.is_empty()).map(PathBuf::from)
     }
 
     pub fn enabled() -> bool {
@@ -127,6 +127,11 @@ mod recorder {
             Some((last, time)) if *last == image => *time += hold,
             _ => recording.frames.push((image, hold)),
         }
+    }
+
+    /// Puts Godot's image where the view is, for a picture of the whole window.
+    pub fn under(image: &mut RgbaImage, view: Bounds<Pixels>, scale: f32) {
+        composite_view(image, view, scale, false);
     }
 
     fn composite_view(image: &mut RgbaImage, view: Bounds<Pixels>, scale: f32, dimmed: bool) {
@@ -286,7 +291,7 @@ mod recorder {
     }
 }
 
-#[cfg(not(feature = "demo"))]
+#[cfg(not(feature = "testing"))]
 mod recorder {
     use gpui::{Bounds, Pixels, Point, Window};
 
