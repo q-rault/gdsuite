@@ -636,3 +636,12 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - Aucune version n’est distribuée : il faut compiler l’éditeur. Il n’est ni signé, ni notarisé. *(entrée dans GDSuite)*
 - Les réglages et les onglets de Scene Workbench, l’ancien nom, sont repris au premier lancement, mais pas ses copies de secours : rouvrez l’ancienne version pour les récupérer. *(entrée dans GDSuite)*
 - Les démos sont dans une release de GitHub et non dans Git : une ancienne version de la page montre donc les démos d’aujourd’hui. *(entrée dans GDSuite)*
+
+## Windows et Linux
+
+- Prototype : l’éditeur s’ouvre sur les deux systèmes, mais rien n’est distribué. `open.sh` demande un shell, Python et Rust. *(autres systèmes)*
+- Les raccourcis gardent la touche ⌘, donc la touche Windows : `Ctrl` ne marche que dans l’éditeur de texte. `script`, `script-editor`, `shader-editor` et `start` échouent sur Windows pour cette raison. *(autres systèmes)*
+- La fenêtre n’a pas de boutons pour la réduire, l’agrandir et la fermer. Sur Windows, elle prend le focus même quand un test demande le contraire : n’y lancez pas `e2e --window` pendant que quelqu’un écrit. *(autres systèmes)*
+- L’image de la vue passe par le processeur, sans texture partagée. *(autres systèmes)*
+- Sur Linux, l’interface demande la police IBM Plex Sans ; sans elle, l’éditeur ne s’ouvre pas. *(autres systèmes)*
+- `layout` compare des mesures faites avec les polices de macOS : il échoue sur Windows. `session` et une partie des tests des scripts de `check.sh unit` n’y sont pas portés. *(autres systèmes)*
