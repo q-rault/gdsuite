@@ -45,7 +45,8 @@ def main():
             said = output.read()
     assert process.returncode == 0, said
     assert "took a Dock icon" not in said, said
-    kinds.discard("")
+    # Before it registers, and once it ended.
+    kinds -= {"", "[ NULL ]"}
     assert kinds == {"UIElement"}, f"macOS saw {sorted(kinds)}\n{said}"
     print("DOCK PASS macOS never saw Godot as an application with an icon")
 
