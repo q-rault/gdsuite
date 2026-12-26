@@ -12,6 +12,7 @@ impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.workspace_controls.width = f32::from(window.viewport_size().width) - 8.;
         self.refresh_menus(cx);
+        self.time_held(cx);
         self.uncover_view();
         self.follow_selected_code();
         self.follow_script_panels(cx);

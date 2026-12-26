@@ -2269,7 +2269,7 @@ if [ "$mode" = late ]; then
   for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART DRAG PANEL "Snapped 3D"; do
     grep -q "^LATE $step PASS" "$log" || { echo "missing LATE $step PASS"; exit 1; }
   done
-  for step in Overtaken Renamed Menu Pressed Undone Saved Escaped Lost; do
+  for step in Overtaken Renamed Menu Pressed Undone Saved Escaped Lost Expired; do
     test "$(grep -c "^LATE $step [23]D PASS" "$log")" = 2 || { echo "missing LATE $step PASS"; exit 1; }
   done
   diff -r -x .godot "$tmp/late-before" "$tmp/project" || { echo "a late answer changed the project"; exit 1; }

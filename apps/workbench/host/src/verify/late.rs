@@ -38,10 +38,22 @@ enum Case {
     Saved,
     Escaped,
     Lost,
+    /// A click in the tree alone, behind a lost answer.
+    Expired,
 }
 
-const CASES: [Case; 9] =
-    [Case::Overtaken, Case::Snapped, Case::Renamed, Case::Menu, Case::Pressed, Case::Undone, Case::Saved, Case::Escaped, Case::Lost];
+const CASES: [Case; 10] = [
+    Case::Overtaken,
+    Case::Snapped,
+    Case::Renamed,
+    Case::Menu,
+    Case::Pressed,
+    Case::Undone,
+    Case::Saved,
+    Case::Escaped,
+    Case::Lost,
+    Case::Expired,
+];
 
 #[derive(Default)]
 struct Cases {
@@ -50,6 +62,9 @@ struct Cases {
     flat: bool,
     /// The scene before the case.
     text: String,
+    acted: Option<Instant>,
+    /// How long something waited after the act.
+    waited: Option<Duration>,
 }
 
 impl Cases {
@@ -171,10 +186,16 @@ impl Test<'_> {
                 self.view(SECOND);
                 self.key("backspace");
             }
+            Case::Expired => {
+                self.with(|this| this.send("lose_answer"));
+                self.view(SECOND);
+                self.click_row(THIRD);
+                self.with(|this| assert!(!this.waiting.is_empty(), "the click in the tree did not wait"));
+            }
         }
     }
 
-    fn outcome(&mut self, case: Case) {
+    fn outcome(&mut self, case: Case, waited: Option<Duration>) {
         let there = self.there();
         match case {
             Case::Overtaken => {
@@ -209,6 +230,11 @@ impl Test<'_> {
                 self.check(there == [true, true], "an action whose answer was lost was done");
                 self.with(|this| assert_eq!(this.selected_paths.as_slice(), [FIRST], "{}", this.status));
             }
+            Case::Expired => {
+                let selected = self.selected();
+                let limit = crate::editing::waiting::LIMIT + Duration::from_millis(500);
+                self.check(waited.is_some_and(|waited| waited < limit) && selected == [FIRST], &format!("the click waited for {waited:?}"));
+            }
         }
         println!("LATE {case:?} {} PASS", if self.with(|this| this.canvas_scene()) { "2D" } else { "3D" });
     }
@@ -240,8 +266,11 @@ impl Test<'_> {
                     this.send(&format!("selection_probe {name}"));
                 });
             }
-            3 => self.act(case),
-            4 => self.outcome(case),
+            3 => {
+                self.act(case);
+                cases.acted = Some(Instant::now());
+            }
+            4 => self.outcome(case, cases.waited),
             _ => {
                 // As it was, for the next case.
                 let (same, dirty) = self.with(|this| (this.document.text() == cases.text, this.document.dirty()));
@@ -518,6 +547,12 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             assert!(start.elapsed() < Duration::from_secs(150), "late step {step}: {}", this.status);
                             if let Some(path) = kept {
                                 assert_eq!(this.selected_paths.as_slice(), [path], "an older answer replaced the selection");
+                            }
+                            if let Some(cases) = cases.as_mut()
+                                && let Some(acted) = cases.acted
+                                && this.waiting.is_empty()
+                            {
+                                cases.waited.get_or_insert(acted.elapsed());
                             }
                             this.busy()
                                 || this.revival.active()

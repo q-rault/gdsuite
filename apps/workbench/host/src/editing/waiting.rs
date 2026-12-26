@@ -51,6 +51,8 @@ pub(crate) struct Waiting {
     pressed: bool,
     /// What waited is being done.
     replaying: bool,
+    /// A timer follows the oldest act.
+    timed: bool,
 }
 
 impl Waiting {
@@ -143,14 +145,28 @@ impl Workbench {
     }
 
     fn hold_for(&mut self, act: Act, cx: &mut Context<Self>) {
-        if self.waiting.held.is_empty() {
-            cx.spawn(async move |entity, cx| {
-                cx.background_executor().timer(LIMIT).await;
-                let _ = entity.update(cx, |this, cx| this.limit_waiting(cx));
-            })
-            .detach();
-        }
         self.hold(act);
+        self.time_held(cx);
+    }
+
+    /// Drops what waits once it has for `LIMIT`. Each drawing calls it too, for the
+    /// selections, which come from everywhere.
+    pub(crate) fn time_held(&mut self, cx: &mut Context<Self>) {
+        if self.waiting.timed || self.waiting.is_empty() {
+            return;
+        }
+        self.waiting.timed = true;
+        cx.spawn(async move |entity, cx| {
+            while let Ok(Some(left)) = entity.update(cx, |this, cx| {
+                this.limit_waiting(cx);
+                let left = this.waiting.held.front().map(|held| LIMIT.saturating_sub(held.at.elapsed()));
+                this.waiting.timed = left.is_some();
+                left
+            }) {
+                cx.background_executor().timer(left).await;
+            }
+        })
+        .detach();
     }
 
     /// Whether this command waits for its turn.
