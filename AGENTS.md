@@ -56,6 +56,19 @@ GitHub often has no macOS runner. The job is then cancelled after 15 minutes
 with no step run: that is not a failure of the code. `rerun-no-runner` reruns
 it on pull requests, up to the third attempt. Go on with other work meanwhile.
 
+## Avoid lost time
+
+- Give a time limit to every command that opens Godot or runs `gdtest`, and send
+  its output to a file. `gdtest --timeout` limits one test, not the whole run.
+- When a command moves to the background, check that its output still grows. Before
+  you finish, stop the background runs you started and no longer need.
+- Change files with the edit tool. Scripts passed inline to the shell often fail on
+  quotes, `\n` or text that doesn't match. Put a longer script in a scratch file.
+- Don't hold a turn open for CI. In T3 Code, call `watch_pull_request` and end the
+  turn. Elsewhere, wait in the background and go on with other work.
+- Try a local `gdsuite` build on a copy of a project: it can update the addon
+  in the project it runs in.
+
 ## On the maintainer's Mac
 
 - The shell is zsh: it stops the command when a wildcard matches nothing. Quote
