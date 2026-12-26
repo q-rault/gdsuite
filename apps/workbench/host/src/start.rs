@@ -49,6 +49,14 @@ pub(crate) enum Screen {
     FirstScene(PathBuf),
 }
 
+/// `open.sh`, for the same build as this one: a normal launch ignores what tests set.
+pub fn open_script() -> std::io::Result<Command> {
+    let script = std::env::var_os("WORKBENCH_OPEN_SCRIPT").ok_or_else(|| std::io::Error::other("Lancez l’éditeur avec open.sh."))?;
+    let mut command = Command::new(script);
+    command.args(cfg!(feature = "testing").then_some("--test"));
+    Ok(command)
+}
+
 /// An `open.sh` that has not shown its window yet.
 struct Opening {
     name: String,
@@ -365,8 +373,7 @@ impl Start {
         }
         self.error.clear();
         let started = log_file().and_then(|(path, log)| {
-            let script = std::env::var_os("WORKBENCH_OPEN_SCRIPT").ok_or_else(|| std::io::Error::other("Lancez open.sh."))?;
-            let child = Command::new(script)
+            let child = open_script()?
                 .args([folder.as_os_str(), scene.as_os_str()])
                 .args(verifying().then(|| format!("start:{}", self.root.class())))
                 // `open.sh` has just compiled the editor to show this window.

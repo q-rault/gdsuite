@@ -629,7 +629,7 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 ./check.sh build        # compile une fois, comme open.sh
 ./check.sh build test   # la version qui tourne sans fenêtre
 ./check.sh unit         # tests unitaires de l’éditeur
-./check.sh lint         # Clippy : aucun avertissement accepté dans l’éditeur
+./check.sh lint         # Clippy sur les deux versions : aucun avertissement accepté dans l’éditeur
 ./check.sh e2e          # tous les modes de bout en bout, quatre à la fois
 ./check.sh e2e shader previews   # quelques modes seulement
 ./check.sh e2e --changed  # les modes qui portent le nom d’un fichier modifié dans la branche
@@ -812,7 +812,7 @@ Le mode `tracks` sélectionne `RayFloor`, ajoute une piste de position à `walk`
 
 ### Démos
 
-`./tests/demos.sh /chemin/vers/godot-demo-projects/3d/platformer [mode…]` relance les tests avec la fonctionnalité Cargo `demo` et écrit un GIF par mode réussi dans `docs/demos`, que Git ignore : les démos publiées sont les fichiers de la release `workbench-demos`. Avec `WORKBENCH_DEMO_DIR`, `open.sh` compile cette variante dans un dossier séparé. La fenêtre passe à 1 240 × 760 points, une image est prise avant et après chaque geste de test et à chaque changement de statut, et un disque blanc marque les clics. `WORKBENCH_DEMO_SHEET=1` ajoute une planche PNG des images pour la relecture.
+`./tests/demos.sh /chemin/vers/godot-demo-projects/3d/platformer [mode…]` relance les tests avec la fonction Cargo `testing` et écrit un GIF par mode réussi dans `docs/demos`, que Git ignore : les démos publiées sont les fichiers de la release `workbench-demos`. Avec `--test` en premier argument, `open.sh` compile cette variante dans un dossier séparé. Seuls les tests et `check.sh session` le passent : sans lui, `open.sh` ignore `WORKBENCH_HEADLESS` et `WORKBENCH_DEMO_DIR`. La fenêtre passe à 1 240 × 760 points, une image est prise avant et après chaque geste de test et à chaque changement de statut, et un disque blanc marque les clics. `WORKBENCH_DEMO_SHEET=1` ajoute une planche PNG des images pour la relecture.
 
 ## Suivre les outils de Godot
 

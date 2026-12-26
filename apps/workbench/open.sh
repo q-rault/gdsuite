@@ -4,7 +4,17 @@
 #        open.sh [--start [new]]
 # A project alone opens on its last scene, or on its main scene. Without
 # arguments, a window lists the recent projects and creates new ones.
+# --test comes first and is for the tests and `check.sh session` only: it picks
+# the test build, which reads WORKBENCH_HEADLESS and WORKBENCH_DEMO_DIR.
 set -eu
+testing=
+if [ "${1:-}" = --test ]; then
+  testing=1
+  shift
+else
+  # Left in the environment, they must not change a normal launch.
+  unset WORKBENCH_HEADLESS WORKBENCH_DEMO_DIR
+fi
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 start= start_target=
 if [ "$#" -eq 0 ] || [ "$1" = --start ]; then
@@ -70,7 +80,7 @@ seed "$target"
 mkdir -p "$target"
 target=$(CDPATH= cd -- "$target" && pwd -P)
 features=
-if [ -n "${WORKBENCH_DEMO_DIR:-}${WORKBENCH_HEADLESS:-}" ]; then
+if [ -n "$testing" ]; then
   # The test build records GIFs and runs without a window. It contains GPUI's
   # code for tests: keep it apart from the build that users run.
   target="$target-demo"

@@ -4,7 +4,8 @@
 #   build [test]       compile the editor once (release), like open.sh does.
 #                      `test`: the build that runs without a window
 #   unit               unit tests of the host and of the kept imports
-#   lint               Clippy on the host, counting warnings in our code
+#   lint               Clippy on the host, for the build that users run and for the
+#                      test build, counting warnings in our code
 #   e2e [-j N] [mode…] end-to-end tests, N at a time (default 4, all modes)
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
@@ -47,9 +48,9 @@ alone="script"
 
 # The build that users run, or `build test`: the one that runs without a window.
 build() {
-  local name=build headless=
-  if [ "${1:-}" = test ]; then name=build-test headless=1; fi
-  if WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=$headless WORKBENCH_STEP=build "$editor/open.sh" --start > "$logs/$name.log" 2>&1; then
+  local name=build test=
+  if [ "${1:-}" = test ]; then name=build-test test=--test; fi
+  if WORKBENCH_STEP=build "$editor/open.sh" $test --start > "$logs/$name.log" 2>&1; then
     echo "$name ok"
   else
     # Compiler errors first; otherwise the end of the log (Godot, rsync…).
@@ -62,7 +63,7 @@ build() {
 
 # What unit and lint compile, without the editor itself.
 sources() {
-  WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS= WORKBENCH_STEP=sources "$editor/open.sh" --start > "$logs/sources.log" 2>&1 || {
+  WORKBENCH_STEP=sources "$editor/open.sh" --start > "$logs/sources.log" 2>&1 || {
     tail -n 30 "$logs/sources.log"; echo "sources FAILED (log: $logs/sources.log)"; return 1;
   }
 }
@@ -88,6 +89,11 @@ unit() {
     echo "unit FAILED (log: $logs/unit-seed.log)"
     return 1
   fi
+  if ! python3 "$editor/tests/open_test.py" > "$logs/unit-open.log" 2>&1; then
+    tail -n 30 "$logs/unit-open.log"
+    echo "unit FAILED (log: $logs/unit-open.log)"
+    return 1
+  fi
   sources || return 1
   if ! CARGO_TARGET_DIR="$cache/target" cargo test --locked --release -p shared \
     --manifest-path "$cache/build/Cargo.toml" > "$logs/unit-shared.log" 2>&1; then
@@ -104,23 +110,29 @@ unit() {
   fi
 }
 
+# Both builds: each has code that the other one leaves out.
 lint() {
   sources || return 1
-  # With the code of the test build; `build` and `unit` compile without it.
-  if ! cargo_host clippy --features testing --no-deps --all-targets > "$logs/lint.log" 2>&1; then
-    grep -A 8 '^error' "$logs/lint.log" | head -n 40
-    echo "lint FAILED (log: $logs/lint.log)"
+  lint_build lint && lint_build lint-test --features testing
+}
+
+lint_build() {
+  local name=$1 log="$logs/$1.log" count ours
+  shift
+  if ! cargo_host clippy "$@" --no-deps --all-targets > "$log" 2>&1; then
+    grep -A 8 '^error' "$log" | head -n 40
+    echo "$name FAILED (log: $log)"
     return 1
   fi
   # The warnings of GDSuite's crates belong to its own checks.
-  count=$(grep -c '^warning: ' "$logs/lint.log" | tr -d ' ' || true)
-  ours=$(grep -A 3 '^warning: ' "$logs/lint.log" | grep -c -- '--> \(src\|host\|engine\|shared\)/' || true)
+  count=$(grep -c '^warning: ' "$log" | tr -d ' ' || true)
+  ours=$(grep -A 3 '^warning: ' "$log" | grep -c -- '--> \(src\|host\|engine\|shared\)/' || true)
   if [ "$ours" -gt 0 ]; then
-    grep -B 1 -A 6 -- '--> \(src\|host\|engine\|shared\)/' "$logs/lint.log" | head -n 60
-    echo "lint: $ours warnings in the editor (log: $logs/lint.log)"
+    grep -B 1 -A 6 -- '--> \(src\|host\|engine\|shared\)/' "$log" | head -n 60
+    echo "$name: $ours warnings in the editor (log: $log)"
     return 1
   fi
-  echo "lint ok (0 warnings in the editor, $count in total)"
+  echo "$name ok (0 warnings in the editor, $count in total)"
 }
 
 # One end-to-end mode, in its own process group and home directory.
@@ -299,7 +311,7 @@ run_session() {
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"
   HOME="$folder/home" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
-    WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" "$folder/project" "$scene" "session:$folder/socket"
+    WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" --test "$folder/project" "$scene" "session:$folder/socket"
 }
 
 session_close() {

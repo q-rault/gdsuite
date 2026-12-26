@@ -33,8 +33,13 @@ extern "C-unwind" fn set_policy(
 }
 
 /// Kills this process and those it started, once `parent` is gone or time is up.
-/// A test that is killed cannot stop its game itself.
+/// A test that is killed cannot stop its game itself. Does nothing unless this
+/// process leads its group, which otherwise holds the editor or a terminal.
 fn end_with_parent(parent: u32, limit: Duration) {
+    // Safety: this call only reads.
+    if unsafe { libc::getpgrp() } as u32 != std::process::id() {
+        return;
+    }
     let started = Instant::now();
     std::thread::spawn(move || {
         while parent > 1 && parent_id() == parent && started.elapsed() < limit {
@@ -57,9 +62,10 @@ static START: extern "C" fn() = {
         }
         // Safety: no other thread runs yet. What Godot starts must not inherit it.
         unsafe { std::env::remove_var(INSERTED) };
-        if let Some(seconds) = std::env::var(shared::GAME_LIMIT).ok().and_then(|seconds| seconds.parse().ok()) {
-            // Safety: as above.
-            unsafe { std::env::remove_var(shared::GAME_LIMIT) };
+        let limit = std::env::var(shared::GAME_LIMIT).ok();
+        // Safety: as above.
+        unsafe { std::env::remove_var(shared::GAME_LIMIT) };
+        if let Some(seconds) = limit.and_then(|seconds| seconds.parse().ok()) {
             end_with_parent(parent_id(), Duration::from_secs(seconds));
         }
         let class = NSApplication::class();

@@ -177,7 +177,9 @@ impl Launcher {
     fn hide(&self, command: &mut ProcessCommand) {
         if let Some(library) = &self.background {
             shared::in_background(command, &self.godot, library);
-            command.env(shared::GAME_LIMIT, GAME_LIMIT.to_string());
+            if cfg!(feature = "testing") {
+                command.env(shared::GAME_LIMIT, GAME_LIMIT.to_string());
+            }
         }
     }
 

@@ -25,6 +25,8 @@ pub const BRIDGE: &str = "__workbench/bin/libengine.dylib";
 /// `library` is the engine library: its `background` module does the work.
 pub fn in_background(command: &mut Command, godot: &Path, library: &Path) {
     command.env("DYLD_INSERT_LIBRARIES", library);
+    // Only the launcher of the test build sets it, after this.
+    command.env_remove(GAME_LIMIT);
     // Godot also forces itself in front when it is not started as an application.
     if let Some(bundle) = godot.ancestors().nth(3)
         && let Some(bundle) =
@@ -39,7 +41,8 @@ pub fn in_background(command: &mut Command, godot: &Path, library: &Path) {
 pub const SILENT: [&str; 2] = ["--audio-driver", "Dummy"];
 
 /// Asks the engine library to stop a game after this many seconds, or as soon
-/// as the process that started it ends. The game must lead a process group.
+/// as the process that started it ends. The library ignores it in a process that
+/// does not lead its group. Only the test build sets it, on the games it starts.
 pub const GAME_LIMIT: &str = "WORKBENCH_GAME_LIMIT";
 
 pub struct Engine {

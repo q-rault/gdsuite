@@ -10,7 +10,6 @@ use gpui::{
 };
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -645,9 +644,7 @@ impl Workbench {
 
     /// Another window, in a process of its own.
     fn open_window(&mut self, arguments: Vec<std::ffi::OsString>, what: String, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let child = std::env::var_os("WORKBENCH_OPEN_SCRIPT")
-            .ok_or_else(|| io::Error::other("Lancez l’éditeur avec open.sh."))
-            .and_then(|script| Command::new(script).args(arguments).spawn());
+        let child = crate::start::open_script().and_then(|mut script| script.args(arguments).spawn());
         match child {
             Ok(mut child) => {
                 self.status = format!("Ouverture demandée · {what}");

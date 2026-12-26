@@ -40,6 +40,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - `press` fait un clic simple. Le double clic, le glisser et la molette restent aux modes de bout en bout. *(sans fenêtre)*
 - Une action attend les réponses de Godot, pas les travaux de fond comme l’analyse des scripts, la recherche ou Git : redemandez `state`. *(sans fenêtre)*
 - Pendant un test ou une session, Godot joue le son dans le vide : personne n’entend un défaut du son lui-même. Le mode `audio` mesure les niveaux des bus. *(sans fenêtre)*
+- Avec `--window`, un jeu lancé n’a pas de limite de temps : seule la version de test en pose une. Si le test est tué, vérifiez avec `./check.sh leftovers`. *(sans fenêtre)*
 - La copie du projet d’une session n’a pas de dépôt Git : **Comparaison** n’y montre rien. *(sans fenêtre)*
 
 ## Scène et nœuds

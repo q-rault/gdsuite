@@ -6,9 +6,12 @@ import os
 import signal
 from pathlib import Path
 import subprocess
+import sys
 import time
 
-CHECK = Path(__file__).resolve().parent.parent / "check.sh"
+EDITOR = Path(__file__).resolve().parent.parent
+CHECK = EDITOR / "check.sh"
+CACHE = Path(os.environ.get("WORKBENCH_CACHE") or EDITOR / ".build").resolve()
 os.environ["WORKBENCH_STEP"] = "prebuilt"
 # If this test is killed, its sessions end soon after.
 os.environ["WORKBENCH_SESSION_IDLE"] = "60"
@@ -122,8 +125,12 @@ def game(session):
 
 
 def main():
+    library = CACHE / "target-demo/release/libengine.dylib"
+    godot = CACHE / "Godot.app/Contents/MacOS/Godot"
+    subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
     began = time.time()
-    session = start()
+    # Only a game has a time limit: this one must not reach the preview, nor the editor.
+    session = start(WORKBENCH_GAME_LIMIT="2")
     other = None
     try:
         print(f"SESSION OPEN in {time.time() - began:.1f}s")
