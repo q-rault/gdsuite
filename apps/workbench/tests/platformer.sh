@@ -123,6 +123,13 @@ case "$mode" in
   calls) scene=calls/level.tscn ;;
   model) scene=model/level.tscn ;;
 esac
+# Each run copies the same project elsewhere: find its import by content.
+# `reopen` checks the kept imports the user gets.
+if [ "$mode" = reopen ]; then
+  unset WORKBENCH_IMPORT_BY_CONTENT
+else
+  export WORKBENCH_IMPORT_BY_CONTENT=1
+fi
 tmp=$(mktemp -d /private/tmp/swb-test.XXXXXX)
 # An editor that fails leaves the game it launched: it runs on this folder only.
 trap 'pkill -9 -f -- "--path $tmp/project" || true; rm -rf "$tmp"' EXIT

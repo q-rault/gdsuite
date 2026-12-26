@@ -6,12 +6,17 @@
         when Godot must import the changes, "new" without a usable import.
     preview_cache.py save PROJECT SCRATCH CACHE KEY
         Keeps the import that just succeeded, before the editor changes it.
-    preview_cache.py forget PROJECT CACHE
-        Drops the import of this project: the next opening starts afresh.
+    preview_cache.py forget PROJECT CACHE [SCRATCH]
+        Drops the import of this project: the next opening starts afresh. By
+        content (below), the entry is the one SCRATCH was copied for.
 
 An entry is only written here, between the import and the editor: a session
 works on its own copy (an APFS clone), so it cannot damage the entry. KEY names
 the Godot version and the preview's own files.
+
+With WORKBENCH_IMPORT_BY_CONTENT set, as the end-to-end tests do, an entry is
+named after KEY and the content of the files, not after where the project is:
+each test opens a new copy of the same files.
 """
 from contextlib import contextmanager
 import fcntl
@@ -27,6 +32,10 @@ import sys
 import tempfile
 
 KEPT = 12
+BY_CONTENT = bool(os.environ.get("WORKBENCH_IMPORT_BY_CONTENT"))
+# About 1.5 MB each, twice what a run of every mode makes: those of an older
+# KEY or project are never used again, so they are the first to go.
+KEPT_BY_CONTENT = 100
 SKIPPED = {".git", ".godot", ".build"}
 # Godot's import reads nothing from these.
 INERT = {".md", ".txt", ".html", ".css"}
@@ -60,7 +69,17 @@ def signatures(root):
                 info = os.lstat(os.path.join(folder, name))
             except FileNotFoundError:
                 continue
-            found[path] = [info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+            if not BY_CONTENT:
+                found[path] = [info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+                continue
+            # A copy has its own dates: only what the file holds counts.
+            file = Path(folder, name)
+            if stat.S_ISLNK(info.st_mode):
+                data = os.fsencode(os.readlink(file))
+            else:
+                # Reading a pipe would never end.
+                data = file.read_bytes() if stat.S_ISREG(info.st_mode) else b""
+            found[path] = [info.st_size, hashlib.sha1(data).hexdigest()]
     return found
 
 
@@ -130,8 +149,13 @@ def locked(root):
         yield
 
 
-def entry_of(root, project):
-    return root / hashlib.sha1(os.fsencode(project)).hexdigest()[:20]
+def entry_of(root, project, key=None, files=None):
+    if BY_CONTENT:
+        # With the KEY: the demo build must not replace the normal one's entry.
+        name = json.dumps([key, sorted(files.items())]).encode()
+    else:
+        name = os.fsencode(project)
+    return root / hashlib.sha1(name).hexdigest()[:20]
 
 
 def read_entry(entry, key):
@@ -148,8 +172,10 @@ def copy(project, scratch, root, key):
     (scratch / "signatures.json").write_text(json.dumps(now))
     target = scratch / "project"
     copy_project(project, target)
+    entry = entry_of(root, project, key, now)
+    # For `save` and `forget`: the project may have changed by then.
+    (scratch / "entry").write_text(entry.name)
     with locked(root):
-        entry = entry_of(root, project)
         state = read_entry(entry, key)
         if state is None:
             return "new"
@@ -199,7 +225,7 @@ def save(project, scratch, root, key):
             }
             state = {"key": key, "project": str(project), "files": files, "identities": identities, "generated": generated}
             (draft / "state.json").write_text(json.dumps(state))
-            entry = entry_of(root, project)
+            entry = root / (scratch / "entry").read_text()
             shutil.rmtree(entry, ignore_errors=True)
             draft.rename(entry)
         except BaseException:
@@ -216,7 +242,8 @@ def prune(root):
             continue
         try:
             project = Path(json.loads((entry / "state.json").read_text())["project"])
-            gone = not (project / "project.godot").is_file()
+            # A test's copy is gone when the test ends, not what it holds.
+            gone = not BY_CONTENT and not (project / "project.godot").is_file()
         except (OSError, ValueError, KeyError):
             gone = True
         if gone:
@@ -224,7 +251,7 @@ def prune(root):
         else:
             entries.append(entry)
     entries.sort(key=lambda entry: entry.stat().st_mtime, reverse=True)
-    for entry in entries[KEPT:]:
+    for entry in entries[KEPT_BY_CONTENT if BY_CONTENT else KEPT:]:
         shutil.rmtree(entry, ignore_errors=True)
 
 
@@ -237,9 +264,15 @@ def main(command, project, *rest):
         scratch, root, key = rest
         save(project, Path(scratch), Path(root), key)
     elif command == "forget":
-        (root,) = map(Path, rest)
+        root, *scratch = map(Path, rest)
         with locked(root):
-            shutil.rmtree(entry_of(root, project), ignore_errors=True)
+            if BY_CONTENT:
+                # Only the copy knows the name: the project may have changed since.
+                entry = root / (scratch[0] / "entry").read_text()
+            else:
+                # Not from SCRATCH: macOS deletes the old files of /private/tmp.
+                entry = entry_of(root, project)
+            shutil.rmtree(entry, ignore_errors=True)
     else:
         raise SystemExit(__doc__)
 
