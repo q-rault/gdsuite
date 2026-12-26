@@ -3,7 +3,7 @@
 //! so nothing is lost but the edit Godot was computing.
 
 use crate::messages::Update;
-use crate::startup::{show, varied_pixels};
+use crate::startup::varied_pixels;
 use crate::*;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -127,7 +127,7 @@ pub(crate) fn start_engine(
                     *images = Images { generation: frame.generation, surfaces };
                 }
                 if let Some(texture) = images.surfaces.get(frame.slot) {
-                    show(&layer, texture);
+                    crate::system::show(&layer, texture);
                     demo::set_surface(ids[frame.slot]);
                     if first_frame.as_ref().is_some_and(|first| !first.varied || varied_pixels(texture)) {
                         first_frame = None;
@@ -339,7 +339,7 @@ impl Workbench {
         self.node_classes.forget();
         self.status = "L’aperçu redémarre…".into();
         let (godot, preview, scene) = (self.launcher.godot().to_path_buf(), self.preview.clone(), self.scene.clone());
-        let (layer, stream, events) = (Layer(self.layer.0.clone()), self.output.stream.clone(), self.events.clone());
+        let (layer, stream, events) = (self.layer.clone(), self.output.stream.clone(), self.events.clone());
         let engine = cx.background_spawn(async move { start_engine(&godot, &preview, &scene, layer, stream, events, None) });
         cx.spawn(async move |entity, cx| {
             let engine = engine.await;

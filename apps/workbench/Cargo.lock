@@ -256,6 +256,7 @@ dependencies = [
 name = "shared"
 version = "0.0.0"
 dependencies = [
+ "libc",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",

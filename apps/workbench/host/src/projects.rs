@@ -10,13 +10,13 @@ use std::time::{Duration, SystemTime};
 const VERSION: &str = "4.8";
 
 pub fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    std::env::var_os("HOME").map(PathBuf::from).or_else(std::env::home_dir)
 }
 
 /// Where the settings, sessions and recovery copies are kept.
 pub fn support() -> Option<PathBuf> {
     static FOLDER: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
-    FOLDER.get_or_init(|| home().map(|home| support_in(&home.join("Library/Application Support")))).clone()
+    FOLDER.get_or_init(|| home().map(|home| support_in(&crate::system::support(&home)))).clone()
 }
 
 /// The application was called Scene Workbench: its settings and sessions are

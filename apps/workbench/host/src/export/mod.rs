@@ -514,8 +514,7 @@ impl Workbench {
         // On the same disk as Godot's folder: the files then move at once.
         let from = Unpacked(all.join(format!(".workbench-{}", std::process::id())));
         fs::create_dir_all(&from.0).map_err(|error| format!("Impossible de créer {}. {error}", from.0.display()))?;
-        let mut command = ProcessCommand::new("/usr/bin/unzip");
-        command.args(["-q", "-o"]).arg(file).arg("-d").arg(&from.0);
+        let command = crate::system::unzip(file, &from.0);
         self.status = "Installation des modèles d’export…".into();
         self.exports_run(command, Work::Install { from, folder: preset.folder, version: preset.version }, cx)
     }

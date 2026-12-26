@@ -3,8 +3,6 @@
 
 use crate::{Workbench, script::buffer::Pos};
 use gpui::{App, WeakEntity, Window};
-use objc2::{msg_send, rc::Retained};
-use objc2_io_surface::IOSurface;
 use std::time::{Duration, Instant};
 
 const SHADER: &str = "res://shader/tint.gdshader";
@@ -116,12 +114,9 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             assert!(is_color(this.pixels, blue), "fixed again: {:?}", this.pixels);
                             // Sample what the host actually displays, after the viewport probe
                             // and the independent Metal completion both reached their readers.
-                            let surface: Option<Retained<IOSurface>> = unsafe { msg_send![&*this.layer.0, contents] };
-                            let Some(surface) = surface else { return };
-                            let (width, height): (u32, u32) = unsafe {
-                                let (width, height): (usize, usize) = (msg_send![&*surface, width], msg_send![&*surface, height]);
-                                (width as u32, height as u32)
-                            };
+                            let Some(surface) = crate::system::shown(&this.layer) else { return };
+                            let (width, height) = shared::image_size(&surface);
+                            let (width, height) = (width as u32, height as u32);
                             let [r, g, b, _] = shared::read_pixel(&surface, width / 2, height / 2);
                             if b < 230 || r > 20 || g > 20 {
                                 return;

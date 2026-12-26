@@ -182,22 +182,6 @@ pub(crate) struct Component {
     pub(super) uncovered: (Pos, u8),
 }
 
-/// Tells macOS's input method to drop its composition, which the editor
-/// already kept as text. GPUI does the same when a click ends a composition.
-fn discard_marked_text(window: &Window) {
-    use objc2::{msg_send, runtime::AnyObject};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
-    let RawWindowHandle::AppKit(appkit) = handle.as_raw() else { return };
-    unsafe {
-        let view: &AnyObject = appkit.ns_view.cast().as_ref();
-        let context: *mut AnyObject = msg_send![view, inputContext];
-        if let Some(context) = context.as_ref() {
-            let _: () = msg_send![context, discardMarkedText];
-        }
-    }
-}
-
 pub(super) fn position(text: &str, offset: usize) -> Pos {
     let before = &text[..offset];
     let col = before
@@ -231,7 +215,7 @@ impl Workbench {
         // method must drop its own copy, or it types it again when the input
         // source changes.
         if std::mem::take(&mut component.marked) {
-            discard_marked_text(window);
+            crate::system::discard_marked_text(window);
         }
         // The editor reports a blur when another application is activated, but
         // keeps the focus: Godot's W, E and R must still type when the window
@@ -345,7 +329,7 @@ impl Workbench {
                     && std::mem::take(&mut component.marked)
                 {
                     // Left for the other editor in the middle of a composition.
-                    discard_marked_text(window);
+                    crate::system::discard_marked_text(window);
                 }
             });
             Component {

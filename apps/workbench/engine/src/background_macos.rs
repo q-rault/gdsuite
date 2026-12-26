@@ -11,7 +11,7 @@
 //! It also ends the games that the tests start: see `GAME_LIMIT`.
 
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
-use objc2::{ClassType, msg_send, sel};
+use objc2::{ClassType, MainThreadMarker, msg_send, sel};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use std::io::Write;
 use std::os::unix::process::parent_id;
@@ -70,7 +70,8 @@ fn report(message: &str) {
 }
 
 /// Takes the Dock icon away if Godot has one now, and says why it had it.
-pub fn check(app: &NSApplication) -> Option<String> {
+pub fn check() -> Option<String> {
+    let app = &NSApplication::sharedApplication(MainThreadMarker::new()?);
     if app.activationPolicy() == NSApplicationActivationPolicy::Accessory {
         return None;
     }
