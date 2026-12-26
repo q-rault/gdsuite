@@ -48,7 +48,11 @@ impl Workbench {
             while let Some(update) = updates.next().await {
                 let _ = cx.update(|window, cx| {
                     let pick = entity
-                        .update(cx, |this, cx| this.receive(update, cx))
+                        .update(cx, |this, cx| {
+                            let pick = this.receive(update, cx);
+                            this.release_held(window, cx);
+                            pick
+                        })
                         .ok()
                         .flatten();
                     // Each new status message gets a moment on screen in a demo.
@@ -243,6 +247,10 @@ impl Workbench {
                                 }
                                 TestInput::External => {
                                     verify::external::verify(&entity, window, cx);
+                                    return;
+                                }
+                                TestInput::Late => {
+                                    verify::late::verify(&entity, window, cx);
                                     return;
                                 }
                                 TestInput::Crash => {
@@ -697,6 +705,7 @@ impl Workbench {
             point_mode: Default::default(),
             gesture_id: 0,
             nodes: Arc::new(Vec::new()),
+            selecting: Default::default(),
             selection: String::new(),
             selected_paths: Arc::default(),
             pose: None,

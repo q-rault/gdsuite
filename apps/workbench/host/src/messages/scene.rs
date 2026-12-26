@@ -232,6 +232,7 @@ impl Workbench {
         let Some(pending) = self.pending_reload.take() else {
             return Flow::Break(None);
         };
+        self.selecting.answered();
         // The marks went away with the scene Godot had.
         self.compare.drawn = false;
         let visibility = matches!(&pending.action,

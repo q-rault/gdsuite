@@ -76,9 +76,7 @@ impl Workbench {
     /// A right click on a node keeps the selection if the node is in it, as in
     /// Godot, and otherwise selects that node alone.
     pub(super) fn open_tree_menu(&mut self, path: &str, position: Point<Pixels>) {
-        if !self.selected_paths.iter().any(|selected| selected == path) {
-            self.select(path, false);
-        }
+        self.select_unless_in(path);
         self.context_menu = Some(ContextMenu { position, entries: TREE, panel: Panel::Scene });
     }
 

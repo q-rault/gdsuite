@@ -105,8 +105,8 @@ impl Workbench {
                             .tooltip(theme::hint(self.tip("Dupliquer", Command::Duplicate)))
                             .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                this.duplicate_selection();
+                            cx.listener(|this, _, window, cx| {
+                                this.after_selection(false, window, cx, |this, _, _| this.duplicate_selection());
                                 cx.notify();
                             }),
                         ),
@@ -117,8 +117,8 @@ impl Workbench {
                             .tooltip(theme::hint(self.tip("Supprimer nœud(s)", Command::Delete)))
                             .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                this.delete_selection();
+                            cx.listener(|this, _, window, cx| {
+                                this.after_selection(false, window, cx, |this, _, _| this.delete_selection());
                                 cx.notify();
                             }),
                         ),

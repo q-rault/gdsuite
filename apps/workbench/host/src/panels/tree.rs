@@ -15,6 +15,7 @@ impl Workbench {
         let primary = self.selection.clone();
         let verify_reparent = self.modes.reparent;
         let verify_collections = self.modes.collections;
+        let verify_late = self.modes.late;
         let (kinds, lost) = self.compare.kind();
         div()
             .w_full()
@@ -124,7 +125,7 @@ impl Workbench {
                                         .children(lost.contains(&path).then(|| mark(crate::compare::Kind::Removed)))
                                         .children(kinds.get(&path).map(|kind| mark(*kind)))
                                 }))
-                                .children((verify_collections && (path == "Reflection2" || path == "GridMap")).then(|| {
+                                .children((verify_collections && (path == "Reflection2" || path == "GridMap") || verify_late).then(|| {
                                     let geometry = tree.clone();
                                     let name = format!("row:{path}");
                                     workspaces::hit_point(move |point, cx| {
@@ -157,8 +158,9 @@ impl Workbench {
                                     }
                                 })
                                 .on_mouse_down(MouseButton::Left, move |event, _, cx| {
-                                    tree.update(cx, |this, _| {
-                                        this.select(&path, event.modifiers.shift)
+                                    tree.update(cx, |this, cx| {
+                                        this.select(&path, event.modifiers.shift);
+                                        cx.notify();
                                     })
                                 })
                         })
@@ -277,7 +279,10 @@ impl Workbench {
                                 })
                                 .on_mouse_down(MouseButton::Left, move |event, _, cx| {
                                     // Godot adds to the selection with ⌘ too.
-                                    select.update(cx, |this, _| this.select(&clicked, event.modifiers.shift || event.modifiers.platform))
+                                    select.update(cx, |this, cx| {
+                                        this.select(&clicked, event.modifiers.shift || event.modifiers.platform);
+                                        cx.notify();
+                                    })
                                 })
                                 .drag_over::<SceneRowDrag>(|style, _, _, _| style.bg(rgb(theme::get().accent)))
                                 .drag_over::<files::SceneFileDrag>(|style, _, _, _| style.bg(rgb(theme::get().accent)))

@@ -768,6 +768,8 @@ Le mode `import` règle l’import de trois fichiers avec de vrais clics dans **
 
 Le mode `model` règle les éléments de `enemy.glb` : collision, maillage, matériau, animations, avec annulation et rétablissement, puis réimporte deux fois. Seuls le `.import` et les cinq fichiers créés doivent changer dans le projet. Un Godot indépendant importe ensuite le projet, vérifie chaque réglage dans le modèle chargé et n’a rien à réécrire dans le `.import`. Il compare aussi les noms de la liste à ceux de son propre importateur, sur un modèle qui porte toutes les terminaisons spéciales (`-col`, `-rigid`, `-noimp`…).
 
+Le mode `late` ouvre un aperçu qui répond 300 ms trop tard à chaque sélection, et agit sans attendre : dupliquer, supprimer, modifier dans l’inspecteur, après un clic dans l’arbre ou dans la vue. Il vérifie que l’action vise le dernier nœud choisi, même pendant un rechargement, un changement d’onglet ou un redémarrage de l’aperçu. `tests/late_answers.py` ajoute ce retard à la copie de l’aperçu du test : l’éditeur n’en contient aucun.
+
 Le mode `external` écrit dans le projet comme le ferait Git : scène instanciée, script, nouvelle image, fichier supprimé, scènes ouvertes modifiées. Il répond à la boîte avec de vrais clics et touches, et vérifie les trois choix, un conflit Git et les fichiers du projet.
 
 Le mode `classes` ajoute, déplace et supprime des classes `class_name`, par un autre programme et dans Workbench. Il vérifie que l’inspecteur montre leurs variables et qu’un nœud non enregistré survit à chaque relance. Il ajoute aussi des variables `@export` à des scripts déjà connus, qui doivent apparaître sans relance. Godot importe ensuite une copie du projet, et sa liste des classes doit être identique.

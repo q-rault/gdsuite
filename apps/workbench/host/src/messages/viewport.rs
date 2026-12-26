@@ -5,9 +5,11 @@ use crate::*;
 
 impl Workbench {
     pub(crate) fn on_selection(&mut self, message: payload::Selection, cx: &mut Context<Self>) -> Flow {
-        let payload::Selection { paths, pose } = message;
-        if !self.pending_pose && self.pending_reload.is_none() {
-            self.set_selection(paths, pose);
+        let payload::Selection { paths, pose, select, ends } = message;
+        if ends.is_some() && self.viewport_drag.as_ref().map(|drag| drag.id) == ends {
+            self.viewport_drag = None;
+        }
+        if self.selection_answered(paths, pose, select) {
             self.test.selection_ack = true;
             if (self.modes.bezier || self.modes.curves) && self.test.step == 1 {
                 assert_eq!(self.selected_paths.as_slice(), ["Enemy/Skeleton/RayFloor"]);

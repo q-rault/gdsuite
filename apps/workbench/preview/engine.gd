@@ -97,6 +97,9 @@ var guides_probe := false
 var painted_before: Variant = null
 var canvas_tabs: Dictionary = {}
 var canvas_drag_id := -1
+## The last selection the host asked for, and the click in the view being answered.
+var last_select := 0
+var ending_click := -1
 var canvas_pixel_probe := false
 ## A test asked for the color at the center of the preview.
 var pixel_probe := false
@@ -828,6 +831,7 @@ func _process(delta: float) -> void:
 			"select":
 				var selection: Variant = JSON.parse_string(tail)
 				if world and selection is Dictionary:
+					last_select = int(selection.select)
 					var path: String = selection.path
 					if world is CanvasItem:
 						_canvas_select(path, selection.toggle)
@@ -1606,9 +1610,14 @@ func _finish_selection(id: int, point: Vector2, outside: bool) -> void:
 	if dragged:
 		found = marquee.hits(camera, meshes, marquee.bounds)
 	marquee.clear()
+	if world:
+		# The host waits for the click to end: the nodes it hit come with its end.
+		ending_click = id
+		_select_found(point, outside, dragged, toggle, found)
+		ending_click = -1
 	_report({"kind": "selection_end", "id": id, "cancelled": false})
-	if not world:
-		return
+
+func _select_found(point: Vector2, outside: bool, dragged: bool, toggle: bool, found: Array[Node3D]) -> void:
 	if dragged:
 		var next: Array[Node3D] = []
 		if toggle:
@@ -1997,7 +2006,7 @@ func _end_canvas_box() -> void:
 	for path in canvas.inside(canvas.marquee):
 		if not canvas.selected.has(path):
 			canvas.selected.append(path)
-	_report({"kind": "selection", "paths": canvas.selected, "pose": null})
+	_report_selection(canvas.selected, null)
 
 ## Opens the palette of a node. `library` is the one the host has: the same is not sent again.
 func _start_cells(payload: Dictionary) -> void:
@@ -2342,7 +2351,7 @@ func _canvas_select(path: String, toggle: bool) -> void:
 			canvas.selected.erase(path)
 		else:
 			canvas.selected.append(path)
-	_report({"kind": "selection", "paths": canvas.selected, "pose": null})
+	_report_selection(canvas.selected, null)
 
 func _frame_scene() -> void:
 	var merged := AABB()
@@ -2575,7 +2584,13 @@ func _set_selection(next: Array[Node3D], report := true) -> void:
 		var paths: Array[String] = []
 		for node in next:
 			paths.append(str(world.get_path_to(node)))
-		_report({"kind": "selection", "paths": paths, "pose": _pose(selected)})
+		_report_selection(paths, _pose(selected))
+
+func _report_selection(paths: Array, pose: Variant) -> void:
+	var message := {"kind": "selection", "paths": paths, "pose": pose, "select": last_select}
+	if ending_click >= 0:
+		message["ends"] = ending_click
+	_report(message)
 
 func _axes(value: Vector3) -> Array:
 	return [value.x, value.y, value.z]

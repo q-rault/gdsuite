@@ -21,6 +21,7 @@ pub(crate) enum TestInput {
     Export,
     Crash,
     External,
+    Late,
     Scripts,
     Script(u8),
     Signals,
@@ -164,6 +165,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Export
         | TestInput::Crash
         | TestInput::External
+        | TestInput::Late
         | TestInput::Scripts
         | TestInput::Script(_)
         | TestInput::Signals

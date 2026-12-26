@@ -3,4 +3,5 @@
 mod follow;
 mod gestures;
 mod history;
+pub(crate) mod selection;
 mod structure;

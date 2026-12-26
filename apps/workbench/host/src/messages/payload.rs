@@ -383,6 +383,11 @@ pub(crate) struct Views {
 pub(crate) struct Selection {
     pub(crate) paths: Vec<String>,
     pub(crate) pose: Option<transform::Pose>,
+    /// The last `select` Godot had received.
+    pub(crate) select: u64,
+    /// The click or the rectangle in the view that this answer ends.
+    #[serde(default)]
+    pub(crate) ends: Option<u64>,
 }
 
 #[derive(Deserialize)]

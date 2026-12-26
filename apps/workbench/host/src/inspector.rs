@@ -641,6 +641,7 @@ impl Workbench {
         };
         let detail = if count == 1
             && !self.busy()
+            && self.selecting.settled()
             && !visibility
             && !selected.is_some_and(|row| row.canvas && (row.local || row.editable || row.inherited))
             && !Component::ALL.into_iter().any(transform_editable)
@@ -852,7 +853,7 @@ impl Workbench {
     }
 
     pub(super) fn visibility_row(&self, visible: bool, editable: bool, cx: &mut Context<Self>) -> Div {
-        let verify = self.verify.is_some() && self.test.step == 11 && !self.modes.gizmo;
+        let verify = self.verify.is_some() && (self.test.step == 11 && !self.modes.gizmo || self.modes.late);
         div()
             .flex()
             .flex_none()

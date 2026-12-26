@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|tree|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-tree|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|tree|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|late|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-tree|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
@@ -81,6 +81,7 @@ case "$mode" in
   export) target=export:Label ;;
   crash) target=crash:ExtraFloor1 ;;
   external) target=external:ExtraFloor1 ;;
+  late) target=late:ExtraFloor1 ;;
   scripts) target=scripts:ExtraFloor1 ;;
   daily) target=daily:ExtraFloor1 ;;
   classes) target=classes:ExtraFloor1 ;;
@@ -1904,7 +1905,20 @@ TSCN_EXPORT
   "$GODOT_APP/Contents/MacOS/Godot" --headless --path "$tmp/project" --import > "$tmp/first.log" 2>&1 || { cat "$tmp/first.log"; exit 1; }
   cp -R "$tmp/project" "$tmp/export-before"
 fi
-"$tests/../open.sh" "$tmp/project" "$scene" "$target" > "$log" 2>&1 || {
+open="$tests/../open.sh"
+if [ "$mode" = late ]; then
+  # The delay is only in this copy of what opens the editor, never in the editor.
+  editor=$(CDPATH= cd -- "$tests/.." && pwd)
+  [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$open" "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
+  WORKBENCH_STEP=prebuilt WORKBENCH_CACHE=${WORKBENCH_CACHE:-"$editor/.build"}
+  export WORKBENCH_STEP WORKBENCH_CACHE
+  mkdir "$tmp/editor"
+  cp -R "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview" "$tmp/editor/"
+  python3 "$tests/late_answers.py" "$tmp/editor/preview/engine.gd"
+  cp -R "$tmp/project" "$tmp/late-before"
+  open="$tmp/editor/open.sh"
+fi
+"$open" "$tmp/project" "$scene" "$target" > "$log" 2>&1 || {
   cat "$log"
   exit 1
 }
@@ -2218,6 +2232,14 @@ if [ "$mode" = compare ]; then
   diff -r "$tmp/compare-before" "$tmp/project/compare"
   test "$(git -C "$tmp/project" rev-list --count HEAD)" = 2
   echo "COMPARE FILES PASS nothing was written, in the project or in Git"
+  exit 0
+fi
+if [ "$mode" = late ]; then
+  if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
+  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART; do
+    grep -q "^LATE $step PASS" "$log" || { echo "missing LATE $step PASS"; exit 1; }
+  done
+  diff -r -x .godot "$tmp/late-before" "$tmp/project" || { echo "a late answer changed the project"; exit 1; }
   exit 0
 fi
 if [ "$mode" = external ]; then

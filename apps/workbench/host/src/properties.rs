@@ -312,6 +312,8 @@ impl Workbench {
             }
             self.properties.expanded = self.properties.expanded_elsewhere.remove(&path).unwrap_or_default();
             self.properties.expanded.extend(settings);
+            // Nothing may change the new node with the values of the last one.
+            self.properties.groups.clear();
         }
         self.properties.request += 1;
         let request = self.properties.request;
@@ -392,12 +394,20 @@ impl Workbench {
         }
     }
 
+    /// The node the inspector changes. Its properties may still be on their way.
+    fn edited_path(&self) -> Result<String, String> {
+        match self.selected_paths.as_slice() {
+            [path] => Ok(path.clone()),
+            _ => Err("Sélectionnez un seul nœud.".into()),
+        }
+    }
+
     /// Asks Godot whether the empty slot takes this class, then writes it as an embedded resource.
     pub(super) fn new_resource(&mut self, name: &str, class: &str) -> Result<(), String> {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.properties.request += 1;
         let request = self.properties.request;
         self.properties.pending_edit = Some(request);
@@ -421,7 +431,7 @@ impl Workbench {
         if name.starts_with(export::PREFIX) {
             return self.edit_export(name, serde_json::json!(file.unwrap_or_default()));
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.set_node_resource_file(&path, name, file)
     }
 
@@ -484,7 +494,7 @@ impl Workbench {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         let owner = self.owner_resource(name);
         let property = name.rsplit('›').next().unwrap_or(name);
         let change = self.document.make_resource_unique(&path, &owner, property, resource_id, &[])?;
@@ -502,7 +512,7 @@ impl Workbench {
             return Err("Entrez un chemin de fichier .tres dans le projet, par exemple stage/sol.tres.".into());
         }
         self.files.new_file(std::path::Path::new(file)).map_err(|error| error.to_string())?;
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.properties.request += 1;
         let request = self.properties.request;
         self.properties.pending_edit = Some(request);
@@ -553,7 +563,7 @@ impl Workbench {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
-        let path = self.properties.path.clone().ok_or("Sélectionnez un seul nœud.")?;
+        let path = self.edited_path()?;
         self.properties.request += 1;
         let request = self.properties.request;
         let command = if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {

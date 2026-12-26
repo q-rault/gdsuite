@@ -397,6 +397,7 @@ struct Workbench {
     point_mode: handles::PointMode,
     gesture_id: u64,
     nodes: Arc<Vec<SceneNode>>,
+    selecting: editing::selection::Selecting,
     selection: String,
     selected_paths: Arc<Vec<String>>,
     pose: Option<Pose>,
@@ -449,17 +450,6 @@ impl Workbench {
         {
             self.status = format!("Le viewport Godot est indisponible. {error}");
         }
-    }
-
-    fn select(&mut self, path: &str, toggle: bool) {
-        if self.busy() {
-            return;
-        }
-        self.number_input = None;
-        self.send(&format!(
-            "select {}",
-            serde_json::json!({"path": path, "toggle": toggle})
-        ));
     }
 
     fn busy(&self) -> bool {

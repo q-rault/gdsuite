@@ -240,6 +240,7 @@ impl Workbench {
 
     /// Forgets every request Godot had not answered, and gives back what they held.
     pub(crate) fn drop_requests(&mut self) {
+        self.selecting.forget();
         self.pending_placement = None;
         self.placing = None;
         self.add_palette = false;

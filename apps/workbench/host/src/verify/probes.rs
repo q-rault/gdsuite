@@ -41,9 +41,14 @@ impl Workbench {
                 || self.modes.delete
                 || self.modes.create
                 || self.modes.views
+                || self.modes.late
         );
         let pick = self.test_viewport_point(point, size);
         assert!(self.view.contains(&pick));
+        if self.modes.late {
+            self.test.points.insert("probe".into(), pick);
+            return Flow::Break(None);
+        }
         if self.modes.create || self.modes.views {
             return Flow::Break(Some(TestInput::Click(pick)));
         }
