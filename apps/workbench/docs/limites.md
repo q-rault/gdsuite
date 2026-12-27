@@ -21,7 +21,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 ## Plateforme et aperçu
 
-- macOS sur Apple Silicon seulement. Linux et Windows restent à faire (L6).
+- Distribué pour macOS sur Apple Silicon seulement. Il se compile aussi sous Linux et sous Windows (voir **Windows**), sans version à télécharger (L6).
 - ~~Scènes 3D seulement.~~ Levée : voir **Vue 2D**.
 - ~~L’aperçu utilise toujours Forward+.~~ Levée (moteur de rendu de l’aperçu).
 - Une scène sans lumière ou sans environnement reçoit ceux de l’aperçu, comme dans Godot. Le jeu ne les a pas : éteignez-les dans l’en-tête de la vue pour voir le rendu réel.
