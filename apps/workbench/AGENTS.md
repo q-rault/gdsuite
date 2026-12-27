@@ -34,6 +34,10 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   Les contrôles de Godot gardent les leurs, faits sans Workbench, dans `.build/imports-checks`, et les
   shaders compilés sont dans `.build/shaders-tests`. Supprimez ces dossiers pour repartir de zéro.
   `reopen` vérifie le cache de l’utilisateur.
+- Chaque PR lance aussi tous les modes sur Linux, sans carte graphique : le job `modes` de
+  `workbench.yml` nomme ceux qui échouent, et leurs journaux et images sont dans les fichiers `modes-N` du run.
+  Un mode qui ne peut pas y passer est dans `tests/linux-known.txt`, avec sa raison. N’en ajoutez pas
+  un qui échoue au hasard : cherchez la cause. Retirez-en un dès qu’il passe, sinon le job échoue.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec

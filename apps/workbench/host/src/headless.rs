@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 /// Between two looks at what Godot and the timers bring. The tests check their conditions every 50 ms.
 const PAUSE: Duration = Duration::from_millis(4);
+/// Between two pictures for `WORKBENCH_PICTURES`: they show at most this long before a failure.
+const PICTURE: Duration = Duration::from_secs(2);
 
 pub(crate) struct Host<V> {
     pub(crate) cx: HeadlessAppContext,
@@ -17,6 +19,9 @@ pub(crate) struct Host<V> {
     /// The texts that the window paints, when a session may ask for them.
     pub(crate) ink: Option<Ink>,
     last: Instant,
+    /// Where to keep the last picture of the window, and when it was taken: a test that
+    /// fails, or that is stopped, has no window left to show.
+    picture: Option<(std::path::PathBuf, Instant)>,
 }
 
 impl<V: Render + 'static> Host<V> {
@@ -42,7 +47,7 @@ impl<V: Render + 'static> Host<V> {
                 entity
             })
             .expect("the test platform opens a window");
-        Self { cx, window, root: root.expect("the window has a view"), ink, last: Instant::now() }
+        Self { cx, window, root: root.expect("the window has a view"), ink, last: Instant::now(), picture: picture() }
     }
 
     pub(crate) fn open(&mut self) -> bool {
@@ -62,15 +67,36 @@ impl<V: Render + 'static> Host<V> {
         self.cx.run_until_parked();
     }
 
+    fn keep_picture(&mut self) {
+        let Some((path, taken)) = &mut self.picture else { return };
+        if taken.elapsed() < PICTURE {
+            return;
+        }
+        *taken = Instant::now();
+        // The other name keeps the last picture whole if the test is stopped now.
+        let half = path.with_extension("half.png");
+        if let Ok(Ok(image)) = self.cx.update_window(self.window.into(), |_, window, _| window.render_to_image())
+            && image.save(&half).is_ok()
+        {
+            let _ = std::fs::rename(&half, path);
+        }
+    }
+
     /// Until the view closes its own window. This ends the process: GPUI's
     /// scheduler for tests would complain about the tasks left behind.
     pub(crate) fn run(mut self, ended: &str) -> ! {
         while self.open() {
             self.pump();
+            self.keep_picture();
         }
         crate::verify::mark("ended");
         crate::demo::finish();
         println!("{ended}");
         std::process::exit(0);
     }
+}
+
+fn picture() -> Option<(std::path::PathBuf, Instant)> {
+    let folder = std::env::var_os("WORKBENCH_PICTURES").filter(|folder| !folder.is_empty())?;
+    Some((std::path::Path::new(&folder).join("editor.png"), Instant::now()))
 }

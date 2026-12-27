@@ -17,7 +17,7 @@ class Plan(unittest.TestCase):
         self.root = Path(tmp.name) / "repo"
         self.root.mkdir()
         self.out = Path(tmp.name) / "output"
-        env = patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", CACHE_KEY="workbench-1",
+        env = patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", CACHE_KEYS="workbench-1 workbench-linux-1",
                          GITHUB_OUTPUT=str(self.out), GITHUB_STEP_SUMMARY=os.devnull)
         env.start()
         self.addCleanup(env.stop)
@@ -82,10 +82,10 @@ class Plan(unittest.TestCase):
     def test_workbench_trusts_a_pull_request_with_the_same_files(self):
         tree = self.git("rev-parse", "HEAD^{tree}")
 
-        def needed(cache="workbench-1", tested=tree, runs=({},)):
+        def needed(caches=("workbench-1", "workbench-linux-1"), tested=tree, runs=({},)):
             def api(path):
                 if path.startswith("actions/caches"):
-                    return {"actions_caches": [{"key": cache}]}
+                    return {"actions_caches": [{"key": cache} for cache in caches]}
                 if path.endswith("/pulls"):
                     return [{"number": 1, "head": {"sha": "abc"}}]
                 if path.startswith("git/commits/"):
@@ -95,7 +95,8 @@ class Plan(unittest.TestCase):
                 return ci_plan.workbench()[0]
 
         self.assertFalse(needed())
-        self.assertTrue(needed(cache="workbench-10"))
+        self.assertTrue(needed(caches=("workbench-10", "workbench-linux-1")))
+        self.assertTrue(needed(caches=("workbench-1",)))
         self.assertTrue(needed(tested="other"))
         self.assertTrue(needed(runs=()))
 

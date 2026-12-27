@@ -1,0 +1,3 @@
+# The end-to-end modes that do not pass yet on GitHub's Linux runners, which have no
+# graphics card, as `mode: reason`. The `modes` job of .github/workflows/workbench.yml fails
+# when another mode fails, and also when one of these passes: then take it off this list.

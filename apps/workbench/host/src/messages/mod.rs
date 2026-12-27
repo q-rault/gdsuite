@@ -376,6 +376,7 @@ impl Workbench {
                 }
             }
         }
+        self.tell_dropped();
         self.seek_step();
         if let Some(input) = self.advance_test(cx) {
             return Some(input);

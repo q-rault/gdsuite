@@ -63,5 +63,14 @@ class Order(unittest.TestCase):
         self.assertEqual(sorted(first), sorted(MODES))
 
 
+class Part(unittest.TestCase):
+    def test_the_parts_hold_every_mode_once(self):
+        parts = [e2e_modes.part(f"{number}/3", MODES) for number in (1, 2, 3)]
+        self.assertEqual(sorted(sum(parts, [])), sorted(MODES))
+        self.assertLessEqual(max(map(len, parts)) - min(map(len, parts)), 1)
+        with self.assertRaises(SystemExit):
+            e2e_modes.part("4/3", MODES)
+
+
 if __name__ == "__main__":
     unittest.main()

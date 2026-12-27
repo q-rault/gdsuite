@@ -232,7 +232,7 @@ impl Test<'_> {
             }
             Case::Expired => {
                 let selected = self.selected();
-                let limit = crate::editing::waiting::LIMIT + Duration::from_millis(500);
+                let limit = crate::editing::waiting::limit() + Duration::from_millis(500);
                 self.check(waited.is_some_and(|waited| waited < limit) && selected == [FIRST], &format!("the click waited for {waited:?}"));
             }
         }
@@ -523,13 +523,32 @@ impl Test<'_> {
                 assert_eq!(self.selected(), [FIRST]);
                 println!("LATE PANEL PASS a click on the inspector of another node does nothing");
             }
+            38 => {
+                // Godot needs longer for this copy than anything may wait.
+                let delay = crate::editing::waiting::limit() + Duration::from_secs(1);
+                self.with(|this| this.send(&format!("late_reload {}", delay.as_millis())));
+                self.run_now(Command::Duplicate);
+                self.click_row(SECOND);
+                self.run_now(Command::Delete);
+            }
+            39 => {
+                self.scene_has("ExtraFloor1Copy", true);
+                self.scene_has(SECOND, true);
+                self.with(|this| assert!(this.status.starts_with("Nœud dupliqué. ") && this.status.contains("annulées"), "the lost Delete was not told: {}", this.status));
+                self.with(|this| this.send("late_reload 0"));
+                self.run_now(Command::Undo);
+            }
+            40 => {
+                self.scene_has("ExtraFloor1Copy", false);
+                println!("LATE DROPPED PASS what waited too long is dropped, and the user knows");
+            }
             _ => unreachable!(),
         }
         None
     }
 }
 
-const STEPS: usize = 38;
+const STEPS: usize = 41;
 
 pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &mut App) {
     let entity = entity.clone();

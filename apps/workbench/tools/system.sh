@@ -20,7 +20,8 @@ case "$(uname -s)" in
     # write the shaders it keeps in a folder that was already removed.
     remove_session() {
       for _ in 1 2 3 4 5 6 7 8 9 10; do
-        rm -rf "$1"
+        # Under `set -e`, a folder that fills again meanwhile must not end the loop.
+        rm -rf "$1" 2> /dev/null || true
         sleep 0.3
       done
       rm -rf "$1"

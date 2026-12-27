@@ -155,20 +155,44 @@ pub fn write_rgba(surface: &Memory, at: (usize, usize), size: (usize, usize), da
 
 mod system {
     use std::ffi::CString;
-    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    use std::fs::File;
+    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::sync::Once;
+
+    /// Where `shm_open` keeps the names on Linux.
+    pub const NAMES: &str = "/dev/shm";
+    pub const PREFIX: &str = "gdsuite-workbench-";
 
     pub struct Mapping {
         base: *mut u8,
         length: usize,
         /// Whoever opens the image removes its name, so a crash leaves nothing.
         name: CString,
+        /// Locked by the process that made the image, for as long as it runs: see `sweep`.
+        _made: Option<File>,
+    }
+
+    /// Removes the images that nobody opened before the process that made them was killed.
+    pub fn sweep() {
+        for entry in std::fs::read_dir(NAMES).into_iter().flatten().flatten() {
+            if !entry.file_name().to_string_lossy().starts_with(PREFIX) {
+                continue;
+            }
+            // Empty: it is being made, and has no lock yet.
+            if let Ok(file) = File::open(entry.path())
+                && file.metadata().is_ok_and(|data| data.len() > 0)
+                && file.try_lock().is_ok()
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
     }
 
     fn name(id: u32) -> CString {
-        CString::new(format!("/gdsuite-workbench-{id:08x}")).expect("no zero in it")
+        CString::new(format!("/{PREFIX}{id:08x}")).expect("no zero in it")
     }
 
-    fn map(file: &OwnedFd, length: usize) -> Option<*mut u8> {
+    fn map(file: &File, length: usize) -> Option<*mut u8> {
         // SAFETY: a new mapping of an open file, as long as this one.
         let base = unsafe {
             libc::mmap(
@@ -185,6 +209,8 @@ mod system {
 
     impl Mapping {
         pub fn create(id: u32, length: usize) -> Option<(Self, *mut u8)> {
+            static SWEPT: Once = Once::new();
+            SWEPT.call_once(sweep);
             let name = name(id);
             // SAFETY: the name ends with a zero. Only this user can open the image.
             let file = unsafe {
@@ -198,16 +224,16 @@ mod system {
                 return None;
             }
             // SAFETY: `shm_open` just gave this descriptor.
-            let file = unsafe { OwnedFd::from_raw_fd(file) };
-            // SAFETY: the descriptor is open.
-            let sized = unsafe { libc::ftruncate(file.as_raw_fd(), length as libc::off_t) } == 0;
+            let file = unsafe { File::from_raw_fd(file) };
+            let _ = file.lock_shared();
+            let sized = file.set_len(length as u64).is_ok();
             let base = sized.then(|| map(&file, length)).flatten();
             let Some(base) = base else {
                 // SAFETY: the name ends with a zero.
                 unsafe { libc::shm_unlink(name.as_ptr()) };
                 return None;
             };
-            Some((Self { base, length, name }, base))
+            Some((Self { base, length, name, _made: Some(file) }, base))
         }
 
         pub fn open(id: u32) -> Option<(Self, *mut u8, usize)> {
@@ -218,12 +244,12 @@ mod system {
                 return None;
             }
             // SAFETY: `shm_open` just gave this descriptor.
-            let file = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(file) });
+            let file = unsafe { File::from_raw_fd(file) };
             let length = file.metadata().ok()?.len() as usize;
-            let base = map(&file.into(), length)?;
+            let base = map(&file, length)?;
             // SAFETY: the name ends with a zero.
             unsafe { libc::shm_unlink(name.as_ptr()) };
-            Some((Self { base, length, name }, base, length))
+            Some((Self { base, length, name, _made: None }, base, length))
         }
     }
 
@@ -259,5 +285,15 @@ mod tests {
         assert!(Arc::ptr_eq(&other, &open_surface(id).unwrap()));
         drop((image, other));
         assert!(open_surface(id).is_none());
+    }
+
+    #[test]
+    fn what_a_killed_process_left_is_removed() {
+        let left = std::path::Path::new(system::NAMES).join(format!("{}test-{}", system::PREFIX, std::process::id()));
+        std::fs::write(&left, [1]).unwrap();
+        let (_image, id) = create_surface(5, 4);
+        system::sweep();
+        assert!(!left.exists());
+        assert!(open_surface(id).is_some(), "its maker still runs");
     }
 }

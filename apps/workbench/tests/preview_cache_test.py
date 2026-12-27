@@ -16,7 +16,7 @@ import preview_cache as cache
 class Copies(unittest.TestCase):
     def setUp(self):
         # A short path: a socket's cannot be long.
-        folder = tempfile.TemporaryDirectory(dir=os.environ["WORKBENCH_TEMPORARY"], prefix="swb-test.")
+        folder = tempfile.TemporaryDirectory(dir=os.environ.get("WORKBENCH_TEMPORARY") or os.path.realpath("/tmp"), prefix="swb-test.")
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.project = self.root / "project"

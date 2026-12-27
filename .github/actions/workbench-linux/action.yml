@@ -1,0 +1,33 @@
+name: Prepare Workbench on Linux
+description: >-
+  What GDSuite Workbench needs on a Linux runner to be built and tested without a
+  window: Godot where open.sh looks for it, a renderer that draws with the processor,
+  a display that nobody sees, and the libraries GPUI links to.
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-godot
+      with:
+        version: '4.8'
+    - name: Packages
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy --no-install-recommends \
+          xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri \
+          libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
+          libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+    - name: Godot and a display
+      shell: bash
+      run: |
+        # The scripts expect the layout of macOS.
+        app="$RUNNER_TEMP/Godot.app"
+        mkdir -p "$app/Contents/MacOS"
+        cp "$GODOT_EXE" "$app/Contents/MacOS/Godot"
+        Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+        {
+          echo "GODOT_APP=$app"
+          echo "DISPLAY=:99"
+          echo "GDSUITE_BIN=$GITHUB_WORKSPACE/apps/workbench/.build/gdsuite/debug/gdsuite"
+          echo "WORKBENCH_PLATFORMER=$GITHUB_WORKSPACE/demos/3d/platformer"
+        } >> "$GITHUB_ENV"
