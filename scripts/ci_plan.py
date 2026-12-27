@@ -51,11 +51,11 @@ def gdsuite():
 
 
 def workbench():
-    # The cache pull requests restore is only saved from main.
-    key = os.environ["CACHE_KEY"]
-    caches = api(f"actions/caches?key={key}&ref=refs/heads/main")["actions_caches"]
-    if not any(cache["key"] == key for cache in caches):
-        return True, "main has no cache for these dependencies"
+    # The caches pull requests restore are only saved from main.
+    for key in os.environ["CACHE_KEYS"].split():
+        caches = api(f"actions/caches?key={key}&ref=refs/heads/main")["actions_caches"]
+        if not any(cache["key"] == key for cache in caches):
+            return True, f"main has no cache {key}"
     tree = git("rev-parse", "HEAD^{tree}")
     for pull in api(f"commits/{git('rev-parse', 'HEAD')}/pulls"):
         head = pull["head"]["sha"]

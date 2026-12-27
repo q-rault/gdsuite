@@ -7,7 +7,7 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | Workflow | Checks | Runs when |
 | --- | --- | --- |
 | `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always. A change to `apps/` alone only runs `plan` and `check` |
-| `workbench` | Build, unit tests and Clippy of GDSuite Workbench, on macOS | `apps/workbench/` or a crate it uses changes. On main, only what no pull request tested |
+| `workbench` | GDSuite Workbench: end-to-end tests without a window, unit tests and Clippy on Linux; build, unit tests and Clippy on macOS | `apps/workbench/` or a crate it uses changes. On main, only what no pull request tested |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
 | `docs` | Builds the docs and the Playground; deploys them from main and release tags | The docs change; in pull requests, also gdsyntax, gdanalyzer or gdtidy |
 | `vscode`, `zed` | The editor extensions | The extension changes; for `vscode`, also the LSP, gdanalyzer or gdsyntax |
@@ -18,9 +18,25 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | `upstream-api-coverage` | How much of GUT and gdUnit4 migrates; also on Mondays | The migration changes (pull requests only) |
 | `upstream-migration-e2e` | Real GUT and gdUnit4 suites, migrated and run; also monthly | The migration or gdtest's runner changes (pull requests only) |
 
-Pull requests don't wait for macOS, except for Workbench, which only builds
-there. GitHub cancels a job that finds no runner within 15 minutes, and this
-mostly happens on macOS.
+Pull requests don't wait for macOS, except for Workbench, whose users have it.
+GitHub cancels a job that finds no runner within 15 minutes, and this mostly
+happens on macOS. Workbench's macOS job starts once its Linux build passed.
+
+## Workbench's end-to-end tests
+
+`build` compiles Workbench once, nine jobs named `modes N of 9` share its modes,
+and `modes` sums them up: its summary names each mode that failed, and why. The
+logs, and the last picture of each failed mode, are in the `modes-N` artifacts.
+No mode is run again by itself.
+
+The runners have no graphics card, so Mesa draws with the processor and the
+tests get longer time limits. A mode that cannot pass there is listed with its
+reason in `apps/workbench/tests/linux-known.txt`. `modes` fails when a mode that
+is not listed fails, and when a listed one passes.
+
+These tests run the code of pull requests, also from forks: only on GitHub's own
+runners, with a read-only token, and with actions pinned to a commit. Only main
+saves the build caches.
 
 ## On a schedule
 

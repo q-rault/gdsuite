@@ -22,6 +22,7 @@ mod assets;
 mod collections;
 mod colors;
 mod design;
+mod fit;
 mod document;
 mod file_actions;
 mod files;

@@ -289,8 +289,20 @@ func probe(viewports: Array[SubViewport], cameras: Array[Camera3D]) -> Array:
 					break
 			if _on_line(pixel, cameras[index], _grids[index]):
 				row.lines += 1
+	_keep_pictures(images)
 	_probed = images
 	return rows
+
+var _kept := 0
+
+## What the probes compared, for a test that fails: see `WORKBENCH_PICTURES` in check.sh.
+func _keep_pictures(images: Array[Image]) -> void:
+	var folder := OS.get_environment("WORKBENCH_PICTURES")
+	if folder.is_empty():
+		return
+	for index in images.size():
+		images[index].save_png(folder.path_join("probe-%d-view-%d.png" % [_kept, index]))
+	_kept += 1
 
 ## Whether two colors are apart: the glow of a scene spreads a line over the
 ## whole picture, by one or two levels.

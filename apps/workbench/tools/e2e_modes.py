@@ -3,6 +3,7 @@
     e2e_modes.py failed  <logs> <mode…>   those that did not pass on their last run
     e2e_modes.py changed <mode…>          those named after a file this branch changed
     e2e_modes.py longest <logs> <mode…>   all of them, those that took longest last time first
+    e2e_modes.py part <n>/<of> <mode…>    one part of them, from 1, for several computers
     e2e_modes.py shuffled <seed> <mode…>  all of them, in an order that the seed gives
 
 A file tells its modes by its name or its folder's: host/src/sprites/cutter.rs
@@ -42,6 +43,15 @@ def longest(logs, modes):
 
 def shuffled(seed, modes):
     return random.Random(seed).sample(modes, len(modes))
+
+
+def part(which, modes):
+    """One mode in `of`: those that look alike, and take as long, are next to each other."""
+    number, slash, of = which.partition("/")
+    if not (slash and number.isdecimal() and of.isdecimal() and 1 <= int(number) <= int(of) <= len(modes)):
+        sys.exit(f"no part {which}")
+    number, of = int(number), int(of)
+    return modes[number - 1 :: of]
 
 
 def plain(name):
@@ -97,6 +107,8 @@ def main(args):
             picked = failed(Path(logs), modes)
         case ["longest", logs, *modes]:
             picked = longest(Path(logs), modes)
+        case ["part", which, *modes]:
+            picked = part(which, modes)
         case ["shuffled", seed, *modes]:
             picked = shuffled(seed, modes)
         case ["changed", *modes]:

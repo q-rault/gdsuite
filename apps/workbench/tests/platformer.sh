@@ -2294,7 +2294,7 @@ if [ "$mode" = compare ]; then
 fi
 if [ "$mode" = late ]; then
   if grep -B1 -A4 "^ERROR\|^SCRIPT ERROR" "$log"; then echo "Godot reported errors"; exit 1; fi
-  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART DRAG PANEL "Snapped 3D"; do
+  for step in DUPLICATE DELETE INSPECTOR ORDER VIEW RELOAD DELETED REFUSAL TAB RESTART DRAG PANEL DROPPED "Snapped 3D"; do
     grep -q "^LATE $step PASS" "$log" || { echo "missing LATE $step PASS"; exit 1; }
   done
   for step in Overtaken Renamed Menu Pressed Undone Saved Escaped Lost Expired; do
@@ -2659,13 +2659,17 @@ if [ "$mode" = shader ]; then
     grep -q '^RENDERER RESTART PASS' "$log"
   fi
   bundle= inserted=LD_PRELOAD
+  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/$library"
   if [ "$(uname -s)" = Darwin ]; then
     bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$(dirname "$godot")/../Info.plist")
     inserted=DYLD_INSERT_LIBRARIES
+  else
+    # LD_PRELOAD splits at the spaces that the path of a checkout can have.
+    cp "$engine" "$tmp/$library"
+    engine="$tmp/$library"
   fi
   # Without the focus or a Dock icon, as shared::in_background does. macOS drops this
   # variable when it starts Perl, so Perl sets it.
-  engine="${WORKBENCH_CACHE:-"$tests/../.build"}/target${test_build:+-demo}/release/$library"
   __CFBundleIdentifier="$bundle" perl -e 'alarm 30; my $name = shift; $ENV{$name} = shift; exec @ARGV' "$inserted" "$engine" "$godot" --audio-driver Dummy --path "$tmp/project" --resolution 256x256 --position -1000,-1000 --script "$tests/rendered_game.gd" > "$tmp/render.log" 2>&1 || { cat "$tmp/render.log"; exit 1; }
   sample=$(sed -n 's/^GAME PIXEL //p' "$tmp/render.log")
   [ -n "$sample" ] && grep -Fxq "SHARED PIXEL $sample" "$log" || { cat "$tmp/render.log"; echo "shared image differs from the game"; exit 1; }
@@ -2820,7 +2824,7 @@ elif [ "$mode" = assets ]; then
   done
   grep -Eq '^ASSETS PASS' "$log"
 elif [ "$mode" = interface ]; then
-  for step in TREE EYE INSPECTOR BOTTOM AREAS FILES SCENES TOOLS SWITCH; do
+  for step in TREE EYE INSPECTOR BOTTOM AREAS FILES SCENES TOOLS TITLE HINTS SWITCH; do
     grep -Eq "^INTERFACE $step PASS" "$log" || { echo "missing INTERFACE $step PASS"; exit 1; }
   done
   grep -Eq '^INTERFACE PASS$' "$log"

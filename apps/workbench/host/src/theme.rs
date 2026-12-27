@@ -355,5 +355,12 @@ pub fn hint(label: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) ->
 }
 
 pub fn tooltip(cx: &mut App, label: impl Into<SharedString>) -> gpui::AnyView {
-    cx.new(|_| Tooltip(crate::keys::label(label))).into()
+    let label = crate::keys::label(label);
+    SHOWN.set(Some(label.clone()));
+    cx.new(|_| Tooltip(label)).into()
+}
+
+thread_local! {
+    /// The last tooltip that opened, for the tests.
+    pub(crate) static SHOWN: std::cell::Cell<Option<SharedString>> = const { std::cell::Cell::new(None) };
 }

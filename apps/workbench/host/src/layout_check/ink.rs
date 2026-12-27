@@ -23,6 +23,9 @@ struct Line {
     font_size: Pixels,
 }
 
+/// The texts that shortened ones stand for: see `State::shortened`.
+type Answers<'a> = HashMap<&'a str, Option<Option<String>>>;
+
 #[derive(Default)]
 struct State {
     lines: Vec<Arc<Line>>,
@@ -84,6 +87,60 @@ pub(crate) struct Words {
     pub(crate) loss: Option<Loss>,
     /// How far the text goes past its box, on the left and on the right.
     pub(crate) past: [f32; 2],
+    glyphs: Vec<Glyph>,
+}
+
+impl Words {
+    pub(crate) fn font_size(&self) -> f32 {
+        f32::from(self.glyphs[0].font_size)
+    }
+
+    /// On the same line of the window, in boxes of the same height.
+    fn level(&self, other: &Self) -> bool {
+        let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 1.;
+        (self.glyphs[0].baseline - other.glyphs[0].baseline).abs() < 1. && near(self.clip.top(), other.clip.top()) && near(self.clip.bottom(), other.clip.bottom())
+    }
+
+    fn stays(&self, others: &[&Self]) -> bool {
+        others.iter().any(|other| other.seen == self.seen && other.glyphs.len() == self.glyphs.len() && (other.glyphs[0].start - self.glyphs[0].start).abs() < 0.5)
+    }
+
+    /// This text in another frame, once the wheel turned over its row, and how
+    /// far it went: to the left when its right end was cut (`right`), by `most` at most.
+    ///
+    /// A few letters do not tell which text they are of. The whole row does:
+    /// one distance only puts all its letters on those of the other frame,
+    /// both ways. Without such a distance, or with several, the text is lost.
+    pub(crate) fn follow(&self, before: &[Self], after: &[Self], right: bool, most: f32) -> Option<(f32, Self)> {
+        let level = |all: &'_ [Self]| -> Vec<usize> { (0..all.len()).filter(|&index| self.level(&all[index])).collect() };
+        let (before, after): (Vec<_>, Vec<_>) = (level(before).into_iter().map(|index| &before[index]).collect(), level(after).into_iter().map(|index| &after[index]).collect());
+        // What is next to the row did not move.
+        let from: Vec<_> = before.iter().filter(|words| !words.stays(&after)).collect();
+        let to: Vec<_> = after.iter().filter(|words| !words.stays(&before)).collect();
+        let clips = || from.iter().chain(&to).map(|words| words.clip);
+        let (start, end) = (clips().map(|clip| f32::from(clip.left())).fold(f32::MAX, f32::min), clips().map(|clip| f32::from(clip.right())).fold(f32::MIN, f32::max));
+        let letters = |words: &[&&Self]| words.iter().flat_map(|words| words.glyphs.iter().copied()).collect::<Vec<Glyph>>();
+        let (old, new) = (letters(&from), letters(&to));
+        let there = |glyph: &Glyph, by: f32, all: &[Glyph]| all.iter().any(|other| other.letter == glyph.letter && (other.start - glyph.start - by).abs() < 1.);
+        // Those that the move leaves inside the row must be in the other frame.
+        let all_there = |glyphs: &[Glyph], by: f32, others: &[Glyph]| glyphs.iter().filter(|glyph| glyph.left + by > start + 1. && glyph.right + by < end - 1.).all(|glyph| there(glyph, by, others));
+        let mut moves: Vec<f32> = Vec::new();
+        for (glyph, other) in self.glyphs.iter().flat_map(|glyph| new.iter().map(move |other| (glyph, other))).filter(|(glyph, other)| glyph.letter == other.letter) {
+            let by = other.start - glyph.start;
+            let gone = if right { -by } else { by };
+            if gone > 0.5 && gone < most + 1. && moves.iter().all(|known| (known - by).abs() >= 1.) && all_there(&old, by, &new) && all_there(&new, -by, &old) {
+                moves.push(by);
+            }
+        }
+        let [by] = moves[..] else { return None };
+        // By its end on the side that was cut: the other one may have left the row.
+        let mut ends: Vec<_> = self.glyphs.iter().collect();
+        if right {
+            ends.reverse();
+        }
+        let found = ends.into_iter().find_map(|glyph| to.iter().find(|words| there(glyph, by, &words.glyphs)))?;
+        Some((by.abs(), (**found).clone()))
+    }
 }
 
 impl Ink {
@@ -183,7 +240,8 @@ impl State {
         }
         // The edge of a row that scrolls: nobody reads it there.
         let sliver = |words: &Words| words.bounds.intersect(&words.clip).size.height < words.bounds.size.height * 0.6;
-        pieces.iter().map(|piece| self.seen(piece, &pieces)).filter(|words| !sliver(words)).collect()
+        let mut answers = HashMap::new();
+        pieces.iter().map(|piece| self.seen(piece, &pieces, &mut answers)).filter(|words| !sliver(words)).collect()
     }
 
     /// The line that the first glyphs come from: the whole line first, then the longest part of one.
@@ -212,13 +270,13 @@ impl State {
         best
     }
 
-    fn seen(&self, piece: &Piece, all: &[Piece]) -> Words {
+    fn seen<'a>(&'a self, piece: &Piece<'a>, all: &[Piece<'a>], answers: &mut Answers<'a>) -> Words {
         let Piece { glyphs, line, from, sure } = *piece;
         let (first, last) = (glyphs[0], glyphs[glyphs.len() - 1]);
         let clip = first.clip;
         let size = f32::from(first.font_size);
         let bounds = Bounds::new(point(px(first.left), px(first.baseline - size)), gpui::size(px(last.right - first.left), px(size * 1.25)));
-        let mut words = Words { seen: String::new(), whole: None, bounds, clip, loss: None, past: [0.; 2] };
+        let mut words = Words { seen: String::new(), whole: None, bounds, clip, loss: None, past: [0.; 2], glyphs: glyphs.to_vec() };
         let Some(line) = line else { return words };
         let to = from + glyphs.len();
         let end = line.bytes.get(to).copied().unwrap_or(line.text.len());
@@ -239,7 +297,7 @@ impl State {
             words.loss = Some(Loss::Clipped);
         }
         words.whole = sure.then(|| line.text.clone());
-        if let Some(whole) = self.shortened(&line.text) {
+        if let Some(whole) = self.shortened(&line.text, answers) {
             words.loss = Some(Loss::Shortened);
             words.whole = whole;
         }
@@ -249,13 +307,20 @@ impl State {
     /// GPUI shapes a text whole before it shortens it: "Dup…" is shortened when
     /// a longer text starts with "Dup". A label written with "…" has none.
     /// The text it stands for, when only one can be.
-    fn shortened(&self, text: &str) -> Option<Option<String>> {
+    ///
+    /// `answers` keeps those of this frame: narrow panels leave hundreds of
+    /// shortened forms, and each one asks about all those that are longer.
+    fn shortened<'a>(&'a self, text: &'a str, answers: &mut Answers<'a>) -> Option<Option<String>> {
         let (start, end) = text.split_once('…')?;
+        if let Some(answer) = answers.get(text) {
+            return answer.clone();
+        }
         let longer = |line: &&str| *line != text && line.len() > text.len() - '…'.len_utf8() && line.starts_with(start) && line.ends_with(end);
         // Another shortened form of the same text says nothing.
-        let mut whole = self.lines.iter().map(|line| line.text.as_str()).filter(longer).filter(|line| self.shortened(line).is_none());
-        let first = whole.next()?;
-        Some(whole.all(|other| other == first).then(|| first.to_owned()))
+        let whole: Vec<&str> = self.lines.iter().map(|line| line.text.as_str()).filter(longer).filter(|line| self.shortened(line, answers).is_none()).collect();
+        let answer = whole.first().map(|first| whole.iter().all(|other| other == first).then(|| (*first).to_owned()));
+        answers.insert(text, answer.clone());
+        answer
     }
 }
 

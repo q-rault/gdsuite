@@ -1,0 +1,5 @@
+# The end-to-end modes that do not pass yet on GitHub's Linux runners, which have no
+# graphics card, as `mode: reason`. The `modes` job of .github/workflows/workbench.yml fails
+# when another mode fails, and also when one of these passes: then take it off this list.
+
+grid: Mesa's software renderer (llvmpipe) fills whole blocks of 16 × 16 pixels along one long line of the grid. Hiding the grid so changes 50,844 pixels, of which 4,260 are on its lines. On macOS and on Windows with a graphics card, only the pixels of the lines change.

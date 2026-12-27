@@ -10,6 +10,7 @@
 #                      three for four cores
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
+#   e2e --part N/OF    one part of all modes, for several computers
 #   e2e --isolated …   the slow way: each check imports its project from scratch, and
 #                      the modes wait fixed times. The reference before a release
 #   e2e --shuffle N …  in another order, the same for the same number. Without it,
@@ -23,6 +24,8 @@
 #   layout             visit the interface at three window sizes, without a
 #                      window: what is cut, covered or out of reach. The
 #                      known problems are in tests/layout-known.json
+#   report KNOWN LOGS [N/OF]   the modes that failed, in Markdown, against those
+#                      that KNOWN lists as not passing: tests/linux-known.txt
 #   demo mode…         record the GIFs of docs/demos for these modes
 #   godot              what we have of Godot's editor: godot-tools.toml against
 #                      its list, and docs/couverture.md
@@ -35,8 +38,9 @@
 # directory, for e2e, demo and session), GODOT_APP, WORKBENCH_CACHE,
 # WORKBENCH_SESSION_IDLE (seconds after which an unused session ends: 900),
 # WORKBENCH_PATIENCE (multiplies the time limits of the end-to-end tests, for a
-# computer without a graphics card: 1), WORKBENCH_STEP=prebuilt (the build is there:
-# do not compile).
+# computer without a graphics card: a whole number, 1 by default), WORKBENCH_PICTURES=1
+# (a mode that fails leaves <mode>-pictures/, with the last look of its editor),
+# WORKBENCH_STEP=prebuilt (the build is there: do not compile).
 set -eu
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$editor/tools/system.sh"
@@ -49,6 +53,14 @@ export GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
 export GDSUITE_BIN=${GDSUITE_BIN:-$(command -v gdsuite || printf '%s/.cargo/bin/gdsuite' "$HOME")}
 # Its output goes to the logs, where colours, as on CI, would hide the warnings and the errors.
 export CARGO_TERM_COLOR=never
+# On Linux they would lead the tests out of the HOME they are given.
+unset XDG_DATA_HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+# 0 would remove the limits. Four digits at most: a longer number wraps around.
+WORKBENCH_PATIENCE=${WORKBENCH_PATIENCE:-1}
+case "$WORKBENCH_PATIENCE" in
+  0*|*[!0-9]*|?????*) echo "check.sh: WORKBENCH_PATIENCE is a whole number from 1 to 9999, not '$WORKBENCH_PATIENCE'" >&2; exit 2 ;;
+esac
+export WORKBENCH_PATIENCE
 mkdir -p "$logs"
 
 # Every mode platformer.sh knows, read from its usage line, plus the default.
@@ -90,7 +102,7 @@ cargo_host() {
 
 unit() {
   local test
-  for test in preview_cache e2e_modes e2e_tools check seed_build open unnamed_controls; do
+  for test in preview_cache e2e_modes e2e_tools check seed_build open unnamed_controls e2e_report; do
     if ! python3 -B "$editor/tests/${test}_test.py" > "$logs/unit-$test.log" 2>&1; then
       tail -n 30 "$logs/unit-$test.log"
       echo "unit FAILED (log: $logs/unit-$test.log)"
@@ -141,7 +153,7 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began dock times
+  local mode=$1 home="$logs/home-$1" limit=120 began dock times pictures
   dock="$(cd "$logs" && pwd)/$mode.dock"
   # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
   times="$(cd "$logs" && pwd)/$mode.times"
@@ -152,14 +164,17 @@ run_mode() {
   fi
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
-  limit=$((limit * ${WORKBENCH_PATIENCE:-1}))
+  limit=$((limit * WORKBENCH_PATIENCE))
   rm -rf "$home" && mkdir -p "$home"
   [ -n "${WORKBENCH_ISOLATED:-}" ] || python3 -B "$editor/tools/kept_shaders.py" give "$cache/shaders-tests" "$home" || true
   rm -f "$logs/$mode.editor.log" "$dock"
   rm -rf "$times" && mkdir "$times" && : > "$times/start"
+  pictures="$(cd "$logs" && pwd)/$mode-pictures"
+  rm -rf "$pictures"
+  if [ -n "${WORKBENCH_PICTURES:-}" ]; then mkdir "$pictures"; else pictures=; fi
   began=$(date +%s)
   set +e
-  HOME="$home" APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_TIMES="$times" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_TIMES="$times" WORKBENCH_PICTURES="$pictures" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -186,6 +201,7 @@ run_mode() {
     [ "$code" != 0 ] || code=1
   fi
   rm -f "$dock"
+  if [ "$code" = 0 ] && [ -n "$pictures" ]; then rm -rf "$pictures"; fi
   # Only now: a mode that did not pass may have stopped Godot in the middle of a shader.
   if [ "$code" = 0 ] && [ -z "${WORKBENCH_ISOLATED:-}" ]; then
     python3 -B "$editor/tools/kept_shaders.py" take "$cache/shaders-tests" "$home" || true
@@ -217,6 +233,10 @@ e2e() {
       [ -n "$picked" ] || { echo "e2e: no mode to run ($1)"; return 0; }
       set -- $picked
       echo "e2e: $# modes:" "$@"
+      ;;
+    --part)
+      picked=$(python3 -B "$editor/tools/e2e_modes.py" part "${2:-}" $(all_modes)) || return 2
+      set -- $picked
       ;;
     -*) echo "e2e: unknown option $1" >&2; return 2 ;;
   esac
@@ -258,6 +278,13 @@ e2e() {
   done
   echo "e2e: $(( $# - ${#failed[@]} ))/$# passed in $(( $(date +%s) - start ))s, $jobs at a time (summary: $logs/summary.txt)"
   [ "${#failed[@]}" -eq 0 ]
+}
+
+report() {
+  [ "$#" -ge 2 ] || { echo "Usage: report KNOWN LOGS [N/OF]" >&2; return 2; }
+  local part
+  part=$(python3 -B "$editor/tools/e2e_modes.py" part "${3:-1/1}" $(all_modes)) || return 2
+  python3 -B "$editor/tools/e2e_report.py" "$1" "$2" $part --all $(all_modes)
 }
 
 demo() {
@@ -326,7 +353,7 @@ session_open() {
   echo "$pid" > "$folder/pid"
   echo "$editor" > "$folder/checkout"
   while ! grep -q '^SESSION READY' "$log"; do
-    if ! kill -0 "$pid" 2> /dev/null || [ "$(( $(date +%s) - began ))" -gt 180 ]; then
+    if ! kill -0 "$pid" 2> /dev/null || [ "$(( $(date +%s) - began ))" -gt $((180 * WORKBENCH_PATIENCE)) ]; then
       kill -TERM -- "-$pid" 2> /dev/null || true
       rm -rf "$folder"
       tail -n 20 "$log"
@@ -427,6 +454,7 @@ case "$command" in
   lint) lint ;;
   e2e) e2e "$@" ;;
   layout) layout ;;
+  report) report "$@" ;;
   demo) demo "$@" ;;
   godot) godot ;;
   session) session "$@" ;;

@@ -81,6 +81,53 @@ class Mode(unittest.TestCase):
                 self.assertNotIn("exit=0 ", self.run_script(early))
 
 
+class Patience(unittest.TestCase):
+    def test_only_a_whole_number_multiplies_the_limits(self):
+        def run(patience):
+            with tempfile.TemporaryDirectory() as folder:
+                environment = {**os.environ, "WORKBENCH_CACHE": folder, "WORKBENCH_PATIENCE": patience}
+                return subprocess.run([*SHELL, EDITOR / "check.sh", "leftovers"], env=environment, capture_output=True, text=True)
+
+        for right in ("", "1", "3", "10"):
+            with self.subTest(right):
+                self.assertNotIn("WORKBENCH_PATIENCE", run(right).stderr)
+        for wrong in ("abc", "1.5", "0", "-1", "03", " 2", "99999"):
+            with self.subTest(wrong):
+                told = run(wrong)
+                self.assertEqual(told.returncode, 2)
+                self.assertIn(f"from 1 to 9999, not '{wrong}'", told.stderr)
+
+
+class Part(unittest.TestCase):
+    def test_a_part_that_does_not_exist_is_refused(self):
+        """Neither every mode instead, nor a report without a failure."""
+        with tempfile.TemporaryDirectory() as folder:
+            environment = {**os.environ, "WORKBENCH_CACHE": folder}
+            for asked in (["e2e", "--part", "10/9"], ["e2e", "--part"], ["report", os.devnull, folder, "10/9"]):
+                with self.subTest(asked):
+                    told = subprocess.run([*SHELL, EDITOR / "check.sh", *asked], env=environment, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(told.returncode, 2, told.stdout + told.stderr)
+                    self.assertIn("no part", told.stderr)
+
+
+class RemovedSession(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "darwin", "macOS removes the folder in one go")
+    def test_a_folder_that_fills_again_is_removed_in_the_end(self):
+        """`rm` fails at first, as when Mesa still writes, under `set -e` in the exit trap."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "session").mkdir()
+            script = '''set -eu
+. "$editor/tools/system.sh"
+sleep() { :; }
+rm() { echo x >> "$count"; [ "$(wc -l < "$count")" -gt 2 ] && command rm "$@"; }
+trap "remove_session '$1'" EXIT
+'''
+            environment = {**os.environ, "editor": str(EDITOR), "count": str(root / "count")}
+            subprocess.run(["bash", "-c", script, "bash", root / "session"], env=environment, check=True)
+            self.assertFalse((root / "session").exists())
+
+
 class Cells(unittest.TestCase):
     def test_an_error_that_godot_prints_fails_the_mode(self):
         """The script of the mode, with an editor that only prints."""

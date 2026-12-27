@@ -167,7 +167,7 @@ impl Workbench {
         if matches!(&update, Update::Message(message) if matches!(**message, Message::Pong)) {
             let asked = self.revival.ping;
             self.find_lost_answer(asked, cx);
-            if self.revival.answered() {
+            if self.revival.answered() && !self.tells_dropped() {
                 self.status = "L’aperçu répond de nouveau.".into();
                 cx.notify();
             }
@@ -376,6 +376,7 @@ impl Workbench {
                 }
             }
         }
+        self.tell_dropped();
         self.seek_step();
         if let Some(input) = self.advance_test(cx) {
             return Some(input);

@@ -34,6 +34,10 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   Les contrôles de Godot gardent les leurs, faits sans Workbench, dans `.build/imports-checks`, et les
   shaders compilés sont dans `.build/shaders-tests`. Supprimez ces dossiers pour repartir de zéro.
   `reopen` vérifie le cache de l’utilisateur.
+- Chaque PR lance aussi tous les modes sur Linux, sans carte graphique : le job `modes` de
+  `workbench.yml` nomme ceux qui échouent, et leurs journaux et images sont dans les fichiers `modes-N` du run.
+  Un mode qui ne peut pas y passer est dans `tests/linux-known.txt`, avec sa raison. N’en ajoutez pas
+  un qui échoue au hasard : cherchez la cause. Retirez-en un dès qu’il passe, sinon le job échoue.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec
@@ -123,7 +127,9 @@ hors de l’écran ou hors d’atteinte. Lancez-le quand un changement touche l�
 - Il clique sur les deux flèches de chaque rangée (`strip:NOM:left` et `right`) jusqu’à ses bouts, une fois
   par interface : la molette amène aussi un onglet caché, et ne prouve rien des flèches.
 - `python3 tools/unnamed_controls.py list` donne les contrôles cliquables sans nom.
-- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît. Le nom d’une propriété et l’indication d’un champ vide aussi, comme dans Godot, s’ils sont entiers dans une infobulle : `name:` ne se dessine qu’avec elle.
+- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît. Le nom d’une propriété et l’indication d’un champ vide aussi, comme dans Godot, s’ils sont entiers dans une infobulle : `name:` ne se dessine qu’avec elle, et `hint:` seulement dans un champ vide. Le détail d’un en-tête (`detail:`) aussi, tant qu’il en reste quelque chose.
+- Il réduit aussi les panneaux dont l’en-tête a un détail ou un menu, jusqu’à 72 px : les boutons doivent rester entiers, et le détail se voir s’il a la place.
+- Un nom ou un nombre qui n’a de sens qu’entier se dessine avec `Fit` (`host/src/fit.rs`) : il se montre en entier, dans une forme plus courte, ou pas du tout.
 
 ## Documenter
 
