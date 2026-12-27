@@ -124,6 +124,7 @@ impl Workbench {
         let tabs = self.layout.interface().documents();
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .min_w_0()
             .overflow_hidden()

@@ -2,7 +2,7 @@ mod entries;
 pub(crate) mod places;
 
 use crate::file_actions::folder_target;
-use crate::{Workbench, layout::Panel, theme};
+use crate::{Workbench, fit::Fit, layout::Panel, theme};
 use places::FilesMenu;
 use gpui::{
     ClipboardItem, Context, Div, MouseButton, Pixels, Point, ScrollStrategy,
@@ -428,12 +428,13 @@ impl Workbench {
                     )
                     .child(
                         div()
+                            .id("files-path")
                             .min_w_0()
                             .flex_1()
-                            .truncate()
                             .text_size(theme::text(11.))
                             .text_color(rgb(theme::get().muted))
-                            .child(path),
+                            .tooltip(theme::hint(path.clone()))
+                            .child(Fit::new(path).or_cut()),
                     )
                     .child({
                         let large = files.large;

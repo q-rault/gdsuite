@@ -26,6 +26,7 @@ enum Layout {
     MenuCutByItsPanel,
     DialogTooWide,
     ShortenedLabel,
+    LabelsLikeFiles,
     CutLabel,
     NoSize,
     TabsWithArrows,
@@ -51,6 +52,7 @@ impl Layout {
             Self::MenuCutByItsPanel => &[("floating:menu", Kind::Cut, true)],
             Self::DialogTooWide => &[("floating:dialog", Kind::TooLarge, true)],
             Self::ShortenedLabel => &[("text of button", Kind::TextShortened, true)],
+            Self::LabelsLikeFiles => &[("Paramètres", Kind::TextShortened, true), ("Renommer", Kind::TextShortened, true)],
             Self::CutLabel => &[("text of button", Kind::TextCut, false)],
             Self::NoSize => &[("button", Kind::Squashed, true)],
             // The wheel still brings the tabs.
@@ -61,7 +63,7 @@ impl Layout {
         }
     }
 
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::Sound,
         Self::ScrollingTabs,
         Self::TabsWithoutScroll,
@@ -75,6 +77,7 @@ impl Layout {
         Self::MenuCutByItsPanel,
         Self::DialogTooWide,
         Self::ShortenedLabel,
+        Self::LabelsLikeFiles,
         Self::CutLabel,
         Self::NoSize,
         Self::TabsWithArrows,
@@ -174,6 +177,10 @@ impl Render for Planted {
             Layout::MenuCutByItsPanel => window.child(div().relative().size(px(150.)).overflow_hidden().child(floating(self, "menu", cx).left(px(60.)).top(px(20.)).size(px(120.)))),
             Layout::DialogTooWide => window.child(floating(self, "dialog", cx).left(px(-20.)).top(px(50.)).w(px(440.)).h(px(100.))),
             Layout::ShortenedLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().truncate().child("Réinitialiser la disposition"))),
+            // Each label starts like the file next to it, which may be shortened: after it, then before.
+            Layout::LabelsLikeFiles => {
+                window.children(["Paysage_du_matin.tscn", "Paramètres avancés", "Renommer le nœud choisi", "Refuge_de_nuit.tscn"].map(|text| div().w(px(60.)).truncate().child(text)))
+            }
             Layout::CutLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().overflow_hidden().whitespace_nowrap().child("Réinitialiser la disposition"))),
             Layout::NoSize => window.child(self.named("button", cx).w_0()),
             Layout::ScrollingTexts => window
@@ -278,7 +285,16 @@ fn nothing_is_lost_without_a_word() -> usize {
         }
         !right
     });
-    broken.count()
+    // A screen that is only visited at one size.
+    let once: Screens = serde_json::from_str(&report(&[("panel", 0, &["a"])]).as_screens(&sizes)).expect("the list can be read again");
+    let wrong = [(0, true), (1, false)].into_iter().filter(|&(size, passes)| {
+        let (text, passed) = report(&[("panel", size, &["a"])]).against(&Known::default(), &once);
+        if passed != passes {
+            println!("FAIL a screen of one size, visited at {}: {text}", sizes[size]);
+        }
+        passed != passes
+    });
+    broken.count() + wrong.count()
 }
 
 /// The rules of the list itself: how many are broken.

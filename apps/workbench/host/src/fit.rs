@@ -14,8 +14,8 @@ enum Rest {
     Icon(Option<AnyElement>, Pixels),
     /// The start of the text, as long as half of it shows.
     Start,
-    /// The start of the text, unless less than its first letters or its first number shows.
-    Cut,
+    /// The start of the text, unless less than this many letters or its first number shows.
+    Cut(usize),
     /// The last text always has its place: what is beside it makes room.
     Last,
 }
@@ -27,6 +27,8 @@ pub(crate) struct Fit {
     /// What goes over each text, and only with it.
     over: Vec<(usize, AnyElement)>,
     replaced: Rc<Cell<bool>>,
+    /// Cut before the icon takes its place.
+    cut: bool,
 }
 
 /// Rounding never hides a text.
@@ -34,7 +36,7 @@ const SLACK: Pixels = px(0.5);
 
 impl Fit {
     pub(crate) fn new(text: impl Into<SharedString>) -> Self {
-        Self { texts: vec![text.into()], rest: Rest::Nothing, over: Vec::new(), replaced: Rc::default() }
+        Self { texts: vec![text.into()], rest: Rest::Nothing, over: Vec::new(), replaced: Rc::default(), cut: false }
     }
 
     /// The line goes with the text.
@@ -46,6 +48,11 @@ impl Fit {
         Self { rest: Rest::Icon(Some(icon.into_any_element()), side), ..self }
     }
 
+    /// Cut with "…", then this icon: a tooltip needs the whole text.
+    pub(crate) fn or_cut_then_icon(self, icon: impl IntoElement, side: Pixels) -> Self {
+        Self { cut: true, ..self.or_icon(icon, side) }
+    }
+
     pub(crate) fn or_start(self) -> Self {
         Self { rest: Rest::Start, ..self }
     }
@@ -53,7 +60,12 @@ impl Fit {
     /// Cut with "…". It takes no room from what is beside it, so it can go away:
     /// its tooltip needs the whole text, and so does another one for when it is `replaced`.
     pub(crate) fn or_cut(self) -> Self {
-        Self { rest: Rest::Cut, ..self }
+        Self { rest: Rest::Cut(2), ..self }
+    }
+
+    /// The same with one letter only, for names that would otherwise leave a list empty.
+    pub(crate) fn or_letter(self) -> Self {
+        Self { rest: Rest::Cut(1), ..self }
     }
 
     /// A shorter text, for when those before it do not fit.
@@ -81,14 +93,15 @@ impl Fit {
     }
 }
 
-/// What a cut text must keep: two letters, or the whole number it starts with, since "1…" says something wrong.
-fn start(text: &str) -> String {
-    let digits = text.chars().take_while(char::is_ascii_digit).count();
-    text.chars().take(digits.max(2)).chain(['…']).collect()
+/// What a cut text must keep: these letters, or the whole number it starts with, since "1…" says something wrong.
+fn start(text: &str, letters: usize) -> String {
+    let sign = usize::from(text.starts_with('-'));
+    let digits = text.chars().skip(sign).take_while(char::is_ascii_digit).count();
+    text.chars().take((sign + digits).max(letters)).chain(['…']).collect()
 }
 
-fn start_width(text: &str, window: &Window) -> Pixels {
-    let (start, style) = (start(text), window.text_style());
+fn start_width(text: &str, letters: usize, window: &Window) -> Pixels {
+    let (start, style) = (start(text, letters), window.text_style());
     let font_size = style.font_size.to_pixels(window.rem_size());
     window.text_system().layout_line(&start, font_size, &[style.to_run(start.len())], None).width.ceil()
 }
@@ -118,7 +131,7 @@ impl Element for Fit {
         let least = match self.rest {
             Rest::Icon(_, side) => side,
             Rest::Last => widths[widths.len() - 1],
-            Rest::Nothing | Rest::Folded | Rest::Start | Rest::Cut => px(0.),
+            Rest::Nothing | Rest::Folded | Rest::Start | Rest::Cut(_) => px(0.),
         };
         let mut style = Style::default();
         style.min_size.width = least.into();
@@ -137,10 +150,12 @@ impl Element for Fit {
 
     fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, widths: &mut Vec<Pixels>, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
         let room = bounds.size.width;
+        let starts = |letters| (room + SLACK >= start_width(&self.texts[0], letters, window)).then_some(0);
         let index = first_fit(widths, room).or_else(|| match self.rest {
             Rest::Start => (room * 2. >= widths[0]).then_some(0),
             Rest::Last => Some(widths.len() - 1),
-            Rest::Cut => (room + SLACK >= start_width(&self.texts[0], window)).then_some(0),
+            Rest::Cut(letters) => starts(letters),
+            Rest::Icon(..) if self.cut => starts(2),
             _ => None,
         });
         self.replaced.set(index != Some(0));
@@ -211,7 +226,8 @@ mod tests {
 
     #[test]
     fn a_number_is_never_cut() {
-        assert_eq!(["Lecture seule", "41 résultats", "1200 nœuds", "3 nœuds"].map(start), ["Le…", "41…", "1200…", "3 …"]);
+        assert_eq!(["Lecture seule", "41 résultats", "1200 nœuds", "3 nœuds", "-128.500"].map(|text| start(text, 2)), ["Le…", "41…", "1200…", "3 …", "-128…"]);
+        assert_eq!(["Reflection1", "12", "é"].map(|text| start(text, 1)), ["R…", "12…", "é…"]);
     }
 
     #[test]

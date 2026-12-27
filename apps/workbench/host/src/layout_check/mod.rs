@@ -41,7 +41,7 @@ struct Known {
 /// nothing either: it must see all of this again.
 #[derive(Clone, Default, Deserialize, Serialize)]
 struct Screens {
-    /// Every screen is visited at each of them.
+    /// Every screen is visited at each of them, or at those that all its controls name.
     sizes: Vec<String>,
     /// The controls of each screen, as `NAME` when they show at every size,
     /// or as `NAME @SIZE @SIZE`.
@@ -120,7 +120,8 @@ impl Report {
         let mut new = BTreeSet::new();
         for (name, controls) in &before.screens {
             let screen = self.screens.get(name);
-            for size in &before.sizes {
+            let listed_at = |size: &String| controls.is_empty() || controls.iter().any(|control| !control.contains(" @") || control.split(" @").skip(1).any(|seen| seen == size));
+            for size in before.sizes.iter().filter(|size| listed_at(size)) {
                 if !screen.is_some_and(|screen| screen.sizes.contains(size)) {
                     lines.push(format!("the screen “{name}” is no longer visited at {size}"));
                 }

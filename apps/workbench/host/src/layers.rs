@@ -190,11 +190,16 @@ impl Workbench {
         }).collect();
         let (entity, measured) = (cx.entity(), name.clone());
         let lines = shown.div_ceil(across) as f32;
+        // Without room beside the blocks, the arrow goes under them.
+        let beside = across as f32 * block_width(per_line);
+        let under = across < all && beside + ARROW - BLOCK_GAP > width;
+        let height = lines * (2. * (CELL + GAP) + BLOCK_GAP) - BLOCK_GAP;
         let grid = div()
             .relative()
             .flex_1()
-            .min_w_0()
-            .h(px(lines * (2. * (CELL + GAP) + BLOCK_GAP) - BLOCK_GAP))
+            // The button beside it goes on the next line before it covers a block.
+            .min_w(px(block_width(per_line) - BLOCK_GAP - GAP))
+            .h(px(if under { height + CELL } else { height }))
             .child(
                 canvas(
                     move |bounds, _, cx| {
@@ -216,8 +221,8 @@ impl Workbench {
                     div()
                         .id(format!("layers-more-{name}"))
                         .absolute()
-                        .left(px(across as f32 * block_width(per_line)))
-                        .top(px(top))
+                        .left(px(if under { 0. } else { beside }))
+                        .top(px(if under { height } else { top }))
                         .size(px(CELL))
                         .cursor_pointer()
                         .text_color(rgb(accent))
@@ -267,7 +272,7 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().flex().items_start().gap_1().child(grid).child(button))
+                .child(div().flex().flex_wrap().items_start().gap_1().child(grid).child(button))
                 .children(renaming)
                 .children(listed.then(|| self.layer_list(&name, &kind, value, editable, cx))),
         )

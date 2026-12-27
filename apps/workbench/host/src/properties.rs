@@ -2,6 +2,7 @@
 //! the selected node, grouped by class. Godot converts and checks each new
 //! value and answers with the scene line before and after the edit.
 
+use crate::fit::Fit;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::{audio, export, import};
 use crate::project::{PREFIX, SETTINGS};
@@ -767,7 +768,15 @@ impl Workbench {
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .children(self.property_point(format!("group:{name}"), cx))
                         .child(theme::fold_arrow(open))
-                        .child(name.clone())
+                        .child(
+                            div()
+                                .id("name")
+                                .relative()
+                                .min_w_0()
+                                .children(self.property_point(format!("name:group:{name}"), cx))
+                                .tooltip(theme::hint(name.clone()))
+                                .child(div().truncate().child(name.clone())),
+                        )
                         .child(
                             div()
                                 .ml_auto()
@@ -1330,15 +1339,18 @@ impl Workbench {
                 // They take more lines before a number is cut.
                 .min_w(px(number_room(property).max(if property.components().len() == 4 { 46. } else { 36. })))
             })),
-            _ => div()
-                .relative()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(theme::field().1))
-                .text_color(rgb(if property.droppable { theme::get().muted } else { theme::get().disabled }))
-                .children(self.property_point(format!("prop:{name}"), cx))
-                .child(property.display()),
+            _ => {
+                let text = property.display();
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_size(px(theme::field().1))
+                    .text_color(rgb(if property.droppable { theme::get().muted } else { theme::get().disabled }))
+                    .children(self.property_point(format!("prop:{name}"), cx))
+                    .child(div().id(format!("text-{name}")).tooltip(theme::hint(text.clone())).child(Fit::new(text).or_cut()))
+            }
         }
     }
 

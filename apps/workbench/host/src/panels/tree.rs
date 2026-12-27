@@ -1,6 +1,7 @@
 //! The scene tree panel and the palette that adds a node.
 
 use crate::*;
+use crate::fit::Fit;
 
 impl Workbench {
     pub(crate) fn tree_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
@@ -265,7 +266,8 @@ impl Workbench {
                                             Some(icon) => div().flex_none().size(px(16.)).child(icons::picture(&icon, 16.)),
                                             None => div().flex_none().size(px(16.)),
                                         })
-                                        .child(div().min_w_0().truncate().child(row.name.clone()))
+                                        // Without room for a letter, the pointer still gives the name.
+                                        .child(div().id("name").min_w_0().tooltip(theme::hint(format!("{} · {}", row.name, row.class))).child(Fit::new(row.name.clone()).or_letter()))
                                         .children(row.unique.then(|| div().flex_none().text_color(rgb(theme::get().muted)).child("%")))
                                         .children((lost.contains(&path) || kinds.contains_key(&path)).then(|| {
                                             let mark = |kind: crate::compare::Kind| div().text_color(rgb(kind.color())).child(kind.letter());

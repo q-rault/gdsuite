@@ -5,7 +5,7 @@ use super::places::{FilesMenu, favorite_target};
 use super::{Entry, Files, Kind, ProjectFileDrag, SceneFileDrag, hit_point};
 use crate::file_actions::{FolderDrag, folder_target};
 use crate::godot::{self, RowMargin, branches};
-use crate::{Workbench, theme};
+use crate::{Workbench, fit::Fit, theme};
 use gpui::{App, ClickEvent, Context, Entity, Image, MouseButton, Stateful, Window, div, img, prelude::*, px, rgb, uniform_list};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -230,7 +230,13 @@ impl Workbench {
             .child(
                 line()
                     .children(self.files_arrows(px(24.), cx))
-                    .child(div().flex_1().min_w_0().h(theme::tall(28.)).px(px(8.)).flex().items_center().rounded(px(4.)).bg(rgb(palette.field)).child(div().min_w_0().truncate().child(path)))
+                    .child(
+                        div().id("files-path").flex_1().min_w_0().h(theme::tall(28.)).flex().items_center().rounded(px(4.)).bg(rgb(palette.field)).tooltip(theme::hint(path.clone()))
+                            // The empty sides give their place before the icon does.
+                            .child(div().w(px(8.)).min_w_0())
+                            .child(div().flex_1().min_w(px(16.)).child(Fit::new(path).or_cut_then_icon(theme::icon("Folder", palette.muted), px(16.))))
+                            .child(div().w(px(8.)).min_w_0()),
+                    )
                     .child(
                         button(crate::icons::FILE_PICTURES)
                             .id("files-large")

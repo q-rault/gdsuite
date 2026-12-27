@@ -10,7 +10,7 @@ use crate::{TestInput, Workbench, run_test_input, test_key, test_text, theme};
 use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WeakEntity, Window, point, px};
 use std::time::{Duration, Instant};
 
-const STEPS: usize = 27;
+const STEPS: usize = 29;
 
 pub(super) struct Interface<'a> {
     pub(super) entity: &'a WeakEntity<Workbench>,
@@ -430,23 +430,37 @@ impl Interface<'_> {
                 self.with(|this| this.test.detail = None);
                 self.key("escape");
                 self.command(Command::ResetLayout);
-                self.point_at("filter:Filtrer les nœuds");
+                // The menus of the 3D view are drawn too, without tooltips.
+                self.at("header:Viewport:Vue");
+                self.with(|this| this.dock_right(Panel::Scene, 110.));
+                self.point_at("header:Scene:Nœud");
             }
             23 => {
+                self.tooltip_says("Nœud");
+                self.command(Command::ResetLayout);
+                self.with(|this| this.dock_right(Panel::Compare, crate::layout::CLOSES));
+                self.point_at("compare:view");
+            }
+            24 => {
+                self.tooltip_says("Dans la vue · Montrer les différences");
+                self.command(Command::ResetLayout);
+                self.point_at("filter:Filtrer les nœuds");
+            }
+            25 => {
                 self.tooltip_says("Filtrer les nœuds");
                 self.command(Command::Profile(ProfileId::Godot));
                 self.command(Command::Search);
                 self.point_at("godot:status");
             }
-            24 => {
+            26 => {
                 self.tooltip_says("Entrée pour lancer · ← → pour choisir · Échap pour fermer");
                 self.key("escape");
                 println!("INTERFACE HINTS PASS what is cut is whole in a tooltip");
             }
-            25 => {
+            27 => {
                 self.command(Command::Profile(ProfileId::Workbench));
             }
-            26 => {
+            28 => {
                 self.command(Command::Profile(ProfileId::Godot));
                 assert!(theme::godot());
                 self.with(|this| assert!(this.files.shows_tree()));

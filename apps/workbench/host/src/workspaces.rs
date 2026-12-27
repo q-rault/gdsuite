@@ -1148,7 +1148,7 @@ impl Workbench {
                     .bg(rgb(theme::get().panel))
                     .children(editing.map(|editing| editing.p(px(4.)).rounded(px(6.))))
                     .children(navigation.map(|navigation| div().flex().items_center().gap(px(8.)).child(line()).child(navigation).child(line())))
-                    .children(menus.filter(|_| panel != Panel::Scene))
+                    .children(menus.filter(|_| panel != Panel::Scene).map(|menus| menus.flex_initial().min_w_0().flex_wrap()))
                     .child(div().flex_1())
                     .child(match detail {
                         Some(detail) => detail.into_any_element(),

@@ -566,6 +566,7 @@ impl Workbench {
         let script = self.can_attach_script();
         div()
             .flex()
+            .flex_wrap()
             .flex_none()
             .items_center()
             .gap_1()
@@ -599,6 +600,7 @@ impl Workbench {
         let input = self.number_input.as_ref().filter(|input| input.target == target);
         let (text, filled) = search_text(input, value, hint);
         let kept = value.to_owned();
+        let side = |width| div().w(px(width)).min_w_0();
         div()
             .id(SharedString::from(format!("filter-{hint}")))
             // On all of the field: its hint may have no width.
@@ -606,21 +608,22 @@ impl Workbench {
             .relative()
             .flex()
             .flex_1()
-            .min_w_0()
+            .min_w(px(16.))
             .items_center()
-            .gap_1()
             .h(theme::tall(BUTTON))
-            .px(px(8.))
             .rounded(px(4.))
             .bg(rgb(palette.field))
             .when(input.is_some(), |field| field.border_1().border_color(rgb(palette.accent)))
             .cursor_text()
             .text_color(rgb(if filled { palette.text } else { palette.disabled }))
             .children(self.point_of(format!("filter:{hint}"), cx))
+            // The empty sides give their place before the icon does.
+            .child(side(8.))
             // In a narrow panel the hint is cut, as in Godot, and hidden when less than half of it shows: the pointer gives it whole.
             .child(div().flex_1().min_w_0().truncate().map(|field| {
                 if filled { field.child(text) } else { field.child(Fit::new(text).or_start().over(0, self.point_of(format!("hint:{hint}"), cx))) }
             }))
+            .child(side(4.))
             .child(if filled && !value.is_empty() {
                 theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
@@ -629,8 +632,9 @@ impl Workbench {
                     cx.notify();
                 }))
             } else {
-                div().child(theme::icon("Search", palette.text))
+                div().flex_none().child(theme::icon("Search", palette.text))
             })
+            .child(side(8.))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| {
                 this.number_input = Some(NumberInput { target, text: kept.clone(), select_all: true });
                 window.focus(&this.focus, cx);
@@ -787,7 +791,9 @@ impl Workbench {
                     .pl(px(8.))
                     .font_weight(gpui::FontWeight::BOLD)
                     .children(row.map(|row| picture(if icons::path(&row.class).is_some() { &row.class } else { "Node" })))
-                    .child(div().flex_1().min_w_0().truncate().children(row.map(|row| row.name.clone())))
+                    .child(div().flex_1().min_w_0().children(row.map(|row| {
+                        div().id("inspected-node").relative().children(self.point_of("name:node".into(), cx)).tooltip(theme::hint(format!("{} · {}", row.name, row.class))).child(div().truncate().child(row.name.clone()))
+                    })))
                     .children(row.map(|_| self.command_button(icons::COPY, "Copier le chemin du nœud", Command::CopyNodePath, true, cx)))
                     .children(row.filter(|_| self.can_rename()).map(|_| self.command_button(icons::RENAME, "Renommer le nœud", Command::Rename, true, cx))),
             )

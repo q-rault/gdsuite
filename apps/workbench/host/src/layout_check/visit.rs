@@ -26,6 +26,10 @@ const DETAILED: [Panel; 9] = [Panel::Scene, Panel::Inspector, Panel::Nodes, Pane
 const DETAIL: &str = "1234 résultats dans 56 fichiers, en lecture seule";
 /// From the narrowest panel that a drag leaves open.
 const NARROW: [f32; 5] = [crate::layout::CLOSES, 90., 110., 130., 180.];
+/// All the properties of a node show.
+const TALL: f32 = 2400.;
+/// All of a header shows.
+const WIDE: f32 = 600.;
 /// More than `1234…` needs.
 const LEGIBLE: Pixels = px(45.);
 
@@ -315,6 +319,9 @@ impl Host<Workbench> {
                 self.resize(room);
                 self.choose(1)?;
                 self.visit_panels(profile, room, &mut report)?;
+                if room == crate::SMALLEST {
+                    self.visit_squeezed(profile, room, &mut report)?;
+                }
                 if INTERFACES.contains(&profile) {
                     self.visit_surfaces(profile, room, &mut report)?;
                 }
@@ -411,6 +418,32 @@ impl Host<Workbench> {
         self.choose(1)
     }
 
+    /// One more panel along the right edge of the smallest window leaves the
+    /// others hardly any width.
+    fn visit_squeezed(&mut self, profile: ProfileId, room: (f32, f32), report: &mut Report) -> Result<(), String> {
+        for node in [NODE, NUMBERS] {
+            self.select(&[node])?;
+            self.show(Panel::Inspector)?;
+            self.with(|this, _, cx| {
+                this.reveal_panel(Panel::Search, cx);
+                this.layout.move_to_edge(Panel::Search, crate::layout::Axis::Horizontal, false);
+            });
+            self.draw();
+            self.wait()?;
+            let screen = format!("panel Inspector, {node}, beside Search");
+            self.visit_panel(profile, room, Panel::Inspector, &screen, report);
+            // The end of the Inspector too: nothing is read, nor found covered, under the edge of a panel that scrolls.
+            let tall = (room.0, TALL);
+            self.resize(tall);
+            let look = self.look();
+            let problems = self.problems(&look, None);
+            report.seen(profile, tall, &screen, &look, problems);
+            self.resize(room);
+        }
+        self.command(Command::ResetLayout);
+        self.choose(1)
+    }
+
     /// Only the headers: a panel as narrow as this has no room for the rest of it.
     fn visit_headers(&mut self, profile: ProfileId, report: &mut Report) -> Result<(), String> {
         for panel in DETAILED {
@@ -419,13 +452,15 @@ impl Host<Workbench> {
                 continue;
             }
             self.show(panel)?;
+            self.with(|this, _, _| this.test.detail = Some(DETAIL.into()));
+            let mut at = |width| {
+                self.with(|this, _, _| this.dock_right(panel, width));
+                self.look()
+            };
+            // Each button that a wide header has stays in a narrow one.
+            let buttons: Vec<String> = header_buttons(&at(WIDE), panel).map(|(name, _)| name.clone()).collect();
             for width in NARROW {
-                self.with(|this, _, _| {
-                    this.test.detail = Some(DETAIL.into());
-                    this.dock_right(panel, width);
-                });
-                let look = self.look();
-                let problems = header_problems(&look, panel, width);
+                let problems = header_problems(&at(width), panel, width, &buttons);
                 report.headers += 1;
                 report.add(&format!("{profile:?} {width} px"), &format!("the header of {panel:?}"), problems);
             }
@@ -489,8 +524,15 @@ impl Host<Workbench> {
     }
 }
 
-/// The buttons and the handle are whole and apart, and the detail takes what they leave.
-fn header_problems(look: &Look, panel: Panel, width: f32) -> Vec<Problem> {
+/// The buttons and the handle in the header of this panel.
+fn header_buttons(look: &Look, panel: Panel) -> impl Iterator<Item = (&String, &Hitbox)> {
+    let menu = format!("header:{panel:?}:");
+    let names = ["grip", "area", "expand"].map(|kind| format!("{kind}:{panel:?}"));
+    look.controls.iter().filter(move |(name, _)| names.contains(name) || name.starts_with(&menu))
+}
+
+/// The buttons and the handle are all there, whole and apart, and the detail takes what they leave.
+fn header_problems(look: &Look, panel: Panel, width: f32, expected: &[String]) -> Vec<Problem> {
     let problem = |control: &str, kind: Kind, detail: String, bounds: Bounds<Pixels>| Problem { control: control.into(), kind, serious: true, detail, bounds };
     let Some(area) = look.place(&format!("the panel {panel:?}")) else {
         return vec![not_opened(&format!("the narrow panel {panel:?}"), "it is not shown".into())];
@@ -499,9 +541,9 @@ fn header_problems(look: &Look, panel: Panel, width: f32) -> Vec<Problem> {
     if (f32::from(area.size.width) - width).abs() > 2. {
         problems.push(not_opened(&format!("the narrow panel {panel:?}"), format!("it is {:?} wide", area.size.width)));
     }
-    let menu = format!("header:{panel:?}:");
-    let names = ["grip", "area", "expand"].map(|kind| format!("{kind}:{panel:?}"));
-    let buttons: Vec<_> = look.controls.iter().filter(|(name, _)| names.contains(name) || name.starts_with(&menu)).collect();
+    let buttons: Vec<_> = header_buttons(look, panel).collect();
+    let missing = expected.iter().filter(|name| !look.controls.contains_key(*name));
+    problems.extend(missing.map(|name| not_opened(name, "it is not drawn in the narrow header".into())));
     for (index, (name, hitbox)) in buttons.iter().enumerate() {
         let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds).intersect(&area);
         if f32::from(hitbox.bounds.size.width - seen.size.width) > 0.6 || f32::from(hitbox.bounds.size.height - seen.size.height) > 0.6 {
@@ -515,12 +557,18 @@ fn header_problems(look: &Look, panel: Panel, width: f32) -> Vec<Problem> {
         }
     }
     let godot = crate::theme::godot();
-    let expand = look.controls.get(&names[2]);
-    if expand.is_none() && !godot {
-        problems.push(not_opened(&names[2], "it is not drawn".into()));
+    let name = format!("expand:{panel:?}");
+    let expand = look.controls.get(&name);
+    if expand.is_none() && !godot && !expected.contains(&name) {
+        problems.push(not_opened(&name, "it is not drawn".into()));
     }
     // The letters that are painted, not the box that they have.
     let name = format!("detail:{panel:?}");
+    if let Some(detail) = look.controls.get(&name) {
+        let text = detail.bounds.intersect(&detail.content_mask.bounds);
+        let under = buttons.iter().map(|(button, hitbox)| (button, text.intersect(&hitbox.bounds).size)).filter(|(_, both)| both.width > px(0.6) && both.height > px(0.6));
+        problems.extend(under.map(|(button, both)| problem(button, Kind::Covered, format!("{name} runs over {both:?} of it"), detail.bounds)));
+    }
     let painted = look.controls.get(&name).is_some_and(|hitbox| look.words.iter().any(|words| hitbox.bounds.contains(&words.bounds.center()) && words.seen.starts_with("1234")));
     // In the lines of the Godot interface it always has room.
     let free = expand.map_or(area.size.width, |expand| {

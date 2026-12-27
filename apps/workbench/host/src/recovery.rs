@@ -512,7 +512,7 @@ mod tests {
         second().unwrap();
         first().unwrap();
         drop(window);
-        assert_eq!(Recovery::open_in(&copies, &root).found.unwrap().1.scripts[0].text, "second");
+        opened_with(&copies, &root, "second");
     }
 
     #[test]

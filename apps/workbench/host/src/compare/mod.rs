@@ -8,6 +8,7 @@ pub(crate) mod scene;
 
 use crate::fit::Fit;
 use crate::layout::Panel;
+use crate::workspaces::header_hint;
 use crate::{Workbench, icons, theme};
 pub(crate) use diff::Kind;
 use diff::NodeDiff;
@@ -408,8 +409,10 @@ impl Workbench {
         let compare = &self.compare;
         let rows = Arc::new(compare.rows());
         let shown = !compare.hidden;
-        let view = div().relative().min_w_0().children(self.property_point("compare:view".into(), cx)).child(
-            theme::control("", shown).w_full().child(Fit::new("Dans la vue").or_icon(theme::icon("GuiVisibilityVisible", theme::get().text), px(16.))).id("compare-view").h(theme::tall(22.)).text_size(theme::text(11.)).tooltip(theme::hint("Montrer les différences dans la vue 2D ou 3D")).on_mouse_down(
+        let name = Fit::new("Dans la vue").or_icon(theme::icon("GuiVisibilityVisible", theme::get().text), px(16.));
+        let replaced = name.replaced();
+        let view = div().relative().min_w_0().children(self.point_of("compare:view".into(), cx)).child(
+            theme::control("", shown).w_full().child(name).id("compare-view").h(theme::tall(22.)).text_size(theme::text(11.)).tooltip(move |_, cx| theme::tooltip(cx, header_hint(replaced.get().then_some("Dans la vue"), None, "Montrer les différences dans la vue 2D ou 3D"))).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.compare.hidden ^= true;

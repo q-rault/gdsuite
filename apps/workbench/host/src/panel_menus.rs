@@ -9,7 +9,7 @@ use crate::transform::Component;
 use crate::views::ViewAxis;
 use crate::workspaces::{Hidden, header_hint, hit_box};
 use crate::{Workbench, theme};
-use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, MouseButton, SharedString, Stateful, div, prelude::*, px, rgb};
 
 /// The menu of the active view, named after how it looks at the scene.
 const VIEW: (&str, &[Command]) = ("Perspective", &[Command::View(ViewAxis::Top), Command::View(ViewAxis::Bottom), Command::View(ViewAxis::Left), Command::View(ViewAxis::Right), Command::View(ViewAxis::Front), Command::View(ViewAxis::Rear), Command::View(ViewAxis::Perspective), Command::View(ViewAxis::Orthogonal), Command::FrameOrigin]);
@@ -94,7 +94,8 @@ impl Workbench {
             let hidden = hidden.clone();
             let label = *name;
             if open { theme::control(text, true) } else { theme::quiet(text) }
-                .id(("header-menu", index))
+                // Two panels with the same id would close each other's tooltip.
+                .id(SharedString::from(format!("header-menu-{panel:?}-{index}")))
                 .px(px(if tight { 0. } else { 6. }))
                 .when(tight, |menu| menu.child(theme::icon("GuiTabMenuHl", theme::get().text)).tooltip(move |_, cx| theme::tooltip(cx, header_hint(None, hidden.as_ref(), label))))
                 .text_size(theme::text(if theme::godot_style() { 14. } else { 11. }))
