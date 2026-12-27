@@ -346,7 +346,7 @@ session_open() {
   echo "$pid" > "$folder/pid"
   echo "$editor" > "$folder/checkout"
   while ! grep -q '^SESSION READY' "$log"; do
-    if ! kill -0 "$pid" 2> /dev/null || [ "$(( $(date +%s) - began ))" -gt 180 ]; then
+    if ! kill -0 "$pid" 2> /dev/null || [ "$(( $(date +%s) - began ))" -gt $((180 * WORKBENCH_PATIENCE)) ]; then
       kill -TERM -- "-$pid" 2> /dev/null || true
       rm -rf "$folder"
       tail -n 20 "$log"

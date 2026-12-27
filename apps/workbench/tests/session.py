@@ -14,8 +14,10 @@ CHECK = EDITOR / "check.sh"
 LIBRARY = "libengine.dylib" if sys.platform == "darwin" else "libengine.so"
 CACHE = Path(os.environ.get("WORKBENCH_CACHE") or EDITOR / ".build").resolve()
 os.environ["WORKBENCH_STEP"] = "prebuilt"
+# Where no graphics card draws, all takes longer: see check.sh.
+PATIENCE = int(os.environ.get("WORKBENCH_PATIENCE") or 1)
 # If this test is killed, its sessions end soon after.
-os.environ["WORKBENCH_SESSION_IDLE"] = "60"
+os.environ["WORKBENCH_SESSION_IDLE"] = str(60 * PATIENCE)
 
 
 def check(*words, **environment):
@@ -105,7 +107,7 @@ def parent(pid):
 
 
 def wait(done, seconds, what):
-    deadline = time.time() + seconds
+    deadline = time.time() + seconds * PATIENCE
     while not done():
         assert time.time() < deadline, what
         time.sleep(0.1)
@@ -128,9 +130,9 @@ def game(session):
 def main():
     library = CACHE / "target-demo/release" / LIBRARY
     godot = CACHE / "Godot.app/Contents/MacOS/Godot"
-    subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
+    subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40 * PATIENCE)
     if sys.platform == "darwin":
-        subprocess.run([sys.executable, "-B", EDITOR / "tests/dock.py", godot, library], check=True, timeout=40)
+        subprocess.run([sys.executable, "-B", EDITOR / "tests/dock.py", godot, library], check=True, timeout=40 * PATIENCE)
     began = time.time()
     # Only a game has a time limit: this one must not reach the preview, nor the editor.
     session = start(WORKBENCH_GAME_LIMIT="2")
