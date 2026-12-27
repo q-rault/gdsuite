@@ -158,10 +158,23 @@ def entry_of(root, project, key=None, files=None):
     return root / hashlib.sha1(name).hexdigest()[:20]
 
 
+def dates(entry):
+    """The size and the date of each file of an entry: nothing writes them once it is kept."""
+    found = {}
+    for folder, _, files in os.walk(entry):
+        for name in files:
+            path = os.path.join(folder, name)
+            info = os.lstat(path)
+            found[os.path.relpath(path, entry)] = [info.st_size, info.st_mtime_ns]
+    found.pop("state.json", None)
+    return found
+
+
 def read_entry(entry, key):
+    """What an entry holds, or None when it has another KEY or a damaged file."""
     try:
         state = json.loads((entry / "state.json").read_text())
-        return state if state["key"] == key else None
+        return state if state["key"] == key and state["dates"] == dates(entry) else None
     except (OSError, ValueError, KeyError):
         return None
 
@@ -223,7 +236,7 @@ def save(project, scratch, root, key):
                 for path in files
                 if suffix(path) in SOURCES and (target / path).is_file()
             }
-            state = {"key": key, "project": str(project), "files": files, "identities": identities, "generated": generated}
+            state = {"key": key, "project": str(project), "files": files, "identities": identities, "generated": generated, "dates": dates(draft)}
             (draft / "state.json").write_text(json.dumps(state))
             entry = root / (scratch / "entry").read_text()
             shutil.rmtree(entry, ignore_errors=True)

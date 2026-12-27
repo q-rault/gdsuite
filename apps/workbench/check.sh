@@ -6,9 +6,14 @@
 #   unit               unit tests of the host and of the kept imports
 #   lint               Clippy on the host, for the build that users run and for the
 #                      test build, counting warnings in our code
-#   e2e [-j N] [mode…] end-to-end tests, N at a time (default 4, all modes)
+#   e2e [-j N] [mode…] end-to-end tests, N at a time (all modes). Without -j,
+#                      three for four cores
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
+#   e2e --isolated …   the slow way: each check imports its project from scratch, and
+#                      the modes wait fixed times. The reference before a release
+#   e2e --shuffle N …  in another order, the same for the same number. Without it,
+#                      the longest modes of the last run start first
 #   e2e --window …     the same in real windows, with the build that users run:
 #                      the reference before a release
 #   session open [project [scene]]   an editor without a window, on a copy of
@@ -38,6 +43,8 @@ platformer=${WORKBENCH_PLATFORMER:-"$HOME/Projects/gdanalyzer-corpus/godot-demo-
 export WORKBENCH_PLATFORMER=$platformer
 export GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
 export GDSUITE_BIN=${GDSUITE_BIN:-$(command -v gdsuite || printf '%s/.cargo/bin/gdsuite' "$HOME")}
+# Its output goes to the logs, where colours, as on CI, would hide the warnings and the errors.
+export CARGO_TERM_COLOR=never
 mkdir -p "$logs"
 
 # Every mode platformer.sh knows, read from its usage line, plus the default.
@@ -78,7 +85,7 @@ cargo_host() {
 
 unit() {
   local test
-  for test in preview_cache e2e_modes check seed_build open unnamed_controls; do
+  for test in preview_cache e2e_modes e2e_tools check seed_build open unnamed_controls; do
     if ! python3 -B "$editor/tests/${test}_test.py" > "$logs/unit-$test.log" 2>&1; then
       tail -n 30 "$logs/unit-$test.log"
       echo "unit FAILED (log: $logs/unit-$test.log)"
@@ -129,8 +136,10 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began dock
+  local mode=$1 home="$logs/home-$1" limit=120 began dock times
   dock="$(cd "$logs" && pwd)/$mode.dock"
+  # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
+  times="$(cd "$logs" && pwd)/$mode.times"
   if [ "$mode" = session ]; then
     set -- python3 -B "$editor/tests/session.py"
   else
@@ -139,10 +148,12 @@ run_mode() {
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   rm -rf "$home" && mkdir -p "$home"
+  [ -n "${WORKBENCH_ISOLATED:-}" ] || python3 -B "$editor/tools/kept_shaders.py" give "$cache/shaders-tests" "$home" || true
   rm -f "$logs/$mode.editor.log" "$dock"
+  rm -rf "$times" && mkdir "$times" && : > "$times/start"
   began=$(date +%s)
   set +e
-  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_TIMES="$times" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -157,25 +168,39 @@ run_mode() {
   ' "$limit" "$@" > "$logs/$mode.log" 2>&1
   code=$?
   set -e
-  rm -rf "$home"
+  : > "$times/end"
+  # A script may stop early and still end with 0: see `passed` in platformer.sh.
+  if [ "$code" = 0 ] && ! grep -qx 'MODE PASSED' "$logs/$mode.log"; then
+    echo "FAIL the test stopped before its end" >> "$logs/$mode.log"
+    code=1
+  fi
   # See shared::DOCK_REPORT: the user may be typing, so no mode passes with it.
   if [ -s "$dock" ]; then
     sed 's/^/FAIL /' "$dock" >> "$logs/$mode.log"
     [ "$code" != 0 ] || code=1
   fi
   rm -f "$dock"
+  # Only now: a mode that did not pass may have stopped Godot in the middle of a shader.
+  if [ "$code" = 0 ] && [ -z "${WORKBENCH_ISOLATED:-}" ]; then
+    python3 -B "$editor/tools/kept_shaders.py" take "$cache/shaders-tests" "$home" || true
+  fi
+  rm -rf "$home"
   warnings=$(grep -c 'WARNING\|ERROR' "$logs/$mode.log" || true)
   printf '%s exit=%s warn=%s %ss\n' "$mode" "$code" "$warnings" "$(( $(date +%s) - began ))" > "$logs/$mode.result"
 }
 
 e2e() {
-  jobs=4
+  shuffle=
+  # A mode is an editor, a Godot and their checks, which often wait for each other.
+  jobs=$(python3 -c 'import os; print(max(2, (os.cpu_count() or 4) * 3 // 4))')
   # The modes read this one.
   export WORKBENCH_HEADLESS=1
   while :; do
     case "${1:-}" in
       -j) jobs=$2; shift 2 ;;
       --window) WORKBENCH_HEADLESS=; shift ;;
+      --isolated) export WORKBENCH_ISOLATED=1; shift ;;
+      --shuffle) shuffle=$2; shift 2 ;;
       *) break ;;
     esac
   done
@@ -200,6 +225,8 @@ e2e() {
     case " $* " in *" profiles "*) build test || return 1 ;; esac
   fi
   parallel=() last=()
+  if [ -n "$shuffle" ]; then set -- shuffled "$shuffle" "$@"; else set -- longest "$logs" "$@"; fi
+  set -- $(python3 -B "$editor/tools/e2e_modes.py" "$@") || return 1
   for mode in "$@"; do
     rm -f "$logs/$mode.result"
     # Without a result, --failed runs it again if this run is stopped.

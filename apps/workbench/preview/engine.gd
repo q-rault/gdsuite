@@ -81,6 +81,8 @@ var world: Node
 var canvas := CanvasPreview.new()
 var painter := CellPainter.new()
 var particles := Particles.new()
+## What the tests wait for: see `turn`.
+var turns: Array[int] = []
 ## The sounds of the animation being previewed.
 var sounds := AnimationCalls.new()
 var control_characters := RegEx.create_from_string("[\\x01-\\x1f]")
@@ -793,6 +795,10 @@ func _process(delta: float) -> void:
 	if world is CanvasItem:
 		particles.follow(world, canvas.selected)
 	sounds.settle()
+	# Before new input: what the last `_process` deferred is done, its image is drawn and
+	# its messages are sent. A comparison takes more images.
+	while not turns.is_empty() and comparison.waiting == 0:
+		_report({"kind": "turned", "turn": turns.pop_front(), "images": sequence})
 	var levels: Variant = audio_buses.levels()
 	if levels != null:
 		_report({"kind": "audio_levels", "levels": levels})
@@ -807,6 +813,10 @@ func _process(delta: float) -> void:
 			"ping":
 				# Nothing to draw: the host only asks whether this process still answers.
 				_report({"kind": "pong"})
+				continue
+			"turn":
+				# The tests: answered by the next `_process`, once all that this one leaves for later is done.
+				turns.append(int(part[0]))
 				continue
 			"quit":
 				daylight.release()

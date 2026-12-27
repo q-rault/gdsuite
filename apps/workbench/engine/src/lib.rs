@@ -1,19 +1,16 @@
 //! Runs inside stock Godot: shares finished images and reads the host's input.
 
+#[path = "background_macos.rs"]
 mod background;
+#[path = "copy_metal.rs"]
+mod copy;
 
-use godot::classes::rendering_device::{
-    DataFormat, DriverResource, TextureSamples, TextureType, TextureUsageBits,
-};
 use godot::classes::{Image, RenderingServer};
 use godot::prelude::*;
-use objc2::{MainThreadMarker, rc::Retained, runtime::ProtocolObject};
-use objc2_app_kit::NSApplication;
-use objc2_io_surface::IOSurface;
-use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice, MTLTexture};
+use shared::SharedImage;
+use shared::net::UnixStream;
 use std::io::{Read, Write};
-use std::os::{fd::AsRawFd, unix::net::UnixStream};
-use std::ptr::NonNull;
+use std::sync::{Arc, Mutex};
 
 struct Extension;
 
@@ -25,9 +22,9 @@ unsafe impl ExtensionLibrary for Extension {}
 struct Bridge {
     socket: Option<UnixStream>,
     pending: Vec<u8>,
-    surfaces: Vec<Retained<IOSurface>>,
-    textures: Vec<(Retained<ProtocolObject<dyn MTLTexture>>, Rid)>,
-    writer: Option<std::sync::Arc<std::sync::Mutex<UnixStream>>>,
+    surfaces: Vec<SharedImage>,
+    textures: Vec<copy::Texture>,
+    writer: Option<Arc<Mutex<UnixStream>>>,
 }
 
 #[godot_api]
@@ -35,13 +32,11 @@ impl Bridge {
     #[func]
     fn connect_to(&mut self, path: GString) {
         // `background` has already done it, unless macOS did not load it early enough.
-        if let Some(main_thread) = MainThreadMarker::new() {
-            if let Some(message) = background::check(&NSApplication::sharedApplication(main_thread)) {
-                godot_warn!("{message}");
-            }
+        if let Some(message) = background::check() {
+            godot_warn!("{message}");
         }
         let socket = UnixStream::connect(path.to_string()).unwrap();
-        self.writer = Some(std::sync::Arc::new(std::sync::Mutex::new(
+        self.writer = Some(Arc::new(Mutex::new(
             socket.try_clone().unwrap(),
         )));
         self.socket = Some(socket);
@@ -54,12 +49,7 @@ impl Bridge {
         let Some(socket) = &mut self.socket else {
             return PackedStringArray::new();
         };
-        let mut poll = libc::pollfd {
-            fd: socket.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        if unsafe { libc::poll(&mut poll, 1, timeout_ms) } > 0 {
+        if shared::net::readable(socket, timeout_ms) {
             let mut buffer = [0u8; 65536];
             let count = socket.read(&mut buffer).unwrap_or(0);
             if count == 0 {
@@ -93,27 +83,9 @@ impl Bridge {
             let (surface, id) = shared::create_surface(width as u32, height as u32);
             line += &format!(" {id}");
             if let Some(rd) = &mut rd {
-                let device = rd.get_driver_resource(DriverResource::LOGICAL_DEVICE, Rid::Invalid, 0)
-                    as *mut ProtocolObject<dyn MTLDevice>;
-                let texture = shared::surface_texture(
-                    unsafe { &*device },
-                    &surface,
-                    width as u32,
-                    height as u32,
-                );
-                let rid = rd.texture_create_from_extension(
-                    TextureType::TYPE_2D,
-                    DataFormat::R8G8B8A8_UNORM,
-                    TextureSamples::SAMPLES_1,
-                    TextureUsageBits::CAN_COPY_TO_BIT | TextureUsageBits::SAMPLING_BIT,
-                    Retained::as_ptr(&texture) as u64,
-                    width as u64,
-                    height as u64,
-                    1,
-                    1,
-                );
-                out.push(rid);
-                self.textures.push((texture, rid));
+                let texture = copy::texture(rd, &surface, width as u32, height as u32);
+                out.push(texture.1);
+                self.textures.push(texture);
             } else {
                 out.push(Rid::Invalid);
             }
@@ -145,19 +117,7 @@ impl Bridge {
     /// Tells the host about an image once the GPU has finished it.
     #[func]
     fn announce(&mut self, slot: i64) {
-        let rd = RenderingServer::singleton().get_rendering_device().unwrap();
-        let queue = rd
-            .clone()
-            .get_driver_resource(DriverResource::COMMAND_QUEUE, Rid::Invalid, 0)
-            as *mut ProtocolObject<dyn MTLCommandQueue>;
-        let buffer = unsafe { &*queue }.commandBuffer().unwrap();
-        let socket = self.writer.as_ref().unwrap().clone();
-        let done = block2::RcBlock::new(move |_: NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
-            let line = format!("frame {slot}\n");
-            let _ = socket.lock().unwrap().write_all(line.as_bytes());
-        });
-        unsafe { buffer.addCompletedHandler(block2::RcBlock::as_ptr(&done)) };
-        buffer.commit();
+        copy::announce(self.writer.as_ref().unwrap().clone(), slot);
     }
 
     #[func]

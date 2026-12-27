@@ -66,6 +66,8 @@ pub(crate) enum Message {
     Renderer { method: String, driver: String },
     /// The answer to a `ping`.
     Pong,
+    /// The answer to a `turn` of the tests, and how many images Godot has drawn.
+    Turned { turn: usize, images: u64 },
     /// The answer to `saved_scripts`.
     ScriptsRead { exports: bool },
     Guides { views: Vec<GuidesRow> },
@@ -163,13 +165,18 @@ pub(crate) enum Message {
 impl Workbench {
     pub(crate) fn receive(&mut self, update: Update, cx: &mut Context<Self>) -> Option<TestInput> {
         if matches!(&update, Update::Message(message) if matches!(**message, Message::Pong)) {
-            self.test.pongs += 1;
             let asked = self.revival.ping;
             self.find_lost_answer(asked, cx);
             if self.revival.answered() {
                 self.status = "L’aperçu répond de nouveau.".into();
                 cx.notify();
             }
+            return None;
+        }
+        if let Update::Message(message) = &update
+            && let Message::Turned { turn, images } = **message
+        {
+            (self.test.turned, self.test.images) = (turn, images);
             return None;
         }
         self.test.messages += 1;
@@ -212,6 +219,7 @@ impl Workbench {
                     }
                     Message::Pixels { color } => {
                         self.pixels = Some(color);
+                        self.test.pixels_after = self.test.turned;
                         Flow::Continue(())
                     }
                     Message::Renderer { method, driver } => {
@@ -221,7 +229,7 @@ impl Workbench {
                         Flow::Continue(())
                     }
                     // Taken above.
-                    Message::Pong => Flow::Continue(()),
+                    Message::Pong | Message::Turned { .. } => Flow::Continue(()),
                     Message::ScriptsRead { exports } => {
                         self.classes.scripts_read(exports);
                         cx.notify();

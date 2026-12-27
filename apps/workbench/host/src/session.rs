@@ -5,11 +5,12 @@
 use crate::commands::{Command, RunCommand};
 use crate::headless::Host;
 use crate::layout::Panel;
+use crate::verify::Round;
 use crate::*;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::os::unix::process::parent_id;
+use shared::net::{UnixListener, UnixStream};
+use crate::system::parent_id;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc as channel;
 use std::time::{Duration, Instant};
@@ -151,28 +152,27 @@ impl Host<Workbench> {
         self.act(|window, cx| root.update(cx, |this, cx| read(this, window, cx)))
     }
 
-    /// Godot answers in order: once it answers a `ping`, it has answered all
-    /// that came before. Again, until an answer asks nothing more. Whether
-    /// that happened in time, with the window still open.
+    /// Once Godot answers a `turn`, it is done with all that came before. Again,
+    /// until an answer asks nothing more. Whether that happened in time, with the
+    /// window still open.
     pub(crate) fn settle(&mut self) -> bool {
         let deadline = Instant::now() + ANSWER;
         loop {
             if !self.open() {
                 return false;
             }
-            let (messages, pongs) = self.with(|this, _, _| (this.test.messages, this.test.pongs));
-            let mut pinged: Option<Instant> = None;
+            let messages = self.with(|this, _, _| this.test.messages);
+            let mut round = Round::default();
             loop {
-                // Again now and then: a Godot that stopped lost the first one.
-                if pinged.is_none_or(|pinged| pinged.elapsed() > Duration::from_secs(1)) {
-                    pinged = Some(Instant::now());
-                    self.with(|this, _, _| _ = this.engine.send("ping"));
+                if round.asks(Instant::now()) {
+                    let turn = self.with(|this, _, _| this.ask_turn());
+                    round.turn = round.turn.or(turn);
                 }
                 self.pump();
                 if !self.open() || Instant::now() > deadline {
                     return false;
                 }
-                if self.with(|this, _, _| this.test.pongs > pongs && this.settled()) {
+                if self.with(|this, _, _| round.ends(this.test.turned) && this.settled()) {
                     break;
                 }
             }

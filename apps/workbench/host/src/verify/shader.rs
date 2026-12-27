@@ -3,8 +3,6 @@
 
 use crate::{Workbench, script::buffer::Pos};
 use gpui::{App, WeakEntity, Window};
-use objc2::{msg_send, rc::Retained};
-use objc2_io_surface::IOSurface;
 use std::time::{Duration, Instant};
 
 const SHADER: &str = "res://shader/tint.gdshader";
@@ -37,8 +35,9 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
         let last = if restart { 13 } else { 9 };
         let mut project_before = String::new();
         let mut pid = 0;
+        let mut turn = 0;
         loop {
-            cx.background_executor().timer(Duration::from_millis(50)).await;
+            super::turn(&entity, cx, 50).await;
             let done = cx.update(|window, cx| {
                 entity.update(cx, |this, cx| {
                     assert!(start.elapsed() < Duration::from_secs(40), "shader step {step}: {}", this.status);
@@ -86,9 +85,12 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             // Not saved yet: the preview keeps the saved code.
                             this.pixels = None;
                             this.send("pixel_probe");
+                            turn = this.ask_turn().unwrap();
                         }
                         5 if this.pixels.is_none() => return,
                         5 => {
+                            // Godot draws at the end of its frame, after it read all that was asked.
+                            assert!(this.test.pixels_after < turn, "a turn ends before the image asked before it");
                             assert!(is_color(this.pixels, red), "unsaved code is not shown: {:?}", this.pixels);
                             assert!(this.save_script());
                             this.pixels = None;
@@ -116,12 +118,9 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             assert!(is_color(this.pixels, blue), "fixed again: {:?}", this.pixels);
                             // Sample what the host actually displays, after the viewport probe
                             // and the independent Metal completion both reached their readers.
-                            let surface: Option<Retained<IOSurface>> = unsafe { msg_send![&*this.layer.0, contents] };
-                            let Some(surface) = surface else { return };
-                            let (width, height): (u32, u32) = unsafe {
-                                let (width, height): (usize, usize) = (msg_send![&*surface, width], msg_send![&*surface, height]);
-                                (width as u32, height as u32)
-                            };
+                            let Some(surface) = crate::system::shown(&this.layer) else { return };
+                            let (width, height) = shared::image_size(&surface);
+                            let (width, height) = (width as u32, height as u32);
                             let [r, g, b, _] = shared::read_pixel(&surface, width / 2, height / 2);
                             if b < 230 || r > 20 || g > 20 {
                                 return;

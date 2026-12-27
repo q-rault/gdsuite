@@ -13,8 +13,13 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   modifié. Ajoutez vous-même ceux que touchent les fichiers partagés qu’il liste.
 - `./check.sh e2e` pour tous les modes, une fois, avant d’ouvrir la PR. Si des modes
   échouent, corrigez puis lancez `./check.sh e2e --failed`, pas toute la suite. Relancez
-  tout seulement si la correction touche du code partagé. Les modes tournent quatre à la fois ;
-  `-j` change ce nombre, mais trop de modes à la fois ralentissent la suite et font échouer `sprites`.
+  tout seulement si la correction touche du code partagé. Trois modes tournent à la fois pour quatre cœurs, les plus longs
+  d’abord : `-j` change ce nombre, `--shuffle N` change l’ordre.
+- `./check.sh e2e --isolated` ne garde rien d’un mode à l’autre et attend des temps fixes,
+  comme avant. Lancez-le avant une release, ou quand un mode échoue sans raison claire.
+- Dans `host/src/verify/`, n’attendez pas un temps fixe après une action : `verify::turn` attend
+  que Godot ait fini tout ce qui précède, avec l’image qui le montre. `tools/e2e_times.py .build/check <mode…>` montre
+  où passe le temps des modes de la dernière suite.
 - Les modes tournent sans fenêtre. `./check.sh e2e --window` les lance dans de vraies
   fenêtres, avec l’application que les gens utilisent : c’est la référence avant une release,
   ou quand un changement touche la fenêtre elle-même.
@@ -23,9 +28,12 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   `shared::SILENT`, ou avec `--headless`. Un mode échoue si un Godot lancé
   avec `in_background` signale « Godot took a Dock icon » : le message en donne la cause. Un jeu lancé doit s’arrêter avec son test.
 - La première compilation d’un nouveau worktree clone celle d’un autre (`tools/seed_build.py`).
-  Elle prend environ une minute, au lieu de six et demie.
-- Les tests et les sessions retrouvent leurs imports par le contenu des fichiers, dans `.build/imports-tests` :
-  supprimez ce dossier pour repartir de zéro. `reopen` vérifie le cache de l’utilisateur.
+  Elle recompile tout le code de ce dépôt, et ne reprend que les dépendances extérieures : environ
+  une minute et demie par version, au lieu de six et demie.
+- Les tests et les sessions retrouvent leurs imports par le contenu des fichiers, dans `.build/imports-tests`.
+  Les contrôles de Godot gardent les leurs, faits sans Workbench, dans `.build/imports-checks`, et les
+  shaders compilés sont dans `.build/shaders-tests`. Supprimez ces dossiers pour repartir de zéro.
+  `reopen` vérifie le cache de l’utilisateur.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec
@@ -35,7 +43,8 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   ou un test.
 
 Un nouveau mode de bout en bout s’ajoute à la ligne d’usage de
-`tests/platformer.sh` : `check.sh` y lit la liste des modes.
+`tests/platformer.sh` : `check.sh` y lit la liste des modes. Ses contrôles finissent par
+`passed`, jamais par `exit 0` : sans cela, `check.sh` compte le mode comme arrêté avant sa fin.
 
 ## Piloter l’éditeur sans fenêtre
 

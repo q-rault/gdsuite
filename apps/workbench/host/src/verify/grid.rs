@@ -141,7 +141,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 // What Godot draws once the step is done, compared with what it drew before.
                 let mut asked = false;
                 loop {
-                    cx.background_executor().timer(Duration::from_millis(if asked { 50 } else { 300 })).await;
+                    super::turn(&entity, cx, if asked { 50 } else { 300 }).await;
                     let rows = entity
                         .update(cx, |this, _| {
                             assert!(start.elapsed() < Duration::from_secs(80), "grid step {step}: {}", this.status);

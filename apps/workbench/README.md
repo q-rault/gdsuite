@@ -519,7 +519,7 @@ La première ouverture d’un projet importe ses fichiers avec Godot. `open.sh` 
 
 - **Rien à importer** si le projet n’a pas changé, ou si seuls le contenu de scènes, de ressources, de scripts, de shaders ou de textes a changé.
 - **Import des changements** si un fichier est ajouté ou supprimé, si une image, un modèle, un son ou `project.godot` change, ou si un script change de `class_name` ou de classe parente.
-- **Import complet** si Godot 4.8 ou les fichiers de l’aperçu changent, ou si l’import gardé est illisible.
+- **Import complet** si Godot 4.8 ou les fichiers de l’aperçu changent, ou si l’import gardé est illisible ou abîmé.
 
 Chaque fenêtre travaille toujours sur sa propre copie temporaire. L’import est gardé avant que l’éditeur s’ouvre : une session, même interrompue, ne peut pas l’abîmer. Si l’éditeur s’arrête sur une erreur, l’import gardé de ce projet est effacé. Workbench garde ceux des 12 derniers projets et retire ceux des projets disparus. On peut effacer `imports/` sans rien perdre. `preview_cache.py` contient ces règles.
 
@@ -630,11 +630,13 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 ./check.sh build test   # la version qui tourne sans fenêtre
 ./check.sh unit         # tests unitaires de l’éditeur
 ./check.sh lint         # Clippy sur les deux versions : aucun avertissement accepté dans l’éditeur
-./check.sh e2e          # tous les modes de bout en bout, quatre à la fois
+./check.sh e2e          # tous les modes de bout en bout, trois à la fois pour quatre cœurs
 ./check.sh e2e shader previews   # quelques modes seulement
 ./check.sh e2e --changed  # les modes qui portent le nom d’un fichier modifié dans la branche
 ./check.sh e2e --failed   # les modes qui n’ont pas réussi la dernière fois
 ./check.sh e2e -j 2     # deux à la fois
+./check.sh e2e --isolated  # sans rien garder d’un mode à l’autre : la référence, plus lente
+./check.sh e2e --shuffle 1 # dans un autre ordre
 ./check.sh e2e --window # dans de vraies fenêtres, avec l’application des utilisateurs
 ./check.sh session open # un éditeur sans fenêtre, à piloter en ligne de commande
 ./check.sh layout       # ce qui est coupé, couvert ou hors d’atteinte, à trois tailles de fenêtre
@@ -645,7 +647,9 @@ Les transformations des nœuds instanciés restent en lecture seule, sauf la rac
 
 `WORKBENCH_PLATFORMER` donne le dossier `3d/platformer` de godot-demo-projects s’il n’est pas dans `~/Projects/gdanalyzer-corpus/godot-demo-projects`.
 
-`check.sh e2e` compile une seule fois, puis lance chaque mode avec `WORKBENCH_STEP=prebuilt` : `open.sh` réutilise alors cette compilation au lieu de recompiler. Chaque mode a sa copie du projet, son socket, son dossier HOME temporaire et son propre groupe de processus. Au bout de 120 s, `check.sh` arrête tout le groupe. Le mode `script` mesure sa propre vitesse, il tourne donc seul, après les autres. Les 63 modes prennent environ 4 min 15 à quatre à la fois, contre environ 10 min l’un après l’autre. Six à la fois ne vont pas plus vite sur un Mac à 8 cœurs.
+`check.sh e2e` compile une seule fois, puis lance chaque mode avec `WORKBENCH_STEP=prebuilt` : `open.sh` réutilise alors cette compilation au lieu de recompiler. Chaque mode a sa copie du projet, son socket, son dossier HOME temporaire et son propre groupe de processus. Au bout de 120 s, `check.sh` arrête tout le groupe. Le mode `script` mesure sa propre vitesse, il tourne donc seul, après les autres. Les plus longs commencent d’abord. Sur un Mac à 8 cœurs, les 124 modes prennent environ 3 min 30, contre 5 min 30 à 7 min 30 auparavant dans les mêmes conditions. Huit à la fois y sont plus lents que six, et des modes dépassent leurs limites de temps.
+
+Les modes gardent deux choses les uns pour les autres, retrouvées par leur contenu. Les contrôles de Godot repartent de l’import du projet de départ, fait une fois par Godot seul : Godot n’importe ensuite que ce que le mode a changé (`tools/check_import.py`). Et Godot retrouve les shaders qu’il a déjà compilés (`tools/kept_shaders.py`). Après chaque action, un mode attend que Godot ait répondu, et non un temps fixe. `--isolated` retire tout cela. `tools/e2e_times.py` donne le temps de chaque partie d’un mode : copie, démarrage, scénario, contrôles.
 
 Par défaut, les modes tournent sans fenêtre : `host/src/headless.rs` place l’interface sur la plateforme de test de GPUI, avec les polices et le rendu de macOS. Godot, l’analyseur et les fichiers restent les vrais. Ce code n’existe que dans la version de test, compilée à part avec la fonction Cargo `testing`. L’application des utilisateurs ne le contient pas. `check.sh session` garde un tel éditeur ouvert et le pilote par un socket : voir `AGENTS.md`.
 

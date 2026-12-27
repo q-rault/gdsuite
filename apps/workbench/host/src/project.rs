@@ -163,21 +163,6 @@ pub(crate) fn autoload_name(path: &str) -> String {
         .collect()
 }
 
-/// The key code of the event macOS is sending: where the key is, whatever the layout prints on it.
-fn key_code() -> Option<u16> {
-    use objc2::{class, msg_send, runtime::AnyObject};
-    // On the main thread, during a key event. Other events have no key code.
-    unsafe {
-        let application: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
-        let event: *mut AnyObject = msg_send![application, currentEvent];
-        if event.is_null() {
-            return None;
-        }
-        let kind: usize = msg_send![event, type];
-        matches!(kind, 10 | 12).then(|| msg_send![event, keyCode])
-    }
-}
-
 impl Project {
     fn search(&self, typed: Option<&NumberInput>) -> String {
         match typed {
@@ -529,7 +514,7 @@ impl Workbench {
         }
         let modifiers = key.modifiers;
         self.capture_event(json!({
-            "key": key.key, "code": key_code().map_or(-1, i32::from), "alt": modifiers.alt, "shift": modifiers.shift, "ctrl": modifiers.control, "meta": modifiers.platform,
+            "key": key.key, "code": crate::system::key_code().map_or(-1, i32::from), "alt": modifiers.alt, "shift": modifiers.shift, "ctrl": modifiers.control, "meta": modifiers.platform,
         }));
         true
     }
@@ -538,7 +523,7 @@ impl Workbench {
     pub(crate) fn capture_modifiers(&mut self, modifiers: gpui::Modifiers) -> bool {
         let Some(capture) = &mut self.project.capture else { return false };
         if modifiers.modified() {
-            capture.modifier = key_code();
+            capture.modifier = crate::system::key_code();
             return true;
         }
         let Some(code) = capture.modifier.take() else { return false };

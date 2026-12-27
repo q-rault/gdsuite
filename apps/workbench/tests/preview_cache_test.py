@@ -66,6 +66,26 @@ class Copies(unittest.TestCase):
         self.write("b.gd", "")
         self.assertEqual(self.open()[1], "update")
 
+    def test_a_damaged_import_is_made_again(self):
+        def damage(change):
+            scratch, state = self.open()
+            if state == "new":
+                (scratch / "project/.godot/imported").mkdir(parents=True)
+                (scratch / "project/.godot/imported/a.ctex").write_text("image")
+                (scratch / "import-output.log").write_text("")
+                cache.save(self.project, scratch, self.root / "imports", "k")
+            self.assertEqual(self.open()[1], "ready")
+            [entry] = [path for path in (self.root / "imports").iterdir() if path.is_dir()]
+            change(entry / "godot/imported/a.ctex")
+            scratch, state = self.open()
+            self.assertEqual(state, "new")
+            self.assertFalse((scratch / "project/.godot").exists())
+
+        damage(lambda file: file.write_text(""))
+        damage(lambda file: file.write_text("other"))
+        damage(lambda file: file.unlink())
+        damage(lambda file: file.with_name("b.ctex").write_text(""))
+
     def test_a_session_cannot_change_the_kept_import(self):
         self.import_and_keep()
         scratch, _ = self.open()

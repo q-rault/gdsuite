@@ -144,23 +144,16 @@ mod recorder {
         if width < 8 || height < 8 {
             return;
         }
-        let frame = unsafe {
-            use objc2::msg_send;
-            let _: i32 = msg_send![&*surface, lockWithOptions: 1u32, seed: std::ptr::null_mut::<u32>()];
-            let columns: usize = msg_send![&*surface, width];
-            let rows: usize = msg_send![&*surface, height];
-            let stride: usize = msg_send![&*surface, bytesPerRow];
-            let base: std::ptr::NonNull<std::ffi::c_void> = msg_send![&*surface, baseAddress];
-            let mut pixels = Vec::with_capacity(columns * rows * 4);
-            for row in 0..rows {
-                let line = std::slice::from_raw_parts(base.as_ptr().cast::<u8>().add(row * stride), columns * 4);
-                // Godot leaves alpha at zero behind the sky. The view is opaque.
-                let light = |value: u8| if dimmed { value / 2 } else { value };
-                pixels.extend(line.chunks(4).flat_map(|pixel| [light(pixel[0]), light(pixel[1]), light(pixel[2]), 255]));
+        let (columns, rows) = shared::image_size(&surface);
+        let mut pixels = shared::read_rgba(&surface);
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            if dimmed {
+                pixel[..3].iter_mut().for_each(|light| *light /= 2);
             }
-            let _: i32 = msg_send![&*surface, unlockWithOptions: 1u32, seed: std::ptr::null_mut::<u32>()];
-            RgbaImage::from_raw(columns as u32, rows as u32, pixels)
-        };
+            // Godot leaves alpha at zero behind the sky. The view is opaque.
+            pixel[3] = 255;
+        }
+        let frame = RgbaImage::from_raw(columns as u32, rows as u32, pixels);
         if let Some(frame) = frame {
             let frame = imageops::resize(&frame, width, height, imageops::FilterType::Triangle);
             imageops::replace(

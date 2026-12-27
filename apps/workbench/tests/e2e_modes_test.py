@@ -48,5 +48,20 @@ class Failed(unittest.TestCase):
             self.assertEqual(e2e_modes.failed(logs, MODES), ["tree", "sprites"])
 
 
+class Order(unittest.TestCase):
+    def test_the_longest_and_the_unknown_start_first(self):
+        with tempfile.TemporaryDirectory() as folder:
+            logs = Path(folder)
+            for mode, seconds in {"canvas": 3, "tree": 12, "sprites": 9}.items():
+                (logs / f"{mode}.result").write_text(f"{mode} exit=0 warn=0 {seconds}s\n")
+            self.assertEqual(e2e_modes.longest(logs, ["canvas", "tree", "tileset", "sprites"]), ["tileset", "tree", "sprites", "canvas"])
+
+    def test_a_seed_gives_its_own_order_of_the_same_modes(self):
+        first, again, second = (e2e_modes.shuffled(seed, MODES) for seed in ("1", "1", "2"))
+        self.assertEqual(first, again)
+        self.assertNotEqual(first, second)
+        self.assertEqual(sorted(first), sorted(MODES))
+
+
 if __name__ == "__main__":
     unittest.main()

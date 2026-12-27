@@ -8,7 +8,6 @@ use crate::messages::Update;
 use crate::process_import::import_copy;
 use crate::*;
 use std::collections::BTreeMap;
-use std::os::unix::fs::MetadataExt;
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(100);
@@ -38,7 +37,8 @@ pub(crate) fn stamps(root: &Path) -> Stamps {
             if data.is_dir() {
                 folders.push(folder.join(name));
             } else if data.is_file() {
-                found.insert(folder.join(name), (data.len(), data.mtime(), data.mtime_nsec(), data.ctime()));
+                let (seconds, nanoseconds, entry) = crate::system::changed(&data);
+                found.insert(folder.join(name), (data.len(), seconds, nanoseconds, entry));
             }
         }
     }
@@ -60,7 +60,10 @@ struct Changes {
 fn changes(root: &Path, preview: &Path, seen: Option<&Stamps>, now: &Stamps) -> Changes {
     let mut changes = Changes::default();
     // The first look only has files written since the copy was made.
-    let copied = fs::metadata(preview).map_or(i64::MAX, |data| data.mtime().min(data.ctime()));
+    let copied = fs::metadata(preview).map_or(i64::MAX, |data| {
+        let (seconds, _, entry) = crate::system::changed(&data);
+        seconds.min(entry)
+    });
     for (path, stamp) in now {
         let known = seen.map(|seen| seen.get(path));
         let moved = match known {

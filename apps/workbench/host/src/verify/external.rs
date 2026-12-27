@@ -164,11 +164,11 @@ impl Test<'_> {
                 for _ in 0..2 {
                     self.window.draw(self.cx).clear(self.cx);
                 }
-                self.with(|this| assert!(this.view.size.width > gpui::px(0.) && crate::dimmed::is_dimmed(&this.layer), "the dialog shows over the 3D view"));
+                self.with(|this| assert!(this.view.size.width > gpui::px(0.) && crate::system::is_dimmed(&this.layer), "the dialog shows over the 3D view"));
                 self.banner("external-reload");
                 // The view is whole again with the next frame.
                 self.window.draw(self.cx).clear(self.cx);
-                self.with(|this| assert!(!crate::dimmed::is_dimmed(&this.layer)));
+                self.with(|this| assert!(!crate::system::is_dimmed(&this.layer)));
             }
             22 => {
                 self.with(|this| assert!(this.status.contains("n’a pas été rechargée"), "{}", this.status));
@@ -226,7 +226,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             let start = Instant::now();
             let mut step = 0;
             while step <= STEPS {
-                cx.background_executor().timer(Duration::from_millis(80)).await;
+                super::turn(&entity, cx, 80).await;
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {

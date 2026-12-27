@@ -166,6 +166,8 @@ def main():
     assert not session.folder.exists() and not left(), "the game outlived its session"
     print("SESSION GAME PASS silent, and stopped with its session")
     print("SESSION PASS")
+    # As platformer.sh does, for check.sh.
+    print("MODE PASSED")
 
 
 main()
