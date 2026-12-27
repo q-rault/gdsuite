@@ -11,7 +11,7 @@ use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpE
 const STEPS: usize = 36;
 const FREE: Modifiers = Modifiers { control: false, alt: false, shift: false, platform: false, function: false };
 /// ⌘ turns the magnet of the 3D view on: the sides stop on whole metres.
-const SNAP: Modifiers = Modifiers { platform: true, ..FREE };
+const SNAP: Modifiers = crate::keys::COMMAND;
 const SHIFT: Modifiers = Modifiers { shift: true, ..FREE };
 const ALT: Modifiers = Modifiers { alt: true, ..FREE };
 

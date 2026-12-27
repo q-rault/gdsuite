@@ -142,11 +142,12 @@ fn prepare(cx: &mut App) {
     colors.foreground = rgb(theme::get().text).into();
     colors.muted_foreground = rgb(theme::get().disabled).into();
     let typing = format!("{CONTEXT} > Input");
+    let key = |mac, other| if crate::keys::MAC { mac } else { other };
     cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-w", Quit, None),
-        KeyBinding::new("cmd-n", New, None),
-        KeyBinding::new("cmd-o", Open, None),
+        KeyBinding::new(key("cmd-q", "ctrl-q"), Quit, None),
+        KeyBinding::new(key("cmd-w", "ctrl-w"), Quit, None),
+        KeyBinding::new(key("cmd-n", "ctrl-n"), New, None),
+        KeyBinding::new(key("cmd-o", "ctrl-o"), Open, None),
         KeyBinding::new("up", Previous, Some(&typing)),
         KeyBinding::new("down", Next, Some(&typing)),
         KeyBinding::new("escape", Back, Some(&typing)),

@@ -298,7 +298,7 @@ impl Workbench {
             } else {
                 "Créez une animation avec +."
             };
-            div().p_2().text_color(rgb(palette.muted)).child(text)
+            div().p_2().text_color(rgb(palette.muted)).child(crate::keys::label(text))
         });
         let highlight = |style: gpui::StyleRefinement| style.bg(rgb(theme::get().selected));
         div()
@@ -319,7 +319,7 @@ impl Workbench {
                     .overflow_y_scroll()
                     .drag_over::<ProjectFileDrag>(move |style, _, _, _| highlight(style))
                     .on_drop(cx.listener(|this, drag: &ProjectFileDrag, window, cx| {
-                        this.drop_pictures(&[drag.resource_path()], None, window.modifiers().platform);
+                        this.drop_pictures(&[drag.resource_path()], None, crate::keys::command(window.modifiers()));
                         cx.notify();
                     }))
                     .on_drop(cx.listener(|this, drag: &FrameDrag, _, cx| {
@@ -380,7 +380,7 @@ impl Workbench {
             }))
             .on_drop(cx.listener(move |this, drag: &ProjectFileDrag, window, cx| {
                 cx.stop_propagation();
-                this.drop_pictures(&[drag.resource_path()], Some(index), window.modifiers().platform);
+                this.drop_pictures(&[drag.resource_path()], Some(index), crate::keys::command(window.modifiers()));
                 cx.notify();
             }))
             .on_mouse_down(
@@ -395,7 +395,7 @@ impl Workbench {
                     if event.modifiers.shift {
                         let from = chosen.first().copied().unwrap_or(index);
                         *chosen = if from <= index { (from..=index).collect() } else { (index..=from).rev().collect() };
-                    } else if event.modifiers.platform {
+                    } else if crate::keys::command(event.modifiers) {
                         if chosen.contains(&index) { chosen.retain(|frame| *frame != index) } else { chosen.push(index) }
                     } else if !chosen.contains(&index) {
                         // A chosen frame stays so with the others: they may all be dragged.
@@ -406,7 +406,7 @@ impl Workbench {
             )
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                 let modifiers = event.modifiers();
-                if !modifiers.shift && !modifiers.platform {
+                if !modifiers.shift && !crate::keys::command(modifiers) {
                     this.sprites.chosen = vec![index];
                     cx.notify();
                 }

@@ -836,13 +836,20 @@ impl Command {
             _ if self.global() => None,
             Self::CloseScript | Self::PreviousScript | Self::NextScript | Self::FindInScript | Self::NewScriptFile | Self::GotoLine => Some("Workbench && !typing && scripts"),
             Self::CloseScene | Self::ProjectSettings | Self::FilterNodes | Self::NewScene | Self::LockNodes | Self::UnlockNodes | Self::GroupNodes | Self::UngroupNodes => Some("Workbench && !typing && !scripts"),
+            // Their keys outside macOS also restart particles and add an empty frame.
+            Self::ReplaceInScript | Self::GoBack if !crate::keys::MAC => Some("Workbench && !typing && scripts"),
             Self::PlayAnimation | Self::StopAnimation => Some("Workbench && !typing && animation"),
             _ => Some(BINDING_CONTEXT),
         }
     }
 
-    /// The shortcuts in `keymap`, as gpui keystrokes. The first one is shown in menus.
+    /// The shortcuts in `keymap`, as gpui keystrokes of macOS: `keys::local` has
+    /// those of the other systems. The first one is shown in menus.
     pub fn shortcuts(self, keymap: KeymapId) -> &'static [&'static str] {
+        self.shortcuts_on(crate::keys::MAC, keymap)
+    }
+
+    fn shortcuts_on(self, mac: bool, keymap: KeymapId) -> &'static [&'static str] {
         let godot = keymap == KeymapId::Godot;
         match self {
             Self::Save => &["cmd-s"],
@@ -869,6 +876,8 @@ impl Command {
             Self::StopRun => &["f8"],
             Self::NextScene => &["ctrl-tab"],
             Self::PreviousScene => &["ctrl-shift-tab"],
+            // Godot closes a scene with Ctrl+Shift+W there, and only a script with Ctrl+W.
+            Self::CloseScene if !mac => &["cmd-shift-w", "cmd-w"],
             Self::CloseScene | Self::CloseScript => &["cmd-w"],
             Self::ReopenScene => &["cmd-shift-t"],
             Self::OpenScene => &["cmd-o"],
@@ -906,6 +915,7 @@ impl Command {
             Self::DebugStepInto => &["f11"],
             Self::DebugStepOut => &["alt-f11"],
             // Godot's on macOS, then its key on the other systems.
+            Self::ToggleBreakpoint if !mac => &["f9"],
             Self::ToggleBreakpoint => &["cmd-shift-b", "f9"],
             Self::NewFolder
             | Self::PlayAnimation
@@ -924,10 +934,12 @@ impl Command {
             Self::NextSpace => &["cmd-e"],
             Self::OpenScript => &["cmd-enter"],
             Self::Undo => &["cmd-z"],
+            Self::Redo if !mac => &["cmd-shift-z", "ctrl-y"],
             Self::Redo => &["cmd-shift-z"],
+            Self::Rename if !mac => &["f2"],
             Self::Rename if godot => &["enter", "f2"],
             // Godot has another key on macOS.
-            Self::BatchRename if godot => &["shift-enter"],
+            Self::BatchRename if godot && mac => &["shift-enter"],
             Self::BatchRename => &["shift-f2"],
             Self::ChangeType | Self::MakeRoot | Self::SaveBranch | Self::UniqueName | Self::ShowInFiles => &[],
             Self::Rename => &["f2"],
@@ -936,6 +948,7 @@ impl Command {
             Self::ReplaceInScript => &["cmd-alt-f"],
             Self::FindInFiles => &["cmd-shift-f"],
             Self::ReplaceInFiles => &["cmd-shift-r"],
+            Self::GotoLine if !mac => &["cmd-g"],
             Self::GotoLine => &["cmd-l"],
             Self::GotoFunction => &["ctrl-cmd-j"],
             Self::GoBack => &["alt-cmd-left", "ctrl-cmd-left"],
@@ -1026,7 +1039,7 @@ pub(super) fn bindings(keymap: KeymapId, equivalents: &KeyEquivalents, cx: &App)
             command.shortcuts(keymap).iter().map(move |keys| {
                 let context = context.clone();
                 KeyBinding::load(
-                    &equivalents.apply(keys), Box::new(RunCommand(command)), context, false, None, cx,
+                    &equivalents.apply(&crate::keys::local(keys)), Box::new(RunCommand(command)), context, false, None, cx,
                 )
                 .expect("valid built-in shortcut")
             })
@@ -1455,10 +1468,10 @@ impl Workbench {
         self.layout.keymap()
     }
 
-    /// The first shortcut of `command`, as macOS writes it.
+    /// The first shortcut of `command`, as the system writes it.
     pub(super) fn shortcut_text(&self, command: Command) -> Option<String> {
         let keys = command.shortcuts(self.keymap()).first()?;
-        Some(crate::search::display(&self.key_equivalents.apply(keys)))
+        Some(crate::keys::display(&self.key_equivalents.apply(&crate::keys::local(keys))))
     }
 
     /// A button's tooltip: Godot's words, then the shortcut, as Godot shows it.
@@ -1583,7 +1596,7 @@ mod tests {
             let mut keys = HashMap::new();
             for command in Command::all() {
                 assert!(!command.label().is_empty());
-                for key in command.shortcuts(keymap) {
+                for key in command.shortcuts_on(true, keymap) {
                     gpui::Keystroke::parse(key).unwrap_or_else(|_| panic!("{key} parses"));
                     // One key may do one thing in the scripts, and another one out of them.
                     let places: &[&str] = match command.context() {
@@ -1600,10 +1613,10 @@ mod tests {
             }
         }
         // Each keymap keeps the habits of its editor.
-        assert_eq!(Command::AddNode.shortcuts(KeymapId::Godot), ["cmd-a"]);
-        assert_eq!(Command::AddNode.shortcuts(KeymapId::Workbench), ["shift-a"]);
-        assert_eq!(Command::Search.shortcuts(KeymapId::Workbench)[0], "f3");
-        assert_eq!(Command::Tool(Component::Rotation).shortcuts(KeymapId::Godot), ["e"]);
+        assert_eq!(Command::AddNode.shortcuts_on(true, KeymapId::Godot), ["cmd-a"]);
+        assert_eq!(Command::AddNode.shortcuts_on(true, KeymapId::Workbench), ["shift-a"]);
+        assert_eq!(Command::Search.shortcuts_on(true, KeymapId::Workbench)[0], "f3");
+        assert_eq!(Command::Tool(Component::Rotation).shortcuts_on(true, KeymapId::Godot), ["e"]);
         let state = MenuState {
             godot: true,
             interface: ProfileId::Godot,
@@ -1774,11 +1787,123 @@ mod tests {
             ("editor/replace_in_files", "cmd-shift-r", Command::ReplaceInFiles),
         ];
         for (name, key, command) in shortcuts {
-            assert!(command.shortcuts(KeymapId::Godot).contains(&key), "{name} is {key} in Godot, {command:?} here has {:?}", command.shortcuts(KeymapId::Godot));
+            assert!(command.shortcuts_on(true, KeymapId::Godot).contains(&key), "{name} is {key} in Godot, {command:?} here has {:?}", command.shortcuts_on(true, KeymapId::Godot));
             // Menus show the first one: Godot's.
             if command != Command::ShowView {
-                assert_eq!(command.shortcuts(KeymapId::Godot)[0], key, "{name}");
+                assert_eq!(command.shortcuts_on(true, KeymapId::Godot)[0], key, "{name}");
             }
+        }
+    }
+
+    #[test]
+    fn outside_macos_no_two_commands_have_the_same_keys() {
+        for keymap in KeymapId::ALL {
+            let mut keys: HashMap<(&str, String), Command> = HashMap::new();
+            for command in Command::all() {
+                let places: &[&str] = match command.context() {
+                    Some(context) if context.ends_with("&& scripts") => &["scripts"],
+                    Some(context) if context.ends_with("!scripts") => &["scene"],
+                    _ => &["scripts", "scene"],
+                };
+                for key in command.shortcuts_on(false, keymap) {
+                    let key = crate::keys::elsewhere(key);
+                    assert!(!gpui::Keystroke::parse_with_os(&key, gpui::OperatingSystem::Windows).unwrap().modifiers.platform, "{key} has no ⌘");
+                    for place in places {
+                        let other = keys.insert((place, key.to_string()), command);
+                        assert!(other.is_none_or(|other| other == command), "{key} runs both {other:?} and {command:?} in {keymap:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The keys that Godot 4.8 lists on Windows, for the same commands as on macOS.
+    #[test]
+    fn outside_macos_the_keys_are_those_of_godot() {
+        for (name, key, command) in [
+            ("editor/save_scene", "ctrl-s", Command::Save),
+            ("editor/save_scene_as", "ctrl-shift-s", Command::SaveAs),
+            ("editor/save_all_scenes", "ctrl-alt-shift-s", Command::SaveAll),
+            ("editor/quick_open", "alt-shift-o", Command::QuickOpen),
+            ("editor/quick_open_scene", "ctrl-shift-o", Command::QuickOpenScene),
+            ("editor/quick_open_script", "ctrl-alt-o", Command::QuickOpenScript),
+            ("scene_tree/cut_node", "ctrl-x", Command::CutNodes),
+            ("scene_tree/copy_node", "ctrl-c", Command::CopyNodes),
+            ("scene_tree/paste_node", "ctrl-v", Command::PasteNodes),
+            ("scene_tree/paste_node_as_sibling", "ctrl-shift-v", Command::PasteBeside),
+            ("scene_tree/move_up", "ctrl-up", Command::MoveNodeUp),
+            ("scene_tree/move_down", "ctrl-down", Command::MoveNodeDown),
+            ("editor/open_scene", "ctrl-o", Command::OpenScene),
+            ("editor/new_scene", "ctrl-n", Command::NewScene),
+            ("editor/close_scene", "ctrl-shift-w", Command::CloseScene),
+            ("editor/reopen_closed_scene", "ctrl-shift-t", Command::ReopenScene),
+            ("editor/next_tab", "ctrl-tab", Command::NextScene),
+            ("editor/prev_tab", "ctrl-shift-tab", Command::PreviousScene),
+            ("ui_undo", "ctrl-z", Command::Undo),
+            ("ui_redo", "ctrl-shift-z", Command::Redo),
+            ("editor/file_quit", "ctrl-q", Command::Quit),
+            ("editor/quit_to_project_list", "ctrl-shift-q", Command::OpenProject),
+            ("editor/project_settings", "ctrl-shift-,", Command::ProjectSettings),
+            ("editor/editor_settings", "ctrl-,", Command::Layouts),
+            ("editor/command_palette", "ctrl-shift-p", Command::Search),
+            ("editor/distraction_free_mode", "ctrl-shift-f11", Command::DistractionFree),
+            ("editor/fullscreen_mode", "shift-f11", Command::FullScreen),
+            ("editor/toggle_last_opened_bottom_panel", "ctrl-j", Command::BottomPanel),
+            ("editor/editor_2d", "ctrl-f1", Command::ShowView),
+            ("editor/editor_3d", "ctrl-f2", Command::ShowView),
+            ("editor/editor_script", "ctrl-f3", Command::ShowScript),
+            ("editor/editor_game", "ctrl-f4", Command::ShowGame),
+            ("editor/run_project", "f5", Command::RunProject),
+            ("editor/run_current_scene", "f6", Command::RunScene),
+            ("editor/pause_running_project", "f7", Command::DebugPause),
+            ("editor/stop_running_project", "f8", Command::StopRun),
+            ("debugger/step_into", "f11", Command::DebugStepInto),
+            ("debugger/step_over", "f10", Command::DebugStepOver),
+            ("debugger/step_out", "alt-f11", Command::DebugStepOut),
+            ("debugger/continue", "f12", Command::DebugContinue),
+            ("editor/open_search", "ctrl-f", Command::FilterNodes),
+            ("scene_tree/add_child_node", "ctrl-a", Command::AddNode),
+            ("scene_tree/rename", "f2", Command::Rename),
+            ("scene_tree/batch_rename", "shift-f2", Command::BatchRename),
+            ("scene_tree/duplicate", "ctrl-d", Command::Duplicate),
+            ("scene_tree/delete", "delete", Command::Delete),
+            ("scene_tree/copy_node_path", "ctrl-shift-c", Command::CopyNodePath),
+            ("editor/toggle_selected_nodes_visibility", "h", Command::ToggleVisibility),
+            ("editor/lock_selected_nodes", "ctrl-l", Command::LockNodes),
+            ("editor/unlock_selected_nodes", "ctrl-shift-l", Command::UnlockNodes),
+            ("editor/group_selected_nodes", "ctrl-g", Command::GroupNodes),
+            ("editor/ungroup_selected_nodes", "ctrl-shift-g", Command::UngroupNodes),
+            ("spatial_editor/tool_move", "w", Command::Tool(Component::Position)),
+            ("spatial_editor/tool_rotate", "e", Command::Tool(Component::Rotation)),
+            ("spatial_editor/tool_scale", "r", Command::Tool(Component::Scale)),
+            ("spatial_editor/local_coords", "t", Command::LocalSpace),
+            ("spatial_editor/snap", "y", Command::Snap),
+            ("spatial_editor/snap_to_floor", "pagedown", Command::SnapToFloor),
+            ("canvas_item_editor/use_smart_snap", "shift-s", Command::SmartSnap),
+            ("canvas_item_editor/use_grid_snap", "shift-g", Command::GridSnap),
+            ("spatial_editor/view_grid", "#", Command::ShowGrid),
+            ("spatial_editor/focus_aabb", "f", Command::Frame),
+            ("spatial_editor/focus_origin", "o", Command::FrameOrigin),
+            ("spatial_editor/1_viewport", "ctrl-1", Command::Views(1)),
+            ("spatial_editor/2_viewports", "ctrl-2", Command::Views(2)),
+            ("spatial_editor/4_viewports", "ctrl-4", Command::Views(4)),
+            ("animation_editor/play_animation", "d", Command::PlayAnimation),
+            ("animation_editor/stop_animation", "s", Command::StopAnimation),
+            ("script_editor/new_script", "ctrl-n", Command::NewScriptFile),
+            ("script_editor/close_file", "ctrl-w", Command::CloseScript),
+            ("script_editor/next_script", "ctrl-shift-.", Command::NextScript),
+            ("script_editor/prev_script", "ctrl-shift-,", Command::PreviousScript),
+            ("script_editor/history_previous", "alt-left", Command::GoBack),
+            ("script_text_editor/find", "ctrl-f", Command::FindInScript),
+            ("script_text_editor/replace", "ctrl-r", Command::ReplaceInScript),
+            ("script_text_editor/goto_line", "ctrl-g", Command::GotoLine),
+            ("script_text_editor/goto_function", "ctrl-alt-f", Command::GotoFunction),
+            ("script_text_editor/toggle_breakpoint", "f9", Command::ToggleBreakpoint),
+            ("editor/find_in_files", "ctrl-shift-f", Command::FindInFiles),
+            ("editor/replace_in_files", "ctrl-shift-r", Command::ReplaceInFiles),
+        ] {
+            let keys: Vec<_> = command.shortcuts_on(false, KeymapId::Godot).iter().map(|keys| crate::keys::elsewhere(keys)).collect();
+            assert!(keys.iter().any(|keys| gpui::Keystroke::parse_with_os(keys, gpui::OperatingSystem::Windows).unwrap() == gpui::Keystroke::parse(key).unwrap()), "{name} is {key} in Godot, {command:?} here has {keys:?}");
         }
     }
 
@@ -1793,9 +1918,9 @@ mod tests {
         assert_eq!(french.apply("f3"), "f3");
         assert_eq!(french.apply("#"), "#", "typed as it is");
         assert_eq!(french.apply("cmd--"), "cmd--");
-        assert_eq!(crate::search::display(&french.apply("cmd-2")), "⌘É");
+        assert_eq!(crate::keys::display_on(true, &french.apply("cmd-2")), "⌘É");
         for (count, key) in [(1, "cmd-&"), (2, "cmd-é"), (4, "cmd-'")] {
-            let keys = Command::Views(count).shortcuts(KeymapId::Godot)[0];
+            let keys = Command::Views(count).shortcuts_on(true, KeymapId::Godot)[0];
             let binding = gpui::Keystroke::parse_with_os(&french.apply(keys), gpui::OperatingSystem::Mac).unwrap();
             assert_eq!(binding, gpui::Keystroke::parse(key).unwrap());
             assert_eq!(KeyEquivalents::default().apply(keys), keys);

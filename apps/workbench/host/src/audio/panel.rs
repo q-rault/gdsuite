@@ -145,7 +145,7 @@ impl Workbench {
                     if event.click_count == 2 {
                         this.type_volume(index, window, cx);
                     } else {
-                        this.press_fader(index, event.position, event.modifiers.platform);
+                        this.press_fader(index, event.position, crate::keys::command(event.modifiers));
                     }
                     cx.notify();
                 }),
@@ -208,7 +208,7 @@ impl Workbench {
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
                     if phase.bubble() && event.pressed_button == Some(MouseButton::Left) {
                         moving.update(cx, |this, cx| {
-                            if this.move_fader(event.position, event.modifiers.platform) {
+                            if this.move_fader(event.position, crate::keys::command(event.modifiers)) {
                                 cx.notify();
                             }
                         });

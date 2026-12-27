@@ -33,9 +33,10 @@ impl Test<'_> {
         run_test_input(TestInput::Click(at), self.window, self.cx);
     }
 
-    fn key(&mut self, key: &'static str) {
+    fn key(&mut self, key: &str) {
         self.draw();
-        self.window.dispatch_keystroke(Keystroke::parse(key).unwrap(), self.cx);
+        let key = Keystroke::parse_with_os(&crate::keys::local(key), self.cx.platform_info().os).unwrap();
+        self.window.dispatch_keystroke(key, self.cx);
     }
 
     /// Types over the text of the focused field.

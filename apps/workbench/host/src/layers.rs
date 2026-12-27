@@ -171,7 +171,7 @@ impl Workbench {
                                 // Escape must reach the editor while the pointer drags.
                                 window.focus(&this.focus, cx);
                                 this.number_input = None;
-                                this.press_layer(&toggled, index, event.modifiers.platform);
+                                this.press_layer(&toggled, index, crate::keys::command(event.modifiers));
                                 cx.notify();
                             }),
                         )

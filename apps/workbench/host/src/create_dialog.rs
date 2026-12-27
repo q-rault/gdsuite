@@ -262,8 +262,8 @@ impl Workbench {
                 dialog.open.insert(name);
             }
             "backspace" | "delete" => self.create_query(|query| _ = query.pop()),
-            "a" if key.modifiers.platform => dialog.all = !dialog.query.is_empty(),
-            "v" if key.modifiers.platform => {
+            "a" if crate::keys::command(key.modifiers) => dialog.all = !dialog.query.is_empty(),
+            "v" if crate::keys::command(key.modifiers) => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                     self.create_query(|query| query.push_str(text.trim()));
                 }

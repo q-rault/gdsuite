@@ -464,7 +464,8 @@ impl Workbench {
             return false;
         }
         self.script_component_changed(cx);
-        if self.code_key(key, window, cx) || self.script_prompt_key(key, window, cx) || self.script_key(key, window, cx) {
+        let Some(mac) = crate::keys::as_mac(key) else { return false };
+        if self.code_key(key, window, cx) || self.script_prompt_key(&mac, window, cx) || self.script_key(&mac, window, cx) {
             self.sync_script_component(window, cx);
             cx.notify();
             return true;

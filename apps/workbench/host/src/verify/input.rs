@@ -294,7 +294,17 @@ pub(crate) fn test_text(text: &str, window: &mut Window, cx: &mut App) {
     );
 }
 
+/// Presses a shortcut of macOS, as this system has it.
 pub(crate) fn test_key(key: &str, window: &mut Window, cx: &mut App) {
+    press_key(&crate::keys::local(key), window, cx);
+}
+
+/// The same while a code editor has the keys.
+pub(crate) fn test_code_key(key: &str, window: &mut Window, cx: &mut App) {
+    press_key(&crate::keys::code(key), window, cx);
+}
+
+fn press_key(key: &str, window: &mut Window, cx: &mut App) {
     window.dispatch_event(
         gpui::PlatformInput::KeyDown(gpui::KeyDownEvent {
             keystroke: gpui::Keystroke::parse_with_os(key, cx.platform_info().os).unwrap(),

@@ -1,5 +1,5 @@
 """The time limit of the games that tests start, with the engine library of the
-build under test in a real Godot. See engine/src/background.rs.
+build under test in a real Godot. See engine/src/background_macos.rs.
 
 Usage: watchdog.py GODOT LIBRARY"""
 import os

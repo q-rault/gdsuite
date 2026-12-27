@@ -23,7 +23,7 @@ impl Test<'_> {
 
     fn solo(&mut self, name: &str) {
         let position = shown_point(self.entity, name, self.window, self.cx);
-        let modifiers = Modifiers { platform: true, ..Default::default() };
+        let modifiers = crate::keys::COMMAND;
         self.window.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position, modifiers, click_count: 1, ..Default::default() }), self.cx);
         self.window.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position, modifiers, click_count: 1 }), self.cx);
         self.edits(name);

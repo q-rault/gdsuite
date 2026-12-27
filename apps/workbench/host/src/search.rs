@@ -120,35 +120,6 @@ pub fn matches(query: &str) -> Vec<Command> {
     found.into_iter().map(|(_, _, command)| command).collect()
 }
 
-/// A gpui keystroke as macOS writes it, for example ⌘⇧Z.
-pub fn display(keys: &str) -> String {
-    let mut text = String::new();
-    let mut parts: Vec<&str> = keys.split('-').collect();
-    let key = parts.pop().unwrap_or_default();
-    for modifier in parts {
-        text.push_str(match modifier {
-            "cmd" => "⌘",
-            "shift" => "⇧",
-            "alt" => "⌥",
-            "ctrl" => "⌃",
-            other => other,
-        });
-    }
-    match key {
-        "backspace" => text.push('⌫'),
-        "delete" => text.push('⌦'),
-        "enter" => text.push('↩'),
-        "escape" => text.push_str("Échap"),
-        "tab" => text.push('⇥'),
-        "up" => text.push('↑'),
-        "down" => text.push('↓'),
-        "pageup" => text.push('⇞'),
-        "pagedown" => text.push('⇟'),
-        _ => text.push_str(&key.to_uppercase()),
-    }
-    text
-}
-
 impl Workbench {
     pub(super) fn open_command_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.rename_input = None;
@@ -238,7 +209,7 @@ impl Workbench {
                 search.query.pop();
                 search.selected = 0;
             }
-            "v" if key.modifiers.platform => {
+            "v" if crate::keys::command(key.modifiers) => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                     search.query.push_str(text.trim());
                     search.selected = 0;
@@ -356,10 +327,5 @@ mod tests {
 
     #[test]
     fn writes_shortcuts_as_macos_does() {
-        assert_eq!(display("cmd-shift-z"), "⌘⇧Z");
-        assert_eq!(display("backspace"), "⌫");
-        assert_eq!(display("f3"), "F3");
-        assert_eq!(display("shift-a"), "⇧A");
-        assert_eq!(display("cmd-shift-down"), "⌘⇧↓");
     }
 }

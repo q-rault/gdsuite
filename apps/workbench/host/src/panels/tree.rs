@@ -300,7 +300,7 @@ impl Workbench {
                                     move |event, _, cx| {
                                         // Godot adds to the selection with ⌘ too.
                                         select.update(cx, |this, cx| {
-                                            this.press_row(&clicked, event.modifiers.shift || event.modifiers.platform);
+                                            this.press_row(&clicked, event.modifiers.shift || crate::keys::command(event.modifiers));
                                             cx.notify();
                                         })
                                     }

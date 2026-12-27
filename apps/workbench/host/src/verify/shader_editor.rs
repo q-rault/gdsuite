@@ -190,7 +190,7 @@ impl Interface<'_> {
                 assert!(self.shader_text().contains("\n//\tALBEDO"), "{}", self.shader_text());
                 self.key("cmd-k");
                 assert_eq!(self.shader_text(), before);
-                self.key("cmd-shift-down");
+                self.code_key("cmd-shift-down");
                 assert_eq!((self.shader_text().matches("ALBEDO").count(), self.cursor()), (3, (5, 1)));
                 self.key("alt-up");
                 assert_eq!(self.cursor(), (4, 1));
@@ -210,7 +210,7 @@ impl Interface<'_> {
                 self.choose_in("Édition", &["Repli", "Replier ou déplier la ligne"]);
                 assert_eq!((self.view().1, self.cursor().0), (rows - 2, 3), "the body goes, and its braces stay");
                 self.picture();
-                self.key("cmd-ctrl-f");
+                self.code_key("cmd-ctrl-f");
                 assert_eq!(self.view().1, rows);
                 self.choose_in("Atteindre", &["Signets", "Ajouter ou retirer un signet"]);
                 self.put_cursor(0, 0);

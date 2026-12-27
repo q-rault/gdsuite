@@ -64,7 +64,6 @@ impl Test<'_> {
     /// Godot stays alive and no longer runs, or runs again.
     fn freeze_preview(&mut self, frozen: bool) {
         let id = self.with(|this| this.engine.id());
-        // SAFETY: a signal to the process this editor started.
         assert!(crate::system::freeze(id, frozen));
     }
 
@@ -192,7 +191,7 @@ impl Test<'_> {
             }
             19 => {
                 println!("CRASH KILL");
-                // SAFETY: a signal to this process, which ends here as a crash would end it.
+                // This process ends here, as a crash would end it.
                 crate::system::die();
                 unreachable!()
             }
