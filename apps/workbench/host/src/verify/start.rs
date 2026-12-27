@@ -124,7 +124,7 @@ pub(crate) fn verify(window: &mut Window, cx: &mut Context<Start>) {
                 crate::demo::frame(window, 50, None);
                 let error = entity.update(cx, |this, _| this.error.clone()).unwrap();
                 assert!(error.is_empty(), "{error}");
-                assert!(start.elapsed() < Duration::from_secs(60), "the new project did not open");
+                assert!(start.elapsed() < crate::verify::patience(60), "the new project did not open");
             });
             // `Start` closes its window once the editor it opened has quit well.
             if open.is_err() || entity.upgrade().is_none() {
@@ -142,7 +142,7 @@ pub(crate) fn verify_opened(window: &mut Window, cx: &mut Context<Workbench>) {
         loop {
             cx.background_executor().timer(Duration::from_millis(50)).await;
             let done = entity.update_in(cx, |this, window, cx| {
-                assert!(start.elapsed() < Duration::from_secs(30), "the scene did not show: {}", this.status);
+                assert!(start.elapsed() < crate::verify::patience(30), "the scene did not show: {}", this.status);
                 if !this.frames || this.nodes.is_empty() {
                     return false;
                 }

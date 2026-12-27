@@ -5,7 +5,7 @@
 use crate::commands::Command;
 use crate::{TestInput, Workbench, demo, run_test_input, test_key, test_text};
 use gpui::{App, Modifiers, MouseButton, Pixels, PlatformInput, Point, WeakEntity, Window, point};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const STEPS: usize = 12;
 /// How far the drags go: no multiple of a step used here.
@@ -179,7 +179,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     super::turn(&entity, cx, if demo::enabled() { 300 } else { 60 }).await;
                     let ready = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(60), "magnet step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(60), "magnet step {step}: {}", this.status);
                             !this.busy() && !this.revival.active() && (step == 0 || this.test.handle.is_some())
                         })
                         .unwrap();

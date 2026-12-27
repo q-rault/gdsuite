@@ -7,7 +7,7 @@ use crate::layout::Panel;
 use crate::project::Tab;
 use crate::{TestInput, Workbench, commands::Command, run_test_input, test_key, test_text};
 use gpui::{App, WeakEntity, Window};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const GRAVITY: &str = "setting:physics/3d/default_gravity";
 const MODE: &str = "setting:display/window/size/mode";
@@ -190,7 +190,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(25), "project step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(25), "project step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.project.waiting()
                         })
                         .unwrap();

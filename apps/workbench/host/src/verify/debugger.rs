@@ -10,7 +10,7 @@ use crate::script::buffer::Pos;
 use crate::{TestInput, Workbench, run_test_input, test_key};
 use gpui::{App, WeakEntity, Window};
 use gpui_component::input::{GutterColumn, InputHitArea};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const SCRIPT: &str = "res://debugger/player.gd";
 /// Lines of the script, from 0.
@@ -311,7 +311,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 super::turn(&entity, cx, 50).await;
                 cx.update(|window, cx| {
                     entity
-                        .update(cx, |this, _| assert!(start.elapsed() < Duration::from_secs(100), "debugger step {step}: {}", this.status))
+                        .update(cx, |this, _| assert!(start.elapsed() < crate::verify::patience(100), "debugger step {step}: {}", this.status))
                         .unwrap();
                     if (Test { entity: &entity, window, cx }).debugger_step(step) {
                         step += 1;

@@ -7,7 +7,7 @@ use crate::commands::Command;
 use crate::{TestInput, Workbench, run_test_input, test_key, test_text};
 use gpui::{App, WeakEntity, Window};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 impl Test<'_> {
     fn redraw_files(&mut self) {
@@ -250,7 +250,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(40), "files step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(40), "files step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.previews.waiting()
                         })
                         .unwrap();

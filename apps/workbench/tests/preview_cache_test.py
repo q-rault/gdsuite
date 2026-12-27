@@ -16,7 +16,7 @@ import preview_cache as cache
 class Copies(unittest.TestCase):
     def setUp(self):
         # A short path: a socket's cannot be long.
-        folder = tempfile.TemporaryDirectory(dir="/private/tmp", prefix="swb-test.")
+        folder = tempfile.TemporaryDirectory(dir=os.environ["WORKBENCH_TEMPORARY"], prefix="swb-test.")
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.project = self.root / "project"
@@ -117,8 +117,10 @@ class Copies(unittest.TestCase):
         os.symlink("a.gd", self.project / "inside.gd")
         os.symlink("../outside", self.project / "outside")
         os.symlink("/private/tmp", self.project / "absolute")
-        os.chflags(self.project / "a.gd", 2)
-        self.addCleanup(os.chflags, self.project / "a.gd", 0)
+        # Locked, as in the Finder: only macOS has it.
+        if hasattr(os, "chflags"):
+            os.chflags(self.project / "a.gd", 2)
+            self.addCleanup(os.chflags, self.project / "a.gd", 0)
         copy = self.open()[0] / "project"
         names = {str(path.relative_to(copy)) for path in copy.rglob("*")}
         self.assertEqual(names, {"project.godot", "a.tscn", "a.gd", "inside.gd", "sub"})

@@ -544,7 +544,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(150), "late step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(150), "late step {step}: {}", this.status);
                             if let Some(path) = kept {
                                 assert_eq!(this.selected_paths.as_slice(), [path], "an older answer replaced the selection");
                             }

@@ -7,7 +7,7 @@ use crate::previews::decode_base64;
 use crate::{TestInput, Workbench, run_test_input, test_key};
 use gpui::{App, Pixels, Point, WeakEntity, Window, point, px};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// x, y, source, atlas x, atlas y, alternative.
 pub(super) type Cell = [i64; 6];
@@ -269,7 +269,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(60), "cells step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(60), "cells step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some()
                         })
                         .unwrap();

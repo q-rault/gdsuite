@@ -9,7 +9,7 @@ use crate::layout::Panel;
 use crate::{TestInput, Workbench, run_test_input, test_key, test_text};
 use gpui::{App, WeakEntity, Window, point};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const ARGUMENTS: &str = "\"args\": [1.5, \"grand saut\"],\n\"method\": &\"hop\"\n";
 
@@ -219,7 +219,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     window.draw(cx).clear(cx);
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(60), "calls step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(60), "calls step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.animation.pending_keys.is_some() || this.animation.pending_key.is_some()
                         })
                         .unwrap();
