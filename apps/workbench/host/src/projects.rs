@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime};
 
 const VERSION: &str = "4.8";
 
+/// `HOME`, which the tests change. Without it, as on Windows, what the system says.
 pub fn home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from).or_else(std::env::home_dir)
 }
