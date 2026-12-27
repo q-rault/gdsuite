@@ -23,8 +23,11 @@ impl Interface<'_> {
         self.entity.update(self.cx, |this, _| read(this)).unwrap()
     }
 
+    /// Its failure names the step, and what the editor said last.
+    #[track_caller]
     pub(super) fn holds(&mut self, line: &str) {
-        self.with(|this| assert!(this.document.text().contains(line), "{line} is missing: {} {:?}", this.status, this.selected_paths));
+        let (found, told) = self.with(|this| (this.document.text().contains(line), format!("{:?}, selected {:?}, steps {:?}", this.status, this.selected_paths, this.document.steps())));
+        assert!(found, "{line:?} is missing: {told}");
     }
 
     pub(super) fn draw(&mut self) {
