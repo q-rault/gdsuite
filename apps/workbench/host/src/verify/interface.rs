@@ -10,7 +10,7 @@ use crate::{TestInput, Workbench, run_test_input, test_key, test_text, theme};
 use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WeakEntity, Window, point, px};
 use std::time::{Duration, Instant};
 
-const STEPS: usize = 21;
+const STEPS: usize = 26;
 
 pub(super) struct Interface<'a> {
     pub(super) entity: &'a WeakEntity<Workbench>,
@@ -161,6 +161,45 @@ impl Interface<'_> {
             }
         }
         assert_eq!(seen, [Some("Arbre de scène"), Some("Scène"), None]);
+    }
+
+    /// From a wide panel to a narrow one: the summary of a search never goes away.
+    fn summary_stays(&mut self) {
+        self.with(|this| {
+            let place = crate::layout::Axis::Horizontal;
+            this.layout.move_to_edge(Panel::Search, place, false);
+        });
+        let mut widths = Vec::new();
+        for share in (10..=38).rev() {
+            self.with(|this| {
+                this.layout.set_share(&[], 1. - share as f32 * 0.025);
+                this.test.forget();
+            });
+            self.draw();
+            widths.push(self.with(|this| {
+                let detail = this.test.probes.get("detail:Search").expect("the header has its summary");
+                f32::from(detail.bounds.intersect(&detail.content_mask.bounds).size.width)
+            }));
+        }
+        assert!(widths.iter().all(|width| *width >= 40.), "the summary goes away: {widths:?}");
+        assert!(widths[widths.len() - 1] < widths[0], "the panel is never too narrow for its summary: {widths:?}");
+    }
+
+    /// Puts the pointer at the left end of a control, for its tooltip. `tooltip_says` reads it in a later step.
+    fn point_at(&mut self, name: &str) {
+        self.at(name);
+        let left = self.with(|this| this.test.probes[name].bounds);
+        let position = point(left.left() + px(3.), left.center().y);
+        theme::SHOWN.set(None);
+        self.window.dispatch_event(PlatformInput::MouseMove(gpui::MouseMoveEvent { position, ..Default::default() }), self.cx);
+        self.with(|this| this.test.hovering = Some(Instant::now()));
+    }
+
+    #[track_caller]
+    fn tooltip_says(&mut self, text: &str) {
+        self.with(|this| this.test.hovering = None);
+        let shown = theme::SHOWN.take().unwrap_or_default();
+        assert!(shown.contains(text), "the tooltip says {shown:?}, not {text:?}");
     }
 
     fn step(&mut self, step: usize) {
@@ -359,8 +398,35 @@ impl Interface<'_> {
                 self.title_gets_shorter();
                 self.command(Command::ResetLayout);
                 println!("INTERFACE TITLE PASS a narrow panel shows its short name, then its icon");
+                self.command(Command::FindInFiles);
+                test_text("velocity", self.window, self.cx);
+                self.key("enter");
             }
             20 => {
+                self.summary_stays();
+                self.point_at("detail:Search");
+            }
+            21 => {
+                self.tooltip_says(" résultats dans ");
+                self.key("escape");
+                self.command(Command::ResetLayout);
+                self.point_at("filter:Filtrer les nœuds");
+            }
+            22 => {
+                self.tooltip_says("Filtrer les nœuds");
+                self.command(Command::Profile(ProfileId::Godot));
+                self.command(Command::Search);
+                self.point_at("godot:status");
+            }
+            23 => {
+                self.tooltip_says("Entrée pour lancer · ← → pour choisir · Échap pour fermer");
+                self.key("escape");
+                println!("INTERFACE HINTS PASS what is cut is whole in a tooltip");
+            }
+            24 => {
+                self.command(Command::Profile(ProfileId::Workbench));
+            }
+            25 => {
                 self.command(Command::Profile(ProfileId::Godot));
                 assert!(theme::godot());
                 self.with(|this| assert!(this.files.shows_tree()));
@@ -387,7 +453,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             entity
                                 .update(cx, |this, _| {
                                     assert!(start.elapsed() < Duration::from_secs(80), "interface step {step}: {}", this.status);
-                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running()
+                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy() || this.test.hovering.is_some_and(|since| since.elapsed() < Duration::from_millis(800))
                                 })
                                 .unwrap()
                         })

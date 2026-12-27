@@ -540,6 +540,9 @@ impl Workbench {
             .child(self.strip("bottom", current, (0., 9.), names, cx))
             .child(
                 div()
+                    .id("godot-status")
+                    // It is often longer than its place.
+                    .when(!self.status.is_empty(), |status| status.tooltip(theme::hint(self.status.clone())))
                     .flex_1()
                     .map(|status| if help.is_some() { status } else { status.min_w_0().truncate() })
                     .px_2()
@@ -591,12 +594,15 @@ impl Workbench {
     }
 
     /// A filter over a dock's rows, which follows the text as it is typed.
-    pub(crate) fn filter_field(&self, target: InputTarget, value: &str, hint: &'static str, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn filter_field(&self, target: InputTarget, value: &str, hint: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         let palette = theme::get();
         let input = self.number_input.as_ref().filter(|input| input.target == target);
         let (text, filled) = search_text(input, value, hint);
         let kept = value.to_owned();
         div()
+            .id(SharedString::from(format!("filter-{hint}")))
+            // On all of the field: its hint may have no width.
+            .tooltip(theme::hint(hint))
             .relative()
             .flex()
             .flex_1()
@@ -612,7 +618,7 @@ impl Workbench {
             .text_color(rgb(if filled { palette.text } else { palette.disabled }))
             .children(self.point_of(format!("filter:{hint}"), cx))
             // In a narrow panel the hint is cut, as in Godot, and hidden when less than half of it shows: the pointer gives it whole.
-            .child(div().id(SharedString::from(format!("hint-{hint}"))).tooltip(theme::hint(hint)).flex_1().min_w_0().truncate().map(|field| {
+            .child(div().flex_1().min_w_0().truncate().map(|field| {
                 if filled { field.child(text) } else { field.child(Fit::new(text).or_start().over(0, self.point_of(format!("hint:{hint}"), cx))) }
             }))
             .child(if filled && !value.is_empty() {

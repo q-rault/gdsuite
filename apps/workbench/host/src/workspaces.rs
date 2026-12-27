@@ -1053,9 +1053,18 @@ impl Workbench {
         let solo = self.workspace_controls.solo == Some(panel);
         let menus = self.header_menu_buttons(panel, cx);
         let strip = self.header_menu_strip(panel, cx);
+        // The number of nodes can go. Any other detail stays, cut if it must be: it may say that something went wrong.
+        let detail = (!detail.is_empty()).then(|| {
+            let text = div().relative().id(SharedString::from(format!("detail-{panel:?}"))).text_color(rgb(theme::get().muted));
+            if panel == Panel::Scene {
+                text.min_w_0().child(Fit::new(detail))
+            } else {
+                text.children(self.point_of(format!("detail:{panel:?}"), cx)).tooltip(theme::hint(detail.clone())).child(Fit::new(detail).or_cut())
+            }
+        });
         if theme::godot() {
             // The dock's tab has its name: a bar stays only for its tools.
-            let empty = detail.is_empty() && editing.is_none() && (menus.is_none() || panel == Panel::Scene);
+            let empty = detail.is_none() && editing.is_none() && (menus.is_none() || panel == Panel::Scene);
             let tools = (!empty).then(|| {
                 let line = || div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(theme::get().window));
                 div()
@@ -1072,7 +1081,11 @@ impl Workbench {
                     .children(navigation.map(|navigation| div().flex().items_center().gap(px(8.)).child(line()).child(navigation).child(line())))
                     .children(menus.filter(|_| panel != Panel::Scene))
                     .child(div().flex_1())
-                    .child(div().min_w_0().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).truncate().child(detail))
+                    .child(match detail {
+                        Some(detail) => detail.text_size(theme::text(12.)).into_any_element(),
+                        // An empty text still counts when the tools wrap: without it, a full bar loses its second line and the view under it moves.
+                        None => div().text_size(theme::text(12.)).child(SharedString::default()).into_any_element(),
+                    })
             });
             return div().map(|top| if strip.is_some() { top.flex_initial().min_h_0() } else { top.flex_none() }).w_full().flex().flex_col().children(tools).children(strip);
         }
@@ -1105,8 +1118,8 @@ impl Workbench {
             .children(editing)
             .child(div().flex_1())
             .children(navigation)
-            .children((!detail.is_empty()).then(|| {
-                let mut detail = div().min_w_0().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child(Fit::new(detail));
+            .children(detail.map(|detail| {
+                let mut detail = detail.text_size(theme::text(11.));
                 // It gives its place before the name of the panel does.
                 detail.style().flex_shrink = Some(1000.);
                 detail

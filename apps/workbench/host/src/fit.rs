@@ -14,6 +14,8 @@ enum Rest {
     Icon(Option<AnyElement>, Pixels),
     /// The start of the text, as long as half of it shows.
     Start,
+    /// The start of the text, and always enough of it to hover: a tooltip gives the rest.
+    Cut,
     /// The last text always has its place: what is beside it makes room.
     Last,
 }
@@ -29,6 +31,8 @@ pub(crate) struct Fit {
 
 /// Rounding never hides a text.
 const SLACK: Pixels = px(0.5);
+/// What a text that is cut keeps, unless it is shorter: some letters, and a place for the pointer.
+const CUT: Pixels = px(48.);
 
 impl Fit {
     pub(crate) fn new(text: impl Into<SharedString>) -> Self {
@@ -46,6 +50,11 @@ impl Fit {
 
     pub(crate) fn or_start(self) -> Self {
         Self { rest: Rest::Start, ..self }
+    }
+
+    /// Cut with "…". It needs a tooltip with the whole text.
+    pub(crate) fn or_cut(self) -> Self {
+        Self { rest: Rest::Cut, ..self }
     }
 
     /// A shorter text, for when those before it do not fit.
@@ -98,6 +107,7 @@ impl Element for Fit {
         let least = match self.rest {
             Rest::Icon(_, side) => side,
             Rest::Last => widths[widths.len() - 1],
+            Rest::Cut => widths[0].min(CUT),
             Rest::Nothing | Rest::Folded | Rest::Start => px(0.),
         };
         let mut style = Style::default();
@@ -120,6 +130,7 @@ impl Element for Fit {
         let index = first_fit(widths, room).or_else(|| match self.rest {
             Rest::Start => (room * 2. >= widths[0]).then_some(0),
             Rest::Last => Some(widths.len() - 1),
+            Rest::Cut => Some(0),
             _ => None,
         });
         self.replaced.set(index != Some(0));

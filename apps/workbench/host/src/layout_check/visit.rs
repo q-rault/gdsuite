@@ -50,12 +50,15 @@ impl Named for Workbench {
     /// Names, values, code and paths of the project that is open. Numbers
     /// are short: they must show.
     ///
+    /// The detail of a panel's header may be a sentence, and `detail:` is only
+    /// drawn with a tooltip that gives it whole. Some of it must show.
+    ///
     /// Two texts of the editor are cut in Godot's too, and whole in a tooltip:
     /// the name of a property, which has half of the Inspector's width, and the
     /// hint of an empty field. `name:` is only drawn with that tooltip, and
     /// `hint:` only while the field is empty.
     fn own_text(&self, place: &str, text: &str) -> bool {
-        const PLACES: [&str; 13] = [
+        const PLACES: [&str; 14] = [
             "row:",
             "file:",
             "document:",
@@ -65,6 +68,7 @@ impl Named for Workbench {
             "prop:",
             "name:",
             "hint:",
+            "detail:",
             "godot:title",
             "the panel Output",
             "the panel Script",
