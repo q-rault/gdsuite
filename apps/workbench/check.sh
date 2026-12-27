@@ -127,6 +127,7 @@ unit() {
 
 # Both builds: each has code that the other one leaves out.
 lint() {
+  python3 -B "$editor/tools/unnamed_controls.py" check || return 1
   sources || return 1
   lint_build lint && lint_build lint-test --features testing
 }

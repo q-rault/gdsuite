@@ -901,6 +901,8 @@ impl Workbench {
         .flex_none()
         .h(theme::tall(23.))
         .text_size(theme::text(11.))
+        .relative()
+        .children(self.point_of("status:Animation".into(), cx))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
@@ -1218,7 +1220,7 @@ impl Workbench {
             .child(theme::separator())
             .child(self.property_filter_field(cx))
             .child(
-                theme::action("Fermer", true).ml_auto().flex_none().on_mouse_down(
+                theme::action("Fermer", true).ml_auto().flex_none().relative().children(self.point_of("track-add:close".into(), cx)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
                         this.animation.add_menu = false;
@@ -1571,6 +1573,8 @@ impl Workbench {
             )
             .h(theme::tall(24.))
             .text_size(theme::text(12.))
+            .relative()
+            .children(self.point_of(format!("player:{}", player.path), cx))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
@@ -1793,8 +1797,8 @@ impl Workbench {
                 .w(px(1.))
                 .bg(rgb(theme::get().accent))
         };
-        let scrub_area = |area: Div, cx: &mut Context<Self>| {
-            area.on_mouse_down(
+        let scrub_area = |area: Div, name: String, cx: &mut Context<Self>| {
+            area.children(self.point_of(name, cx)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, _, cx| {
                     this.animation.scrubbing = true;
@@ -1828,7 +1832,6 @@ impl Workbench {
             .h_full()
             .children(ticks)
             .child(playhead())
-            .children(self.verify_point("timeline".into(), cx))
             .child(
                 gpui::canvas(
                     move |bounds, _, cx| entity.update(cx, |this, _| this.animation.timeline = bounds),
@@ -1939,6 +1942,7 @@ impl Workbench {
                         .children(marks)
                         .children(keys)
                         .child(playhead()),
+                    format!("timeline:track:{track_index}"),
                     cx,
                 ))
         }).collect::<Vec<_>>();
@@ -1978,7 +1982,7 @@ impl Workbench {
                                 (count, skipped) => format!("{count} pistes · {skipped} non jouées"),
                             }),
                     )
-                    .child(scrub_area(ruler, cx)),
+                    .child(scrub_area(ruler, "timeline".into(), cx)),
             )
             .when(self.animation.curves, |timeline| timeline.child(self.curve_area(clip, cx)))
             .when(!self.animation.curves, |timeline| timeline.child(
@@ -2063,7 +2067,7 @@ pub(super) fn verify_animation(
         .update(cx, |this, _| {
             assert_eq!(this.animation.clip.as_deref(), Some("walk"));
             assert!(!this.animation.previewing);
-            this.animation.verify_points["timeline"]
+            this.test.points["timeline"]
         })
         .unwrap();
     // The ruler's center is half of the clip.

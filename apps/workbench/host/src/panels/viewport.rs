@@ -33,6 +33,8 @@ impl Workbench {
                 theme::control("Quitter l’aperçu caméra", true)
                     .text_size(theme::text(11.))
                     .id("leave-camera-view")
+                    .relative()
+                    .children(self.point_of("camera:leave".into(), cx))
                     .tooltip(move |_, cx| {
                         theme::tooltip(cx, format!("Vue depuis {path} · Échap pour quitter"))
                     })
@@ -56,6 +58,8 @@ impl Workbench {
                     let active = self.component == component && !(two_d && self.canvas_anchors) && !self.painting();
                     theme::icon_control(icon, active)
                         .id(("transform-tool", component as usize))
+                        .relative()
+                        .children(self.point_of(format!("tool:{component:?}"), cx))
                         .tooltip(theme::hint(self.tip(label, Command::Tool(component))))
                         .on_mouse_down(
                         MouseButton::Left,
@@ -69,6 +73,8 @@ impl Workbench {
                 .children(two_d.then(|| {
                     theme::icon_control(icons::ANCHORS, self.canvas_anchors)
                         .id("canvas-anchors")
+                        .relative()
+                        .children(self.point_of("canvas:anchors".into(), cx))
                         .tooltip(theme::hint("Ancres : déplacer les ancres du Control sélectionné")).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                             if layout || this.canvas_anchors {
                                 this.stop_cells();
@@ -85,6 +91,8 @@ impl Workbench {
         let navigation = if two_d {
             theme::tool_group().children(layout.then(|| theme::icon_control(icons::LAYOUT, self.canvas_presets)
                 .id("canvas-layout")
+                .relative()
+                .children(self.point_of("canvas:layout".into(), cx))
                 .tooltip(theme::hint("Changer les ancrages, les offsets, la direction de croissance")).on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
                     if !this.busy() {
                         this.canvas_presets = !this.canvas_presets;
@@ -102,6 +110,8 @@ impl Workbench {
                         cx.notify();
                     }))
             })).child(theme::icon_quiet(icons::FRAME).id("frame-canvas")
+                .relative()
+                .children(self.point_of("canvas:frame".into(), cx))
                 .tooltip(theme::hint(self.tip("Encadrer la sélection", Command::Frame))).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, _| this.frame_view()),
@@ -116,6 +126,7 @@ impl Workbench {
                     .id("local-space")
                     .tooltip(theme::hint("Utiliser les coordonnées locales"))
                     .relative()
+                    .children(self.point_of("viewport:local-space".into(), cx))
                     .children(
                         (self.modes.global && !self.global_axes && self.test.step == 2).then(
                             || {
@@ -161,6 +172,8 @@ impl Workbench {
                 .child(
                     theme::icon_quiet(icons::FRAME)
                         .id("frame-viewport")
+                        .relative()
+                        .children(self.point_of("viewport:frame".into(), cx))
                         .tooltip(theme::hint(self.tip("Focaliser la sélection", Command::Frame)))
                         .on_mouse_down(
                             MouseButton::Left,

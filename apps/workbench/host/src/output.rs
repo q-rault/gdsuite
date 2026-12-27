@@ -186,6 +186,8 @@ impl Workbench {
                 .absolute()
                 .inset_0()
             }))
+            .relative()
+            .children(self.point_of("status:Output".into(), cx))
             .flex_none()
             .h(theme::tall(23.))
             .text_size(theme::text(11.))
@@ -211,7 +213,7 @@ impl Workbench {
         let empty = lines.is_empty();
         let controls = theme::tool_group()
             .child(
-                theme::control("Diagnostics", self.output.diagnostics_only).on_mouse_down(
+                theme::control("Diagnostics", self.output.diagnostics_only).relative().children(self.point_of("output:diagnostics".into(), cx)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
                         this.output.diagnostics_only = !this.output.diagnostics_only;
@@ -220,7 +222,7 @@ impl Workbench {
                     }),
                 ),
             )
-            .child(theme::icon_action(crate::icons::COPY, !empty).id("output-copy").tooltip(theme::hint("Copier")).on_mouse_down(
+            .child(theme::icon_action(crate::icons::COPY, !empty).id("output-copy").relative().children(self.point_of("output:copy".into(), cx)).tooltip(theme::hint("Copier")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     let lines = this.output.stream.snapshot(this.output.diagnostics_only);
@@ -234,7 +236,7 @@ impl Workbench {
                     }
                 }),
             ))
-            .child(theme::icon_action(crate::icons::CLEAR, !empty).id("output-clear").tooltip(theme::hint("Effacer la sortie")).on_mouse_down(
+            .child(theme::icon_action(crate::icons::CLEAR, !empty).id("output-clear").relative().children(self.point_of("output:clear".into(), cx)).tooltip(theme::hint("Effacer la sortie")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.output.stream.clear();

@@ -446,6 +446,8 @@ impl Workbench {
         let field = |id: &'static str, label: &'static str, text: &str, focused: bool, which: Option<Field>, cx: &mut Context<Self>| {
             div()
                 .id(id)
+                .relative()
+                .children(self.point_of(format!("prompt:{id}"), cx))
                 .flex()
                 .items_center()
                 .gap_2()
@@ -478,6 +480,8 @@ impl Workbench {
         let button = |id: &'static str, label: String, on: bool, cx: &mut Context<Self>, run: fn(&mut Workbench)| {
             div()
                 .id(id)
+                .relative()
+                .children(self.point_of(format!("prompt:{id}"), cx))
                 .px_2()
                 .h(theme::tall(20.))
                 .flex()
@@ -497,6 +501,8 @@ impl Workbench {
             theme::icon_control(icon, on)
                 .size(theme::tall(22.))
                 .id(id)
+                .relative()
+                .children(self.point_of(format!("prompt:{id}"), cx))
                 .tooltip(theme::hint(tip))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     run(this);
@@ -523,6 +529,8 @@ impl Workbench {
                     let line = function.line;
                     div()
                         .id(("function", index))
+                        .relative()
+                        .children(self.point_of(format!("prompt:function:{}", function.line), cx))
                         .px_1()
                         .flex()
                         .gap_3()

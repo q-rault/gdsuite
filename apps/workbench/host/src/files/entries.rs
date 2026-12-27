@@ -191,6 +191,7 @@ impl Workbench {
                     None => (row == root && !filtered).then(|| self.files.root_open()),
                 },
                 entity: cx.entity(),
+                kind: self.verify.is_some().then_some("file"),
                 toggle: |this, folder| match folder {
                     FAVORITES => this.files.favorites.folded ^= true,
                     folder => this.files.toggle_folder(folder),
@@ -241,6 +242,7 @@ impl Workbench {
                         button(crate::icons::FILE_PICTURES)
                             .id("files-large")
                             .relative()
+                            .children(self.point_of("files:large".into(), cx))
                             .children(self.verify.is_some().then(|| {
                                 let entity = cx.entity();
                                 hit_point(move |point, cx| {
@@ -300,6 +302,7 @@ impl Shown {
         let row = self.tree_row("files-root".into(), 0, chosen, theme::icon("Folder", FOLDER), "res://".into(), godot::row_text(chosen));
         let (left, right) = (self.entity.clone(), self.entity.clone());
         folder_target(row, PathBuf::new(), self.entity.clone())
+            .children(self.verify.then(|| godot::mark_point(&self.entity, "files:root".into())))
             .on_mouse_down(MouseButton::Right, move |event, _, cx| {
                 cx.stop_propagation();
                 right.update(cx, |this, cx| {
@@ -341,6 +344,7 @@ impl Shown {
         let (menu, point_name) = (name.clone(), format!("{FAVORITES}:{name}"));
         row.cursor_pointer()
             .tooltip(theme::hint(format!("res://{name}")))
+            .children(self.verify.then(|| godot::mark_point(&self.entity, format!("files:favorite:{name}"))))
             .on_mouse_down(MouseButton::Right, move |event, _, cx| {
                 cx.stop_propagation();
                 right.update(cx, |this, cx| {

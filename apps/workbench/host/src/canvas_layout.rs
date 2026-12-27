@@ -76,6 +76,8 @@ impl Workbench {
             .children(presets.iter().map(|&(preset, name)| {
                 theme::quiet(name)
                     .id(("layout-preset", usize::from(preset)))
+                    .relative()
+                    .children(self.point_of(format!("canvas-layout:{preset}"), cx))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {

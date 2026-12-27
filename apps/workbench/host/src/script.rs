@@ -819,6 +819,7 @@ impl Workbench {
         let popup = if self.script.shaders == shaders { self.completion_popup(open, cx) } else { None };
         let scale = if theme::godot() { self.script.ui_of(shaders).scale() } else { 1. };
         div().relative().flex_1().min_h_0().overflow_hidden()
+                    .children(self.point_of(format!("{}:code", if shaders { "shader" } else { "script" }), cx))
                     .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                         this.script.editing = true;
                         let gutter = this.script.open.as_ref().and_then(|open| {
@@ -892,6 +893,8 @@ impl Workbench {
                 .children(completion.items.iter().enumerate().skip(first).take(rows).map(|(index, item)| {
                     div()
                         .id(("completion", index))
+                        .relative()
+                        .children(self.point_of(format!("completion:{index}"), cx))
                         .h(px(LINE))
                         .px_1()
                         .flex()
@@ -917,6 +920,8 @@ impl Workbench {
                 .text_color(rgba(diagnostic.severity.color()))
                 .cursor_pointer()
                 .child(format!("Ligne {} ({}) : {}", line + 1, column, diagnostic.message))
+                .relative()
+                .children(self.point_of("script:diagnostic".into(), cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.go_to_diagnostic(line, column);
                     cx.notify();

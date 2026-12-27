@@ -384,11 +384,11 @@ impl Workbench {
     pub(super) fn launch_controls(&self, cx: &mut Context<Self>) -> Div {
         let running = self.launcher.job.is_some();
         theme::tool_group()
-            .child(theme::action("Tests", !running).on_mouse_down(
+            .child(theme::action("Tests", !running).relative().children(self.point_of("run:Tests".into(), cx)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.run_command(Command::RunTests, window, cx)),
             ))
-            .child(theme::icon_action(crate::icons::STOP, running).id("stop-run").tooltip(theme::hint(self.tip("Arrêter", Command::StopRun))).on_mouse_down(
+            .child(theme::icon_action(crate::icons::STOP, running).id("stop-run").relative().children(self.point_of("run:Stop".into(), cx)).tooltip(theme::hint(self.tip("Arrêter", Command::StopRun))).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.run_command(Command::StopRun, window, cx)),
             ))

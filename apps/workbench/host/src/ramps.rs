@@ -609,7 +609,9 @@ impl Workbench {
             .rounded(crate::theme::small())
             .overflow_hidden()
             .bg(rgb(theme::get().field))
+            .relative()
             .child(drawing)
+            .children(self.point_of(format!("ramp:{name}"), cx))
             .when(editable || self.ramps.drag.is_some(), |area| {
                 area.cursor_pointer()
                     .on_mouse_down(
@@ -678,6 +680,7 @@ impl Workbench {
                     .relative()
                     .size(theme::tall(20.))
                     .tooltip(theme::hint("Supprimer le point · clic droit"))
+                    .children(self.point_of(format!("remove:{name}"), cx))
                     .when(editable, |button| {
                         button.on_mouse_down(
                             MouseButton::Left,

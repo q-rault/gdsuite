@@ -257,7 +257,7 @@ impl Workbench {
             }))
         });
         let what = div().flex_none().h(theme::tall(22.)).flex().items_center().gap_2().child(what).when(picked, |bar| {
-            bar.child(theme::quiet("Toutes les images").h(theme::tall(18.)).text_size(theme::text(11.)).on_mouse_down(
+            bar.child(theme::quiet("Toutes les images").h(theme::tall(18.)).text_size(theme::text(11.)).relative().children(self.point_of("profiler:all".into(), cx)).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.debugger.profiler.picked = None;

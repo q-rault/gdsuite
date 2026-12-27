@@ -623,6 +623,8 @@ impl Workbench {
                         .hover(|row| row.bg(rgb(palette.hover)))
                         .child(div().font_family("Menlo").text_color(rgb(palette.accent_text)).child(*query))
                         .child(div().text_color(rgb(palette.muted)).child(*meaning))
+                        .relative()
+                        .children(self.point_of(format!("batch:example:{index}"), cx))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -632,7 +634,7 @@ impl Workbench {
                         )
                 })
                 .collect();
-            div().flex_1().p_3().flex().flex_col().gap_1().text_size(theme::text(11.)).child("Trouve des nœuds dans toutes les scènes du projet, par exemple :").children(examples)
+            div().id("batch-examples").flex_1().min_h_0().overflow_y_scroll().p_3().flex().flex_col().gap_1().text_size(theme::text(11.)).child("Trouve des nœuds dans toutes les scènes du projet, par exemple :").children(examples)
         });
         div()
             .size_full()
@@ -644,8 +646,8 @@ impl Workbench {
             .children(edit)
             .children(undo)
             .child(match help {
-                Some(help) => help,
-                None => div().flex_1().min_h_0().w_full().mt_1().child(list.track_scroll(&batch.scroll).size_full()),
+                Some(help) => help.into_any_element(),
+                None => div().flex_1().min_h_0().w_full().mt_1().child(list.track_scroll(&batch.scroll).size_full()).into_any_element(),
             })
     }
 

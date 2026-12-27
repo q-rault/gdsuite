@@ -258,6 +258,8 @@ impl Workbench {
             theme::control(label, index == search.selected)
                 .flex_none()
                 .gap_2()
+                .relative()
+                .children(self.point_of(format!("search:result:{index}"), cx))
                 .children(shortcut.map(|shortcut| {
                     div().text_size(theme::text(11.)).text_color(rgb(palette.muted)).child(shortcut)
                 }))

@@ -116,6 +116,7 @@ impl Workbench {
             .h_full()
             .cursor_pointer()
             .tooltip(theme::hint(format!("{} · double-clic pour taper le volume", decibels(volume))))
+            .children(self.point_of(format!("audio:slider:{index}"), cx))
             .child(
                 canvas(
                     move |bounds, _, cx| {
@@ -290,6 +291,7 @@ impl Workbench {
                             ),
                     )
                     .child(div().relative().flex_1().min_w_0().truncate().children(self.property_point(id, cx)).child(effect.name.clone()))
+                    .children(self.point_of(format!("audio:row:{index}:{at}"), cx))
                     .child(half(at, false, cx))
                     .child(half(at, true, cx))
                     .on_mouse_down(
@@ -412,6 +414,8 @@ impl Workbench {
                     .children(self.bus_effects(index, bus, cx)),
             )
             .child(send)
+            .relative()
+            .children(self.point_of(format!("audio:bus:{index}"), cx))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {

@@ -104,6 +104,8 @@ impl Workbench {
                     .child(
                         theme::icon_action(icons::DUPLICATE, self.can_edit_structure())
                             .id("duplicate-node")
+                            .relative()
+                            .children(self.point_of("toolbar:duplicate-node".into(), cx))
                             .tooltip(theme::hint(self.tip("Dupliquer", Command::Duplicate)))
                             .on_mouse_down(
                             MouseButton::Left,
@@ -118,6 +120,8 @@ impl Workbench {
                     .child(
                         theme::icon_action(icons::REMOVE, self.can_edit_structure())
                             .id("delete-node")
+                            .relative()
+                            .children(self.point_of("toolbar:delete-node".into(), cx))
                             .tooltip(theme::hint(self.tip("Supprimer nœud(s)", Command::Delete)))
                             .on_mouse_down(
                             MouseButton::Left,
@@ -136,6 +140,8 @@ impl Workbench {
                     .child(
                         theme::icon_action(icons::UNDO, self.document.can_undo())
                             .id("undo")
+                            .relative()
+                            .children(self.point_of("toolbar:undo".into(), cx))
                             .tooltip(theme::hint(self.tip("Annuler", Command::Undo)))
                             .on_mouse_down(
                             MouseButton::Left,
@@ -150,6 +156,8 @@ impl Workbench {
                     .child(
                         theme::icon_action(&format!("{}.mirrored", icons::UNDO), self.document.can_redo())
                             .id("redo")
+                            .relative()
+                            .children(self.point_of("toolbar:redo".into(), cx))
                             .tooltip(theme::hint(self.tip("Refaire", Command::Redo)))
                             .on_mouse_down(
                             MouseButton::Left,
@@ -168,6 +176,8 @@ impl Workbench {
                             theme::icon_quiet(icons::SAVE)
                         })
                         .id("save-scene")
+                        .relative()
+                        .children(self.point_of("toolbar:save-scene".into(), cx))
                         .tooltip(theme::hint(self.tip("Enregistrer la scène", Command::Save)))
                         .on_mouse_down(
                             MouseButton::Left,

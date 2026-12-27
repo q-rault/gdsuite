@@ -992,6 +992,8 @@ impl Workbench {
                 .tooltip(theme::hint(hint))
                 .child(theme::icon(icon, palette.text))
                 .children((width > from).then_some(label))
+                .relative()
+                .children(self.point_of(format!("{tag}:{id}"), cx))
                 .on_mouse_down(MouseButton::Left, cx.listener(move |_, _, _, cx| cx.open_url(&page)))
         };
         let mut menus = vec![menu("Fichier", Menu::File, cx), menu("Édition", Menu::Edit, cx), menu("Rechercher", Menu::Search, cx), menu("Atteindre", Menu::Goto, cx)];
@@ -1234,6 +1236,8 @@ impl Workbench {
                 .h_full()
                 .py(px(4.))
                 .cursor_default()
+                .relative()
+                .children(self.point_of(format!("{}:map", tag(shaders)), cx))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, event: &MouseDownEvent, _, cx| {

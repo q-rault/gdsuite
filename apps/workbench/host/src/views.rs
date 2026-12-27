@@ -132,14 +132,7 @@ impl Workbench {
         let label = if count == 1 { "1 vue".to_owned() } else { format!("{count} vues") };
         theme::icon_quiet(crate::icons::PANELS[count.clamp(1, 4) - 1])
             .relative()
-            .children(self.modes.views.then(|| {
-                let entity = cx.entity();
-                crate::workspaces::hit_point(move |point, cx| {
-                    entity.update(cx, |this, _| {
-                        this.test.points.insert("views".into(), point);
-                    });
-                })
-            }))
+            .children(self.point_of("views".into(), cx))
             .id("viewport-views")
             .tooltip({
                 let keys = [1, 2, 4]

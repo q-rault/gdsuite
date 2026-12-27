@@ -451,6 +451,7 @@ impl Workbench {
                     .when(input.is_some(), |control| control.bg(rgb(theme::get().selected)))
                     .id(property.key())
                     .relative()
+                    .children(self.point_of(format!("optics:{}", property.key()), cx))
                     .children(self.modes.optics.then(|| {
                         let entity = cx.entity();
                         canvas(
@@ -534,6 +535,7 @@ impl Workbench {
             .text_size(theme::text(11.))
             .id("inspect-camera-view")
             .relative()
+            .children(self.point_of("camera:preview".into(), cx))
             .tooltip(|_, cx| theme::tooltip(cx, "Voir depuis la caméra sélectionnée"))
             .children(self.modes.optics.then(|| {
                 let entity = cx.entity();
@@ -598,6 +600,8 @@ impl Workbench {
                 theme::icon_quiet(crate::icons::COPY)
                     .size(theme::tall(24.))
                     .id("copy-node-path")
+                    .relative()
+                    .children(self.point_of("node:copy-path".into(), cx))
                     .tooltip(move |_, cx| {
                         theme::tooltip(cx, format!("Copier le chemin du nœud ({path})"))
                     })
@@ -612,6 +616,8 @@ impl Workbench {
                 theme::icon_quiet(crate::icons::RENAME)
                     .size(theme::tall(24.))
                     .id("rename-node")
+                    .relative()
+                    .children(self.point_of("node:rename".into(), cx))
                     .tooltip(theme::hint(self.tip("Renommer le nœud", crate::commands::Command::Rename)))
                     .on_mouse_down(
                         MouseButton::Left,
@@ -946,6 +952,8 @@ impl Workbench {
                         theme::icon_quiet(crate::icons::REVERT)
                             .size(theme::tall(24.))
                             .id(format!("reset-{}", component.key()))
+                            .relative()
+                            .children(self.point_of(format!("reset:{}", component.label()), cx))
                             .tooltip(move |_, cx| theme::tooltip(cx, format!("Réinitialiser la propriété {label}")))
                             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                                 this.number_input = None;
@@ -1032,6 +1040,8 @@ impl Workbench {
                         theme::icon_quiet(crate::icons::REVERT)
                             .size(theme::tall(21.))
                             .id(format!("reset-{}", component.key()))
+                            .relative()
+                            .children(self.point_of(format!("reset:{}", component.label()), cx))
                             .tooltip(move |_, cx| {
                                 theme::tooltip(
                                     cx,

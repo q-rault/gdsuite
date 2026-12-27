@@ -156,6 +156,10 @@ class Lint(unittest.TestCase):
             root = Path(folder)
             shutil.copy(EDITOR / "check.sh", root)
             shutil.copytree(EDITOR / "tools", root / "tools")
+            (root / "tests").mkdir()
+            (root / "tests/unnamed-controls.txt").touch()
+            (root / "host/src").mkdir(parents=True)
+            (root / "host/src/main.rs").write_text(code)
             (root / "open.sh").write_text("#!/bin/sh\n")
             (root / "open.sh").chmod(0o755)
             host = root / "cache/build/host"
@@ -172,6 +176,11 @@ class Lint(unittest.TestCase):
         warned = self.lint("fn main() {\n    let unused = 1;\n}\n")
         self.assertEqual(warned.returncode, 1, warned.stdout + warned.stderr)
         self.assertIn("warnings in the editor", warned.stdout)
+
+    def test_an_unnamed_control_fails_lint(self):
+        run = self.lint('fn main() {\n    div().child(div().children(self.point_of("child", cx))).on_click(click);\n}\n')
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertIn("host/src/main.rs:2: clickable control has no test name", run.stderr)
 
 
 if __name__ == "__main__":

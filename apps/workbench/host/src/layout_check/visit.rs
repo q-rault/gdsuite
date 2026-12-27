@@ -71,13 +71,15 @@ impl Named for Workbench {
     /// hint of an empty field. `name:` is only drawn with that tooltip, and
     /// `hint:` only while the field is empty.
     fn own_text(&self, place: &str, text: &str) -> bool {
-        const PLACES: [&str; 14] = [
+        const PLACES: [&str; 16] = [
             "row:",
             "file:",
             "document:",
             "method:",
             "script:file:",
             "shader:file:",
+            "script:code",
+            "shader:code",
             "prop:",
             "name:",
             "hint:",

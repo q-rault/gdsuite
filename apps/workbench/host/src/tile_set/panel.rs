@@ -360,6 +360,7 @@ impl Workbench {
                 .cursor_pointer()
                 .children(picture.map(|picture| gpui::img(picture).w(width).h(height)))
                 .child(drawing)
+                .children(self.point_of("tileset:atlas".into(), cx))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -599,6 +600,7 @@ impl Workbench {
                 .absolute()
                 .inset_0(),
             )
+            .children(self.point_of("tileset:shape".into(), cx))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {

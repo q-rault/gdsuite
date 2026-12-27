@@ -2,7 +2,7 @@
 //! one, and creating one. Opening a project starts `open.sh` in a process of
 //! its own; this window shows its progress, then closes.
 
-use crate::files::hit_point;
+use crate::workspaces::hit_box;
 use crate::projects::{self, NewProject, Project, Renderer, Root, home, short};
 use crate::{demo, icons, layout, script, tabs, theme, verify, workspaces};
 use crate::system::PathText as _;
@@ -505,9 +505,9 @@ impl Start {
         element
             .relative()
             .id(name.clone())
-            .child(hit_point(move |at, cx| {
-                let _ = entity.update(cx, |this, _| this.points.insert(name.clone(), at));
-            }))
+            .children(verifying().then(|| hit_box(move |hitbox, cx| {
+                let _ = entity.update(cx, |this, _| this.points.insert(name.clone(), hitbox.bounds.center()));
+            })))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| {
                 // The window would take the keys from the field that the action focuses.
                 window.prevent_default();

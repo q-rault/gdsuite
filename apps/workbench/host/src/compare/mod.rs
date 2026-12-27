@@ -421,7 +421,7 @@ impl Workbench {
                 }),
             ),
         );
-        let again = theme::icon_quiet(icons::RELOAD).id("compare-reload").size(theme::tall(22.)).tooltip(theme::hint("Relire l’historique Git")).on_mouse_down(
+        let again = theme::icon_quiet(icons::RELOAD).id("compare-reload").relative().children(self.point_of("compare:reload".into(), cx)).size(theme::tall(22.)).tooltip(theme::hint("Relire l’historique Git")).on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
                 this.compare.stale = true;

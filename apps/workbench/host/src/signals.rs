@@ -328,6 +328,8 @@ impl Workbench {
                 "Signaux"
             })
             .id("signals-toggle")
+            .relative()
+            .children(self.point_of("signals:toggle".into(), cx))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.signal_picker = this.signal_picker.is_none().then(Picker::default);
                 cx.notify();
@@ -355,6 +357,8 @@ impl Workbench {
             section = section.child(
                 theme::quiet(format!("{}({})", signal.name, signal.arguments.join(", ")))
                     .id(format!("signal-{}", signal.name))
+                    .relative()
+                    .children(self.point_of(format!("signals:signal:{}", signal.name), cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(picker) = &mut this.signal_picker {
                             picker.signal = (!active).then(|| name.clone());
@@ -388,6 +392,8 @@ impl Workbench {
                         .child(
                             theme::quiet("Déconnecter")
                                 .id(("disconnect-signal", index))
+                                .relative()
+                                .children(self.point_of(format!("signals:disconnect:{index}"), cx))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if !this.busy()
                                         && this.selected_paths.as_slice() == [same.from.as_str()]
@@ -427,6 +433,8 @@ impl Workbench {
                         if path == "." { &target.name } else { &path }
                     ))
                     .id(format!("signal-target-{path}"))
+                    .relative()
+                    .children(self.point_of(format!("signals:target:{path}"), cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(picker) = &mut this.signal_picker {
                             picker.target = (!selected).then(|| path.clone());
@@ -453,6 +461,8 @@ impl Workbench {
                     section = section.child(
                         theme::quiet(label)
                             .id(("connect-signal", index))
+                            .relative()
+                            .children(self.point_of(format!("signals:connect:{index}"), cx))
                             .pl(px(12.))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Err(error) =

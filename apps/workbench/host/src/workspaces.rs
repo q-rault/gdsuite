@@ -648,6 +648,7 @@ impl Workbench {
             .and_then(|_| [STOCK, FOCUS].iter().position(|preset| *preset == name));
         theme::workspace_tab(label, active)
             .relative()
+            .children(self.point_of(format!("layout:{name}"), cx))
             .children(verify.map(|index| {
                 let entity = cx.entity();
                 canvas(
@@ -694,14 +695,14 @@ impl Workbench {
         let actions = div()
             .flex()
             .gap_1()
-            .child(control("Enregistrer sous…", name.is_some() && !self.workspace_controls.naming_preset).id("save-layout").on_click(cx.listener(|this, _, window, cx| {
+            .child(control("Enregistrer sous…", name.is_some() && !self.workspace_controls.naming_preset).id("save-layout").relative().children(self.point_of("layout:save".into(), cx)).on_click(cx.listener(|this, _, window, cx| {
                 this.workspace_controls.name = Some(String::new());
                 this.workspace_controls.naming_preset = false;
                 window.focus(&this.focus, cx);
                 cx.notify();
             })))
             .child(if custom {
-                theme::quiet("Supprimer").id("remove-layout").tooltip(theme::hint("Supprimer la disposition active")).on_click(cx.listener(|this, _, _, cx| {
+                theme::quiet("Supprimer").id("remove-layout").relative().children(self.point_of("layout:remove".into(), cx)).tooltip(theme::hint("Supprimer la disposition active")).on_click(cx.listener(|this, _, _, cx| {
                     if let Err(error) = this.layout.delete_active() {
                         this.status = format!("Impossible de supprimer la disposition. {error}");
                     }
@@ -709,7 +710,7 @@ impl Workbench {
                     this.refresh_panels(cx);
                 }))
             } else {
-                theme::quiet("Réinitialiser").id("reset-layout").tooltip(theme::hint("Revenir à la disposition d’origine")).on_click(cx.listener(|this, _, _, cx| this.reset_layout(cx)))
+                theme::quiet("Réinitialiser").id("reset-layout").relative().children(self.point_of("layout:reset".into(), cx)).tooltip(theme::hint("Revenir à la disposition d’origine")).on_click(cx.listener(|this, _, _, cx| this.reset_layout(cx)))
             });
         let panels = Panel::ALL.map(|panel| {
             let visible = dock.is_some_and(|dock| dock.contains(panel)) && !self.layout.folded(panel);
@@ -1378,7 +1379,7 @@ impl Workbench {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(control("Restaurer la vue 3D", true).on_mouse_down(
+                .child(control("Restaurer la vue 3D", true).relative().children(self.point_of("layout:show-view".into(), cx)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
                         this.update_layout(cx, |layout| layout.toggle(Panel::Viewport))

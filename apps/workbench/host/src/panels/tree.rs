@@ -378,6 +378,7 @@ impl Workbench {
                     .text_size(theme::text(11.))
                     .cursor_pointer()
                     .relative()
+                    .children(self.point_of(format!("add-palette:{}", kind.label()), cx))
                     .children(((self.modes.create || self.modes.level) && kind == NodeKind::Cube).then(|| {
                         let entity = cx.entity();
                         canvas(

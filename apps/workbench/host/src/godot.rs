@@ -8,7 +8,7 @@ use crate::commands::Command;
 use crate::fit::Fit;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::layout::Panel;
-use crate::workspaces::{DragLabel, hit_point};
+use crate::workspaces::DragLabel;
 use crate::{SceneNode, Workbench, icons, theme};
 use gpui::{App, Context, Div, MouseButton, SharedString, Stateful, Window, div, prelude::*, px, rgb};
 use std::borrow::Cow;
@@ -184,13 +184,7 @@ impl Workbench {
 
     pub(crate) fn point_of(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         self.verify.is_some().then(|| {
-            let entity = cx.entity();
-            crate::workspaces::hit_box(move |hitbox, cx| {
-                entity.update(cx, |this, _| {
-                    let point = this.test.mark(name.clone(), hitbox);
-                    this.test.points.insert(name.clone(), point);
-                });
-            })
+            mark_point(&cx.entity(), name)
         })
     }
 
@@ -289,11 +283,13 @@ impl Workbench {
                             .font_weight(gpui::FontWeight::BOLD)
                             .text_color(rgb(color))
                             .child(panel.label())
+                            .relative()
+                            .children(self.point_of(format!("godot:tab:{panel:?}"), cx))
                             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.reveal_panel(panel, cx);
                             }))
-                            .child(theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                            .child(theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).relative().children(self.point_of(format!("godot:close:{panel:?}"), cx)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.update_layout(cx, |layout| layout.toggle(panel));
                             })))
@@ -625,7 +621,7 @@ impl Workbench {
             }))
             .child(side(4.))
             .child(if filled && !value.is_empty() {
-                theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).relative().children(self.point_of(format!("filter-clear:{hint}"), cx)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.set_filter(target, "");
                     this.number_input = None;
@@ -695,6 +691,7 @@ impl Workbench {
                 arrow: (!filtered && self.nodes.get(index + 1).is_some_and(|next| next.depth > self.nodes[index].depth))
                     .then(|| !self.godot.collapsed.contains(&self.nodes[index].path)),
                 entity: cx.entity(),
+                kind: self.verify.is_some().then_some("node"),
                 toggle: Self::toggle_node_children,
             })
             .collect()
@@ -830,6 +827,18 @@ impl Workbench {
     }
 }
 
+/// Keeps where a control is under this name, for `check.sh session` and `check.sh
+/// layout`: only for a list that draws its rows without `self`. See `point_of`.
+pub(crate) fn mark_point(entity: &gpui::Entity<Workbench>, name: String) -> impl IntoElement + use<> {
+    let entity = entity.clone();
+    crate::workspaces::hit_box(move |hitbox, cx| {
+        entity.update(cx, |this, _| {
+            let point = this.test.mark(name.clone(), hitbox);
+            this.test.points.insert(name.clone(), point);
+        });
+    })
+}
+
 /// The left of a row of the scene tree.
 pub(crate) struct RowMargin {
     pub(crate) depth: usize,
@@ -837,6 +846,8 @@ pub(crate) struct RowMargin {
     /// A parent's arrow, and whether its children are shown.
     pub(crate) arrow: Option<bool>,
     pub(crate) entity: gpui::Entity<Workbench>,
+    /// In the tests, what the row is: a node and a file can have the same path.
+    pub(crate) kind: Option<&'static str>,
     /// What the arrow does with the row's path.
     pub(crate) toggle: fn(&mut Workbench, &str),
 }
@@ -880,6 +891,7 @@ impl RowMargin {
                     .top(px((theme::scaled(ROW) - 16.) / 2.))
                     .cursor_pointer()
                     .child(theme::icon(if open { "GuiTreeArrowDown" } else { "GuiTreeArrowRight" }, theme::get().muted))
+                    .children(self.kind.map(|kind| mark_point(&self.entity, format!("arrow:{kind}:{path}"))))
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         cx.stop_propagation();
                         entity.update(cx, |this, cx| {
@@ -908,14 +920,7 @@ pub(crate) fn row_buttons(row: &SceneNode, index: usize, verify: bool, entity: &
             .relative()
             .cursor_pointer()
             .tooltip(theme::hint(tip))
-            .children(verify.then(|| {
-                let (geometry, name) = (entity.clone(), format!("{icon}:{}", row.path));
-                hit_point(move |point, cx| {
-                    geometry.update(cx, |this, _| {
-                        this.test.points.insert(name.clone(), point);
-                    });
-                })
-            }))
+            .children(verify.then(|| mark_point(&entity, format!("{icon}:{}", row.path))))
             .child(theme::icon(icon, theme::get().text))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 cx.stop_propagation();

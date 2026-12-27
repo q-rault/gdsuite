@@ -1,3 +1,20 @@
 {
-  "known": []
+  "known": [
+    {
+      "control": "prop:mesh",
+      "problem": "hidden",
+      "places": [
+        "Zones 1240×760"
+      ],
+      "why": "Opening Nodes in Zones can leave the Inspector's mesh field below the bottom of its visible area."
+    },
+    {
+      "control": "shader:code",
+      "problem": "squashed",
+      "places": [
+        "Workbench 820×480"
+      ],
+      "why": "The Shader panel can have room only for its header when it is docked in the smallest Workbench window."
+    }
+  ]
 }

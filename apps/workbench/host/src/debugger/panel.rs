@@ -76,6 +76,8 @@ impl Workbench {
             .flex_none()
             .h(theme::tall(23.))
             .text_size(theme::text(11.))
+            .relative()
+            .children(self.point_of("status:Debugger".into(), cx))
             .when(self.debugger.stopped(), |button| button.text_color(rgb(theme::get().warning)))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.toggle_panel(Panel::Debugger, cx)))
     }

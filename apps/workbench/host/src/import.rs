@@ -3,7 +3,6 @@
 //! their own undo, until Réimporter: a separate Godot then imports the
 //! preview's copy, and only what it accepted goes to the project.
 
-use crate::files::hit_point;
 use crate::launch::Process;
 use crate::project::text::{self, Change};
 use crate::properties::{NodeProperty, flatten};
@@ -569,17 +568,6 @@ impl Workbench {
     pub(crate) fn import_panel(&self, cx: &mut Context<Self>) -> Div {
         let imports = &self.imports;
         let idle = !imports.importing() && self.properties.pending_edit.is_none();
-        let point = |name: &str, cx: &mut Context<Self>| {
-            let name = format!("import:{name}");
-            let entity = cx.entity();
-            self.verify.is_some().then(|| {
-                hit_point(move |point, cx| {
-                    entity.update(cx, |this, _| {
-                        this.properties.verify_points.insert(name.clone(), point);
-                    });
-                })
-            })
-        };
         let draft = imports.draft();
         let history = theme::tool_group().children([false, true].map(|redo| {
             let enabled = idle && draft.is_some_and(|draft| if redo { !draft.undone.is_empty() } else { !draft.steps.is_empty() });
@@ -589,7 +577,7 @@ impl Workbench {
                 .size(theme::tall(24.))
                 .relative()
                 .tooltip(theme::hint(if redo { "Rétablir un réglage d’import" } else { "Annuler un réglage d’import" }))
-                .children(point(if redo { "redo" } else { "undo" }, cx))
+                .children(self.point_of(if redo { "import:redo" } else { "import:undo" }.into(), cx))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
@@ -632,7 +620,7 @@ impl Workbench {
                         .h(theme::tall(20.))
                         .px_1()
                         .text_size(theme::text(11.))
-                        .children(point(preset, cx))
+                        .children(self.point_of(format!("import:{preset}"), cx))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -682,7 +670,7 @@ impl Workbench {
             let label = if imports.fresh { "Importer" } else { "Réimporter" };
             let button = if idle { theme::control(label, edited || imports.fresh) } else { theme::action(label, false) };
             div().flex().flex_none().p_1().border_t_1().border_color(rgb(theme::get().border)).child(
-                button.relative().w_full().justify_center().children(point("reimport", cx)).on_mouse_down(
+                button.relative().w_full().justify_center().children(self.point_of("import:reimport".into(), cx)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, window, cx| {
                         window.focus(&this.focus, cx);

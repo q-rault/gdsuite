@@ -459,7 +459,8 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 ### Contrôle de mise en page (`check.sh layout`)
 
-- Il ne voit que les contrôles qui ont un nom de test. Environ 109 des 333 endroits cliquables du code n’en ont pas : `python3 tools/unnamed_controls.py list` les donne. Leur texte est quand même contrôlé. *(contrôle de mise en page)*
+- Il voit les contrôles qui ont un nom de test. `check.sh lint` exige ce nom pour les endroits cliquables et vérifie les exceptions de `tests/unnamed-controls.txt` : les gestes de la barre de titre et de la vue, et le clic en dehors d’un menu. *(noms des contrôles)*
+- En 1240×760, ouvrir **Nœuds du projet** dans **Zones** peut masquer le champ du maillage dans l’Inspecteur. En 820×480, le panneau **Éditeur de shader** de l’interface Workbench peut n’avoir de place que pour son en-tête. *(noms des contrôles)*
 - Un contrôle caché par un élément sans nom est trouvé, mais le rapport ne peut pas dire lequel. *(contrôle de mise en page)*
 - Il ne visite pas la fenêtre des projets, les menus et les choix de fichier de macOS, les infobulles, la complétion du code, les questions posées avant de fermer, la découpe de SpriteFrames, les outils des scènes 2D, ni les menus des bus audio et des recherches de **Nœuds du projet**. *(contrôle de mise en page)*
 - Les menus et les dialogues ne s’ouvrent que dans les interfaces Godot et Workbench. Les cinq autres n’ont que leurs panneaux visités. *(contrôle de mise en page)*

@@ -407,6 +407,7 @@ impl Workbench {
                         theme::icon_action(crate::icons::PARENT_FOLDER, !files.directory.as_os_str().is_empty())
                             .id("files-parent")
                             .relative()
+                            .children(self.point_of("files:parent".into(), cx))
                             // A file dropped here goes up one folder.
                             .when_some(parent, |button, parent| folder_target(button, parent, entity_target))
                             .children(verify.then(|| {
@@ -443,6 +444,7 @@ impl Workbench {
                         theme::icon_quiet(icon)
                             .id("files-large")
                             .relative()
+                            .children(self.point_of("files:large".into(), cx))
                             .children(verify.then(|| {
                                 let entity = cx.entity();
                                 hit_point(move |point, cx| {
@@ -505,6 +507,8 @@ impl Workbench {
                     .child(
                         theme::quiet("Copier le chemin")
                             .text_size(theme::text(11.))
+                            .relative()
+                            .children(self.point_of("files:copy-path".into(), cx))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
@@ -519,6 +523,8 @@ impl Workbench {
                     .children(selected_scene.then(|| {
                         theme::control("Ouvrir", false)
                             .text_size(theme::text(11.))
+                            .relative()
+                            .children(self.point_of("files:open".into(), cx))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| {
@@ -532,6 +538,7 @@ impl Workbench {
                         theme::quiet("Nouvelle scène héritée")
                             .text_size(theme::text(11.))
                             .relative()
+                            .children(self.point_of("files:inherit".into(), cx))
                             .children(self.modes.inherited.then(|| {
                                 let entity = cx.entity();
                                 hit_point(move |point, cx| {
@@ -549,6 +556,8 @@ impl Workbench {
                     .children(selected_scene.then(|| {
                         theme::quiet("Nouvelle fenêtre")
                             .text_size(theme::text(11.))
+                            .relative()
+                            .children(self.point_of("files:new-window".into(), cx))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, window, cx| {
@@ -564,6 +573,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .bg(rgb(theme::surface(true)))
+            .children(self.point_of("files:pane".into(), cx))
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.files_clicked()))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                 this.open_files_menu(None, event.position);

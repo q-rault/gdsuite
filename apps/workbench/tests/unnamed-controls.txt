@@ -1,0 +1,5 @@
+# host/src/file.rs:line followed by the reason.
+host/src/godot.rs:232 Native title-bar gesture, which moves or maximizes the window.
+host/src/panels/mod.rs:101 Dismisses menus on clicks anywhere outside them.
+host/src/panels/toolbar.rs:45 Native title-bar gesture, which moves or maximizes the window.
+host/src/panels/viewport.rs:274 The viewport handles coordinate-based gestures across the canvas, which the layout check measures as a native surface.

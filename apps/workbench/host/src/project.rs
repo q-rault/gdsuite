@@ -584,7 +584,7 @@ impl Workbench {
                 )
         };
         let history = theme::tool_group().child(step(false, !project.past.is_empty(), cx)).child(step(true, !project.future.is_empty(), cx)).child(
-            theme::icon_quiet(icons::RELOAD).id("project-reload").size(theme::tall(24.)).tooltip(theme::hint("Relire project.godot")).on_mouse_down(
+            theme::icon_quiet(icons::RELOAD).id("project-reload").relative().children(self.point_of("project:reload".into(), cx)).size(theme::tall(24.)).tooltip(theme::hint("Relire project.godot")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.project.pending.is_none() {
@@ -636,7 +636,7 @@ impl Workbench {
                 }),
             );
         let clear = (!project.search.is_empty()).then(|| {
-            theme::icon_quiet(icons::CLOSE).id("project-search-clear").size(theme::tall(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
+            theme::icon_quiet(icons::CLOSE).id("project-search-clear").relative().children(self.point_of("project:search:clear".into(), cx)).size(theme::tall(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.project.search.clear();

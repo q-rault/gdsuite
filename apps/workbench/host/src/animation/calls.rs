@@ -242,6 +242,7 @@ impl Workbench {
                     .text_color(rgb(theme::get().muted))
                     .when(span.is_some(), |mark| mark.rounded(crate::theme::small()).bg(rgba((color << 8) | 0x40)))
                     .child(div().min_w_0().truncate().child(label.clone()))
+                    .children(self.point_of(format!("call:{index}:{key}"), cx))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {

@@ -883,6 +883,8 @@ impl Workbench {
         pane.child(
             div()
                 .id("cut-image")
+                .relative()
+                .children(self.point_of("cut:image".into(), cx))
                 .size_full()
                 .overflow_scroll()
                 .cursor_crosshair()

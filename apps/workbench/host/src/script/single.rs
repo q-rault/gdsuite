@@ -188,7 +188,7 @@ impl Workbench {
                                 cx.notify();
                             }),
                         )
-                        .child(theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(
+                        .child(theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).relative().children(self.point_of(format!("trail:close:{index}"), cx)).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();

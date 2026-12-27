@@ -62,7 +62,7 @@ impl Workbench {
                 )
         };
         let history = theme::tool_group().child(step(false, !exports.past.is_empty(), cx)).child(step(true, !exports.future.is_empty(), cx)).child(
-            theme::icon_quiet(icons::RELOAD).id("export-reload").size(theme::tall(24.)).tooltip(theme::hint("Relire export_presets.cfg")).on_mouse_down(
+            theme::icon_quiet(icons::RELOAD).id("export-reload").relative().children(self.point_of("export:reload".into(), cx)).size(theme::tall(24.)).tooltip(theme::hint("Relire export_presets.cfg")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.exports.pending.is_none() {
@@ -175,7 +175,7 @@ impl Workbench {
         let exports = &self.exports;
         let editable = self.properties.pending_edit.is_none();
         let clear = (!exports.search.is_empty()).then(|| {
-            theme::icon_quiet(icons::CLOSE).id("export-search-clear").size(theme::tall(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
+            theme::icon_quiet(icons::CLOSE).id("export-search-clear").relative().children(self.point_of("export:search:clear".into(), cx)).size(theme::tall(20.)).tooltip(theme::hint("Vider la recherche")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.exports.search.clear();
@@ -223,7 +223,7 @@ impl Workbench {
             }
             let row = self.property_row(EXPORT, index, depth, property, cx).flex_none();
             rows = rows.child(if property.name == "export:export_path" {
-                let choose = theme::icon_action("Folder", editable).id("export-path").size(theme::tall(20.)).flex_none().tooltip(theme::hint("Choisir le fichier exporté")).on_click(cx.listener(
+                let choose = theme::icon_action("Folder", editable).id("export-path").relative().children(self.point_of("export:path:choose".into(), cx)).size(theme::tall(20.)).flex_none().tooltip(theme::hint("Choisir le fichier exporté")).on_click(cx.listener(
                     |this, _: &ClickEvent, window, cx| {
                         this.number_input = None;
                         this.choose_export_path(None, window, cx);

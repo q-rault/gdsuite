@@ -604,6 +604,7 @@ impl Workbench {
                     .overflow_hidden()
                     .bg(rgb(theme::get().field))
                     .child(plot)
+                    .children(self.point_of("curves:plot".into(), cx))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, event: &MouseDownEvent, window, cx| {
