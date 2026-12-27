@@ -30,13 +30,17 @@ enum Layout {
     NoSize,
     TabsWithArrows,
     TabsWithDeadArrow,
+    ScrollingTexts,
+    TextsWithoutScroll,
+    CutTextThatScrolls,
+    TextLongerThanItsScroll,
 }
 
 impl Layout {
     /// The problems it must give: a part of the control's name, the kind and whether it is serious.
     fn expected(self) -> &'static [(&'static str, Kind, bool)] {
         match self {
-            Self::Sound | Self::ScrollingTabs | Self::TabsWithArrows => &[],
+            Self::Sound | Self::ScrollingTabs | Self::TabsWithArrows | Self::ScrollingTexts => &[],
             Self::TabsWithoutScroll => &[("tab:2", Kind::Cut, true), ("tab:3", Kind::Hidden, true), ("tab:4", Kind::Hidden, true)],
             Self::CoveredButton => &[("button", Kind::Covered, true)],
             Self::ButtonUnderNamedTwin | Self::ButtonUnderItsChild => &[("button", Kind::Covered, true)],
@@ -51,10 +55,13 @@ impl Layout {
             Self::NoSize => &[("button", Kind::Squashed, true)],
             // The wheel still brings the tabs.
             Self::TabsWithDeadArrow => &[("strip:tabs:right", Kind::DeadArrow, true)],
+            Self::TextsWithoutScroll => &[("in the window", Kind::TextCut, true), ("in the window", Kind::TextCut, true)],
+            // Each row scrolls, and its text stays cut.
+            Self::CutTextThatScrolls | Self::TextLongerThanItsScroll => &[("in the window", Kind::TextCut, true)],
         }
     }
 
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 21] = [
         Self::Sound,
         Self::ScrollingTabs,
         Self::TabsWithoutScroll,
@@ -72,6 +79,10 @@ impl Layout {
         Self::NoSize,
         Self::TabsWithArrows,
         Self::TabsWithDeadArrow,
+        Self::ScrollingTexts,
+        Self::TextsWithoutScroll,
+        Self::CutTextThatScrolls,
+        Self::TextLongerThanItsScroll,
     ];
 }
 
@@ -114,6 +125,12 @@ impl Planted {
     fn tabs(&self, cx: &mut Context<Self>) -> Vec<Div> {
         (0..5).map(|index| self.named(format!("tab:{index}"), cx).w(px(100.)).child(format!("Onglet {index}"))).collect()
     }
+}
+
+/// Texts without a name that start alike: the edge of a row of 250 px leaves
+/// a few letters of the third one, which could be of any. In boxes of their own or not.
+fn texts(boxed: bool) -> Vec<Div> {
+    ["Lanterne", "Lancer", "Langage", "Exporter le projet…"].map(|text| div().flex_none().w(px(115.)).whitespace_nowrap().when(boxed, |text| text.overflow_hidden()).child(text)).into()
 }
 
 impl Render for Planted {
@@ -159,6 +176,16 @@ impl Render for Planted {
             Layout::ShortenedLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().truncate().child("Réinitialiser la disposition"))),
             Layout::CutLabel => window.child(self.named("button", cx).w(px(70.)).child(div().w_full().overflow_hidden().whitespace_nowrap().child("Réinitialiser la disposition"))),
             Layout::NoSize => window.child(self.named("button", cx).w_0()),
+            Layout::ScrollingTexts => window
+                .child(div().id("texts").flex().w(px(250.)).overflow_x_scroll().children(texts(false)))
+                .child(div().id("boxed").flex().w(px(250.)).overflow_x_scroll().children(texts(true)))
+                // The label with its dots, at the edge, next to the same words without them.
+                .child(div().id("dots").flex().w(px(250.)).overflow_x_scroll().children(["Lancer", "Exporter le projet…", "Exporter le projet"].map(|text| div().flex_none().w(px(135.)).child(text)))),
+            Layout::TextsWithoutScroll => window.child(div().flex().w(px(250.)).overflow_hidden().children(texts(false))).child(div().flex().w(px(250.)).overflow_hidden().children(texts(true))),
+            Layout::CutTextThatScrolls => window.child(
+                div().id("texts").flex().w(px(250.)).overflow_x_scroll().child(div().flex_none().w(px(200.)).child("Lancer")).child(div().flex_none().w(px(70.)).overflow_hidden().whitespace_nowrap().child("Réinitialiser la disposition")),
+            ),
+            Layout::TextLongerThanItsScroll => window.child(div().id("texts").w(px(250.)).overflow_x_scroll().child(div().w(px(270.)).whitespace_nowrap().child(LONG))),
             Layout::TabsWithArrows | Layout::TabsWithDeadArrow => {
                 let arrow = |side: &str, by: f32, cx: &mut Context<Self>| {
                     self.named(format!("strip:tabs:{side}"), cx).w(px(18.)).on_mouse_down(

@@ -52,9 +52,10 @@ impl Named for Workbench {
     ///
     /// Two texts of the editor are cut in Godot's too, and whole in a tooltip:
     /// the name of a property, which has half of the Inspector's width, and the
-    /// hint of an empty field. `name:` is only drawn with that tooltip.
+    /// hint of an empty field. `name:` is only drawn with that tooltip, and
+    /// `hint:` only while the field is empty.
     fn own_text(&self, place: &str, text: &str) -> bool {
-        const PLACES: [&str; 12] = [
+        const PLACES: [&str; 13] = [
             "row:",
             "file:",
             "document:",
@@ -63,6 +64,7 @@ impl Named for Workbench {
             "shader:file:",
             "prop:",
             "name:",
+            "hint:",
             "godot:title",
             "the panel Output",
             "the panel Script",
@@ -70,7 +72,7 @@ impl Named for Workbench {
         ];
         let path = text.starts_with("res://") || (!text.contains(' ') && [".tscn", ".tres", ".gd"].iter().any(|end| text.ends_with(end)));
         let number = place.starts_with("prop:") && text.starts_with(|c: char| c.is_ascii_digit() || c == '-');
-        let hint = place.strip_prefix("filter:").is_some_and(|hint| hint.starts_with(text.trim_end_matches('…'))) || (place == "debug:expression" && self.expression_hint(text));
+        let hint = place == "debug:expression" && self.expression_hint(text);
         path || hint || (PLACES.iter().any(|kind| place.starts_with(kind)) && !number)
     }
 }

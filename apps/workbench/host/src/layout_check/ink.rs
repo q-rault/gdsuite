@@ -84,6 +84,60 @@ pub(crate) struct Words {
     pub(crate) loss: Option<Loss>,
     /// How far the text goes past its box, on the left and on the right.
     pub(crate) past: [f32; 2],
+    glyphs: Vec<Glyph>,
+}
+
+impl Words {
+    pub(crate) fn font_size(&self) -> f32 {
+        f32::from(self.glyphs[0].font_size)
+    }
+
+    /// On the same line of the window, in boxes of the same height.
+    fn level(&self, other: &Self) -> bool {
+        let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 1.;
+        (self.glyphs[0].baseline - other.glyphs[0].baseline).abs() < 1. && near(self.clip.top(), other.clip.top()) && near(self.clip.bottom(), other.clip.bottom())
+    }
+
+    fn stays(&self, others: &[&Self]) -> bool {
+        others.iter().any(|other| other.seen == self.seen && other.glyphs.len() == self.glyphs.len() && (other.glyphs[0].start - self.glyphs[0].start).abs() < 0.5)
+    }
+
+    /// This text in another frame, once the wheel turned over its row, and how
+    /// far it went: to the left when its right end was cut (`right`), by `most` at most.
+    ///
+    /// A few letters do not tell which text they are of. The whole row does:
+    /// one distance only puts all its letters on those of the other frame,
+    /// both ways. Without such a distance, or with several, the text is lost.
+    pub(crate) fn follow(&self, before: &[Self], after: &[Self], right: bool, most: f32) -> Option<(f32, Self)> {
+        let level = |all: &'_ [Self]| -> Vec<usize> { (0..all.len()).filter(|&index| self.level(&all[index])).collect() };
+        let (before, after): (Vec<_>, Vec<_>) = (level(before).into_iter().map(|index| &before[index]).collect(), level(after).into_iter().map(|index| &after[index]).collect());
+        // What is next to the row did not move.
+        let from: Vec<_> = before.iter().filter(|words| !words.stays(&after)).collect();
+        let to: Vec<_> = after.iter().filter(|words| !words.stays(&before)).collect();
+        let clips = || from.iter().chain(&to).map(|words| words.clip);
+        let (start, end) = (clips().map(|clip| f32::from(clip.left())).fold(f32::MAX, f32::min), clips().map(|clip| f32::from(clip.right())).fold(f32::MIN, f32::max));
+        let letters = |words: &[&&Self]| words.iter().flat_map(|words| words.glyphs.iter().copied()).collect::<Vec<Glyph>>();
+        let (old, new) = (letters(&from), letters(&to));
+        let there = |glyph: &Glyph, by: f32, all: &[Glyph]| all.iter().any(|other| other.letter == glyph.letter && (other.start - glyph.start - by).abs() < 1.);
+        // Those that the move leaves inside the row must be in the other frame.
+        let all_there = |glyphs: &[Glyph], by: f32, others: &[Glyph]| glyphs.iter().filter(|glyph| glyph.left + by > start + 1. && glyph.right + by < end - 1.).all(|glyph| there(glyph, by, others));
+        let mut moves: Vec<f32> = Vec::new();
+        for (glyph, other) in self.glyphs.iter().flat_map(|glyph| new.iter().map(move |other| (glyph, other))).filter(|(glyph, other)| glyph.letter == other.letter) {
+            let by = other.start - glyph.start;
+            let gone = if right { -by } else { by };
+            if gone > 0.5 && gone < most + 1. && moves.iter().all(|known| (known - by).abs() >= 1.) && all_there(&old, by, &new) && all_there(&new, -by, &old) {
+                moves.push(by);
+            }
+        }
+        let [by] = moves[..] else { return None };
+        // By its end on the side that was cut: the other one may have left the row.
+        let mut ends: Vec<_> = self.glyphs.iter().collect();
+        if right {
+            ends.reverse();
+        }
+        let found = ends.into_iter().find_map(|glyph| to.iter().find(|words| there(glyph, by, &words.glyphs)))?;
+        Some((by.abs(), (**found).clone()))
+    }
 }
 
 impl Ink {
@@ -218,7 +272,7 @@ impl State {
         let clip = first.clip;
         let size = f32::from(first.font_size);
         let bounds = Bounds::new(point(px(first.left), px(first.baseline - size)), gpui::size(px(last.right - first.left), px(size * 1.25)));
-        let mut words = Words { seen: String::new(), whole: None, bounds, clip, loss: None, past: [0.; 2] };
+        let mut words = Words { seen: String::new(), whole: None, bounds, clip, loss: None, past: [0.; 2], glyphs: glyphs.to_vec() };
         let Some(line) = line else { return words };
         let to = from + glyphs.len();
         let end = line.bytes.get(to).copied().unwrap_or(line.text.len());

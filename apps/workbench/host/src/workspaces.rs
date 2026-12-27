@@ -1,6 +1,7 @@
 use super::{Workbench, button, theme};
 use crate::commands::{Command, KeymapId, Look, ProfileId};
 use crate::dimmed::Cover;
+use crate::fit::Fit;
 use crate::layout::{Axis, Dock, FOCUS, Half, Layout, Panel, Placement, STOCK, Side};
 use gpui::{
     Bounds, Context, Div, MouseButton, Pixels, SharedString, Stateful, Window, canvas, div, prelude::*, px,
@@ -106,6 +107,11 @@ impl WorkspaceControls {
     /// Whether one of its menus, or the place of a dragged panel, is over the panels.
     pub(crate) fn floats(&self) -> bool {
         self.open || self.panel_menu.is_some() || self.drop.is_some()
+    }
+
+    /// The panel whose menu is open.
+    pub(crate) fn panel_of_menu(&self) -> Option<Panel> {
+        self.panel_menu.map(|(panel, _)| panel)
     }
 
     pub(crate) fn close_panel_menu(&mut self) {
@@ -1100,12 +1106,10 @@ impl Workbench {
             .child(div().flex_1())
             .children(navigation)
             .children((!detail.is_empty()).then(|| {
-                div()
-                    .min_w_0()
-                    .text_size(theme::text(11.))
-                    .text_color(rgb(theme::get().muted))
-                    .truncate()
-                    .child(detail)
+                let mut detail = div().min_w_0().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child(Fit::new(detail));
+                // It gives its place before the name of the panel does.
+                detail.style().flex_shrink = Some(1000.);
+                detail
             }))
             .child(
                 theme::icon_control(crate::icons::MAXIMIZE, solo)
@@ -1155,10 +1159,15 @@ impl Workbench {
     fn panel_grip(&self, panel: Panel, title: bool, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let entity = cx.entity();
         let moving = self.panel_menu_open(panel);
+        let icon = || crate::godot::picture(self.panel_icon(panel));
+        // Too narrow for its name, the panel has its icon only.
+        let pictured = self.layout.interface().modern();
+        let name = title.then(|| Fit::new(self.panel_name(panel))).map(|name| if pictured { name } else { name.or_icon(icon(), px(16.)) });
+        let nameless = name.as_ref().map(Fit::hidden);
+        let label = self.panel_name(panel);
         div()
             .id(format!("grip-{title}-{panel:?}"))
             .h(theme::tall(28.))
-            .min_w_0()
             .relative()
             .flex()
             .items_center()
@@ -1171,15 +1180,13 @@ impl Workbench {
             .child(
                 theme::icon("DragHandle", if moving { theme::get().accent_text } else { theme::get().muted }),
             )
-            .children((title && self.layout.interface().modern()).then(|| crate::godot::picture(self.panel_icon(panel))))
-            .children(title.then(|| {
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(self.panel_name(panel))
-            }))
-            .tooltip(|_, cx| theme::tooltip(cx, "Glisser pour déplacer, cliquer pour les autres actions"))
+            .children((title && pictured).then(icon))
+            .children(name.map(|name| div().min_w_0().font_weight(gpui::FontWeight::SEMIBOLD).child(name)))
+            .tooltip(move |_, cx| {
+                let hint = "Glisser pour déplacer, cliquer pour les autres actions";
+                let hidden = nameless.as_ref().is_some_and(|nameless| nameless.get());
+                theme::tooltip(cx, if hidden { format!("{label} · {hint}") } else { hint.into() })
+            })
             .children(
                 (self.verify.is_some() && title && panel == Panel::Inspector).then(|| {
                     let entity = entity.clone();

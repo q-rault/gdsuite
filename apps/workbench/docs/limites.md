@@ -466,7 +466,9 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Un texte coupé en haut ou en bas n’est pas signalé : c’est aussi l’aspect d’une ligne au bord d’une liste qui défile. *(contrôle de mise en page)*
 - Les noms, les valeurs, les chemins et le code du projet peuvent être raccourcis : c’est écrit dans `own_text` (`layout_check/visit.rs`). Un nombre, ou un texte dont il ne reste aucune lettre, est signalé. Le nom d’une propriété et l’indication d’un champ vide peuvent aussi être raccourcis, comme dans Godot : une infobulle les donne en entier. *(contrôle de mise en page)*
 - La vue 3D est une vue de macOS, posée sur la fenêtre. Sans fenêtre, le contrôle compare seulement les rectangles : ce qui est sur la vue 3D pendant qu’elle est affichée est dit caché. *(contrôle de mise en page)*
-- Un texte dont il ne reste que quelques lettres au bord d’une rangée qui défile reste signalé quand plusieurs textes ont ces lettres : le contrôle ne le reconnaît pas après le défilement. Un nom qui finit par « … » aussi. *(contrôle de mise en page)*
+- ~~Un texte dont il ne reste que quelques lettres au bord d’une rangée qui défile reste signalé quand plusieurs textes ont ces lettres : le contrôle ne le reconnaît pas après le défilement. Un nom qui finit par « … » aussi.~~ Levée : le contrôle suit toute la rangée quand la molette la déplace. *(contrôle de mise en page)*
+- Un texte au bord d’une rangée qui se répète à l’identique, ou qui change pendant le défilement, reste signalé : le contrôle ne sait pas de combien elle a bougé. *(contrôle de mise en page)*
+- Dans un panneau étroit, le nom du panneau, le nombre de nœuds, la classe du nœud et l’indication d’un filtre disparaissent au lieu d’être coupés. Une infobulle donne le nom, la classe et l’indication ; rien ne redonne le nombre de nœuds. *(contrôle de mise en page)*
 - Les couleurs et les contrastes ne sont pas contrôlés. *(contrôle de mise en page)*
 - GitHub ne le lance pas : il faudrait compiler une deuxième fois Workbench, avec `testing`, puis y installer Godot et le projet Platformer. *(contrôle de mise en page)*
 

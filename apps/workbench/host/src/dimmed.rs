@@ -91,9 +91,15 @@ impl crate::Workbench {
     pub(crate) fn drop_menus(&mut self) {
         let asking = self.asking();
         if asking {
-            self.header_menu = None;
             self.script.trail = None;
+        }
+        if self.header_menu.is_some_and(|(panel, _)| asking || !self.panel_shown(panel)) {
+            self.header_menu = None;
+        }
+        if self.workspace_controls.types.is_some_and(|panel| asking || !self.panel_shown(panel)) {
             self.workspace_controls.types = None;
+        }
+        if self.workspace_controls.panel_of_menu().is_some_and(|panel| asking || !self.panel_shown(panel)) {
             self.workspace_controls.close_panel_menu();
         }
         if asking || !self.panel_shown(Panel::Files) {

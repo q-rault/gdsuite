@@ -1,0 +1,146 @@
+//! A text that shows whole or not at all. In a narrow panel, "I…" says less
+//! than an icon, and "1…" says something wrong.
+
+use gpui::{App, AnyElement, AvailableSpace, Bounds, Div, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels, SharedString, Style, Window, div, prelude::*, px, size};
+use std::cell::Cell;
+use std::rc::Rc;
+
+/// What stays when no text fits.
+enum Rest {
+    Nothing,
+    /// The height of the text goes too: what is next to it takes the place.
+    Folded,
+    /// This one, as wide as it is high.
+    Icon(Option<AnyElement>, Pixels),
+    /// The start of the text, as long as half of it shows.
+    Start,
+    /// The last text always has its place: what is beside it makes room.
+    Last,
+}
+
+pub(crate) struct Fit {
+    /// The first one that fits shows.
+    texts: Vec<SharedString>,
+    rest: Rest,
+    /// What goes over the text, and only with it.
+    over: Vec<AnyElement>,
+    hidden: Rc<Cell<bool>>,
+}
+
+/// Rounding never hides a text.
+const SLACK: Pixels = px(0.5);
+
+impl Fit {
+    pub(crate) fn new(text: impl Into<SharedString>) -> Self {
+        Self { texts: vec![text.into()], rest: Rest::Nothing, over: Vec::new(), hidden: Rc::default() }
+    }
+
+    /// The line goes with the text.
+    pub(crate) fn folded(self) -> Self {
+        Self { rest: Rest::Folded, ..self }
+    }
+
+    pub(crate) fn or_icon(self, icon: impl IntoElement, side: Pixels) -> Self {
+        Self { rest: Rest::Icon(Some(icon.into_any_element()), side), ..self }
+    }
+
+    pub(crate) fn or_start(self) -> Self {
+        Self { rest: Rest::Start, ..self }
+    }
+
+    /// Shorter texts, from the longest one. The last one always shows.
+    pub(crate) fn or_texts(mut self, shorter: impl IntoIterator<Item = &'static str>) -> Self {
+        self.texts.extend(shorter.into_iter().map(SharedString::from));
+        self.rest = Rest::Last;
+        self
+    }
+
+    pub(crate) fn over(mut self, over: Option<impl IntoElement>) -> Self {
+        self.over.extend(over.map(IntoElement::into_any_element));
+        self
+    }
+
+    /// Whether the text is hidden, once it is drawn: its tooltip then says it.
+    pub(crate) fn hidden(&self) -> Rc<Cell<bool>> {
+        Rc::clone(&self.hidden)
+    }
+}
+
+/// The first of these widths that fits in this room.
+fn first_fit(widths: &[Pixels], room: Pixels) -> Option<usize> {
+    widths.iter().position(|width| *width <= room + SLACK)
+}
+
+impl Element for Fit {
+    type RequestLayoutState = Vec<Pixels>;
+    type PrepaintState = Option<AnyElement>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, _: &mut App) -> (LayoutId, Vec<Pixels>) {
+        let text_style = window.text_style();
+        let font_size = text_style.font_size.to_pixels(window.rem_size());
+        let height = window.pixel_snap(text_style.line_height.to_pixels(font_size.into(), window.rem_size()));
+        let widths: Vec<_> = self.texts.iter().map(|text| window.text_system().layout_line(text.as_ref(), font_size, &[text_style.to_run(text.len())], None).width.ceil()).collect();
+        let least = match self.rest {
+            Rest::Icon(_, side) => side,
+            Rest::Last => widths[widths.len() - 1],
+            Rest::Nothing | Rest::Folded | Rest::Start => px(0.),
+        };
+        let mut style = Style::default();
+        style.min_size.width = least.into();
+        let (whole, folds, measured) = (widths[0], matches!(self.rest, Rest::Folded), widths.clone());
+        let layout = window.request_measured_layout(style, move |known, available, _, _| {
+            let width = known.width.unwrap_or(match available.width {
+                AvailableSpace::Definite(room) => room.min(whole).max(least),
+                AvailableSpace::MinContent => least,
+                AvailableSpace::MaxContent => whole,
+            });
+            let folded = folds && first_fit(&measured, width).is_none();
+            size(width, if folded { px(0.) } else { height })
+        });
+        (layout, widths)
+    }
+
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, widths: &mut Vec<Pixels>, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        let room = bounds.size.width;
+        let index = first_fit(widths, room).or_else(|| match self.rest {
+            Rest::Start => (room * 2. >= widths[0]).then_some(0),
+            Rest::Last => Some(widths.len() - 1),
+            _ => None,
+        });
+        self.hidden.set(index.is_none());
+        let shown: Div = match (index, &mut self.rest) {
+            (Some(index), _) => div().relative().w_full().truncate().child(self.texts[index].clone()).children(self.over.drain(..)),
+            (None, Rest::Icon(icon, _)) => div().size_full().flex().items_center().children(icon.take()),
+            (None, _) => return None,
+        };
+        let mut shown = shown.into_any_element();
+        shown.prepaint_as_root(bounds.origin, bounds.size.map(AvailableSpace::Definite), window, cx);
+        Some(shown)
+    }
+
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut Vec<Pixels>, shown: &mut Option<AnyElement>, window: &mut Window, cx: &mut App) {
+        if let Some(shown) = shown {
+            shown.paint(window, cx);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_longest_text_that_fits_shows() {
+        let widths = [px(300.), px(200.), px(100.)];
+        let fit = |room| first_fit(&widths, px(room));
+        assert_eq!([fit(400.), fit(299.6), fit(299.), fit(100.), fit(99.)], [Some(0), Some(0), Some(1), Some(2), None]);
+    }
+}

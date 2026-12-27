@@ -120,13 +120,31 @@ impl Interface<'_> {
         });
     }
 
+    /// Its entries would bring the hidden panel back.
+    fn menu_closes_with_its_panel(&mut self) {
+        self.press("dock-menu:Système de fichiers");
+        self.at("floating:panel-menu");
+        self.command(Command::TogglePanel(Panel::Files));
+        self.hides(&[Panel::Files]);
+        self.with(|this| {
+            assert!(!this.panel_menu_open(Panel::Files), "the menu of a hidden panel");
+            assert!(this.covered.is_none(), "a hole in the view without its menu");
+        });
+        self.command(Command::ResetLayout);
+        self.shows(&[Panel::Files]);
+    }
+
     fn step(&mut self, step: usize) {
         const DOCKS: [Panel; 4] = [Panel::Scene, Panel::Files, Panel::Viewport, Panel::Inspector];
         match step {
             0 => {
                 assert!(theme::godot());
                 self.shows(&DOCKS);
+                self.at("hint:Filtrer les nœuds");
                 self.filter("Filtrer les nœuds", "FLOOR");
+                self.with(|this| this.test.forget());
+                self.draw();
+                self.with(|this| assert!(!this.test.points.contains_key("hint:Filtrer les nœuds"), "a text that was typed is no hint"));
                 assert_eq!(self.tree(), ["Stage", "ExtraFloor1", "ExtraFloor2"], "the filter follows the keys");
                 self.key("enter");
                 assert_eq!(self.tree().len(), 3);
@@ -277,6 +295,7 @@ impl Interface<'_> {
                 });
                 self.key("escape");
                 self.with(|this| assert!(this.node_classes.dialog.is_none()));
+                self.menu_closes_with_its_panel();
                 self.command(Command::TogglePanel(Panel::Compare));
                 self.shows(&[Panel::Compare, Panel::Viewport, Panel::Scene, Panel::Inspector]);
             }

@@ -562,6 +562,9 @@ impl Workbench {
     fn inspector_node(&self, row: &SceneNode, cx: &mut Context<Self>) -> Div {
         let path = row.path.clone();
         let rename = self.rename_input.is_none() && self.can_rename();
+        let class = crate::fit::Fit::new(row.class.clone()).folded();
+        // A narrow panel shows no class.
+        let about = format!("{} · {}", row.name, row.class);
         div()
             .flex()
             .flex_none()
@@ -570,6 +573,7 @@ impl Workbench {
             .child(theme::dot(node_color(row)))
             .child(
                 div()
+                    .id("inspected-node")
                     .min_w_0()
                     .flex_1()
                     .flex()
@@ -580,13 +584,8 @@ impl Workbench {
                             .truncate()
                             .child(row.name.clone()),
                     )
-                    .child(
-                        div()
-                            .text_size(theme::text(11.))
-                            .text_color(rgb(theme::get().muted))
-                            .truncate()
-                            .child(row.class.clone()),
-                    ),
+                    .child(div().text_size(theme::text(11.)).text_color(rgb(theme::get().muted)).child(class))
+                    .tooltip(move |_, cx| theme::tooltip(cx, about.clone())),
             )
             .child(
                 theme::icon_quiet(crate::icons::COPY)

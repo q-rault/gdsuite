@@ -100,7 +100,8 @@ hors de l’écran ou hors d’atteinte. Lancez-le quand un changement touche l�
 - Il clique sur les deux flèches de chaque rangée (`strip:NOM:left` et `right`) jusqu’à ses bouts, une fois
   par interface : la molette amène aussi un onglet caché, et ne prouve rien des flèches.
 - `python3 tools/unnamed_controls.py list` donne les contrôles cliquables sans nom.
-- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît. Le nom d’une propriété et l’indication d’un champ vide aussi, comme dans Godot, s’ils sont entiers dans une infobulle : `name:` ne se dessine qu’avec elle.
+- Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît. Le nom d’une propriété et l’indication d’un champ vide aussi, comme dans Godot, s’ils sont entiers dans une infobulle : `name:` ne se dessine qu’avec elle, et `hint:` seulement dans un champ vide.
+- Un nom ou un nombre qui n’a de sens qu’entier se dessine avec `Fit` (`host/src/fit.rs`) : il se montre en entier, dans une forme plus courte, ou pas du tout.
 
 ## Documenter
 

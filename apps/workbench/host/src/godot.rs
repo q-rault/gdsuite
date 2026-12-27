@@ -5,6 +5,7 @@
 
 use crate::document::Mark;
 use crate::commands::Command;
+use crate::fit::Fit;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::layout::Panel;
 use crate::workspaces::{DragLabel, hit_point};
@@ -499,6 +500,7 @@ impl Workbench {
         });
         let panels: Vec<_> = panels.collect();
         let current = panels.iter().position(|panel| self.panel_shown(*panel));
+        let help = self.search_help();
         let names = panels.into_iter().map(|panel| {
                 let shown = self.panel_shown(panel);
                 let label = match panel {
@@ -539,15 +541,17 @@ impl Workbench {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .map(|status| if help.is_some() { status } else { status.min_w_0().truncate() })
                     .px_2()
-                    .truncate()
                     .text_right()
                     .text_size(theme::text(12.))
                     .text_color(rgb(palette.muted))
                     .relative()
                     .children(self.point_of("godot:status".into(), cx))
-                    .child(self.status.clone()),
+                    .map(|status| match help {
+                        Some(shorter) => status.child(Fit::new(self.status.clone()).or_texts(shorter)),
+                        None => status.child(self.status.clone()),
+                    }),
             )
             .child(div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(palette.window)))
             .child(div().flex_none().px_2().text_color(rgb(palette.muted)).child("4.8.stable"))
@@ -607,8 +611,10 @@ impl Workbench {
             .cursor_text()
             .text_color(rgb(if filled { palette.text } else { palette.disabled }))
             .children(self.point_of(format!("filter:{hint}"), cx))
-            // In a narrow panel the hint is cut, as in Godot: the pointer shows it whole.
-            .child(div().id(SharedString::from(format!("hint-{hint}"))).tooltip(theme::hint(hint)).flex_1().min_w_0().truncate().child(text))
+            // In a narrow panel the hint is cut, as in Godot, and hidden when less than half of it shows: the pointer gives it whole.
+            .child(div().id(SharedString::from(format!("hint-{hint}"))).tooltip(theme::hint(hint)).flex_1().min_w_0().truncate().map(|field| {
+                if filled { field.child(text) } else { field.child(Fit::new(text).or_start().over(self.point_of(format!("hint:{hint}"), cx))) }
+            }))
             .child(if filled && !value.is_empty() {
                 theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
