@@ -73,6 +73,45 @@ class Seeds(unittest.TestCase):
         subprocess.run([sys.executable, str(TOOLS / "seed_build.py"), str(editor), str(demo)], check=True, capture_output=True)
         self.assertEqual((demo / "release/gdsuite-workbench").read_text(), "editor")
 
+    def test_compiles_our_code_again_and_keeps_the_rest(self):
+        """The clone comes from a build of other code, finished after this code was written."""
+        code = {
+            "Cargo.toml": '[workspace]\nmembers = ["host", "ours"]\nresolver = "2"\n',
+            "host/Cargo.toml": '[package]\nname = "gdsuite-workbench"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nours = { path = "../ours" }\n',
+            "host/src/main.rs": 'fn main() { println!("{}", ours::NAME) }\n',
+            "ours/Cargo.toml": '[package]\nname = "ours"\nversion = "0.1.0"\nedition = "2021"\n',
+        }
+        for name in "new", "other":
+            for path, text in {**code, "ours/src/lib.rs": f'pub const NAME: &str = "{name}";\n'}.items():
+                path = self.root / name / path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+                os.utime(path, (1000, 1000))
+
+        def build(name):
+            command = ["cargo", "build", "--release", "--offline", "--target-dir", str(self.root / name / ".build/target")]
+            environment = {key: value for key, value in os.environ.items() if key != "CARGO_TARGET_DIR"}
+            subprocess.run(command, cwd=self.root / name, env=environment, check=True, capture_output=True)
+            program = self.root / name / ".build/target/release/gdsuite-workbench"
+            return subprocess.run([program], check=True, capture_output=True, text=True).stdout.strip()
+
+        self.assertEqual(build("other"), "other")
+        # Stands for a dependency from outside.
+        kept = self.root / "other/.build/target/release/build/outside"
+        kept.mkdir(parents=True, exist_ok=True)
+        # As in a target directory that Cargo did not create.
+        (self.root / "other/.build/target/CACHEDIR.TAG").unlink()
+        subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=self.root / "new", check=True, capture_output=True)
+        manifest = self.root / "new/Cargo.toml"
+        self.assertIsNotNone(seed_build.seed(self.target, seed_build.sources([self.root / "other"]), [manifest]))
+        self.assertTrue((self.target / "release/build/outside").is_dir())
+        self.assertEqual(build("new"), "new")
+
+    def test_drops_a_clone_whose_own_code_it_cannot_tell(self):
+        other = self.built("other", 1000)
+        self.assertIsNone(seed_build.seed(self.target, seed_build.sources([other]), [self.root / "missing.toml"]))
+        self.assertEqual(list(self.target.parent.iterdir()), [])
+
     def test_never_fails_the_build(self):
         run = subprocess.run(
             [sys.executable, str(TOOLS / "seed_build.py"), str(self.root), str(self.target)],

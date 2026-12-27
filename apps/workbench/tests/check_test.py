@@ -1,5 +1,6 @@
-"""check.sh fails a mode during which a Godot took a Dock icon, whatever the logs. Without Godot:
-the modes are programs that write what the engine library would. See shared::DOCK_REPORT."""
+"""check.sh fails a mode during which a Godot took a Dock icon, whatever the logs, and one that
+stops before its end. Without Godot: the modes are programs that write what the engine library
+would. See shared::DOCK_REPORT."""
 import os
 from pathlib import Path
 import shutil
@@ -18,7 +19,7 @@ class Mode(unittest.TestCase):
             root = Path(folder)
             (root / "tests").mkdir()
             shutil.copy(EDITOR / "check.sh", root)
-            program = f'import os, sys\nopen(os.environ["WORKBENCH_DOCK_REPORT"], "a").write({report!r})\nsys.exit({code})\n'
+            program = f'import os, sys\nopen(os.environ["WORKBENCH_DOCK_REPORT"], "a").write({report!r})\nprint("MODE PASSED")\nsys.exit({code})\n'
             (root / "tests/session.py").write_text(program)
             (root / "tests/platformer.sh").write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/session.py"\n')
             (root / "tests/platformer.sh").chmod(0o755)
@@ -39,16 +40,45 @@ class Mode(unittest.TestCase):
         self.assertIn("exit=3 ", self.run_mode("start", "", 3)[0])
         self.assertIn("exit=3 ", self.run_mode("start", f"{MESSAGE}\n", 3)[0])
 
-    def test_a_script_that_stops_on_an_unset_variable_fails(self):
+    def run_script(self, lines):
+        """The result of a mode whose script has these lines, then what platformer.sh ends with."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "tests").mkdir()
             shutil.copy(EDITOR / "check.sh", root)
-            (root / "tests/platformer.sh").write_text('#!/bin/sh\nset -eu\ntrap true EXIT\n"$nothing" checks\n')
+            whole = (EDITOR / "tests/platformer.sh").read_text()
+            passed = whole[whole.index("passed() {"):].split("}\n")[0] + "}\n"
+            (root / "tests/platformer.sh").write_text(f"#!/bin/sh\nset -eu\n{passed}trap true EXIT\n{lines}\npassed\n")
             (root / "tests/platformer.sh").chmod(0o755)
             environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache")}
             subprocess.run([root / "check.sh", "_mode", "start"], env=environment, check=True)
-            self.assertNotIn("exit=0 ", (root / "cache/check/start.result").read_text())
+            return (root / "cache/check/start.result").read_text()
+
+    def test_a_script_that_stops_before_its_end_fails(self):
+        self.assertIn("exit=0 ", self.run_script("true"))
+        for early in ('"$nothing" checks', '{ "$nothing" checks; } > /dev/null 2>&1', ': "${nothing:?no project}"', "if true; then )", "exit 0"):
+            with self.subTest(early):
+                self.assertNotIn("exit=0 ", self.run_script(early))
+
+
+class Cells(unittest.TestCase):
+    def test_an_error_that_godot_prints_fails_the_mode(self):
+        """The script of the mode, with an editor that only prints."""
+        steps = "".join(f"CELLS {step} PASS\n" for step in "PAINT SHAPES PATTERN PICKER MESHES HISTORY".split())
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(EDITOR / "tests", root / "editor/tests")
+            (root / "source").mkdir()
+            (root / "source/project.godot").write_text("[rendering]\n")
+            for name, code in {"editor/open.sh": 'cat "$SAYS"', "Godot.app/Contents/MacOS/Godot": "exit 3"}.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(f"#!/bin/sh\n{code}\n")
+                (root / name).chmod(0o755)
+            environment = {**os.environ, "GODOT_APP": str(root / "Godot.app"), "WORKBENCH_ISOLATED": "1", "SAYS": str(root / "says")}
+            for said, found in (("", False), ("ERROR: The cell is gone.\n", True)):
+                (root / "says").write_text(steps + said)
+                run = subprocess.run([root / "editor/tests/platformer.sh", root / "source", "cells"], env=environment, capture_output=True, text=True)
+                self.assertEqual("Godot reported errors" in run.stdout, found, run.stdout + run.stderr)
 
 
 if __name__ == "__main__":

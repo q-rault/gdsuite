@@ -42,9 +42,10 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Pendant un test ou une session, Godot joue le son dans le vide : personne n’entend un défaut du son lui-même. Le mode `audio` mesure les niveaux des bus. *(sans fenêtre)*
 - Avec `--window`, un jeu lancé n’a pas de limite de temps : seule la version de test en pose une. Si le test est tué, vérifiez avec `./check.sh leftovers`. *(sans fenêtre)*
 - Pour la plupart des modes, le contrôle final de Godot n’importe que ce que le mode a changé. Un défaut qui n’apparaît que dans un import complet du projet se voit avec `./check.sh e2e --isolated`, ou dans les modes `import`, `model`, `daily`, `files`, `classes` et `start`, qui importent toujours tout. *(suite plus rapide)*
-- Les modes n’attendent plus de temps fixe après une action, mais la réponse de Godot : un travail de fond lancé par l’action peut être encore en cours à l’étape suivante. *(suite plus rapide)*
+- Les modes n’attendent plus de temps fixe après une action, mais la réponse de Godot, donnée une fois finie l’image qui contient l’action. Un travail plus long peut être encore en cours à l’étape suivante : l’analyse des scripts, ou une lumière que Godot affine d’image en image. *(suite plus rapide, résultats fiables)*
 - `reopen` ouvre un projet une dizaine de fois et `crash` attend deux fois le silence de Godot : ils fixent la durée minimale de la suite. *(suite plus rapide)*
-- Le mode `cells` réussit même si Godot écrit une erreur pendant le test : elle est seulement comptée dans `summary.txt`. Le mode `particles` vérifie que l’éditeur se dit en pause, pas que Godot arrête les particules. *(suite plus rapide)*
+- ~~Le mode `cells` réussit même si Godot écrit une erreur pendant le test.~~ Levée. *(suite plus rapide, résultats fiables)*
+- ~~Le mode `particles` vérifie que l’éditeur se dit en pause, pas que Godot arrête les particules.~~ Levée pour celles de la carte graphique. Pour celles du processeur, aucun mode ne vérifie la pause. *(suite plus rapide, résultats fiables)*
 - La copie du projet d’une session n’a pas de dépôt Git : **Comparaison** n’y montre rien. *(sans fenêtre)*
 
 ## Scène et nœuds

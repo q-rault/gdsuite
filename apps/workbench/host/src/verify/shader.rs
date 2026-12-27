@@ -37,6 +37,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
         let last = if restart { 13 } else { 9 };
         let mut project_before = String::new();
         let mut pid = 0;
+        let mut turn = 0;
         loop {
             super::turn(&entity, cx, 50).await;
             let done = cx.update(|window, cx| {
@@ -86,9 +87,12 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             // Not saved yet: the preview keeps the saved code.
                             this.pixels = None;
                             this.send("pixel_probe");
+                            turn = this.ask_turn().unwrap();
                         }
                         5 if this.pixels.is_none() => return,
                         5 => {
+                            // Godot draws at the end of its frame, after it read all that was asked.
+                            assert!(this.test.pixels_after < turn, "a turn ends before the image asked before it");
                             assert!(is_color(this.pixels, red), "unsaved code is not shown: {:?}", this.pixels);
                             assert!(this.save_script());
                             this.pixels = None;

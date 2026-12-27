@@ -454,9 +454,13 @@ impl Modes {
 pub(crate) struct State {
     /// Where each named control is, and what lets it be clicked.
     pub(crate) probes: std::collections::BTreeMap<String, gpui::Hitbox>,
-    /// The messages of Godot, and its answers to `ping`.
     pub(crate) messages: usize,
-    pub(crate) pongs: usize,
+    /// The last `turn` asked, the last one answered, and the images Godot had drawn by then.
+    pub(crate) turns: usize,
+    pub(crate) turned: usize,
+    pub(crate) images: u64,
+    /// The last turn answered when the pixels of a `pixel_probe` came.
+    pub(crate) pixels_after: usize,
     /// What Godot refused, until `session` reports it.
     pub(crate) errors: Vec<String>,
     /// Godot acknowledged the test node's selection in this message.
@@ -495,6 +499,11 @@ pub(crate) struct State {
 }
 
 impl State {
+    /// Whether Godot answered the last turn.
+    pub(crate) fn turn_answered(&self) -> bool {
+        self.turned == self.turns
+    }
+
     /// Keeps where a named control is, so that `session` can click it. Its middle.
     pub(crate) fn mark(&mut self, name: String, hitbox: gpui::Hitbox) -> Point<Pixels> {
         let point = hitbox.bounds.center();
@@ -523,22 +532,32 @@ impl State {
     }
 }
 
-/// Until Godot has answered all that the test asked before: it answers in order, so the
-/// answer to a `ping` comes last. The conditions of the test then see what its last step
-/// did, however slow the computer. Without a preview to ask, for a demo, or
-/// with `check.sh e2e --isolated`, `rest` milliseconds.
+impl Workbench {
+    /// Asks Godot to say when it is done with all that was asked before, and with what that
+    /// left for the end of its frame, as an image to draw. Gives the number that
+    /// `test.turned` then reaches.
+    pub(crate) fn ask_turn(&mut self) -> Option<usize> {
+        self.test.turns += 1;
+        let turn = self.test.turns;
+        self.engine.send(&format!("turn {turn}")).is_ok().then_some(turn)
+    }
+}
+
+/// Until Godot is done with all that the test asked before: see `ask_turn`. The conditions
+/// of the test then see what its last step did, however slow the computer. Without a
+/// preview to ask, for a demo, or with `check.sh e2e --isolated`, `rest` milliseconds.
 pub(crate) async fn turn(entity: &gpui::WeakEntity<Workbench>, cx: &mut gpui::AsyncWindowContext, rest: u64) {
     use std::time::{Duration, Instant};
     let runs = |this: &Workbench| matches!(this.revival.state, revival::State::Running | revival::State::Loading) && !this.revival.silent;
     let asked = entity.update(cx, |this, _| {
-        (!demo::enabled() && std::env::var_os("WORKBENCH_ISOLATED").is_none() && runs(this) && this.engine.send("ping").is_ok()).then_some(this.test.pongs)
+        if demo::enabled() || std::env::var_os("WORKBENCH_ISOLATED").is_some() || !runs(this) { None } else { this.ask_turn() }
     });
     let start = Instant::now();
     loop {
         // One look of the windowless editor at what came: see `headless::PAUSE`.
         cx.background_executor().timer(Duration::from_millis(4)).await;
         let answered = match asked {
-            Ok(Some(pongs)) => entity.update(cx, |this, _| this.test.pongs > pongs || !runs(this)).unwrap_or(true) || start.elapsed() > Duration::from_secs(2),
+            Ok(Some(turn)) => entity.update(cx, |this, _| this.test.turned >= turn || !runs(this)).unwrap_or(true) || start.elapsed() > Duration::from_secs(2),
             _ => start.elapsed() >= Duration::from_millis(rest),
         };
         if answered {

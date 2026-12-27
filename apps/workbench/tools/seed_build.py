@@ -1,12 +1,16 @@
 """Start a new worktree from the build of another one.
 
-Usage: seed_build.py <editor directory> <target directory>
+Usage: seed_build.py <editor directory> <target directory> <Cargo.toml…>
 
 Compiling the editor's dependencies from nothing takes several minutes, and
 every worktree has its own target directory. When this one does not exist yet,
 clone the most recent one of the repository's other worktrees. On APFS a clone
-is quick and takes no space until a file changes. Cargo then compiles again
-only what differs.
+is quick and takes no space until a file changes.
+
+Cargo tells what changed by the dates of the files. A build finished after this
+worktree was created would look up to date, with the code of another branch. So
+the clone loses what was compiled from this repository, the packages without a
+source in the Cargo.lock of each Cargo.toml: Cargo compiles these again.
 
 Never fails the build: without a usable source, Cargo compiles everything.
 """
@@ -14,6 +18,7 @@ Never fails the build: without a usable source, Cargo compiles everything.
 import fcntl
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -46,7 +51,21 @@ def sources(editors, name="target"):
     return [target for _, target in sorted(found, reverse=True)]
 
 
-def clone(source, target):
+def forget_ours(target, manifests):
+    """Removes what was compiled from this repository."""
+    # Without it, as in a folder that Cargo did not create, `cargo clean` refuses to work.
+    (target / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+    for manifest in manifests:
+        packages = manifest.with_name("Cargo.lock").read_text().split("[[package]]")[1:]
+        ours = [re.search(r'^name = "(.+)"$', package, re.M)[1] for package in packages if "\nsource = " not in package]
+        named = [word for name in ours for word in ("-p", name)]
+        subprocess.run(
+            ["cargo", "clean", "--release", "--locked", "--target-dir", str(target), "--manifest-path", str(manifest), *named],
+            check=True, capture_output=True,
+        )
+
+
+def clone(source, target, manifests=()):
     """Clone `source`, unless Cargo is writing to it."""
     partial = target.with_name(f"{target.name}.partial-{os.getpid()}")
     with open(source / LOCK) as lock:
@@ -57,6 +76,7 @@ def clone(source, target):
         try:
             # -c clones, and -p keeps the dates Cargo compares.
             subprocess.run(["cp", "-Rcp", str(source), str(partial)], check=True, capture_output=True)
+            forget_ours(partial, manifests)
             partial.rename(target)
         except (OSError, subprocess.CalledProcessError):
             shutil.rmtree(partial, ignore_errors=True)
@@ -64,22 +84,22 @@ def clone(source, target):
     return True
 
 
-def seed(target, candidates):
+def seed(target, candidates, manifests=()):
     """Clone the first usable candidate, and return it."""
     if target.exists():
         return None
     target.parent.mkdir(parents=True, exist_ok=True)
-    return next((source for source in candidates if clone(source, target)), None)
+    return next((source for source in candidates if clone(source, target, manifests)), None)
 
 
 def main():
-    editor, target = map(Path, sys.argv[1:])
+    editor, target, *manifests = map(Path, sys.argv[1:])
     if target.exists():
         return
     try:
         others = sources(worktrees(editor), target.name)
         # The test build shares most of its dependencies with the normal one.
-        source = seed(target, others or sources([editor]))
+        source = seed(target, others or sources([editor]), manifests)
     except (OSError, ValueError, subprocess.CalledProcessError):
         return
     if source:

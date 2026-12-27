@@ -171,10 +171,10 @@ run_mode() {
     python3 -B "$editor/tools/kept_shaders.py" take "$cache/shaders-tests" "$home" || true
   fi
   rm -rf "$home"
-  # macOS's sh ends well there when it has a trap for its end: the checks that follow never ran.
-  if grep ': unbound variable$' "$logs/$mode.log" > /dev/null; then
+  # A script may stop early and still end with 0: see `passed` in platformer.sh.
+  if [ "$code" = 0 ] && ! grep -qx 'MODE PASSED' "$logs/$mode.log"; then
     echo "FAIL the test stopped before its end" >> "$logs/$mode.log"
-    [ "$code" != 0 ] || code=1
+    code=1
   fi
   # See shared::DOCK_REPORT: the user may be typing, so no mode passes with it.
   if [ -s "$dock" ]; then

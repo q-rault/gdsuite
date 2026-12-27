@@ -151,28 +151,28 @@ impl Host<Workbench> {
         self.act(|window, cx| root.update(cx, |this, cx| read(this, window, cx)))
     }
 
-    /// Godot answers in order: once it answers a `ping`, it has answered all
-    /// that came before. Again, until an answer asks nothing more. Whether
-    /// that happened in time, with the window still open.
+    /// Once Godot answers a `turn`, it is done with all that came before. Again,
+    /// until an answer asks nothing more. Whether that happened in time, with the
+    /// window still open.
     pub(crate) fn settle(&mut self) -> bool {
         let deadline = Instant::now() + ANSWER;
         loop {
             if !self.open() {
                 return false;
             }
-            let (messages, pongs) = self.with(|this, _, _| (this.test.messages, this.test.pongs));
-            let mut pinged: Option<Instant> = None;
+            let messages = self.with(|this, _, _| this.test.messages);
+            let mut asked: Option<(Instant, Option<usize>)> = None;
             loop {
                 // Again now and then: a Godot that stopped lost the first one.
-                if pinged.is_none_or(|pinged| pinged.elapsed() > Duration::from_secs(1)) {
-                    pinged = Some(Instant::now());
-                    self.with(|this, _, _| _ = this.engine.send("ping"));
+                if asked.is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(1)) {
+                    asked = Some((Instant::now(), self.with(|this, _, _| this.ask_turn())));
                 }
                 self.pump();
                 if !self.open() || Instant::now() > deadline {
                     return false;
                 }
-                if self.with(|this, _, _| this.test.pongs > pongs && this.settled()) {
+                let turn = asked.and_then(|(_, turn)| turn);
+                if self.with(|this, _, _| turn.is_some_and(|turn| this.test.turned >= turn) && this.settled()) {
                     break;
                 }
             }

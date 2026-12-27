@@ -7,10 +7,22 @@ use crate::{Workbench, demo, test_key};
 use gpui::{App, Modifiers, WeakEntity, Window};
 use std::time::{Duration, Instant};
 
-const STEPS: usize = 18;
+const STEPS: usize = 22;
 
 impl Test<'_> {
-    fn particles_step(&mut self, step: usize) -> bool {
+    /// How many images Godot had drawn at the last turn. Asks for another turn.
+    fn images_drawn(&mut self) -> u64 {
+        self.with(|this| {
+            this.ask_turn();
+            this.test.images
+        })
+    }
+
+    fn particles_step(&mut self, step: usize, images: &mut u64) -> bool {
+        // These read the turn that the step before asked for.
+        if (8..12).contains(&step) && !self.with(|this| this.test.turn_answered()) {
+            return false;
+        }
         match step {
             0 => {
                 if self.with(|this| this.properties.path.as_deref() != Some("Fire")) {
@@ -65,14 +77,29 @@ impl Test<'_> {
                 demo::clip_end();
                 self.hit("particles:pause");
                 assert!(self.with(|this| this.particles_paused()));
+                self.images_drawn();
+            }
+            // Particles move with the images: Godot draws none by itself once they stop.
+            8 | 10 => {
+                *images = self.images_drawn();
+                std::thread::sleep(Duration::from_millis(200));
+                self.images_drawn();
+            }
+            9 => {
+                assert_eq!(self.images_drawn(), *images, "Godot still draws particles that are paused");
                 test_key("ctrl-r", self.window, self.cx);
                 assert!(!self.with(|this| this.particles_paused()), "started again, they play");
+                self.images_drawn();
+            }
+            11 => {
+                assert!(self.images_drawn() > *images, "Godot does not draw the particles that play");
+                println!("PARTICLES PAUSE PASS Godot stops them, then plays them again");
                 demo::clip("particles-convert");
                 self.hit("particles:convert");
             }
             // The new class loads its icon.
-            8 => self.holds("[node name=\"Fire\" type=\"CPUParticles2D\""),
-            9 => {
+            12 => self.holds("[node name=\"Fire\" type=\"CPUParticles2D\""),
+            13 => {
                 self.holds("[node name=\"Fire\" type=\"CPUParticles2D\" parent=\".\" unique_id=2]\n");
                 self.holds("amount = 160\n");
                 self.holds("emission_points = PackedVector2Array(");
@@ -85,15 +112,15 @@ impl Test<'_> {
                 self.sprite_lacks("ImageTexture");
                 self.with(|this| this.history(false));
             }
-            10 => {
+            14 => {
                 self.holds("type=\"GPUParticles2D\"");
                 self.with(|this| this.history(true));
             }
-            11 => {
+            15 => {
                 self.holds("[node name=\"Fire\" type=\"CPUParticles2D\"");
                 self.with(|this| this.select("Smoke", false));
             }
-            12 => {
+            16 => {
                 if self.with(|this| this.properties.path.as_deref() != Some("Smoke")) {
                     return false;
                 }
@@ -101,14 +128,14 @@ impl Test<'_> {
                 self.hit("particles:colors");
                 self.hit("particles:apply");
             }
-            13 => {
+            17 => {
                 let text = self.text();
                 let smoke = text.split_once("[node name=\"Smoke\"").unwrap().1;
                 assert!(smoke.contains("emission_shape = 4\nemission_points = PackedVector2Array("), "{smoke}");
                 assert!(!smoke.split("\n[").next().unwrap().contains("emission_colors"), "without the colors");
                 self.hit("particles:convert");
             }
-            14 => {
+            18 => {
                 let text = self.text();
                 let smoke = text.split_once("[node name=\"Smoke\" type=\"GPUParticles2D\" parent=\".\" unique_id=3 groups=[\"weather\"]]\nunique_name_in_owner = true\n").expect("the node stays where it was").1;
                 assert!(smoke.contains("modulate = Color(1, 1, 1, 0.5)\n") && smoke.contains("process_material = SubResource(\"ParticleProcessMaterial_"), "{smoke}");
@@ -116,19 +143,19 @@ impl Test<'_> {
                 println!("PARTICLES CONVERT PASS each kind to the other, with its group and its child");
                 self.with(|this| this.select("Coal", false));
             }
-            15 => {
+            19 => {
                 if self.with(|this| this.properties.path.as_deref() != Some("Coal")) {
                     return false;
                 }
                 self.hit("particles:colors");
                 self.hit("particles:apply");
             }
-            16 => {
+            20 => {
                 let file = self.with(|this| this.document.file_text("res://particles/coal.tres")).unwrap();
                 assert!(file.contains("[resource]\n") && file.contains("emission_shape = 4\n"), "{file}");
                 println!("PARTICLES FILE PASS a mask in the file of a material");
             }
-            17 => assert!(self.with(|this| this.save()) && !self.with(|this| this.document.dirty())),
+            21 => assert!(self.with(|this| this.save()) && !self.with(|this| this.document.dirty())),
             _ => unreachable!(),
         }
         true
@@ -141,6 +168,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
         .spawn(cx, async move |cx| {
             let start = Instant::now();
             let mut step = 0;
+            let mut images = 0;
             while step < STEPS {
                 super::turn(&entity, cx, 50).await;
                 cx.update(|window, cx| {
@@ -151,7 +179,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || !this.particles_settled()
                         })
                         .unwrap();
-                    if !waiting && (Test { entity: &entity, window, cx }).particles_step(step) {
+                    if !waiting && (Test { entity: &entity, window, cx }).particles_step(step, &mut images) {
                         step += 1;
                         window.refresh();
                     }

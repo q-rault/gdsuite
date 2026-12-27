@@ -1,6 +1,7 @@
 """What the end-to-end modes keep for each other, and their times, without Godot."""
 import io
 import os
+import shutil
 from contextlib import redirect_stdout
 from pathlib import Path
 import sys
@@ -79,6 +80,40 @@ class Imports(Folder):
         self.assertEqual(self.runs(), 1)
         self.assertEqual(self.check(scene, {})[1], "project.godot")
 
+    def test_a_damaged_import_is_made_again(self):
+        scene = {"a.png": "", "b.png.import": "", "b.png": ""}
+        self.check(scene, scene)
+        [entry] = [path for path in (self.root / "kept").iterdir() if path.is_dir()]
+        damages = {
+            "a lost file": lambda: (entry / "godot/list").unlink(),
+            "a lost folder": lambda: shutil.rmtree(entry / "godot"),
+            "a cut file": lambda: (entry / "godot/list").write_text("a.p"),
+            "a changed file": lambda: (entry / "godot/list").write_text((entry / "godot/list").read_text().replace("a", "o")),
+            "a lost state": lambda: (entry / "state.json").write_text("{"),
+        }
+        for name, damage in damages.items():
+            with self.subTest(name):
+                self.runs()
+                damage()
+                for made in 1, 0:
+                    self.assertEqual(self.check(scene, scene), ("IMPORT kept", "a.png b.png b.png.import project.godot"))
+                    self.assertEqual(self.runs(), made)
+        # Nothing of a damaged import goes into the new one: Godot keeps what it finds.
+        self.write(entry / "godot/imported", "damaged")
+        for _ in range(2):
+            self.check(scene, scene)
+            self.assertFalse((entry / "godot/imported").exists())
+
+    def test_an_import_made_by_other_code_is_not_used(self):
+        code = check_import.CODE
+        self.addCleanup(setattr, check_import, "CODE", code)
+        self.assertEqual({path.name for path in code}, {"check_import.py", "preview_cache.py"})
+        self.check({}, {})
+        self.assertEqual(self.runs(), 1)
+        check_import.CODE = (*code, self.write("changed.py", "x"))
+        self.check({}, {})
+        self.assertEqual(self.runs(), 1)
+
     def test_an_import_with_errors_says_them_each_time(self):
         broken = {"broken.gd": ""}
         for _ in range(2):
@@ -100,7 +135,28 @@ class Shaders(Folder):
         self.assertEqual([str(path.relative_to(second / kept_shaders.DATA)) for path in second.rglob("*") if path.is_file()], [os.path.join("Game", "shader_cache", "Sky", "a", "b.cache")])
         # Its own copy: another mode may be reading the kept one.
         self.write(second / kept_shaders.DATA / "Game/shader_cache/Sky/a/b.cache", "other")
-        self.assertEqual((kept / "Game/shader_cache/Sky/a/b.cache").read_text(), "sky")
+        kept_shaders.main("give", kept, self.root / "third")
+        self.assertEqual((self.root / "third" / kept_shaders.DATA / "Game/shader_cache/Sky/a/b.cache").read_text(), "sky")
+
+    def test_a_damaged_shader_is_not_given_and_the_next_one_replaces_it(self):
+        name = "Game/shader_cache/Sky/a/b.cache"
+        kept, first = self.root / "kept", self.root / "first"
+        given = self.write(first / kept_shaders.DATA / name, "sky")
+        for damaged in b"", b"s", b"sky", b"sly" + b"0000":
+            with self.subTest(damaged):
+                kept_shaders.main("take", kept, first)
+                (kept / name).write_bytes(damaged)
+                home = Path(tempfile.mkdtemp(dir=self.root))
+                kept_shaders.main("give", kept, home)
+                self.assertFalse((home / kept_shaders.DATA / name).exists())
+                kept_shaders.main("take", kept, first)
+                kept_shaders.main("give", kept, home)
+                self.assertEqual((home / kept_shaders.DATA / name).read_text(), "sky")
+        # Godot refused the one it was given, and compiled it again.
+        given.write_text("new sky")
+        kept_shaders.main("take", kept, first)
+        kept_shaders.main("give", kept, self.root / "last")
+        self.assertEqual((self.root / "last" / kept_shaders.DATA / name).read_text(), "new sky")
 
     def test_nothing_is_kept_yet(self):
         kept_shaders.main("give", self.root / "kept", self.root / "home")

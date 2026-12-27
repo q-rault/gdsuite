@@ -10,8 +10,8 @@ The modes work on copies: one cannot change what another one reads.
 """
 import os
 from pathlib import Path
-import shutil
 import sys
+import zlib
 
 # Where Godot keeps the data of each project, in a home folder.
 DATA = {
@@ -26,23 +26,39 @@ def files(root):
     return {path.relative_to(root) for path in root.glob(f"*/{FOLDER}/**/*.cache") if path.is_file()}
 
 
-def copy(source, target, atomic=False):
-    for name in files(source) - files(target):
-        to = target / name
+def read(path):
+    """A kept shader, or None when its last four bytes, its sum, say that it is damaged."""
+    data = path.read_bytes()
+    return data[:-4] if zlib.crc32(data[:-4]).to_bytes(4, "big") == data[-4:] else None
+
+
+def give(kept, data):
+    for name in files(kept) - files(data):
+        shader = read(kept / name)
+        if shader is not None:
+            (data / name).parent.mkdir(parents=True, exist_ok=True)
+            (data / name).write_bytes(shader)
+
+
+def take(data, kept):
+    for name in files(data):
+        to, shader = kept / name, (data / name).read_bytes()
+        # Not the same: damaged, or Godot refused the one it was given and compiled it again.
+        if to.exists() and read(to) == shader:
+            continue
         to.parent.mkdir(parents=True, exist_ok=True)
         # Several modes may keep the same file: none may read half of it.
-        draft = to.with_name(f"{to.name}.{os.getpid()}") if atomic else to
-        shutil.copyfile(source / name, draft)
-        if atomic:
-            os.replace(draft, to)
+        draft = to.with_name(f"{to.name}.{os.getpid()}")
+        draft.write_bytes(shader + zlib.crc32(shader).to_bytes(4, "big"))
+        os.replace(draft, to)
 
 
 def main(action, kept, home):
     kept, data = Path(kept), Path(home) / DATA
     if action == "give":
-        copy(kept, data)
+        give(kept, data)
     elif action == "take":
-        copy(data, kept, atomic=True)
+        take(data, kept)
     else:
         raise SystemExit(__doc__)
 
