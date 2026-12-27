@@ -187,9 +187,7 @@ impl Element for Forms {
     }
 
     fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
-        let mut style = Style::default();
-        style.size = size(gpui::relative(1.).into(), self.height.into());
-        style.flex_shrink = 0.;
+        let style = Style { size: size(gpui::relative(1.).into(), self.height.into()), flex_shrink: 0., ..Style::default() };
         (window.request_layout(style, [], cx), ())
     }
 
