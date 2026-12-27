@@ -258,7 +258,7 @@ impl Workbench {
     pub(super) fn click_file(&mut self, name: &str, kind: Kind, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         let modifiers = event.modifiers();
-        if modifiers.platform {
+        if crate::keys::command(modifiers) {
             return self.files.toggle(name);
         }
         if modifiers.shift {

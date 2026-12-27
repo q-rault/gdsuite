@@ -336,8 +336,8 @@ impl Workbench {
                     input.text.pop();
                 }
             }
-            "a" if key.modifiers.platform => input.select_all = true,
-            "v" if key.modifiers.platform => {
+            "a" if crate::keys::command(key.modifiers) => input.select_all = true,
+            "v" if crate::keys::command(key.modifiers) => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                     input.insert(&text);
                 }

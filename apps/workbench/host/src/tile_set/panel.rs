@@ -454,7 +454,7 @@ impl Workbench {
         let Some(cell) = sets.cell_under(at) else { return };
         let taken = sets.atlas().is_some_and(|atlas| atlas.tile_at(cell).is_some());
         let create = !taken && sets.view == View::Tiles && sets.editable();
-        let add = !create && (modifiers.shift || modifiers.platform);
+        let add = !create && (modifiers.shift || crate::keys::command(modifiers));
         sets.drag = Some(Drag::Cells { from: cell, to: cell, create, merged: create && modifiers.shift, add });
     }
 

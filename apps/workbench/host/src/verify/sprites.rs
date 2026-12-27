@@ -97,7 +97,7 @@ impl Test<'_> {
             3 => {
                 self.holds("\"name\": &\"saut\"");
                 self.holds("animation = &\"saut\"\n");
-                self.drop_file("sprites", "slime.png", "sprites:drop", Modifiers::command());
+                self.drop_file("sprites", "slime.png", "sprites:drop", crate::keys::COMMAND);
             }
             4 => {
                 if self.with(|this| this.sprites.cutter.is_none()) {
@@ -154,7 +154,7 @@ impl Test<'_> {
             }
             11 => {
                 self.shows_clip("repos", 1, &[0]);
-                self.drop_file("sprites", "slime.png", "sprites:frame:0", Modifiers::command());
+                self.drop_file("sprites", "slime.png", "sprites:frame:0", crate::keys::COMMAND);
             }
             12 => {
                 if self.with(|this| this.sprites.cutter.is_none()) {

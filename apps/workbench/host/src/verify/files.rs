@@ -181,7 +181,7 @@ impl Test<'_> {
                 self.press_file("tile_material.tres");
                 self.click_with("tiles_rough.webp", gpui::Modifiers::shift());
                 assert_eq!(self.chosen(), ["stage/tile_material.tres", "stage/tiles.tres", "stage/tiles_rough.webp"]);
-                self.click_with("tiles.tres", gpui::Modifiers::command());
+                self.click_with("tiles.tres", crate::keys::COMMAND);
                 assert_eq!(self.chosen(), ["stage/tile_material.tres", "stage/tiles_rough.webp"]);
             }
             7 => {
@@ -225,7 +225,7 @@ impl Test<'_> {
                     this.files.refresh();
                 });
                 self.press_file("note_a.json");
-                self.click_with("note_b.json", gpui::Modifiers::command());
+                self.click_with("note_b.json", crate::keys::COMMAND);
                 self.choose_file("note_a.json", Command::DeleteFile);
                 assert_eq!(self.chosen().len(), 2, "a right click keeps the choice");
                 self.press_file("delete:yes");

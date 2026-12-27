@@ -275,7 +275,7 @@ impl Render for Workbench {
                     .border_color(rgb(theme::get().border))
                     .child(div().flex().flex_none().gap_1().child(self.output_button(cx)).child(self.debugger_button(cx)).child(self.animation_button(cx)).children(self.tile_set_button(cx)).children(self.sprite_frames_button(cx)))
                     .child(
-                        div().flex_1().min_w_0().truncate().child(if self.status.is_empty() {
+                        div().flex_1().min_w_0().truncate().child(crate::keys::label(if self.status.is_empty() {
                             match self.selected_paths.len() {
                                 0 => "Aucune sélection".into(),
                                 1 => "1 nœud sélectionné".into(),
@@ -283,7 +283,7 @@ impl Render for Workbench {
                             }
                         } else {
                             self.status.clone()
-                        }),
+                        })),
                     )
                     .child(
                         div()
@@ -292,7 +292,7 @@ impl Render for Workbench {
                             .text_color(rgb(theme::get().muted))
                             .children((self.panel_shown(Panel::Viewport) && !searching).then_some(
                                 if self.camera_view.is_some() { "Échap  Quitter l’aperçu caméra".to_owned() }
-                                else if self.painting() { self.cells_hint().to_owned() }
+                                else if self.painting() { crate::keys::label(self.cells_hint()).to_string() }
                                 else {
                                     format!(
                                         "Clic droit  Orbiter     Molette  Zoomer     {}  Cadrer",

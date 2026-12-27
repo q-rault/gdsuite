@@ -211,7 +211,7 @@ pub(crate) fn verify(step: u8, entity: &gpui::WeakEntity<Workbench>, window: &mu
         editor.unmark_text(window, cx);
     });
     window.draw(cx).clear(cx);
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     window.draw(cx).clear(cx);
     type_text("print(\"GDSuite Workbench\")", window, cx);
     window.draw(cx).clear(cx);
@@ -222,12 +222,12 @@ pub(crate) fn verify(step: u8, entity: &gpui::WeakEntity<Workbench>, window: &mu
     // W picks the move tool and Backspace deletes nodes with Godot's keys: here they type.
     let (nodes, scene) = entity.update(cx, |this, _| (this.nodes.len(), this.document.text().to_owned())).unwrap();
     // A cursor move ends the native editor's typing group before the next word.
-    crate::test_key("left", window, cx);
-    crate::test_key("right", window, cx);
+    crate::verify::input::test_code_key("left", window, cx);
+    crate::verify::input::test_code_key("right", window, cx);
     window.dispatch_keystroke(gpui::Keystroke::parse("w").unwrap(), cx);
     assert_eq!(line(entity, cx, 4), "\tprint(\"GDSuite Workbench\")w");
-    crate::test_key("backspace", window, cx);
-    crate::test_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("backspace", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
     entity
         .update(cx, |this, _| {
             assert_eq!(this.nodes.len(), nodes, "no node was deleted");
@@ -237,14 +237,14 @@ pub(crate) fn verify(step: u8, entity: &gpui::WeakEntity<Workbench>, window: &mu
     assert_eq!(line(entity, cx, 4), "\tprint(\"GDSuite Workbench\")w", "⌘Z undoes the script's last edit");
     println!("SCRIPT KEYS PASS");
 
-    crate::test_key("cmd-z", window, cx);
-    crate::test_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
     assert_eq!(line(entity, cx, 4), "\t");
-    crate::test_key("cmd-shift-z", window, cx);
+    crate::verify::input::test_code_key("cmd-shift-z", window, cx);
     assert_eq!(line(entity, cx, 4), "\tprint(\"GDSuite Workbench\")");
     println!("SCRIPT UNDO PASS");
 
-    crate::test_key("cmd-s", window, cx);
+    crate::verify::input::test_code_key("cmd-s", window, cx);
     window.draw(cx).clear(cx);
     crate::demo::frame(window, 1200, None);
     entity
@@ -280,7 +280,7 @@ fn verify_new_script(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, 
     // A wrong line under `extends`, typed at the end of the first line.
     let target = entity.update(cx, |this, _| this.script.origin + point(px(260.), px(crate::script::LINE * 0.5))).unwrap();
     crate::run_test_input(crate::TestInput::Click(target), window, cx);
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     type_text("var speed: int = \"fast\"", window, cx);
     assert_eq!(line(entity, cx, 1), "var speed: int = \"fast\"");
     after_analysis(4, entity, window, cx);
@@ -296,21 +296,21 @@ fn verify_error(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, cx: &
     println!("SCRIPT DIAGNOSTICS PASS");
 
     // The line replaced by one gdtidy formats, with ⌥⇧F.
-    crate::test_key("cmd-shift-left", window, cx);
+    crate::verify::input::test_code_key(if crate::keys::MAC { "cmd-shift-left" } else { "shift-home" }, window, cx);
     type_text("var count=1", window, cx);
     assert_eq!(line(entity, cx, 1), "var count=1");
-    crate::test_key("alt-shift-f", window, cx);
+    crate::verify::input::test_code_key("alt-shift-f", window, cx);
     window.draw(cx).clear(cx);
     crate::demo::frame(window, 1200, None);
     assert_eq!(line(entity, cx, 1), "var count = 1", "{}", entity.update(cx, |this, _| this.status.clone()).unwrap());
-    crate::test_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
     assert_eq!(line(entity, cx, 1), "var count=1", "one undo step");
-    crate::test_key("cmd-shift-z", window, cx);
+    crate::verify::input::test_code_key("cmd-shift-z", window, cx);
     assert_eq!(line(entity, cx, 1), "var count = 1");
     println!("SCRIPT FORMAT PASS");
 
     // Saving analyzes the text and writes what was found in Sortie, as Godot does.
-    crate::test_key("cmd-s", window, cx);
+    crate::verify::input::test_code_key("cmd-s", window, cx);
     after_analysis(5, entity, window, cx);
 }
 
@@ -342,9 +342,9 @@ fn verify_find(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, cx: &m
         entity.update(cx, |this, _| this.script.open.as_ref().unwrap().buffer.selection()).unwrap()
     };
     let result = |line: usize| Some((Pos::new(line, 1), Pos::new(line, 5)));
-    crate::test_key("cmd-l", window, cx);
+    crate::verify::input::test_code_key("cmd-l", window, cx);
     type_text("6", window, cx);
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     entity
         .update(cx, |this, _| {
             assert_eq!(this.script.open.as_ref().unwrap().buffer.cursor, Pos::new(5, 0), "⌘L 6 goes to line 6");
@@ -353,7 +353,7 @@ fn verify_find(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, cx: &m
         .unwrap();
     println!("SCRIPT GOTO PASS");
 
-    crate::test_key("cmd-f", window, cx);
+    crate::verify::input::test_code_key("cmd-f", window, cx);
     type_text("pass", window, cx);
     window.draw(cx).clear(cx);
     crate::demo::frame(window, 1200, None);
@@ -363,45 +363,45 @@ fn verify_find(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, cx: &m
         .update(cx, |this, _| this.script.open.as_ref().unwrap().component.as_ref().unwrap().shown_results.len())
         .unwrap();
     assert_eq!(shown, 2, "the editor frames both results");
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     assert_eq!(selection(entity, cx), result(11));
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     assert_eq!(selection(entity, cx), result(6), "Enter goes around to the first one");
-    crate::test_key("shift-enter", window, cx);
+    crate::verify::input::test_code_key("shift-enter", window, cx);
     assert_eq!(selection(entity, cx), result(11), "⇧Entrée goes back, around the start");
-    crate::test_key("cmd-g", window, cx);
+    crate::verify::input::test_code_key("cmd-g", window, cx);
     assert_eq!(selection(entity, cx), result(6), "⌘G finds the next one");
 
     // ⌥⌘F shows the replace field: Enter replaces the selected result, ⌘Entrée every other one.
-    crate::test_key("cmd-alt-f", window, cx);
+    crate::verify::input::test_code_key("cmd-alt-f", window, cx);
     type_text("return", window, cx);
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     assert_eq!(line(entity, cx, 6), "\treturn # Replace with function body.");
     assert_eq!(selection(entity, cx), result(11), "then the next result is selected");
     window.draw(cx).clear(cx);
     crate::demo::frame(window, 1200, None);
-    crate::test_key("cmd-enter", window, cx);
+    crate::verify::input::test_code_key("cmd-enter", window, cx);
     assert_eq!(line(entity, cx, 11), "\treturn");
     assert_eq!(entity.update(cx, |this, _| this.find_count()).unwrap(), (None, 0));
-    crate::test_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
     assert_eq!(line(entity, cx, 11), "\tpass", "⌘Z undoes Tout remplacer at once");
-    crate::test_key("cmd-shift-z", window, cx);
-    crate::test_key("escape", window, cx);
+    crate::verify::input::test_code_key("cmd-shift-z", window, cx);
+    crate::verify::input::test_code_key("escape", window, cx);
     entity.update(cx, |this, _| assert!(this.script.editing && this.script.prompt.is_none())).unwrap();
-    crate::test_key("cmd-z", window, cx);
-    crate::test_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
+    crate::verify::input::test_code_key("cmd-z", window, cx);
     assert_eq!((line(entity, cx, 6).as_str(), line(entity, cx, 11).as_str()), ("\tpass # Replace with function body.", "\tpass"));
-    crate::test_key("cmd-shift-z", window, cx);
-    crate::test_key("cmd-shift-z", window, cx);
+    crate::verify::input::test_code_key("cmd-shift-z", window, cx);
+    crate::verify::input::test_code_key("cmd-shift-z", window, cx);
     assert_eq!(line(entity, cx, 11), "\treturn");
-    crate::test_key("cmd-s", window, cx);
+    crate::verify::input::test_code_key("cmd-s", window, cx);
     entity.update(cx, |this, _| assert!(!this.script.open.as_ref().unwrap().buffer.dirty())).unwrap();
     println!("SCRIPT FIND PASS");
 }
 
 /// A click with ⌘ held.
 fn cmd_click(position: gpui::Point<gpui::Pixels>, window: &mut Window, cx: &mut App) {
-    let modifiers = gpui::Modifiers { platform: true, ..Default::default() };
+    let modifiers = crate::keys::COMMAND;
     let button = gpui::MouseButton::Left;
     window.dispatch_event(
         gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button, position, modifiers, click_count: 1, ..Default::default() }),
@@ -427,13 +427,13 @@ fn verify_definition(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, 
             .unwrap()
     };
     let start = place(entity, cx);
-    crate::test_key("ctrl-cmd-j", window, cx);
+    crate::verify::input::test_code_key("ctrl-cmd-j", window, cx);
     type_text("proc", window, cx);
     window.draw(cx).clear(cx);
     crate::demo::frame(window, 1200, None);
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     assert_eq!(place(entity, cx).1, Pos::new(10, 5), "⌃⌘J proc goes to _process");
-    crate::test_key("ctrl-cmd-left", window, cx);
+    crate::verify::input::test_code_key("ctrl-cmd-left", window, cx);
     assert_eq!(place(entity, cx), start, "⌃⌘← goes back");
     println!("SCRIPT FUNCTION PASS");
 
@@ -529,7 +529,7 @@ fn verify_completion(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, 
         })
         .unwrap();
     window.draw(cx).clear(cx);
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     type_text("contact_n", window, cx);
     let local = first(entity, cx);
     window.draw(cx).clear(cx);
@@ -539,7 +539,7 @@ fn verify_completion(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, 
         (open.buffer.cursor, open.buffer.line(32).to_owned(), this.script.editing)
     }).unwrap();
     assert_eq!(local, Some(("contact_normal".to_string(), ItemKind::Local)), "the local as it is typed at {at:?}");
-    crate::test_key("enter", window, cx);
+    crate::verify::input::test_code_key("enter", window, cx);
     assert_eq!(line(entity, cx, 32), "\t\tcontact_normal");
     assert_eq!(first(entity, cx), None, "Enter takes the name and closes the list");
     type_text(".", window, cx);
@@ -548,12 +548,12 @@ fn verify_completion(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, 
     window.draw(cx).clear(cx);
     crate::demo::frame(window, 1200, None);
     assert_eq!(method, Some(("normalized".to_string(), ItemKind::Method)), "a method of Vector3");
-    crate::test_key("tab", window, cx);
+    crate::verify::input::test_code_key("tab", window, cx);
     assert_eq!(line(entity, cx, 32), "\t\tcontact_normal.normalized()");
     entity.update(cx, |this, _| assert_eq!(this.script.open.as_ref().unwrap().buffer.cursor, Pos::new(32, 29))).unwrap();
-    crate::test_key("ctrl-space", window, cx);
+    crate::verify::input::test_code_key("ctrl-space", window, cx);
     assert!(first(entity, cx).is_some(), "⌃Espace asks for the list");
-    crate::test_key("escape", window, cx);
+    crate::verify::input::test_code_key("escape", window, cx);
     assert_eq!(first(entity, cx), None);
     for _ in 0..30 {
         if !entity.update(cx, |this, cx| {
@@ -562,7 +562,7 @@ fn verify_completion(entity: &gpui::WeakEntity<Workbench>, window: &mut Window, 
         }).unwrap() {
             break;
         }
-        crate::test_key("cmd-z", window, cx);
+        crate::verify::input::test_code_key("cmd-z", window, cx);
     }
     entity.update(cx, |this, _| assert!(!this.script_dirty(), "undone to the saved text")).unwrap();
     assert_eq!(line(entity, cx, 32), "");

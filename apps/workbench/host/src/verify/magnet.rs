@@ -76,7 +76,7 @@ impl Magnet<'_> {
     }
 
     fn step(&mut self, step: usize) {
-        let command = Modifiers { platform: true, ..Modifiers::default() };
+        let command = crate::keys::COMMAND;
         let shift = Modifiers { shift: true, ..Modifiers::default() };
         match step {
             0 => {

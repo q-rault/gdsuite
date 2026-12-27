@@ -13,7 +13,7 @@ use crate::workspaces::DragLabel;
 use crate::file_actions::NewFile;
 use crate::inspector::InputTarget;
 use crate::popup::Entry;
-use crate::{Workbench, layout::Panel, theme};
+use crate::{Workbench, keys as shortcuts, layout::Panel, theme};
 use gpui::{
     App, Bounds, ClipboardItem, Context, Div, Focusable as _, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Stateful, Window, canvas, div, fill, point,
     prelude::*, px, rgb, rgba, size,
@@ -160,11 +160,12 @@ const SHADER_KEYS: &[(&str, Act)] = &[
     ("cmd-shift-b", Act::BookmarkStep(false)),
 ];
 
-/// ⇧⌘B sets a breakpoint, though Godot also writes it beside the previous bookmark.
+/// On macOS, ⇧⌘B sets a breakpoint, though Godot also writes it beside the previous
+/// bookmark. Elsewhere, Godot has F9 for the breakpoint.
 const SCRIPT_KEYS: &[(&str, Act)] = &[
     ("alt-r", Act::Text(Gesture::Region)),
     ("cmd-ctrl-j", Act::Function),
-    ("cmd-shift-b", Act::Run(Command::ToggleBreakpoint)),
+    (if shortcuts::MAC { "cmd-shift-b" } else { "f9" }, Act::Run(Command::ToggleBreakpoint)),
     ("cmd-shift-f9", Act::ClearBreakpoints),
     ("ctrl-.", Act::BreakpointStep(true)),
     ("ctrl-,", Act::BreakpointStep(false)),
@@ -183,8 +184,11 @@ fn help_page(word: &str) -> String {
     }
 }
 
+const PREVIOUS_BOOKMARK: &[(&str, Act)] = &[("cmd-shift-b", Act::BookmarkStep(false))];
+
 fn keys(shaders: bool) -> impl Iterator<Item = &'static (&'static str, Act)> {
-    KEYS.iter().chain(if shaders { SHADER_KEYS } else { SCRIPT_KEYS })
+    let bookmark = if shaders || shortcuts::MAC { &[] } else { PREVIOUS_BOOKMARK };
+    KEYS.iter().chain(if shaders { SHADER_KEYS } else { SCRIPT_KEYS }).chain(bookmark)
 }
 
 /// A file of the list, dragged to another place.
@@ -497,7 +501,7 @@ impl Workbench {
             return false;
         }
         let act = keys(self.script.shaders).find(|(keys, act)| {
-            !native(act) && Keystroke::parse_with_os(&self.key_equivalents.apply(keys), gpui::OperatingSystem::Mac).is_ok_and(|keys| keys.modifiers == key.modifiers && keys.key == key.key)
+            !native(act) && Keystroke::parse_with_os(&self.key_equivalents.apply(&shortcuts::code(keys)), gpui::OperatingSystem::Mac).is_ok_and(|keys| keys.modifiers == key.modifiers && keys.key == key.key)
         });
         let Some((_, act)) = act else { return false };
         self.code_act(act.clone(), window, cx);
@@ -771,7 +775,7 @@ impl Workbench {
 
     fn code_entries(&self, menu: Menu) -> Vec<Entry<Act>> {
         let shaders = self.script.shaders;
-        let keys = |act: &Act| keys(shaders).find(|(_, other)| other == act).map(|(keys, _)| crate::search::display(&self.key_equivalents.apply(keys)));
+        let keys = |act: &Act| keys(shaders).find(|(_, other)| other == act).map(|(keys, _)| shortcuts::display(&self.key_equivalents.apply(&shortcuts::code(keys))));
         let entry = |label: &str, act: Act| Entry { keys: keys(&act), ..Entry::new(label, act) };
         let more = |label: &str, menu: Menu| Entry { more: true, ..Entry::new(label, Act::Menu(menu)) };
         let line = |entry: Entry<Act>| Entry { line: true, ..entry };
@@ -1436,7 +1440,53 @@ mod tests {
             for (index, (key, act)) in keys(shaders).enumerate() {
                 assert!(Keystroke::parse(key).is_ok(), "{key}");
                 assert!(keys(shaders).take(index).all(|(other, done)| other != key && done != act), "{key} twice");
+                let elsewhere = shortcuts::code_elsewhere(key);
+                assert!(keys(shaders).take(index).all(|(other, _)| shortcuts::code_elsewhere(other) != elsewhere), "{elsewhere} twice outside macOS");
             }
+        }
+    }
+
+    /// As Godot 4.8 lists them on Windows, in `script_editor` and `script_text_editor`.
+    #[test]
+    fn outside_macos_the_keys_are_those_of_godot() {
+        for (name, key, act) in [
+            ("new_script", "ctrl-n", Act::New(false)),
+            ("reopen_closed_script", "ctrl-shift-t", Act::Reopen),
+            ("save", "ctrl-alt-s", Act::Save),
+            ("save_all", "alt-shift-s", Act::SaveAll),
+            ("close_file", "ctrl-w", Act::Close),
+            ("duplicate_selection", "ctrl-shift-d", Act::Text(Gesture::DuplicateSelection)),
+            ("duplicate_lines", "ctrl-alt-down", Act::Text(Gesture::DuplicateLines)),
+            ("toggle_word_wrap", "alt-z", Act::Wrap),
+            ("move_up", "alt-up", Act::Text(Gesture::MoveUp)),
+            ("move_down", "alt-down", Act::Text(Gesture::MoveDown)),
+            ("unindent", "shift-tab", Act::Text(Gesture::Unindent)),
+            ("delete_line", "ctrl-shift-k", Act::Text(Gesture::DeleteLines)),
+            ("join_lines", "ctrl-shift-j", Act::Text(Gesture::JoinLines)),
+            ("toggle_comment", "ctrl-k", Act::Comment),
+            ("toggle_fold_line", "alt-f", Act::Fold),
+            ("trim_trailing_whitespace", "ctrl-alt-t", Act::Text(Gesture::TrimSpaces)),
+            ("convert_indent_to_spaces", "ctrl-shift-y", Act::Text(Gesture::ToSpaces)),
+            ("convert_indent_to_tabs", "ctrl-shift-i", Act::Text(Gesture::ToTabs)),
+            ("find", "ctrl-f", Act::Find),
+            ("find_next", "f3", Act::FindStep(true)),
+            ("find_previous", "shift-f3", Act::FindStep(false)),
+            ("replace", "ctrl-r", Act::Replace),
+            ("goto_line", "ctrl-g", Act::Line),
+            ("toggle_bookmark", "ctrl-alt-b", Act::Bookmark),
+            ("goto_next_bookmark", "ctrl-b", Act::BookmarkStep(true)),
+            ("convert_to_uppercase", "shift-f4", Act::Text(Gesture::Uppercase)),
+            ("convert_to_lowercase", "shift-f5", Act::Text(Gesture::Lowercase)),
+            ("capitalize", "shift-f6", Act::Text(Gesture::Capitalize)),
+            ("create_code_region", "alt-r", Act::Text(Gesture::Region)),
+            ("goto_function", "ctrl-alt-f", Act::Function),
+            ("remove_all_breakpoints", "ctrl-shift-f9", Act::ClearBreakpoints),
+            ("goto_next_breakpoint", "ctrl-.", Act::BreakpointStep(true)),
+            ("goto_previous_breakpoint", "ctrl-,", Act::BreakpointStep(false)),
+            ("contextual_help", "alt-f1", Act::Help),
+        ] {
+            let (here, _) = keys(false).find(|(_, other)| *other == act).unwrap();
+            assert_eq!(shortcuts::code_elsewhere(here), key, "{name}");
         }
     }
 

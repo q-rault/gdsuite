@@ -301,7 +301,7 @@ impl Workbench {
             "backspace" | "delete" => {
                 name.pop();
             }
-            "v" if key.modifiers.platform => {
+            "v" if crate::keys::command(key.modifiers) => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                     name.extend(
                         text.chars()

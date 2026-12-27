@@ -669,6 +669,11 @@ impl Workbench {
         if key.key == "escape" {
             self.script.asked = None;
         }
+        // Outside macOS, gpui-component only has Ctrl+Y.
+        if !crate::keys::MAC && self.script.editing && key.key == "z" && m.platform && m.shift {
+            self.script_undo(true, window, cx);
+            return true;
+        }
         // gpui-component edits the text; the Workbench keeps its own commands.
         self.script.editing && match (key.key.as_str(), m.platform, m.control) {
             ("left", true, _) if m.control || m.alt => self.script_edit_key(key, window, cx),
@@ -823,7 +828,7 @@ impl Workbench {
                         });
                         if let Some(row) = gutter {
                             this.toggle_breakpoint_at(Some(row));
-                        } else if event.modifiers.platform && event.click_count == 1
+                        } else if crate::keys::command(event.modifiers) && event.click_count == 1
                             && let Some(open) = this.script.open.as_mut()
                             && let Some(component) = &open.component
                             && let Some(hit) = component.state.read(cx).hit_test(event.position)

@@ -893,7 +893,7 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(|this, event: &MouseDownEvent, window, cx| {
                             window.focus(&this.focus, cx);
-                            if let Some(tile) = this.cells.tile_at(event.position).filter(|_| event.modifiers.shift || event.modifiers.platform) {
+                            if let Some(tile) = this.cells.tile_at(event.position).filter(|_| event.modifiers.shift || crate::keys::command(event.modifiers)) {
                                 // Another tile for the pattern, or for chance to draw.
                                 this.cells.add(tile);
                                 this.start_painting();

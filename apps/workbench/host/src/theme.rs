@@ -355,5 +355,5 @@ pub fn hint(label: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) ->
 }
 
 pub fn tooltip(cx: &mut App, label: impl Into<SharedString>) -> gpui::AnyView {
-    cx.new(|_| Tooltip(label.into())).into()
+    cx.new(|_| Tooltip(crate::keys::label(label))).into()
 }

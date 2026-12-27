@@ -17,7 +17,7 @@ fn title(text: impl Into<gpui::SharedString>) -> Div {
 }
 
 fn note(text: impl Into<gpui::SharedString>) -> Div {
-    div().flex_none().text_color(rgb(theme::get().muted)).child(text.into())
+    div().flex_none().text_color(rgb(theme::get().muted)).child(crate::keys::label(text))
 }
 
 /// A name on the left, its fields on the right.

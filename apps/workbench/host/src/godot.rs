@@ -549,8 +549,8 @@ impl Workbench {
                     .relative()
                     .children(self.point_of("godot:status".into(), cx))
                     .map(|status| match help {
-                        Some(shorter) => status.child(Fit::new(self.status.clone()).or_texts(shorter)),
-                        None => status.child(self.status.clone()),
+                        Some(shorter) => status.child(Fit::new(crate::keys::label(self.status.clone())).or_texts(shorter)),
+                        None => status.child(crate::keys::label(self.status.clone())),
                     }),
             )
             .child(div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(palette.window)))
