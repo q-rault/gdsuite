@@ -1446,6 +1446,50 @@ mod tests {
         }
     }
 
+    /// As Godot 4.8 lists them on Windows, in `script_editor` and `script_text_editor`.
+    #[test]
+    fn outside_macos_the_keys_are_those_of_godot() {
+        for (name, key, act) in [
+            ("new_script", "ctrl-n", Act::New(false)),
+            ("reopen_closed_script", "ctrl-shift-t", Act::Reopen),
+            ("save", "ctrl-alt-s", Act::Save),
+            ("save_all", "alt-shift-s", Act::SaveAll),
+            ("close_file", "ctrl-w", Act::Close),
+            ("duplicate_selection", "ctrl-shift-d", Act::Text(Gesture::DuplicateSelection)),
+            ("duplicate_lines", "ctrl-alt-down", Act::Text(Gesture::DuplicateLines)),
+            ("toggle_word_wrap", "alt-z", Act::Wrap),
+            ("move_up", "alt-up", Act::Text(Gesture::MoveUp)),
+            ("move_down", "alt-down", Act::Text(Gesture::MoveDown)),
+            ("unindent", "shift-tab", Act::Text(Gesture::Unindent)),
+            ("delete_line", "ctrl-shift-k", Act::Text(Gesture::DeleteLines)),
+            ("join_lines", "ctrl-shift-j", Act::Text(Gesture::JoinLines)),
+            ("toggle_comment", "ctrl-k", Act::Comment),
+            ("toggle_fold_line", "alt-f", Act::Fold),
+            ("trim_trailing_whitespace", "ctrl-alt-t", Act::Text(Gesture::TrimSpaces)),
+            ("convert_indent_to_spaces", "ctrl-shift-y", Act::Text(Gesture::ToSpaces)),
+            ("convert_indent_to_tabs", "ctrl-shift-i", Act::Text(Gesture::ToTabs)),
+            ("find", "ctrl-f", Act::Find),
+            ("find_next", "f3", Act::FindStep(true)),
+            ("find_previous", "shift-f3", Act::FindStep(false)),
+            ("replace", "ctrl-r", Act::Replace),
+            ("goto_line", "ctrl-g", Act::Line),
+            ("toggle_bookmark", "ctrl-alt-b", Act::Bookmark),
+            ("goto_next_bookmark", "ctrl-b", Act::BookmarkStep(true)),
+            ("convert_to_uppercase", "shift-f4", Act::Text(Gesture::Uppercase)),
+            ("convert_to_lowercase", "shift-f5", Act::Text(Gesture::Lowercase)),
+            ("capitalize", "shift-f6", Act::Text(Gesture::Capitalize)),
+            ("create_code_region", "alt-r", Act::Text(Gesture::Region)),
+            ("goto_function", "ctrl-alt-f", Act::Function),
+            ("remove_all_breakpoints", "ctrl-shift-f9", Act::ClearBreakpoints),
+            ("goto_next_breakpoint", "ctrl-.", Act::BreakpointStep(true)),
+            ("goto_previous_breakpoint", "ctrl-,", Act::BreakpointStep(false)),
+            ("contextual_help", "alt-f1", Act::Help),
+        ] {
+            let (here, _) = keys(false).find(|(_, other)| *other == act).unwrap();
+            assert_eq!(shortcuts::code_elsewhere(here), key, "{name}");
+        }
+    }
+
     #[test]
     fn blocks_fold_from_brace_to_brace() {
         let text = "void a() {\n\tb;\n\tif (c) {\n\t\td;\n\t}\n}\n// {\n/* {\n} */\nvoid e() {}\nvoid f() {\n}";

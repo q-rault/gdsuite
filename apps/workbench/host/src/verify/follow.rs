@@ -60,7 +60,8 @@ impl Interface<'_> {
             2 => {
                 self.choose_node("Body");
                 self.picture();
-                self.key("enter");
+                // The key of Godot in each system.
+                self.key(if crate::keys::MAC { "enter" } else { "f2" });
                 self.with(|this| assert!(this.rename_input.is_some(), "{}", this.status));
                 self.key("cmd-a");
                 self.key("backspace");
