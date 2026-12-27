@@ -22,9 +22,9 @@ pub(crate) struct Fit {
     /// The first one that fits shows.
     texts: Vec<SharedString>,
     rest: Rest,
-    /// What goes over the text, and only with it.
-    over: Vec<AnyElement>,
-    hidden: Rc<Cell<bool>>,
+    /// What goes over each text, and only with it.
+    over: Vec<(usize, AnyElement)>,
+    replaced: Rc<Cell<bool>>,
 }
 
 /// Rounding never hides a text.
@@ -32,7 +32,7 @@ const SLACK: Pixels = px(0.5);
 
 impl Fit {
     pub(crate) fn new(text: impl Into<SharedString>) -> Self {
-        Self { texts: vec![text.into()], rest: Rest::Nothing, over: Vec::new(), hidden: Rc::default() }
+        Self { texts: vec![text.into()], rest: Rest::Nothing, over: Vec::new(), replaced: Rc::default() }
     }
 
     /// The line goes with the text.
@@ -48,6 +48,12 @@ impl Fit {
         Self { rest: Rest::Start, ..self }
     }
 
+    /// A shorter text, for when those before it do not fit.
+    pub(crate) fn or_text(mut self, shorter: Option<impl Into<SharedString>>) -> Self {
+        self.texts.extend(shorter.map(Into::into));
+        self
+    }
+
     /// Shorter texts, from the longest one. The last one always shows.
     pub(crate) fn or_texts(mut self, shorter: impl IntoIterator<Item = &'static str>) -> Self {
         self.texts.extend(shorter.into_iter().map(SharedString::from));
@@ -55,14 +61,15 @@ impl Fit {
         self
     }
 
-    pub(crate) fn over(mut self, over: Option<impl IntoElement>) -> Self {
-        self.over.extend(over.map(IntoElement::into_any_element));
+    /// Draws this over the text of this index when it shows, 0 for the whole one.
+    pub(crate) fn over(mut self, index: usize, over: Option<impl IntoElement>) -> Self {
+        self.over.extend(over.map(|over| (index, over.into_any_element())));
         self
     }
 
-    /// Whether the text is hidden, once it is drawn: its tooltip then says it.
-    pub(crate) fn hidden(&self) -> Rc<Cell<bool>> {
-        Rc::clone(&self.hidden)
+    /// Whether the whole text gave its place, once it is drawn: its tooltip then says it.
+    pub(crate) fn replaced(&self) -> Rc<Cell<bool>> {
+        Rc::clone(&self.replaced)
     }
 }
 
@@ -115,9 +122,9 @@ impl Element for Fit {
             Rest::Last => Some(widths.len() - 1),
             _ => None,
         });
-        self.hidden.set(index.is_none());
+        self.replaced.set(index != Some(0));
         let shown: Div = match (index, &mut self.rest) {
-            (Some(index), _) => div().relative().w_full().truncate().child(self.texts[index].clone()).children(self.over.drain(..)),
+            (Some(index), _) => div().relative().w_full().truncate().child(self.texts[index].clone()).children(self.over.drain(..).filter(|(over, _)| *over == index).map(|(_, over)| over)),
             (None, Rest::Icon(icon, _)) => div().size_full().flex().items_center().children(icon.take()),
             (None, _) => return None,
         };

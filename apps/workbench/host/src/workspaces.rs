@@ -1160,11 +1160,17 @@ impl Workbench {
         let entity = cx.entity();
         let moving = self.panel_menu_open(panel);
         let icon = || crate::godot::picture(self.panel_icon(panel));
-        // Too narrow for its name, the panel has its icon only.
+        // Too narrow for its name, the panel has its short one, then its icon only.
         let pictured = self.layout.interface().modern();
-        let name = title.then(|| Fit::new(self.panel_name(panel))).map(|name| if pictured { name } else { name.or_icon(icon(), px(16.)) });
-        let nameless = name.as_ref().map(Fit::hidden);
-        let label = self.panel_name(panel);
+        let (label, short) = (self.panel_name(panel), panel.short_label());
+        let name = title.then(|| {
+            let mut name = Fit::new(label).or_text(short);
+            for (index, text) in [Some(label), short].into_iter().flatten().enumerate() {
+                name = name.over(index, self.point_of(format!("title:{panel:?}:{text}"), cx));
+            }
+            if pictured { name } else { name.or_icon(icon(), px(16.)) }
+        });
+        let replaced = name.as_ref().map(Fit::replaced);
         div()
             .id(format!("grip-{title}-{panel:?}"))
             .h(theme::tall(28.))
@@ -1184,8 +1190,8 @@ impl Workbench {
             .children(name.map(|name| div().min_w_0().font_weight(gpui::FontWeight::SEMIBOLD).child(name)))
             .tooltip(move |_, cx| {
                 let hint = "Glisser pour déplacer, cliquer pour les autres actions";
-                let hidden = nameless.as_ref().is_some_and(|nameless| nameless.get());
-                theme::tooltip(cx, if hidden { format!("{label} · {hint}") } else { hint.into() })
+                let replaced = replaced.as_ref().is_some_and(|replaced| replaced.get());
+                theme::tooltip(cx, if replaced { format!("{label} · {hint}") } else { hint.into() })
             })
             .children(
                 (self.verify.is_some() && title && panel == Panel::Inspector).then(|| {

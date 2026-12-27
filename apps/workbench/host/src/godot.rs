@@ -613,7 +613,7 @@ impl Workbench {
             .children(self.point_of(format!("filter:{hint}"), cx))
             // In a narrow panel the hint is cut, as in Godot, and hidden when less than half of it shows: the pointer gives it whole.
             .child(div().id(SharedString::from(format!("hint-{hint}"))).tooltip(theme::hint(hint)).flex_1().min_w_0().truncate().map(|field| {
-                if filled { field.child(text) } else { field.child(Fit::new(text).or_start().over(self.point_of(format!("hint:{hint}"), cx))) }
+                if filled { field.child(text) } else { field.child(Fit::new(text).or_start().over(0, self.point_of(format!("hint:{hint}"), cx))) }
             }))
             .child(if filled && !value.is_empty() {
                 theme::icon_quiet(icons::CLOSE).size(theme::tall(18.)).on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {

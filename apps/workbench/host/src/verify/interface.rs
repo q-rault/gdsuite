@@ -10,7 +10,7 @@ use crate::{TestInput, Workbench, run_test_input, test_key, test_text, theme};
 use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WeakEntity, Window, point, px};
 use std::time::{Duration, Instant};
 
-const STEPS: usize = 20;
+const STEPS: usize = 21;
 
 pub(super) struct Interface<'a> {
     pub(super) entity: &'a WeakEntity<Workbench>,
@@ -132,6 +132,28 @@ impl Interface<'_> {
         });
         self.command(Command::ResetLayout);
         self.shows(&[Panel::Files]);
+    }
+
+    /// From a wide panel to a narrow one: its name, the short one, then its icon alone.
+    fn title_gets_shorter(&mut self) {
+        let mut seen: Vec<Option<&str>> = Vec::new();
+        for share in (4..=16).rev() {
+            self.with(|this| {
+                this.layout.set_share(&[], share as f32 * 0.025);
+                this.test.forget();
+            });
+            self.draw();
+            let title = self.with(|this| {
+                assert!(this.test.points.contains_key("grip:Scene"), "the header has no handle");
+                let shown: Vec<_> = ["Arbre de scène", "Scène"].into_iter().filter(|name| this.test.points.contains_key(&format!("title:Scene:{name}"))).collect();
+                assert!(shown.len() < 2, "two names at once: {shown:?}");
+                shown.first().copied()
+            });
+            if seen.last() != Some(&title) {
+                seen.push(title);
+            }
+        }
+        assert_eq!(seen, [Some("Arbre de scène"), Some("Scène"), None]);
     }
 
     fn step(&mut self, step: usize) {
@@ -326,6 +348,12 @@ impl Interface<'_> {
                 self.with(|this| assert!(!this.files.shows_tree()));
             }
             19 => {
+                self.command(Command::Profile(ProfileId::Documents));
+                self.title_gets_shorter();
+                self.command(Command::ResetLayout);
+                println!("INTERFACE TITLE PASS a narrow panel shows its short name, then its icon");
+            }
+            20 => {
                 self.command(Command::Profile(ProfileId::Godot));
                 assert!(theme::godot());
                 self.with(|this| assert!(this.files.shows_tree()));

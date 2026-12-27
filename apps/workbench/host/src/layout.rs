@@ -152,6 +152,12 @@ impl Panel {
         }
     }
 
+    /// Godot's name when it is shorter than ours, for a narrow header.
+    pub fn short_label(self) -> Option<&'static str> {
+        let short = self.godot_label();
+        (short.chars().count() < self.label().chars().count()).then_some(short)
+    }
+
     /// Godot's icon for the panel.
     pub fn icon(self) -> &'static str {
         match self {
