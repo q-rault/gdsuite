@@ -91,8 +91,10 @@ fn from_elsewhere(key: &Keystroke) -> Option<Keystroke> {
     }
     let mut key = key.clone();
     let same = |keys: &'static str| Keystroke::parse(keys).is_ok_and(|other| other.modifiers == held && other.key == key.key);
-    // The keys in the other order are only for the menus of Godot's code editors.
-    if let Some((mac, _)) = CODE.iter().chain(ELSEWHERE).find(|(mac, other)| !mac.starts_with("cmd-ctrl-") && same(other)) {
+    // The keys in the other order are only for the menus of Godot's code editors. Full
+    // screen stays as it is: with ⌘F in them, its keys of macOS open the find bar.
+    let read = |mac: &str| !mac.starts_with("cmd-ctrl-") && mac != "ctrl-cmd-f";
+    if let Some((mac, _)) = CODE.iter().chain(ELSEWHERE).find(|(mac, other)| read(mac) && same(other)) {
         let mac = Keystroke::parse(mac).expect("a shortcut of the list");
         (key.modifiers, key.key) = (mac.modifiers, mac.key);
     } else if held.control && key.key != "space" {
@@ -100,6 +102,19 @@ fn from_elsewhere(key: &Keystroke) -> Option<Keystroke> {
         (key.modifiers.control, key.modifiers.platform) = (false, true);
     }
     Some(key)
+}
+
+/// The character that AltGr types, as a key pressed alone. Windows says that Ctrl and
+/// Alt are held, as for a shortcut. None for any other key.
+pub(crate) fn alt_gr(key: &Keystroke) -> Option<Keystroke> {
+    if cfg!(windows) { typed_with_both(key) } else { None }
+}
+
+fn typed_with_both(key: &Keystroke) -> Option<Keystroke> {
+    let held = key.modifiers;
+    // Without AltGr on the layout, Ctrl and Alt type nothing, or the key itself.
+    let text = key.key_char.as_ref().filter(|text| **text != key.key && !text.is_empty() && !text.chars().any(char::is_control))?;
+    (held.control && held.alt && !held.platform).then(|| Keystroke { modifiers: Modifiers::default(), key: text.clone(), key_char: Some(text.clone()) })
 }
 
 /// A shortcut of this system as its menus write it: ⌘⇧Z, or Ctrl+Maj+Z.
@@ -203,6 +218,19 @@ mod tests {
             assert_eq!(read(other), Some(Keystroke::parse(mac).unwrap()), "{other}");
         }
         assert_eq!(read("cmd-s"), None, "the Windows key is not ⌘");
+        assert_eq!(read("shift-f11"), Some(Keystroke::parse("shift-f11").unwrap()), "full screen, and not the find bar");
+    }
+
+    #[test]
+    fn alt_gr_types_a_character() {
+        let typed = |keys| typed_with_both(&Keystroke::parse(keys).unwrap());
+        for (keys, text) in [("ctrl-alt-0->@", "@"), ("ctrl-alt-z->ż", "ż"), ("ctrl-alt-shift-l->Ł", "Ł")] {
+            let key = typed(keys).unwrap();
+            assert_eq!((key.modifiers, key.key.as_str(), key.key_char.as_deref()), (Modifiers::default(), text, Some(text)));
+        }
+        for keys in ["ctrl-alt-f", "ctrl-alt-f->f", "ctrl-z->ż", "alt-z->ż", "z->z"] {
+            assert_eq!(typed(keys), None, "{keys}");
+        }
     }
 
     #[test]
