@@ -47,9 +47,10 @@ def shuffled(seed, modes):
 
 def part(which, modes):
     """One mode in `of`: those that look alike, and take as long, are next to each other."""
-    number, of = (int(count) for count in which.split("/"))
-    if not 1 <= number <= of:
+    number, slash, of = which.partition("/")
+    if not (slash and number.isdecimal() and of.isdecimal() and 1 <= int(number) <= int(of) <= len(modes)):
         sys.exit(f"no part {which}")
+    number, of = int(number), int(of)
     return modes[number - 1 :: of]
 
 

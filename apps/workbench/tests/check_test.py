@@ -96,6 +96,18 @@ class Patience(unittest.TestCase):
                 self.assertIn(f"from 1 to 9999, not '{wrong}'", told.stderr)
 
 
+class Part(unittest.TestCase):
+    def test_a_part_that_does_not_exist_is_refused(self):
+        """Neither every mode instead, nor a report without a failure."""
+        with tempfile.TemporaryDirectory() as folder:
+            environment = {**os.environ, "WORKBENCH_CACHE": folder}
+            for asked in (["e2e", "--part", "10/9"], ["e2e", "--part"], ["report", os.devnull, folder, "10/9"]):
+                with self.subTest(asked):
+                    told = subprocess.run([EDITOR / "check.sh", *asked], env=environment, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(told.returncode, 2, told.stdout + told.stderr)
+                    self.assertIn("no part", told.stderr)
+
+
 class RemovedSession(unittest.TestCase):
     @unittest.skipIf(sys.platform == "darwin", "macOS removes the folder in one go")
     def test_a_folder_that_fills_again_is_removed_in_the_end(self):

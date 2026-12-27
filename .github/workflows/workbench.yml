@@ -56,11 +56,12 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          # The same keys as the cache steps below.
+          # The same keys as the cache steps below. The macOS job restores any that
+          # starts with `workbench-`: those of Linux must not.
           CACHE_KEYS: >-
             workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
-            workbench-linux-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
-            workbench-linux-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+            linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
+            linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
         run: python3 -B scripts/ci_plan.py workbench
 
   # The build without a window that the end-to-end tests share.
@@ -87,8 +88,8 @@ jobs:
             ~/.cargo/registry
             apps/workbench/.build/target-demo
             apps/workbench/.build/gdsuite
-          key: workbench-linux-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
-          restore-keys: workbench-linux-tests-
+          key: linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
+          restore-keys: linux-workbench-tests-
       - name: Build
         working-directory: apps/workbench
         run: ./check.sh build test
@@ -113,6 +114,7 @@ jobs:
           name: workbench-linux
           path: ${{ runner.temp }}/built.tar.zst
           compression-level: 0
+          overwrite: true
           retention-days: 1
 
   # Each part ends red if one of its modes does. `modes` says it for all of them.
@@ -167,6 +169,7 @@ jobs:
             apps/workbench/.build/check/*.log
             apps/workbench/.build/check/*-pictures/
           retention-days: 7
+          overwrite: true
 
   modes:
     needs: [build, part]
@@ -215,8 +218,8 @@ jobs:
           path: |
             ~/.cargo/registry
             apps/workbench/.build/target
-          key: workbench-linux-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
-          restore-keys: workbench-linux-unit-
+          key: linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          restore-keys: linux-workbench-unit-
       - name: Unit tests
         working-directory: apps/workbench
         run: ./check.sh unit

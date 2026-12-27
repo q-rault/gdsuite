@@ -6,6 +6,7 @@
 
 use super::materials::Test;
 use crate::commands::Command;
+use crate::editing::waiting::LIMIT;
 use crate::{TestInput, Workbench, run_test_input, test_key};
 use gpui::{App, MouseButton, Pixels, PlatformInput, Point, WeakEntity, Window};
 use std::path::Path;
@@ -128,8 +129,14 @@ impl Test<'_> {
         assert!(right, "{what}: {status}");
     }
 
+    /// Whether what waits is dropped after `LIMIT`, as for the user.
+    fn test_limit(&mut self, tested: bool) {
+        self.with(|this| this.waiting.limit_tested = tested);
+    }
+
     /// What the user does, without a pause. `FIRST` is selected.
     fn act(&mut self, case: Case) {
+        self.test_limit(matches!(case, Case::Lost | Case::Expired));
         match case {
             Case::Overtaken => {
                 self.view(SECOND);
@@ -196,6 +203,7 @@ impl Test<'_> {
     }
 
     fn outcome(&mut self, case: Case, waited: Option<Duration>) {
+        self.test_limit(false);
         let there = self.there();
         match case {
             Case::Overtaken => {
@@ -232,7 +240,7 @@ impl Test<'_> {
             }
             Case::Expired => {
                 let selected = self.selected();
-                let limit = crate::editing::waiting::limit() + Duration::from_millis(500);
+                let limit = LIMIT + crate::verify::patience(1) / 2;
                 self.check(waited.is_some_and(|waited| waited < limit) && selected == [FIRST], &format!("the click waited for {waited:?}"));
             }
         }
@@ -525,13 +533,15 @@ impl Test<'_> {
             }
             38 => {
                 // Godot needs longer for this copy than anything may wait.
-                let delay = crate::editing::waiting::limit() + Duration::from_secs(1);
+                let delay = LIMIT + Duration::from_secs(1);
+                self.test_limit(true);
                 self.with(|this| this.send(&format!("late_reload {}", delay.as_millis())));
                 self.run_now(Command::Duplicate);
                 self.click_row(SECOND);
                 self.run_now(Command::Delete);
             }
             39 => {
+                self.test_limit(false);
                 self.scene_has("ExtraFloor1Copy", true);
                 self.scene_has(SECOND, true);
                 self.with(|this| assert!(this.status.starts_with("Nœud dupliqué. ") && this.status.contains("annulées"), "the lost Delete was not told: {}", this.status));

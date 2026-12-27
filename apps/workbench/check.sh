@@ -234,7 +234,10 @@ e2e() {
       set -- $picked
       echo "e2e: $# modes:" "$@"
       ;;
-    --part) set -- $(python3 -B "$editor/tools/e2e_modes.py" part "$2" $(all_modes)) ;;
+    --part)
+      picked=$(python3 -B "$editor/tools/e2e_modes.py" part "${2:-}" $(all_modes)) || return 2
+      set -- $picked
+      ;;
     -*) echo "e2e: unknown option $1" >&2; return 2 ;;
   esac
   [ "$#" -gt 0 ] || set -- $(all_modes)
@@ -279,8 +282,9 @@ e2e() {
 
 report() {
   [ "$#" -ge 2 ] || { echo "Usage: report KNOWN LOGS [N/OF]" >&2; return 2; }
-  python3 -B "$editor/tools/e2e_report.py" "$1" "$2" \
-    $(python3 -B "$editor/tools/e2e_modes.py" part "${3:-1/1}" $(all_modes)) --all $(all_modes)
+  local part
+  part=$(python3 -B "$editor/tools/e2e_modes.py" part "${3:-1/1}" $(all_modes)) || return 2
+  python3 -B "$editor/tools/e2e_report.py" "$1" "$2" $part --all $(all_modes)
 }
 
 demo() {
