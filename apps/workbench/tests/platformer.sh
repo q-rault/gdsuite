@@ -2435,7 +2435,10 @@ if [ "$mode" = files ]; then
   for step in MOVE RENAME CREATE SEVERAL DELETE; do
     grep -q "^FILES $step PASS" "$log" || { echo "missing FILES $step PASS"; exit 1; }
   done
-  test -f "$tmp/trash/essai.gd" && test -f "$tmp/trash/note_a.json" && test -f "$tmp/trash/note_b.json"
+  # One per line: in a list with &&, only the last one stops the script.
+  test -f "$tmp/trash/essai.gd"
+  test -f "$tmp/trash/note_a.json"
+  test -f "$tmp/trash/note_b.json"
   python3 - "$tmp/files-before" "$tmp/project" <<'PY_FILES'
 from pathlib import Path
 import sys

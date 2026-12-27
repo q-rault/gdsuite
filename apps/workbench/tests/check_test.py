@@ -5,10 +5,15 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 EDITOR = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(EDITOR / "tools"))
+import kept_shaders
+
 MESSAGE = "Godot took a Dock icon while it started."
 
 
@@ -50,9 +55,21 @@ class Mode(unittest.TestCase):
             passed = whole[whole.index("passed() {"):].split("}\n")[0] + "}\n"
             (root / "tests/platformer.sh").write_text(f"#!/bin/sh\nset -eu\n{passed}trap true EXIT\n{lines}\npassed\n")
             (root / "tests/platformer.sh").chmod(0o755)
+            shutil.copytree(EDITOR / "tools", root / "tools")
             environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache")}
             subprocess.run([root / "check.sh", "_mode", "start"], env=environment, check=True)
+            self.kept = list(root.glob("cache/shaders-tests/**/*.cache"))
             return (root / "cache/check/start.result").read_text()
+
+    def test_shaders_are_kept_only_after_a_mode_that_passed(self):
+        folder = f'"$HOME/{kept_shaders.DATA}/Game/{kept_shaders.FOLDER}"'
+        shader = f"mkdir -p {folder}\necho half > {folder}/a.cache"
+        self.run_script(shader)
+        self.assertEqual(len(self.kept), 1)
+        self.run_script(f"{shader}\nexit 0")
+        self.assertEqual(self.kept, [])
+        self.run_script(f'{shader}\necho icon > "$WORKBENCH_DOCK_REPORT"')
+        self.assertEqual(self.kept, [])
 
     def test_a_script_that_stops_before_its_end_fails(self):
         self.assertIn("exit=0 ", self.run_script("true"))

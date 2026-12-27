@@ -43,31 +43,12 @@ def said_error(log):
     return b"ERROR" in log.read_bytes()
 
 
-def content(entry):
-    """Changes when a file of an entry does, or is lost. About 1.5 MB to read."""
-    found = hashlib.sha1()
-    for path in sorted(path for path in entry.rglob("*") if path.is_file() and path != entry / "content"):
-        found.update(json.dumps([str(path.relative_to(entry)), path.stat().st_size]).encode())
-        found.update(path.read_bytes())
-    return found.hexdigest()
-
-
-def whole(entry, key):
-    """Whether an entry is as it was kept."""
-    try:
-        return preview_cache.read_entry(entry, key) is not None and (entry / "content").read_text() == content(entry)
-    except OSError:
-        return False
-
-
 def kept(before, cache, godot, key):
     """The entry of BEFORE in the cache, which this makes the first time."""
     entry = preview_cache.entry_of(cache, before, key, preview_cache.signatures(before))
     # Modes that start together share most projects: the others wait for the first.
     with preview_cache.locked(cache.parent / f"{cache.name}-locks" / entry.name):
-        if not whole(entry, key):
-            # Or Godot would start from the damaged one.
-            shutil.rmtree(entry, ignore_errors=True)
+        if preview_cache.read_entry(entry, key) is None:
             with tempfile.TemporaryDirectory(prefix="swb-import.", dir=before.parent) as folder:
                 scratch = Path(folder)
                 preview_cache.copy(before, scratch, cache, key)
@@ -77,7 +58,6 @@ def kept(before, cache, godot, key):
                     # Said again at each import: never kept.
                     return None
                 preview_cache.save(before, scratch, cache, key)
-                (entry / "content").write_text(content(entry))
         os.utime(entry)
         return entry
 

@@ -167,10 +167,6 @@ run_mode() {
   code=$?
   set -e
   : > "$times/end"
-  if [ "$code" = 0 ] && [ -z "${WORKBENCH_ISOLATED:-}" ]; then
-    python3 -B "$editor/tools/kept_shaders.py" take "$cache/shaders-tests" "$home" || true
-  fi
-  rm -rf "$home"
   # A script may stop early and still end with 0: see `passed` in platformer.sh.
   if [ "$code" = 0 ] && ! grep -qx 'MODE PASSED' "$logs/$mode.log"; then
     echo "FAIL the test stopped before its end" >> "$logs/$mode.log"
@@ -182,6 +178,11 @@ run_mode() {
     [ "$code" != 0 ] || code=1
   fi
   rm -f "$dock"
+  # Only now: a mode that did not pass may have stopped Godot in the middle of a shader.
+  if [ "$code" = 0 ] && [ -z "${WORKBENCH_ISOLATED:-}" ]; then
+    python3 -B "$editor/tools/kept_shaders.py" take "$cache/shaders-tests" "$home" || true
+  fi
+  rm -rf "$home"
   warnings=$(grep -c 'WARNING\|ERROR' "$logs/$mode.log" || true)
   printf '%s exit=%s warn=%s %ss\n' "$mode" "$code" "$warnings" "$(( $(date +%s) - began ))" > "$logs/$mode.result"
 }

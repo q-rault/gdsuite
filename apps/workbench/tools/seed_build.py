@@ -12,7 +12,9 @@ worktree was created would look up to date, with the code of another branch. So
 the clone loses what was compiled from this repository, the packages without a
 source in the Cargo.lock of each Cargo.toml: Cargo compiles these again.
 
-Never fails the build: without a usable source, Cargo compiles everything.
+A target directory from before this rule loses them too, once.
+
+Without a usable source, Cargo compiles everything.
 """
 
 import fcntl
@@ -24,6 +26,8 @@ import subprocess
 import sys
 
 LOCK = Path("release/.cargo-lock")
+# In a target directory that holds nothing compiled from another worktree. open.sh reads it too.
+OURS = "own-code"
 
 
 def worktrees(editor):
@@ -60,8 +64,8 @@ def forget_ours(target, manifests):
         ours = [re.search(r'^name = "(.+)"$', package, re.M)[1] for package in packages if "\nsource = " not in package]
         named = [word for name in ours for word in ("-p", name)]
         subprocess.run(
-            ["cargo", "clean", "--release", "--locked", "--target-dir", str(target), "--manifest-path", str(manifest), *named],
-            check=True, capture_output=True,
+            ["cargo", "clean", "--quiet", "--release", "--locked", "--target-dir", str(target), "--manifest-path", str(manifest), *named],
+            check=True,
         )
 
 
@@ -94,12 +98,20 @@ def seed(target, candidates, manifests=()):
 
 def main():
     editor, target, *manifests = map(Path, sys.argv[1:])
+    if (target / OURS).exists():
+        return
     if target.exists():
+        # Cloned before clones lost our code: it may still hold another branch's. An error
+        # stops the build: compiling on would run that code.
+        forget_ours(target, manifests)
+        (target / OURS).touch()
         return
     try:
         others = sources(worktrees(editor), target.name)
         # The test build shares most of its dependencies with the normal one.
         source = seed(target, others or sources([editor]), manifests)
+        target.mkdir(exist_ok=True)
+        (target / OURS).touch()
     except (OSError, ValueError, subprocess.CalledProcessError):
         return
     if source:

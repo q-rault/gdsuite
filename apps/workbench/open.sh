@@ -104,8 +104,9 @@ case "${WORKBENCH_STEP:-}" in
 prebuilt|import) ;;
 *)
   mkdir -p "$cache/build/host"
-  rsync -a "$editor/engine" "$editor/shared" "$cache/build/"
-  rsync -a "$editor/host/src" "$cache/build/host/"
+  # --delete: a file that left the repository must not compile here any more.
+  rsync -a --delete "$editor/engine" "$editor/shared" "$cache/build/"
+  rsync -a --delete "$editor/host/src" "$cache/build/host/"
   rsync -a --delete "$editor/host/icons/" "$cache/build/host/icons/"
   cp "$editor/Cargo.toml" "$editor/Cargo.lock" "$cache/build/"
   cp "$editor/host/Cargo.lock" "$cache/build/host/"
@@ -121,7 +122,7 @@ manifest.write_text(text)
 PY
   # A new worktree starts from the build of another one instead of compiling everything.
   for seeded in "$cache/target" "$target"; do
-    if [ -z "${CARGO_TARGET_DIR:-}" ] && [ ! -e "$seeded" ]; then
+    if [ -z "${CARGO_TARGET_DIR:-}" ] && [ ! -e "$seeded/own-code" ]; then
       python3 -B "$editor/tools/seed_build.py" "$editor" "$seeded" "$cache/build/Cargo.toml" "$cache/build/host/Cargo.toml"
     fi
   done

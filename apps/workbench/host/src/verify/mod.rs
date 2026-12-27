@@ -543,6 +543,33 @@ impl Workbench {
     }
 }
 
+/// One wait for Godot. A Godot that stopped lost what it was asked, so it is asked a turn
+/// again now and then. The first answer ends the wait: a Godot that takes longer than that
+/// for an image would always be late on the last one asked.
+#[cfg(any(test, feature = "testing"))]
+#[derive(Default)]
+pub(crate) struct Round {
+    /// The first turn asked.
+    pub(crate) turn: Option<usize>,
+    asked: Option<std::time::Instant>,
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl Round {
+    /// Whether to ask a turn now.
+    pub(crate) fn asks(&mut self, now: std::time::Instant) -> bool {
+        let asks = self.asked.is_none_or(|at| now.duration_since(at) > std::time::Duration::from_secs(1));
+        if asks {
+            self.asked = Some(now);
+        }
+        asks
+    }
+
+    pub(crate) fn ends(&self, turned: usize) -> bool {
+        self.turn.is_some_and(|turn| turned >= turn)
+    }
+}
+
 /// Until Godot is done with all that the test asked before: see `ask_turn`. The conditions
 /// of the test then see what its last step did, however slow the computer. Without a
 /// preview to ask, for a demo, or with `check.sh e2e --isolated`, `rest` milliseconds.
@@ -631,4 +658,24 @@ pub(crate) fn keep_drawing_when_hidden(window: &mut Window, cx: &mut Context<Wor
         }
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Round;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_godot_slower_than_the_questions_still_ends_a_round() {
+        let (start, mut round, mut turns) = (Instant::now(), Round::default(), 0);
+        let ended = (0..200).map(|tick| tick * 100).find(|at| {
+            if round.asks(start + Duration::from_millis(*at)) {
+                turns += 1;
+                round.turn = round.turn.or(Some(turns));
+            }
+            // An image takes 1.1 s, and answers what was asked before it.
+            round.ends((*at as usize / 1100).min(turns.saturating_sub(1)))
+        });
+        assert_eq!(ended, Some(1100));
+    }
 }

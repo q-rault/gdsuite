@@ -519,7 +519,7 @@ La première ouverture d’un projet importe ses fichiers avec Godot. `open.sh` 
 
 - **Rien à importer** si le projet n’a pas changé, ou si seuls le contenu de scènes, de ressources, de scripts, de shaders ou de textes a changé.
 - **Import des changements** si un fichier est ajouté ou supprimé, si une image, un modèle, un son ou `project.godot` change, ou si un script change de `class_name` ou de classe parente.
-- **Import complet** si Godot 4.8 ou les fichiers de l’aperçu changent, ou si l’import gardé est illisible.
+- **Import complet** si Godot 4.8 ou les fichiers de l’aperçu changent, ou si l’import gardé est illisible ou abîmé.
 
 Chaque fenêtre travaille toujours sur sa propre copie temporaire. L’import est gardé avant que l’éditeur s’ouvre : une session, même interrompue, ne peut pas l’abîmer. Si l’éditeur s’arrête sur une erreur, l’import gardé de ce projet est effacé. Workbench garde ceux des 12 derniers projets et retire ceux des projets disparus. On peut effacer `imports/` sans rien perdre. `preview_cache.py` contient ces règles.
 

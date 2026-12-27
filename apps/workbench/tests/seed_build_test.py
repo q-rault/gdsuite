@@ -107,6 +107,15 @@ class Seeds(unittest.TestCase):
         self.assertTrue((self.target / "release/build/outside").is_dir())
         self.assertEqual(build("new"), "new")
 
+        # A target directory cloned before that rule: once, then Cargo keeps what it compiled.
+        (self.target / "release/gdsuite-workbench").write_text("")
+        tool = [sys.executable, str(TOOLS / "seed_build.py"), str(self.root / "new"), str(self.target), str(manifest)]
+        for left in False, True:
+            subprocess.run(tool, check=True)
+            self.assertEqual(any(self.target.glob("release/build/ours")), left)
+            self.assertTrue((self.target / "release/build/outside").is_dir())
+            self.assertEqual(build("new"), "new")
+
     def test_drops_a_clone_whose_own_code_it_cannot_tell(self):
         other = self.built("other", 1000)
         self.assertIsNone(seed_build.seed(self.target, seed_build.sources([other]), [self.root / "missing.toml"]))

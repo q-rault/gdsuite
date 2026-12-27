@@ -5,6 +5,7 @@
 use crate::commands::{Command, RunCommand};
 use crate::headless::Host;
 use crate::layout::Panel;
+use crate::verify::Round;
 use crate::*;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
@@ -161,18 +162,17 @@ impl Host<Workbench> {
                 return false;
             }
             let messages = self.with(|this, _, _| this.test.messages);
-            let mut asked: Option<(Instant, Option<usize>)> = None;
+            let mut round = Round::default();
             loop {
-                // Again now and then: a Godot that stopped lost the first one.
-                if asked.is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(1)) {
-                    asked = Some((Instant::now(), self.with(|this, _, _| this.ask_turn())));
+                if round.asks(Instant::now()) {
+                    let turn = self.with(|this, _, _| this.ask_turn());
+                    round.turn = round.turn.or(turn);
                 }
                 self.pump();
                 if !self.open() || Instant::now() > deadline {
                     return false;
                 }
-                let turn = asked.and_then(|(_, turn)| turn);
-                if self.with(|this, _, _| turn.is_some_and(|turn| this.test.turned >= turn) && this.settled()) {
+                if self.with(|this, _, _| round.ends(this.test.turned) && this.settled()) {
                     break;
                 }
             }
