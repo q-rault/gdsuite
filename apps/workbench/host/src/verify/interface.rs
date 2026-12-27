@@ -58,6 +58,13 @@ impl Interface<'_> {
         self.draw();
     }
 
+    /// The same while a code editor has the keys.
+    pub(super) fn code_key(&mut self, key: &str) {
+        let key = self.with(|this| this.key_equivalents.apply(&crate::keys::code(key)));
+        test_key(&key, self.window, self.cx);
+        self.draw();
+    }
+
     /// The nodes shown in the tree.
     fn tree(&mut self) -> Vec<String> {
         self.with(|this| this.godot_rows().into_iter().map(|row| this.nodes[row].name.clone()).collect())

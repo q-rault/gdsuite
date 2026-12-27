@@ -13,7 +13,7 @@ use crate::workspaces::DragLabel;
 use crate::file_actions::NewFile;
 use crate::inspector::InputTarget;
 use crate::popup::Entry;
-use crate::{Workbench, layout::Panel, theme};
+use crate::{Workbench, keys as shortcuts, layout::Panel, theme};
 use gpui::{
     App, Bounds, ClipboardItem, Context, Div, Focusable as _, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Stateful, Window, canvas, div, fill, point,
     prelude::*, px, rgb, rgba, size,
@@ -160,11 +160,12 @@ const SHADER_KEYS: &[(&str, Act)] = &[
     ("cmd-shift-b", Act::BookmarkStep(false)),
 ];
 
-/// ⇧⌘B sets a breakpoint, though Godot also writes it beside the previous bookmark.
+/// On macOS, ⇧⌘B sets a breakpoint, though Godot also writes it beside the previous
+/// bookmark. Elsewhere, Godot has F9 for the breakpoint.
 const SCRIPT_KEYS: &[(&str, Act)] = &[
     ("alt-r", Act::Text(Gesture::Region)),
     ("cmd-ctrl-j", Act::Function),
-    ("cmd-shift-b", Act::Run(Command::ToggleBreakpoint)),
+    (if shortcuts::MAC { "cmd-shift-b" } else { "f9" }, Act::Run(Command::ToggleBreakpoint)),
     ("cmd-shift-f9", Act::ClearBreakpoints),
     ("ctrl-.", Act::BreakpointStep(true)),
     ("ctrl-,", Act::BreakpointStep(false)),
@@ -183,8 +184,11 @@ fn help_page(word: &str) -> String {
     }
 }
 
+const PREVIOUS_BOOKMARK: &[(&str, Act)] = &[("cmd-shift-b", Act::BookmarkStep(false))];
+
 fn keys(shaders: bool) -> impl Iterator<Item = &'static (&'static str, Act)> {
-    KEYS.iter().chain(if shaders { SHADER_KEYS } else { SCRIPT_KEYS })
+    let bookmark = if shaders || shortcuts::MAC { &[] } else { PREVIOUS_BOOKMARK };
+    KEYS.iter().chain(if shaders { SHADER_KEYS } else { SCRIPT_KEYS }).chain(bookmark)
 }
 
 /// A file of the list, dragged to another place.
@@ -497,7 +501,7 @@ impl Workbench {
             return false;
         }
         let act = keys(self.script.shaders).find(|(keys, act)| {
-            !native(act) && Keystroke::parse_with_os(&self.key_equivalents.apply(&crate::keys::local(keys)), gpui::OperatingSystem::Mac).is_ok_and(|keys| keys.modifiers == key.modifiers && keys.key == key.key)
+            !native(act) && Keystroke::parse_with_os(&self.key_equivalents.apply(&shortcuts::code(keys)), gpui::OperatingSystem::Mac).is_ok_and(|keys| keys.modifiers == key.modifiers && keys.key == key.key)
         });
         let Some((_, act)) = act else { return false };
         self.code_act(act.clone(), window, cx);
@@ -771,7 +775,7 @@ impl Workbench {
 
     fn code_entries(&self, menu: Menu) -> Vec<Entry<Act>> {
         let shaders = self.script.shaders;
-        let keys = |act: &Act| keys(shaders).find(|(_, other)| other == act).map(|(keys, _)| crate::keys::display(&self.key_equivalents.apply(&crate::keys::local(keys))));
+        let keys = |act: &Act| keys(shaders).find(|(_, other)| other == act).map(|(keys, _)| shortcuts::display(&self.key_equivalents.apply(&shortcuts::code(keys))));
         let entry = |label: &str, act: Act| Entry { keys: keys(&act), ..Entry::new(label, act) };
         let more = |label: &str, menu: Menu| Entry { more: true, ..Entry::new(label, Act::Menu(menu)) };
         let line = |entry: Entry<Act>| Entry { line: true, ..entry };
@@ -1436,8 +1440,8 @@ mod tests {
             for (index, (key, act)) in keys(shaders).enumerate() {
                 assert!(Keystroke::parse(key).is_ok(), "{key}");
                 assert!(keys(shaders).take(index).all(|(other, done)| other != key && done != act), "{key} twice");
-                let elsewhere = crate::keys::elsewhere(key);
-                assert!(keys(shaders).take(index).all(|(other, _)| crate::keys::elsewhere(other) != elsewhere), "{elsewhere} twice outside macOS");
+                let elsewhere = shortcuts::code_elsewhere(key);
+                assert!(keys(shaders).take(index).all(|(other, _)| shortcuts::code_elsewhere(other) != elsewhere), "{elsewhere} twice outside macOS");
             }
         }
     }

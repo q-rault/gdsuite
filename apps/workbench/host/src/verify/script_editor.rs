@@ -66,7 +66,7 @@ impl Interface<'_> {
                 self.press("method:adjust_facing");
                 assert_eq!(self.cursor(), (178, 5));
                 self.picture();
-                self.key("cmd-ctrl-j");
+                self.code_key("cmd-ctrl-j");
                 self.with(|this| assert!(this.script.prompt_active, "⌃⌘J asks for a function"));
                 self.key("escape");
                 self.filter("Filtrer les méthodes", "phys");
@@ -83,7 +83,7 @@ impl Interface<'_> {
                 self.choose_in("Édition", &["Ligne", "Commenter ou décommenter"]);
                 assert!(self.held().1.contains("\n#const SHOOT_SCALE"), "{}", self.held().1);
                 self.key("cmd-k");
-                self.key("cmd-shift-down");
+                self.code_key("cmd-shift-down");
                 assert_eq!(self.held().1.matches("SHOOT_SCALE: float").count(), 2);
                 self.key("cmd-shift-k");
                 assert_eq!(self.held().1, before);
@@ -109,10 +109,10 @@ impl Interface<'_> {
                 self.type_code("Tir");
                 assert!(self.held().1.contains("\n#region Tir\nconst SHOOT_TIME: float = 1.5\nconst SHOOT_SCALE: float = 2.0\n#endregion\n"), "{}", self.held().1);
                 let (_, rows) = self.view();
-                self.key("cmd-ctrl-f");
+                self.code_key("cmd-ctrl-f");
                 assert_eq!(self.view().1, rows - 3, "a region folds with its end, as in Godot");
                 self.picture();
-                self.key("cmd-ctrl-f");
+                self.code_key("cmd-ctrl-f");
                 self.key("cmd-z");
                 self.key("cmd-z");
                 if self.held().1 != before {
@@ -143,7 +143,7 @@ impl Interface<'_> {
             }
             5 => {
                 self.put_cursor(37, 0);
-                self.key("cmd-shift-b");
+                self.key(if crate::keys::MAC { "cmd-shift-b" } else { "f9" });
                 self.put_cursor(45, 0);
                 self.choose_in("Atteindre", &["Points d’arrêt", "Ajouter ou retirer un point d’arrêt"]);
                 assert_eq!(self.breakpoints(), [37, 45]);

@@ -19,6 +19,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("ctrl-cmd-4", "ctrl-f4"),
     ("ctrl-cmd-b", "ctrl-b"),
     ("ctrl-cmd-f", "shift-f11"),
+    ("cmd-shift-d", "ctrl-shift-f11"),
     ("ctrl-cmd-j", "ctrl-alt-f"),
     ("ctrl-cmd-left", "alt-left"),
     ("alt-cmd-left", "alt-left"),
@@ -30,10 +31,21 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("cmd-b", "f5"),
     // The next breakpoint has Ctrl+. in the scripts.
     ("cmd-.", "f8"),
-    // The code editors write their own keys in this order: ⌃⌘F also folds a line there.
+];
+
+/// The same for a code editor in hand, before `ELSEWHERE`: some keys of macOS
+/// mean something else there, such as ⌘G, which also groups nodes.
+const CODE: &[(&str, &str)] = &[
+    ("cmd-l", "ctrl-g"),
+    ("cmd-g", "f3"),
+    ("cmd-shift-g", "shift-f3"),
+    ("cmd-shift-c", "ctrl-shift-d"),
+    ("cmd-shift-down", "ctrl-alt-down"),
+    ("cmd-alt-shift-b", "ctrl-b"),
     ("cmd-ctrl-f", "alt-f"),
     ("cmd-ctrl-j", "ctrl-alt-f"),
     ("cmd-ctrl-s", "alt-shift-s"),
+    ("alt-shift-space", "alt-f1"),
 ];
 
 /// Whether the key of the shortcuts is held: ⌘, or Ctrl.
@@ -49,6 +61,15 @@ pub(crate) fn local(keys: &str) -> Cow<'_, str> {
     if MAC { keys.into() } else { elsewhere(keys) }
 }
 
+/// The same in a code editor.
+pub(crate) fn code(keys: &str) -> Cow<'_, str> {
+    if MAC { keys.into() } else { code_elsewhere(keys) }
+}
+
+pub(crate) fn code_elsewhere(keys: &str) -> Cow<'_, str> {
+    CODE.iter().find(|(mac, _)| *mac == keys).map_or_else(|| elsewhere(keys), |(_, other)| (*other).into())
+}
+
 pub(crate) fn elsewhere(keys: &str) -> Cow<'_, str> {
     match ELSEWHERE.iter().find(|(mac, _)| *mac == keys) {
         Some((_, other)) => (*other).into(),
@@ -57,8 +78,8 @@ pub(crate) fn elsewhere(keys: &str) -> Cow<'_, str> {
     }
 }
 
-/// A key just pressed, as it would be on macOS, for the code that reads keys
-/// itself. None for the Windows key, which is not ⌘.
+/// A key just pressed in a code editor, as it would be on macOS, for the code
+/// that reads keys itself. None for the Windows key, which is not ⌘.
 pub(crate) fn as_mac(key: &Keystroke) -> Option<Cow<'_, Keystroke>> {
     if MAC { Some(Cow::Borrowed(key)) } else { from_elsewhere(key).map(Cow::Owned) }
 }
@@ -71,7 +92,7 @@ fn from_elsewhere(key: &Keystroke) -> Option<Keystroke> {
     let mut key = key.clone();
     let same = |keys: &'static str| Keystroke::parse(keys).is_ok_and(|other| other.modifiers == held && other.key == key.key);
     // The keys in the other order are only for the menus of Godot's code editors.
-    if let Some((mac, _)) = ELSEWHERE.iter().find(|(mac, other)| !mac.starts_with("cmd-ctrl-") && same(other)) {
+    if let Some((mac, _)) = CODE.iter().chain(ELSEWHERE).find(|(mac, other)| !mac.starts_with("cmd-ctrl-") && same(other)) {
         let mac = Keystroke::parse(mac).expect("a shortcut of the list");
         (key.modifiers, key.key) = (mac.modifiers, mac.key);
     } else if held.control && key.key != "space" {
@@ -178,7 +199,7 @@ mod tests {
     #[test]
     fn the_keys_read_by_hand_are_those_of_macos() {
         let read = |keys| from_elsewhere(&Keystroke::parse(keys).unwrap());
-        for (other, mac) in [("ctrl-s", "cmd-s"), ("ctrl-alt-f", "ctrl-cmd-j"), ("ctrl-r", "cmd-alt-f"), ("alt-left", "ctrl-cmd-left"), ("ctrl-space", "ctrl-space"), ("alt-f", "alt-f"), ("a", "a")] {
+        for (other, mac) in [("ctrl-s", "cmd-s"), ("ctrl-alt-f", "ctrl-cmd-j"), ("ctrl-r", "cmd-alt-f"), ("alt-left", "ctrl-cmd-left"), ("ctrl-g", "cmd-l"), ("f3", "cmd-g"), ("ctrl-space", "ctrl-space"), ("alt-f", "alt-f"), ("a", "a")] {
             assert_eq!(read(other), Some(Keystroke::parse(mac).unwrap()), "{other}");
         }
         assert_eq!(read("cmd-s"), None, "the Windows key is not ⌘");
