@@ -110,10 +110,11 @@ def main():
         others = sources(worktrees(editor), target.name)
         # The test build shares most of its dependencies with the normal one.
         source = seed(target, others or sources([editor]), manifests)
-        target.mkdir(exist_ok=True)
-        (target / OURS).touch()
     except (OSError, ValueError, subprocess.CalledProcessError):
-        return
+        # As without Git: a downloaded copy has no other worktree.
+        source = None
+    target.mkdir(parents=True, exist_ok=True)
+    (target / OURS).touch()
     if source:
         print(f"Build started from {source}")
 

@@ -127,6 +127,8 @@ class Seeds(unittest.TestCase):
             capture_output=True, text=True,
         )
         self.assertEqual((run.returncode, run.stdout, run.stderr), (0, "", ""))
+        # Not a clone: the next build has nothing to forget.
+        self.assertEqual([path.name for path in self.target.iterdir()], [seed_build.OURS])
 
 
 if __name__ == "__main__":

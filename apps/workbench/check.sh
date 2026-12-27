@@ -43,6 +43,8 @@ platformer=${WORKBENCH_PLATFORMER:-"$HOME/Projects/gdanalyzer-corpus/godot-demo-
 export WORKBENCH_PLATFORMER=$platformer
 export GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
 export GDSUITE_BIN=${GDSUITE_BIN:-$(command -v gdsuite || printf '%s/.cargo/bin/gdsuite' "$HOME")}
+# Its output goes to the logs, where colours, as on CI, would hide the warnings and the errors.
+export CARGO_TERM_COLOR=never
 mkdir -p "$logs"
 
 # Every mode platformer.sh knows, read from its usage line, plus the default.

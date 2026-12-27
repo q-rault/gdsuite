@@ -98,5 +98,29 @@ class Cells(unittest.TestCase):
                 self.assertEqual("Godot reported errors" in run.stdout, found, run.stdout + run.stderr)
 
 
+class Lint(unittest.TestCase):
+    def lint(self, code):
+        """The real Clippy, told to colour as on CI, on a small host with this code."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copy(EDITOR / "check.sh", root)
+            (root / "open.sh").write_text("#!/bin/sh\n")
+            (root / "open.sh").chmod(0o755)
+            host = root / "cache/build/host"
+            (host / "src").mkdir(parents=True)
+            (host / "Cargo.toml").write_text('[package]\nname = "host"\nversion = "0.1.0"\nedition = "2024"\n[features]\ntesting = []\n[workspace]\n')
+            (host / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "host"\nversion = "0.1.0"\n')
+            (host / "src/main.rs").write_text(code)
+            environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache"), "CARGO_TERM_COLOR": "always"}
+            return subprocess.run([root / "check.sh", "lint"], env=environment, capture_output=True, text=True)
+
+    def test_a_warning_counts_when_cargo_colours_its_output(self):
+        clean = self.lint("fn main() {}\n")
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        warned = self.lint("fn main() {\n    let unused = 1;\n}\n")
+        self.assertEqual(warned.returncode, 1, warned.stdout + warned.stderr)
+        self.assertIn("warnings in the editor", warned.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
