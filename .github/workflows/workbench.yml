@@ -107,6 +107,7 @@ jobs:
         run: >-
           tar --zstd -cf "$RUNNER_TEMP/built.tar.zst" demo Godot.app gdsuite/debug/gdsuite
           target-demo/release/libengine.so target-demo/release/gdsuite-workbench
+          -C "$RUNNER_TEMP" --exclude=partial --exclude=lock debs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: workbench-linux
@@ -145,12 +146,12 @@ jobs:
           path: demos
           sparse-checkout: 3d/platformer
           persist-credentials: false
-      - uses: ./.github/actions/workbench-linux
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: workbench-linux
           path: ${{ runner.temp }}/built
-      - run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build
+      - run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build && mv .build/debs "$RUNNER_TEMP/"
+      - uses: ./.github/actions/workbench-linux
       # The next step decides: a mode can be known not to pass here.
       - name: End-to-end tests
         run: ./check.sh e2e -j 3 --part ${{ matrix.part }}/9 || true

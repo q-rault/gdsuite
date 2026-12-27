@@ -24,7 +24,7 @@ impl Interface<'_> {
     }
 
     pub(super) fn holds(&mut self, line: &str) {
-        self.with(|this| assert!(this.document.text().contains(line), "{line} is missing"));
+        self.with(|this| assert!(this.document.text().contains(line), "{line} is missing: {} {:?}", this.status, this.selected_paths));
     }
 
     pub(super) fn draw(&mut self) {

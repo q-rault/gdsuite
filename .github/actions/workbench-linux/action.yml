@@ -11,16 +11,27 @@ runs:
         version: '4.8'
     - name: Packages
       shell: bash
+      env:
+        KEPT: ${{ runner.temp }}/debs
       run: |
-        # Now and then a mirror hangs for ten minutes.
-        apt() { sudo timeout -k 5 "$1" apt-get -q -o Acquire::Retries=3 -o Acquire::http::Timeout=15 "${@:2}"; }
-        install() {
-          apt 60 update && apt 150 install -y --no-install-recommends \
-            xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri \
-            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
-            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+        packages=(
+          xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
+          libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev
+          libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+        )
+        apt() { sudo timeout -k 5 "$1" apt-get -q -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o "Dir::Cache::archives=$KEPT" -o APT::Keep-Downloaded-Packages=true "${@:2}"; }
+        install() { apt "$1" update && apt "$2" install -y --no-install-recommends "${packages[@]}"; }
+        # Another job of this run downloaded them already.
+        if ls "$KEPT"/*.deb > /dev/null 2>&1 && apt 90 install -y --no-install-recommends --allow-downgrades "$KEPT"/*.deb; then
+          exit 0
+        fi
+        mkdir -p "$KEPT/partial"
+        # The mirror close to the runners sometimes sends a few kilobytes a second: Ubuntu's own then.
+        install 45 75 || {
+          sudo sed -i /azure/d /etc/apt/apt-mirrors.txt || true
+          sudo dpkg --configure -a
+          install 90 240
         }
-        install || { sudo dpkg --configure -a; install; } || install
     - name: Godot and a display
       shell: bash
       run: |
