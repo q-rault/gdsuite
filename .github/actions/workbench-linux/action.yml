@@ -12,11 +12,15 @@ runs:
     - name: Packages
       shell: bash
       run: |
-        sudo apt-get update -q
-        sudo apt-get install -qy --no-install-recommends \
-          xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri \
-          libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
-          libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+        # Now and then a mirror hangs for ten minutes.
+        apt() { sudo timeout -k 5 "$1" apt-get -q -o Acquire::Retries=3 -o Acquire::http::Timeout=15 "${@:2}"; }
+        install() {
+          apt 60 update && apt 150 install -y --no-install-recommends \
+            xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev \
+            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+        }
+        install || { sudo dpkg --configure -a; install; } || install
     - name: Godot and a display
       shell: bash
       run: |
