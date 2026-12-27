@@ -826,7 +826,8 @@ impl Command {
 
     /// These commands also work from text fields.
     pub(crate) fn global(self) -> bool {
-        matches!(self, Self::Quit | Self::OpenProject | Self::NewProject | Self::NextSpace) || self.menu() == MenuName::Game
+        // Outside macOS, no text has the keys of full screen. On macOS, they search in a script.
+        matches!(self, Self::Quit | Self::OpenProject | Self::NewProject | Self::NextSpace) || self.menu() == MenuName::Game || self == Self::FullScreen && !crate::keys::MAC
     }
 
     /// Where the keys of a command work. Godot gives some keys one meaning in its

@@ -254,7 +254,7 @@ impl Workbench {
         let workbench = cx.entity().downgrade();
         let window_id = window.window_handle().window_id();
         self.script.keys = Some(cx.intercept_keystrokes(move |event, window, cx| {
-            if window.window_handle().window_id() != window_id || event.input_preference == InputPreference::CharacterInput {
+            if window.window_handle().window_id() != window_id || event.input_preference == InputPreference::CharacterInput || crate::keys::alt_gr(&event.keystroke).is_some() {
                 return;
             }
             if workbench.update(cx, |this, cx| this.component_key(&event.keystroke, window, cx)).unwrap_or(false) {

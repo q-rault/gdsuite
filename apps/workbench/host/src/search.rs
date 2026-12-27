@@ -336,8 +336,4 @@ mod tests {
         assert_eq!(matching_files("", &files).len(), 5);
         assert!(matching_files("zzz", &files).is_empty());
     }
-
-    #[test]
-    fn writes_shortcuts_as_macos_does() {
-    }
 }

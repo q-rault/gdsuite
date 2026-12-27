@@ -277,7 +277,18 @@ impl Workbench {
     pub(crate) fn intercept_keys(window: &mut Window, cx: &mut Context<Self>) {
         let (entity, window) = (cx.entity().downgrade(), window.window_handle());
         cx.intercept_keystrokes(move |event, from, cx| {
-            if from.window_handle() == window && entity.update(cx, |this, cx| this.take_key(&event.keystroke, cx)).unwrap_or(false) {
+            if from.window_handle() != window {
+                return;
+            }
+            // In a field, what AltGr types comes before the shortcuts. The code editor does it by itself.
+            if let Some(key) = crate::keys::alt_gr(&event.keystroke)
+                && entity.read_with(cx, |this, cx| this.typing() && !this.project.capturing() && !this.script_component_focused(from, cx)).unwrap_or(false)
+            {
+                from.defer(cx, move |window, cx| _ = window.dispatch_keystroke(key, cx));
+                cx.stop_propagation();
+                return;
+            }
+            if entity.update(cx, |this, cx| this.take_key(&event.keystroke, cx)).unwrap_or(false) {
                 cx.stop_propagation();
             }
         })
