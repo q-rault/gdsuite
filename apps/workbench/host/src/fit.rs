@@ -14,7 +14,7 @@ enum Rest {
     Icon(Option<AnyElement>, Pixels),
     /// The start of the text, as long as half of it shows.
     Start,
-    /// The start of the text, and always enough of it to hover: a tooltip gives the rest.
+    /// The start of the text, unless less than its first letters or its first number shows.
     Cut,
     /// The last text always has its place: what is beside it makes room.
     Last,
@@ -31,8 +31,6 @@ pub(crate) struct Fit {
 
 /// Rounding never hides a text.
 const SLACK: Pixels = px(0.5);
-/// What a text that is cut keeps, unless it is shorter: some letters, and a place for the pointer.
-const CUT: Pixels = px(48.);
 
 impl Fit {
     pub(crate) fn new(text: impl Into<SharedString>) -> Self {
@@ -52,7 +50,8 @@ impl Fit {
         Self { rest: Rest::Start, ..self }
     }
 
-    /// Cut with "…". It needs a tooltip with the whole text.
+    /// Cut with "…". It takes no room from what is beside it, so it can go away:
+    /// its tooltip needs the whole text, and so does another one for when it is `replaced`.
     pub(crate) fn or_cut(self) -> Self {
         Self { rest: Rest::Cut, ..self }
     }
@@ -82,6 +81,18 @@ impl Fit {
     }
 }
 
+/// What a cut text must keep: two letters, or the whole number it starts with, since "1…" says something wrong.
+fn start(text: &str) -> String {
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    text.chars().take(digits.max(2)).chain(['…']).collect()
+}
+
+fn start_width(text: &str, window: &Window) -> Pixels {
+    let (start, style) = (start(text), window.text_style());
+    let font_size = style.font_size.to_pixels(window.rem_size());
+    window.text_system().layout_line(&start, font_size, &[style.to_run(start.len())], None).width.ceil()
+}
+
 /// The first of these widths that fits in this room.
 fn first_fit(widths: &[Pixels], room: Pixels) -> Option<usize> {
     widths.iter().position(|width| *width <= room + SLACK)
@@ -107,8 +118,7 @@ impl Element for Fit {
         let least = match self.rest {
             Rest::Icon(_, side) => side,
             Rest::Last => widths[widths.len() - 1],
-            Rest::Cut => widths[0].min(CUT),
-            Rest::Nothing | Rest::Folded | Rest::Start => px(0.),
+            Rest::Nothing | Rest::Folded | Rest::Start | Rest::Cut => px(0.),
         };
         let mut style = Style::default();
         style.min_size.width = least.into();
@@ -130,7 +140,7 @@ impl Element for Fit {
         let index = first_fit(widths, room).or_else(|| match self.rest {
             Rest::Start => (room * 2. >= widths[0]).then_some(0),
             Rest::Last => Some(widths.len() - 1),
-            Rest::Cut => Some(0),
+            Rest::Cut => (room + SLACK >= start_width(&self.texts[0], window)).then_some(0),
             _ => None,
         });
         self.replaced.set(index != Some(0));
@@ -151,9 +161,60 @@ impl Element for Fit {
     }
 }
 
+/// A row in several forms, from the roomiest one. Each has what of it cannot
+/// shrink: the first form whose fixed parts fit shows, or the last one.
+pub(crate) struct Forms {
+    height: Pixels,
+    forms: Vec<(AnyElement, AnyElement)>,
+}
+
+impl Forms {
+    pub(crate) fn new(height: Pixels, forms: impl IntoIterator<Item = (Div, Div)>) -> Self {
+        Self { height, forms: forms.into_iter().map(|(fixed, row)| (fixed.into_any_element(), row.into_any_element())).collect() }
+    }
+}
+
+impl Element for Forms {
+    type RequestLayoutState = ();
+    type PrepaintState = AnyElement;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size = size(gpui::relative(1.).into(), self.height.into());
+        style.flex_shrink = 0.;
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) -> AnyElement {
+        let last = self.forms.len() - 1;
+        let free = size(AvailableSpace::MaxContent, AvailableSpace::Definite(self.height));
+        let chosen = self.forms[..last].iter_mut().position(|(fixed, _)| fixed.layout_as_root(free, window, cx).width <= bounds.size.width + SLACK).unwrap_or(last);
+        let (_, mut row) = self.forms.swap_remove(chosen);
+        row.prepaint_as_root(bounds.origin, bounds.size.map(AvailableSpace::Definite), window, cx);
+        row
+    }
+
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), row: &mut AnyElement, window: &mut Window, cx: &mut App) {
+        row.paint(window, cx);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_is_never_cut() {
+        assert_eq!(["Lecture seule", "41 résultats", "1200 nœuds", "3 nœuds"].map(start), ["Le…", "41…", "1200…", "3 …"]);
+    }
 
     #[test]
     fn the_longest_text_that_fits_shows() {

@@ -23,6 +23,9 @@ struct Line {
     font_size: Pixels,
 }
 
+/// The texts that shortened ones stand for: see `State::shortened`.
+type Answers<'a> = HashMap<&'a str, Option<Option<String>>>;
+
 #[derive(Default)]
 struct State {
     lines: Vec<Arc<Line>>,
@@ -237,7 +240,8 @@ impl State {
         }
         // The edge of a row that scrolls: nobody reads it there.
         let sliver = |words: &Words| words.bounds.intersect(&words.clip).size.height < words.bounds.size.height * 0.6;
-        pieces.iter().map(|piece| self.seen(piece, &pieces)).filter(|words| !sliver(words)).collect()
+        let mut answers = HashMap::new();
+        pieces.iter().map(|piece| self.seen(piece, &pieces, &mut answers)).filter(|words| !sliver(words)).collect()
     }
 
     /// The line that the first glyphs come from: the whole line first, then the longest part of one.
@@ -266,7 +270,7 @@ impl State {
         best
     }
 
-    fn seen(&self, piece: &Piece, all: &[Piece]) -> Words {
+    fn seen<'a>(&'a self, piece: &Piece<'a>, all: &[Piece<'a>], answers: &mut Answers<'a>) -> Words {
         let Piece { glyphs, line, from, sure } = *piece;
         let (first, last) = (glyphs[0], glyphs[glyphs.len() - 1]);
         let clip = first.clip;
@@ -293,7 +297,7 @@ impl State {
             words.loss = Some(Loss::Clipped);
         }
         words.whole = sure.then(|| line.text.clone());
-        if let Some(whole) = self.shortened(&line.text) {
+        if let Some(whole) = self.shortened(&line.text, answers) {
             words.loss = Some(Loss::Shortened);
             words.whole = whole;
         }
@@ -303,13 +307,20 @@ impl State {
     /// GPUI shapes a text whole before it shortens it: "Dup…" is shortened when
     /// a longer text starts with "Dup". A label written with "…" has none.
     /// The text it stands for, when only one can be.
-    fn shortened(&self, text: &str) -> Option<Option<String>> {
+    ///
+    /// `answers` keeps those of this frame: narrow panels leave hundreds of
+    /// shortened forms, and each one asks about all those that are longer.
+    fn shortened<'a>(&'a self, text: &'a str, answers: &mut Answers<'a>) -> Option<Option<String>> {
         let (start, end) = text.split_once('…')?;
+        if let Some(answer) = answers.get(text) {
+            return answer.clone();
+        }
         let longer = |line: &&str| *line != text && line.len() > text.len() - '…'.len_utf8() && line.starts_with(start) && line.ends_with(end);
         // Another shortened form of the same text says nothing.
-        let mut whole = self.lines.iter().map(|line| line.text.as_str()).filter(longer).filter(|line| self.shortened(line).is_none());
-        let first = whole.next()?;
-        Some(whole.all(|other| other == first).then(|| first.to_owned()))
+        let whole: Vec<&str> = self.lines.iter().map(|line| line.text.as_str()).filter(longer).filter(|line| self.shortened(line, answers).is_none()).collect();
+        let answer = whole.first().map(|first| whole.iter().all(|other| other == first).then(|| (*first).to_owned()));
+        answers.insert(text, answer.clone());
+        answer
     }
 }
 

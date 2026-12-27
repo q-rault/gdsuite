@@ -79,6 +79,8 @@ struct Found {
 #[derive(Default)]
 struct Report {
     visited: Visited,
+    /// How many headers of narrow panels were looked at.
+    headers: usize,
     /// The rows whose arrows were tried.
     arrows: BTreeSet<String>,
     screens: BTreeMap<String, Screen>,
@@ -168,7 +170,7 @@ impl Report {
     fn against(&self, known: &Known, before: &Screens) -> (String, bool) {
         let mut text = String::new();
         let Visited { screens, controls, texts } = self.visited;
-        let _ = writeln!(text, "layout: {screens} screens visited, {controls} controls and {texts} texts checked");
+        let _ = writeln!(text, "layout: {screens} screens visited, {controls} controls and {texts} texts checked, and {} headers of narrow panels", self.headers);
         let mut failed = false;
         let (lost, new) = self.lost(before);
         for line in lost {

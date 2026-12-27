@@ -7,7 +7,8 @@ use crate::commands::Command;
 use crate::layout::Panel;
 use crate::transform::Component;
 use crate::views::ViewAxis;
-use crate::{Workbench, theme, workspaces::hit_box};
+use crate::workspaces::{Hidden, header_hint, hit_box};
+use crate::{Workbench, theme};
 use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*, px, rgb};
 
 /// The menu of the active view, named after how it looks at the scene.
@@ -76,7 +77,8 @@ pub fn menus(panel: Panel) -> Menus {
 
 impl Workbench {
     /// The menu names of a panel header.
-    pub(super) fn header_menu_buttons(&self, panel: Panel, cx: &mut Context<Self>) -> Option<Div> {
+    /// `tight`: one icon in place of the only name. `hidden` goes in its tooltip.
+    pub(super) fn header_menu_buttons(&self, panel: Panel, tight: bool, hidden: Option<Hidden>, cx: &mut Context<Self>) -> Option<Div> {
         let menus = menus(panel);
         if menus.is_empty() || (panel == Panel::Viewport && self.canvas_scene()) {
             return None;
@@ -87,8 +89,14 @@ impl Workbench {
             let shown = if panel == Panel::Viewport && *name == VIEW.0 { self.view_axis().name() } else { name };
             let entity = cx.entity();
             let point = format!("header:{panel:?}:{name}");
-            if open { theme::control(shown, true) } else { theme::quiet(shown) }
-                .px(px(6.))
+            let tight = tight && menus.len() == 1;
+            let text = if tight { "" } else { shown };
+            let hidden = hidden.clone();
+            let label = *name;
+            if open { theme::control(text, true) } else { theme::quiet(text) }
+                .id(("header-menu", index))
+                .px(px(if tight { 0. } else { 6. }))
+                .when(tight, |menu| menu.child(theme::icon("GuiTabMenuHl", theme::get().text)).tooltip(move |_, cx| theme::tooltip(cx, header_hint(None, hidden.as_ref(), label))))
                 .text_size(theme::text(if theme::godot_style() { 14. } else { 11. }))
                 .when(theme::godot_style(), |name| name.text_color(gpui::rgb(theme::get().text)))
                 .relative()

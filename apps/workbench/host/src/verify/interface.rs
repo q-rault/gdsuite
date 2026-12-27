@@ -10,7 +10,7 @@ use crate::{TestInput, Workbench, run_test_input, test_key, test_text, theme};
 use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WeakEntity, Window, point, px};
 use std::time::{Duration, Instant};
 
-const STEPS: usize = 26;
+const STEPS: usize = 27;
 
 pub(super) struct Interface<'a> {
     pub(super) entity: &'a WeakEntity<Workbench>,
@@ -164,24 +164,25 @@ impl Interface<'_> {
     }
 
     /// From a wide panel to a narrow one: the summary of a search never goes away.
+    /// Its control is only drawn with its text.
     fn summary_stays(&mut self) {
         self.with(|this| {
             let place = crate::layout::Axis::Horizontal;
             this.layout.move_to_edge(Panel::Search, place, false);
         });
         let mut widths = Vec::new();
-        for share in (10..=38).rev() {
+        for share in (5..=38).rev() {
             self.with(|this| {
                 this.layout.set_share(&[], 1. - share as f32 * 0.025);
                 this.test.forget();
             });
             self.draw();
             widths.push(self.with(|this| {
-                let detail = this.test.probes.get("detail:Search").expect("the header has its summary");
+                let detail = this.test.probes.get("detail:Search").unwrap_or_else(|| panic!("the summary goes away, with {share} of 40 for its panel"));
                 f32::from(detail.bounds.intersect(&detail.content_mask.bounds).size.width)
             }));
         }
-        assert!(widths.iter().all(|width| *width >= 40.), "the summary goes away: {widths:?}");
+        assert!(widths.iter().all(|width| *width >= 15.), "the summary goes away: {widths:?}");
         assert!(widths[widths.len() - 1] < widths[0], "the panel is never too narrow for its summary: {widths:?}");
     }
 
@@ -408,25 +409,36 @@ impl Interface<'_> {
             }
             21 => {
                 self.tooltip_says(" résultats dans ");
+                // Too narrow for its number: the handle tells it.
+                self.with(|this| {
+                    this.test.detail = Some("1234567 résultats dans 89 fichiers".into());
+                    this.dock_right(Panel::Search, crate::layout::CLOSES);
+                });
+                self.point_at("grip:Search");
+                self.with(|this| assert!(!this.test.points.contains_key("detail:Search"), "a number that is cut"));
+            }
+            22 => {
+                self.tooltip_says("Recherche · 1234567 résultats dans 89 fichiers · ");
+                self.with(|this| this.test.detail = None);
                 self.key("escape");
                 self.command(Command::ResetLayout);
                 self.point_at("filter:Filtrer les nœuds");
             }
-            22 => {
+            23 => {
                 self.tooltip_says("Filtrer les nœuds");
                 self.command(Command::Profile(ProfileId::Godot));
                 self.command(Command::Search);
                 self.point_at("godot:status");
             }
-            23 => {
+            24 => {
                 self.tooltip_says("Entrée pour lancer · ← → pour choisir · Échap pour fermer");
                 self.key("escape");
                 println!("INTERFACE HINTS PASS what is cut is whole in a tooltip");
             }
-            24 => {
+            25 => {
                 self.command(Command::Profile(ProfileId::Workbench));
             }
-            25 => {
+            26 => {
                 self.command(Command::Profile(ProfileId::Godot));
                 assert!(theme::godot());
                 self.with(|this| assert!(this.files.shows_tree()));

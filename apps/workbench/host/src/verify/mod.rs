@@ -483,6 +483,8 @@ pub(crate) struct State {
     pub(crate) track_paths: Vec<String>,
     pub(crate) multi: Option<(f64, f64, usize, usize)>,
     pub(crate) step: usize,
+    /// In place of the detail of every panel's header.
+    pub(crate) detail: Option<gpui::SharedString>,
     /// Since when the pointer waits for a tooltip.
     pub(crate) hovering: Option<std::time::Instant>,
     pub(crate) start: Option<Pose>,
