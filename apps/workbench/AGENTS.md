@@ -11,9 +11,10 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
 - `./check.sh unit` et `./check.sh lint` après chaque changement du host.
 - `./check.sh e2e --changed` avant un commit : les modes qui portent le nom d’un fichier
   modifié. Ajoutez vous-même ceux que touchent les fichiers partagés qu’il liste.
-- `./check.sh e2e` pour tous les modes, une fois, avant d’ouvrir la PR. Si des modes
-  échouent, corrigez puis lancez `./check.sh e2e --failed`, pas toute la suite. Relancez
-  tout seulement si la correction touche du code partagé. Trois modes tournent à la fois pour quatre cœurs, les plus longs
+- Pour tous les modes, ouvrez la PR : le job `modes` les lance sur Linux. `./check.sh e2e` les lance
+  tous sur un Mac, seulement dans les cas donnés plus bas. Si des modes y échouent, corrigez puis
+  lancez `./check.sh e2e --failed`, pas toute la suite. Relancez tout seulement si la correction
+  touche du code partagé. Trois modes tournent à la fois pour quatre cœurs, les plus longs
   d’abord : `-j` change ce nombre, `--shuffle N` change l’ordre.
 - `./check.sh e2e --isolated` ne garde rien d’un mode à l’autre et attend des temps fixes,
   comme avant. Lancez-le avant une release, ou quand un mode échoue sans raison claire.
@@ -38,6 +39,18 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   `workbench.yml` nomme ceux qui échouent, et leurs journaux et images sont dans les fichiers `modes-N` du run.
   Un mode qui ne peut pas y passer est dans `tests/linux-known.txt`, avec sa raison. N’en ajoutez pas
   un qui échoue au hasard : cherchez la cause. Retirez-en un dès qu’il passe, sinon le job échoue.
+- Avant chaque push qui touche au code Rust, lancez `./check.sh lint` : il compile aussi l’application
+  ordinaire. `./check.sh build test` ne compile que celle des tests, et peut réussir quand l’autre ne compile plus.
+- Le job `modes` sur Linux et le job `check` sur macOS suffisent, sauf pour ce qu’ils ne prouvent pas.
+  Lancez alors sur un Mac, avant la fusion :
+  - la suite complète, si la PR touche le code propre à macOS (`system/macos.rs`, les fichiers `*_macos.rs`,
+    un `cfg` de macOS), la fenêtre, un script lancé sur Mac, ou le dessin par la carte graphique : Linux
+    dessine avec le processeur. Lancez-la aussi avant chaque release ;
+  - `./check.sh layout`, si la PR change ce que l’interface montre : aucun job ne le lance, et ses tailles
+    sont mesurées avec les polices de macOS ;
+  - au moins les modes concernés, si la PR touche `keys.rs` ou les touches d’une commande : Linux teste
+    les raccourcis avec Ctrl, pas ceux avec ⌘ ;
+  - les modes de `tests/linux-known.txt` que la PR peut toucher.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec
