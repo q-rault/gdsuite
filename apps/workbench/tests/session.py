@@ -140,7 +140,10 @@ def game(session):
         return {pid: command for pid, command in found.items() if "--import" not in command}
 
     session.answer("run", "RunProject")
-    wait(running, 30, "the game did not start")
+    try:
+        wait(running, 30, "the game did not start")
+    except AssertionError as error:
+        raise AssertionError(f"{error}: {session.answer('state')[1].get('status')}") from None
     [(pid, command)] = running().items()
     assert "--audio-driver Dummy" in command, command
     # Windows has no groups: the test of a killed session shows that its games end too.
