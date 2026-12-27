@@ -17,6 +17,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 pub(crate) const LIMIT: Duration = Duration::from_secs(2);
+const DROPPED: &str = "Godot a mis trop de temps à répondre : les actions en attente sont annulées.";
 
 pub(crate) enum Act {
     Select { path: String, toggle: bool },
@@ -53,6 +54,11 @@ pub(crate) struct Waiting {
     replaying: bool,
     /// A timer follows the oldest act.
     timed: bool,
+    /// What waited was dropped, and the answer it waited for has not come: what this
+    /// answer says must not hide it.
+    dropped: bool,
+    /// The running test is about `LIMIT`. The others wait for Godot, however slow the computer.
+    pub(crate) limit_tested: bool,
 }
 
 impl Waiting {
@@ -69,8 +75,17 @@ impl Waiting {
         !self.held.is_empty() && !self.replaying
     }
 
+    fn limited(&self) -> bool {
+        self.limit_tested || !crate::testing()
+    }
+
+    /// Whether what was asked or done at `at` has had its time.
+    fn over(&self, at: Instant, now: Instant) -> bool {
+        self.limited() && now.duration_since(at) >= LIMIT
+    }
+
     fn expired(&self, now: Instant) -> bool {
-        self.held.front().is_some_and(|held| now.duration_since(held.at) >= LIMIT)
+        self.held.front().is_some_and(|held| self.over(held.at, now))
     }
 }
 
@@ -152,7 +167,7 @@ impl Workbench {
     /// Drops what waits once it has for `LIMIT`. Each drawing calls it too, for the
     /// selections, which come from everywhere.
     pub(crate) fn time_held(&mut self, cx: &mut Context<Self>) {
-        if self.waiting.timed || self.waiting.is_empty() {
+        if self.waiting.timed || self.waiting.is_empty() || !self.waiting.limited() {
             return;
         }
         self.waiting.timed = true;
@@ -354,7 +369,23 @@ impl Workbench {
     fn drop_held(&mut self) {
         if !self.waiting.is_empty() {
             self.waiting.clear();
-            self.status = "Godot a mis trop de temps à répondre : les actions en attente sont annulées.".into();
+            self.waiting.dropped = self.unknown();
+            self.status = DROPPED.into();
+        }
+    }
+
+    /// Whether the status says that something was dropped.
+    pub(crate) fn tells_dropped(&self) -> bool {
+        self.status.contains(DROPPED)
+    }
+
+    /// Once Godot has answered, says again what was dropped meanwhile.
+    pub(crate) fn tell_dropped(&mut self) {
+        if self.waiting.dropped && !self.unknown() {
+            self.waiting.dropped = false;
+            if !self.tells_dropped() {
+                self.status = format!("{} {DROPPED}", self.status).trim_start().to_owned();
+            }
         }
     }
 
@@ -365,7 +396,7 @@ impl Workbench {
             self.drop_held();
             cx.notify();
         }
-        if self.revival.ping.is_none() && self.selection_asked().is_some_and(|at| now.duration_since(at) >= LIMIT) && self.engine.send("ping").is_ok() {
+        if self.revival.ping.is_none() && self.selection_asked().is_some_and(|at| self.waiting.over(at, now)) && self.engine.send("ping").is_ok() {
             self.revival.ping = Some(now);
         }
     }
@@ -374,11 +405,12 @@ impl Workbench {
     /// asked before is lost if it has no answer. Godot then takes the scene and the
     /// selection of the editor back, as the user sees them.
     pub(crate) fn find_lost_answer(&mut self, ping: Option<Instant>, cx: &mut Context<Self>) {
-        let lost = self.selection_asked().is_some_and(|at| ping.is_some_and(|ping| ping >= at) && at.elapsed() >= LIMIT);
+        let lost = self.selection_asked().is_some_and(|at| ping.is_some_and(|ping| ping >= at) && self.waiting.over(at, Instant::now()));
         if !lost || self.revival.active() {
             return;
         }
         self.waiting.clear();
+        self.waiting.dropped = false;
         let ended = self.selecting.ended.map(|(id, _)| id);
         self.viewport_drag.take_if(|drag| drag.ending && Some(drag.id) == ended);
         self.selecting.answered();

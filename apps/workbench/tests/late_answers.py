@@ -2,7 +2,8 @@
 
     late_answers.py ENGINE.GD
 
-It can also lose the answer to a click in the view, and tells where a 2D node is.
+It can also lose the answer to a click in the view, answer a reload later still, and
+tells where a 2D node is.
 
 The messages stay in order, as on a loaded computer: what follows a late answer
 waits for it. Only the copy the test opens has this delay.
@@ -15,13 +16,14 @@ SEND = "\tbridge.send_message(text)\n"
 LATE = f'''\tif losing and message.kind in ["selection", "selection_end", "canvas_end"]:
 \t\tlosing = message.kind == "selection"
 \t\treturn
-\tvar due := Time.get_ticks_msec() + ({DELAY_MS} if message.kind == "selection" else 0)
+\tvar due := Time.get_ticks_msec() + ({DELAY_MS} if message.kind == "selection" else reload_delay if message.kind == "reloaded" else 0)
 \tif not late_answers.is_empty():
 \t\tdue = maxi(due, late_answers.back().due)
 \tlate_answers.append({{"due": due, "text": text}})
 \t_send_late_answers()
 
 var losing := false
+var reload_delay := 0
 var late_answers: Array[Dictionary] = []
 
 func _send_late_answers() -> void:
@@ -29,7 +31,7 @@ func _send_late_answers() -> void:
 \t\tbridge.send_message(late_answers.pop_front().text)
 '''
 PING = '\t\t\t"ping":\n'
-LOSE = '\t\t\t"lose_answer":\n\t\t\t\tlosing = true\n'
+LOSE = '\t\t\t"lose_answer":\n\t\t\t\tlosing = true\n\t\t\t"late_reload":\n\t\t\t\treload_delay = int(tail)\n'
 PROBE = "func _probe_selection(path: String) -> void:\n"
 PROBE_2D = PROBE + '''\tif world is CanvasItem:
 \t\tvar item: CanvasItem = world.get_node(path)

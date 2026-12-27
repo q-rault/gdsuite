@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 pub(crate) const SCALE: f32 = 2.;
 /// How long Godot can take to answer one command.
-const ANSWER: Duration = Duration::from_secs(20);
+const ANSWER: u64 = 20;
 /// A session that nobody asks anything ends after this long, or after
 /// WORKBENCH_SESSION_IDLE seconds.
 const IDLE: Duration = Duration::from_secs(15 * 60);
@@ -41,7 +41,7 @@ pub(crate) fn run(mut host: Host<Workbench>, path: &str) -> ! {
     // The first start of Godot compiles its shaders.
     let started = Instant::now();
     while !(host.settle() && host.with(|this, _, _| this.loaded())) {
-        if !host.open() || started.elapsed() > Duration::from_secs(90) {
+        if !host.open() || started.elapsed() > crate::verify::patience(90) {
             println!("The scene did not show.");
             host.stop(1);
         }
@@ -113,7 +113,7 @@ pub(crate) fn ask(mut arguments: impl Iterator<Item = String>) {
 fn exchange(socket: &str, words: &[String]) -> std::io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
     // More than one command can wait for its turn, and `layout` is many of them.
-    stream.set_read_timeout(Some(ANSWER * if words.first().is_some_and(|name| name == "layout") { 15 } else { 4 }))?;
+    stream.set_read_timeout(Some(crate::verify::patience(ANSWER) * if words.first().is_some_and(|name| name == "layout") { 15 } else { 4 }))?;
     writeln!(stream, "{}", json!(words))?;
     let mut answer = String::new();
     BufReader::new(stream).read_line(&mut answer)?;
@@ -156,7 +156,7 @@ impl Host<Workbench> {
     /// until an answer asks nothing more. Whether that happened in time, with the
     /// window still open.
     pub(crate) fn settle(&mut self) -> bool {
-        let deadline = Instant::now() + ANSWER;
+        let deadline = Instant::now() + crate::verify::patience(ANSWER);
         loop {
             if !self.open() {
                 return false;

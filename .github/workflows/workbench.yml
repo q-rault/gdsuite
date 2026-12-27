@@ -1,13 +1,26 @@
 name: workbench
 
-# GDSuite Workbench, the macOS editor in apps/workbench: its build, unit tests
-# and Clippy, also when a crate it uses changes. Its end-to-end tests need
-# Godot and a GPU: they run on a Mac with apps/workbench/check.sh e2e.
+# GDSuite Workbench, the editor in apps/workbench, also when a crate it uses
+# changes. On Linux: its unit tests, Clippy, and every end-to-end test without a
+# window, in several parts at once. On macOS, which its users have: its build,
+# unit tests and Clippy.
+#
+# The Linux runners have no graphics card: Mesa draws with the processor, so the
+# tests get longer limits. A mode that cannot pass there is listed with its reason
+# in apps/workbench/tests/linux-known.txt. Nothing is retried: a mode that fails
+# now and then has to be seen.
+#
+# This workflow runs code from pull requests, also from forks: it can only read,
+# its actions are pinned to a commit, and only main saves the build caches.
+#
+# A new push does not cancel the Linux jobs of the one before, so a fix can be
+# pushed at once. Only the macOS job, whose runners are scarce, is cancelled.
 on:
   push:
     branches: [main]
     paths: &paths
       - .github/workflows/workbench.yml
+      - .github/actions/workbench-linux/**
       - apps/workbench/**
       - '!apps/workbench/**/*.md'
       - crates/gdanalyzer/**
@@ -17,10 +30,6 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
-
-concurrency:
-  group: workbench-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -40,31 +49,233 @@ jobs:
     outputs:
       run: ${{ steps.plan.outputs.run }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          # The same key as the cache steps below.
-          CACHE_KEY: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          # The same keys as the cache steps below. The macOS job restores any that
+          # starts with `workbench-`: those of Linux must not.
+          CACHE_KEYS: >-
+            workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+            linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
+            linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
         run: python3 -B scripts/ci_plan.py workbench
 
-  check:
+  # The build without a window that the end-to-end tests share.
+  build:
     needs: plan
+    outputs:
+      outdated: ${{ steps.head.outputs.outdated }}
     # Also when the plan was skipped or failed.
     if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Nobody debugs these builds: they compile sooner, and their caches are smaller.
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/workbench-linux
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target-demo
+            apps/workbench/.build/gdsuite
+          key: linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
+          restore-keys: linux-workbench-tests-
+      - name: Build
+        working-directory: apps/workbench
+        run: ./check.sh build test
+      - name: Build gdsuite, which runs the tests of a project
+        run: cargo build --locked -p gdsuite --target-dir apps/workbench/.build/gdsuite
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target-demo
+            apps/workbench/.build/gdsuite
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Pack
+        working-directory: apps/workbench/.build
+        run: >-
+          tar --zstd -cf "$RUNNER_TEMP/built.tar.zst" demo Godot.app gdsuite/debug/gdsuite
+          target-demo/release/libengine.so target-demo/release/gdsuite-workbench
+          -C "$RUNNER_TEMP" --exclude=partial --exclude=lock debs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: workbench-linux
+          path: ${{ runner.temp }}/built.tar.zst
+          compression-level: 0
+          overwrite: true
+          retention-days: 1
+      # The macOS job of an older push, starting late, would cancel the newer one.
+      - name: Has the pull request moved on?
+        id: head
+        if: github.event_name == 'pull_request'
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/pull/$NUMBER/head" | cut -f1)
+          if [ -n "$head" ] && [ "$head" != "$SHA" ]; then echo "outdated=true" >> "$GITHUB_OUTPUT"; fi
+
+  # A part stays green when a mode fails, with a warning: `modes` fails once for all
+  # of them, so that whoever watches the pull request hears of it once.
+  part:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    name: modes ${{ matrix.part }} of 9
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/workbench
+    env:
+      # Three modes at a time on four slow cores, without a graphics card.
+      WORKBENCH_PATIENCE: 3
+      WORKBENCH_STEP: prebuilt
+      WORKBENCH_PICTURES: 1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # The project that most tests open a copy of.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: godotengine/godot-demo-projects
+          ref: 64e8cd6dd1495acf1dfa1461d632b9b18abeab0e
+          path: demos
+          sparse-checkout: 3d/platformer
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: workbench-linux
+          path: ${{ runner.temp }}/built
+      - run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build && mv .build/debs "$RUNNER_TEMP/"
+      - uses: ./.github/actions/workbench-linux
+      # The next step decides: a mode can be known not to pass here.
+      - name: End-to-end tests
+        run: ./check.sh e2e -j 3 --part ${{ matrix.part }}/9 || true
+      - name: Failed modes
+        run: >-
+          ./check.sh report tests/linux-known.txt .build/check ${{ matrix.part }}/9
+          || echo "::warning::The modes job will fail: see the modes of this part above"
+      # A mode that passed leaves no picture.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: modes-${{ matrix.part }}
+          path: |
+            apps/workbench/.build/check/*.result
+            apps/workbench/.build/check/*.log
+            apps/workbench/.build/check/*-pictures/
+          retention-days: 7
+          overwrite: true
+
+  modes:
+    needs: [build, part]
+    # Also when a part found no runner: its modes then have no result.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: modes-*
+          path: ${{ runner.temp }}/modes
+      # rerun-no-runner.yml knows this name: such a step only sums up the other jobs.
+      - name: Require all checks to pass
+        working-directory: apps/workbench
+        run: |
+          passed=
+          mkdir -p "$RUNNER_TEMP/modes"
+          if ./check.sh report tests/linux-known.txt "$RUNNER_TEMP/modes" > "$RUNNER_TEMP/report.md"; then passed=1; fi
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"
+          [ -n "$passed" ]
+
+  unit:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Nobody debugs these builds: they compile sooner, and their caches are smaller.
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+      - uses: ./.github/actions/workbench-linux
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target
+          key: linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          restore-keys: linux-workbench-unit-
+      - name: Unit tests
+        working-directory: apps/workbench
+        run: ./check.sh unit
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        working-directory: apps/workbench
+        run: ./check.sh lint
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Logs of what failed
+        if: failure()
+        run: tail -n 60 apps/workbench/.build/check/*.log
+
+  check:
+    needs: [plan, build]
+    # What does not compile on Linux takes none of the few macOS runners.
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.run != 'false' && needs.build.result == 'success'
+      && needs.build.outputs.outdated != 'true' }}
+    concurrency:
+      group: workbench-macos-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # Apple Silicon.
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
       - uses: ./.github/actions/setup-godot
         with:
           version: '4.8'
       # Saves from main only: PR caches are not visible to other PRs.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache
         with:
           path: |
@@ -79,7 +290,7 @@ jobs:
           ./check.sh build
           ./check.sh unit
           ./check.sh lint
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         with:
           path: |

@@ -160,6 +160,15 @@ struct Scrolls {
     areas: BTreeMap<([i32; 4], Side), (f32, f32)>,
     /// The controls out of their area that the wheel brings in, and from which side.
     strays: BTreeSet<(String, Side)>,
+    /// The places of the texts whose end on this side the wheel brings in.
+    words: BTreeSet<([i32; 4], Side)>,
+}
+
+impl Scrolls {
+    /// Whether the wheel shows the end of this text, which goes `past` its box.
+    fn shows(&self, words: &Words, side: Side, past: f32) -> bool {
+        self.words.contains(&(numbers(words.bounds), side)) || words.whole.is_some() && reached(self, words.clip, side, past)
+    }
 }
 
 fn area(bounds: Bounds<Pixels>) -> f32 {
@@ -175,6 +184,11 @@ fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
 }
 
 impl Look {
+    /// Where a part of the window is.
+    pub(crate) fn place(&self, part: &str) -> Option<Bounds<Pixels>> {
+        self.parts.iter().find(|(name, _)| name == part).map(|(_, bounds)| *bounds)
+    }
+
     /// The part of the window at this place, such as a panel.
     pub(crate) fn part(&self, at: Point<Pixels>) -> Option<&str> {
         self.parts.iter().filter(|(_, bounds)| bounds.contains(&at)).min_by(|(_, a), (_, b)| area(*a).total_cmp(&area(*b))).map(|(name, _)| name.as_str())
@@ -435,38 +449,71 @@ impl<V: Named> Host<V> {
         self.wheel(at, side.wheel(by));
         let read = read(self);
         let after = self.places();
-        let gone = look.controls.iter().filter_map(|(name, hitbox)| Some(side.past(hitbox.bounds, *after.get(name)?))).fold(0., f32::max);
+        // Up or down, the wheel also moves a row that only goes left and right.
+        let aside = match side {
+            Side::Top => Side::Left,
+            Side::Bottom => Side::Right,
+            across => across,
+        };
+        let moved = |name: &String, hitbox: &Hitbox| after.get(name).map(|after| side.past(hitbox.bounds, *after).max(aside.past(hitbox.bounds, *after)));
+        let gone = look.controls.iter().filter_map(|(name, hitbox)| moved(name, hitbox)).fold(0., f32::max);
         if gone > 0. {
             self.wheel(at, side.wheel(-gone));
         }
         read
     }
 
-    /// The same for the texts, where no control told it.
+    /// The same for the texts, where no control told it. A text that cannot be
+    /// told from its letters is followed by itself: how much of it is hidden is a guess.
     fn scroll_to_words(&mut self, look: &Look, scrolls: &mut Scrolls) {
-        let mut farthest = BTreeMap::<_, (f32, &Words)>::new();
-        for words in look.words.iter().filter(|words| words.loss == Some(Loss::Clipped)) {
-            for (side, past) in [Side::Left, Side::Right].into_iter().zip(words.past) {
-                let key = (numbers(words.clip), side);
-                if past > 0. && scrolls.areas.get(&key).is_none_or(|(asked, gone)| past > *asked && gone + SLACK >= *asked) && farthest.get(&key).is_none_or(|(most, _)| past > *most) {
-                    farthest.insert(key, (past, words));
-                }
+        let mut cut: Vec<_> = look.words.iter().filter(|words| words.loss == Some(Loss::Clipped)).flat_map(|words| [Side::Left, Side::Right].into_iter().zip(words.past).map(move |(side, past)| (words, side, past))).filter(|(.., past)| *past > 0.).collect();
+        // The farthest one of a row speaks for the others.
+        cut.sort_by(|(.., a), (.., b)| b.total_cmp(a));
+        for (words, side, past) in cut {
+            if scrolls.shows(words, side, past) || !self.scroll_to_text(words, side) {
+                continue;
+            }
+            scrolls.words.insert((numbers(words.bounds), side));
+            if words.whole.is_some() {
+                scrolls.areas.insert((numbers(words.clip), side), (past, past));
             }
         }
+    }
+
+    /// Whether the wheel brings in the end of a text that is cut on this side.
+    /// The row is then as it was.
+    fn scroll_to_text(&mut self, words: &Words, side: Side) -> bool {
         let ink = self.ink.clone().expect("this window keeps its text");
-        for ((clip, side), (past, words)) in farthest {
-            let at = nearest(words.clip, words.bounds.center());
-            self.wheel(at, side.wheel(past + SLACK));
+        let index = usize::from(side == Side::Right);
+        let at = nearest(words.clip, words.bounds.center());
+        let mut frame = self.act(|window, _| ink.words(window));
+        let Some(mut now) = frame.iter().find(|other| other.seen == words.seen && same(other.bounds, words.bounds)).cloned() else { return false };
+        let (mut gone, mut whole) = (0., false);
+        // Short steps: a text that goes past the other end of its row is lost.
+        for _ in 0..60 {
+            // More than it lacks: a letter that was hidden after a space shows too.
+            let step = (now.past[index] + now.font_size()).min((f32::from(words.clip.size.width) / 2.).max(48.));
+            let before = self.places();
+            self.wheel(at, side.wheel(step));
             let after = self.act(|window, _| ink.words(window));
-            let index = usize::from(side == Side::Right);
-            let same_line = |other: &&Words| other.whole == words.whole && other.clip == words.clip && (other.bounds.top() - words.bounds.top()).abs() < px(SLACK);
-            // It came whole, or a part of what it lacked did.
-            let gone = after.iter().find(same_line).map_or(0., |after| past - after.past[index]);
-            if gone > 0. {
-                self.wheel(at, side.wheel(-gone));
+            let Some((by, next)) = now.follow(&frame, &after, side == Side::Right, step) else {
+                // It did not move, or only the controls tell how far.
+                let places = self.places();
+                gone += before.iter().filter_map(|(name, bounds)| Some(side.past(*bounds, *places.get(name)?))).fold(0., f32::max);
+                break;
+            };
+            // Places are rounded to the pixels of the screen, not what the wheel did.
+            gone += if (by - step).abs() < SLACK { step } else { by };
+            (frame, now) = (after, next);
+            if now.past[index] == 0. {
+                whole = true;
+                break;
             }
-            scrolls.areas.insert((clip, side), (past, gone));
         }
+        if gone > 0. {
+            self.wheel(at, side.wheel(-gone));
+        }
+        whole
     }
 
     fn wheel(&mut self, at: Point<Pixels>, by: Point<Pixels>) {
@@ -525,7 +572,7 @@ impl<V: Named> Host<V> {
             if own && letters(&words.seen) > 0 {
                 continue;
             }
-            let sides: Vec<Side> = [Side::Left, Side::Right].into_iter().zip(words.past).filter(|(side, past)| *past > 0. && !reached(scrolls, words.clip, *side, *past)).map(|(side, _)| side).collect();
+            let sides: Vec<Side> = [Side::Left, Side::Right].into_iter().zip(words.past).filter(|(side, past)| *past > 0. && !scrolls.shows(words, *side, *past)).map(|(side, _)| side).collect();
             if loss == Loss::Clipped && sides.is_empty() {
                 continue;
             }

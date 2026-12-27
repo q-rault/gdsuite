@@ -64,6 +64,10 @@ it on pull requests, up to the third attempt. Go on with other work meanwhile.
   you finish, stop the background runs you started and no longer need.
 - Change files with the edit tool. Scripts passed inline to the shell often fail on
   quotes, `\n` or text that doesn't match. Put a longer script in a scratch file.
+- Push a finished fix at once, unless a job still running can change it. Don't hold it
+  back to let CI finish. If a job is stuck, waiting for it tells you nothing.
+- On Windows, `gh` finds its login through `APPDATA`. When a test needs another
+  `APPDATA`, set it for that command only, or `gh` looks logged out.
 - Don't hold a turn open for CI. In T3 Code, call `watch_pull_request` and end the
   turn. Elsewhere, wait in the background and go on with other work.
 - Try a local `gdsuite` build on a copy of a project: it can update the addon
