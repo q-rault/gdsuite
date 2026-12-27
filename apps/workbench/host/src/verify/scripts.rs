@@ -6,7 +6,7 @@ use crate::commands::Command;
 use crate::layout::Panel;
 use crate::{Workbench, test_key};
 use gpui::{App, WeakEntity, Window};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const NAME: &str = "is_instance_valid";
 const CAMERA: &str = "player/follow_camera.gd";
@@ -296,7 +296,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "scripts step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(80), "scripts step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.find_files.busy() || this.following_rename()
                                 || step == 19 && !this.can_rename()
                         })

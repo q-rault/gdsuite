@@ -19,7 +19,10 @@ pub enum Event {
 }
 
 /// Where `open.sh` puts the engine library in the copy of the project.
+#[cfg(target_os = "macos")]
 pub const BRIDGE: &str = "__workbench/bin/libengine.dylib";
+#[cfg(target_os = "linux")]
+pub const BRIDGE: &str = "__workbench/bin/libengine.so";
 
 /// Begins the message of a Godot that `in_background` did not keep out of the Dock.
 pub const DOCK_ICON: &str = "Godot took a Dock icon";

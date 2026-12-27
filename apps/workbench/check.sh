@@ -33,9 +33,13 @@
 # .build/check/, so a failure can be read without running it again.
 # Environment: WORKBENCH_PLATFORMER (the godot-demo-projects 3d/platformer
 # directory, for e2e, demo and session), GODOT_APP, WORKBENCH_CACHE,
-# WORKBENCH_SESSION_IDLE (seconds after which an unused session ends: 900).
+# WORKBENCH_SESSION_IDLE (seconds after which an unused session ends: 900),
+# WORKBENCH_PATIENCE (multiplies the time limits of the end-to-end tests, for a
+# computer without a graphics card: 1), WORKBENCH_STEP=prebuilt (the build is there:
+# do not compile).
 set -eu
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$editor/tools/system.sh"
 cache=${WORKBENCH_CACHE:-"$editor/.build"}
 logs="$cache/check"
 platformer=${WORKBENCH_PLATFORMER:-"$HOME/Projects/gdanalyzer-corpus/godot-demo-projects/3d/platformer"}
@@ -59,6 +63,7 @@ alone="script"
 # The build that users run, or `build test`: the one that runs without a window.
 build() {
   local name=build test=
+  [ "${WORKBENCH_STEP:-}" != prebuilt ] || return 0
   if [ "${1:-}" = test ]; then name=build-test test=--test; fi
   if WORKBENCH_STEP=build "$editor/open.sh" $test --start > "$logs/$name.log" 2>&1; then
     echo "$name ok"
@@ -147,6 +152,7 @@ run_mode() {
   fi
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
+  limit=$((limit * ${WORKBENCH_PATIENCE:-1}))
   rm -rf "$home" && mkdir -p "$home"
   [ -n "${WORKBENCH_ISOLATED:-}" ] || python3 -B "$editor/tools/kept_shaders.py" give "$cache/shaders-tests" "$home" || true
   rm -f "$logs/$mode.editor.log" "$dock"
@@ -274,8 +280,8 @@ godot() {
 }
 
 # An editor without a window, in a folder of its own directly under
-# /private/tmp: the path of a socket is limited to 104 bytes.
-sessions=/private/tmp/swb-session
+# $temporary: the path of a socket is limited to 104 bytes.
+sessions=$temporary/swb-session
 
 session() {
   local action=${1:-} name=${2:-}
@@ -332,7 +338,7 @@ session_open() {
 # The session itself: it ends with its editor, and leaves nothing.
 run_session() {
   local folder=$1 project=$2 scene=$3
-  trap "rm -rf '$folder'" EXIT
+  trap "remove_session '$folder'" EXIT
   mkdir "$folder/home" "$folder/trash"
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"

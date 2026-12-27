@@ -1,0 +1,2 @@
+#!/bin/sh
+exec cp -RL --preserve=mode,timestamps -- "$1" "$2"

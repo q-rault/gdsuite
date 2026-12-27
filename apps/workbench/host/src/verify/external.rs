@@ -7,7 +7,7 @@ use crate::commands::Command;
 use crate::{Workbench, test_key};
 use gpui::{App, WeakEntity, Window};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const COPY: &str = "ExtraFloor1Copy";
 const STAGE: &str = "stage/stage.tscn";
@@ -230,7 +230,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "external step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(80), "external step {step}: {}", this.status);
                             let unconfirmed = selected_for(step).is_some_and(|node| *this.selected_paths != [node]);
                             unconfirmed || this.busy() || this.properties.pending.is_some() || this.external.running() && this.external.asked.is_none()
                         })

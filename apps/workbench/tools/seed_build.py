@@ -78,8 +78,10 @@ def clone(source, target, manifests=()):
         except OSError:
             return False
         try:
-            # -c clones, and -p keeps the dates Cargo compares.
-            subprocess.run(["cp", "-Rcp", str(source), str(partial)], check=True, capture_output=True)
+            # -c clones, and -p keeps the dates Cargo compares. GNU's own word for a clone falls
+            # back to a copy.
+            how = ["-Rcp"] if sys.platform == "darwin" else ["--reflink=auto", "-Rp"]
+            subprocess.run(["cp", *how, str(source), str(partial)], check=True, capture_output=True)
             forget_ours(partial, manifests)
             partial.rename(target)
         except (OSError, subprocess.CalledProcessError):

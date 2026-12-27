@@ -5,7 +5,7 @@
 use crate::{Workbench, previews};
 use gpui::{App, WeakEntity, Window};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const MATERIAL: &str = "material_override";
 const TEXTURE: &str = "res://preview/green.png";
@@ -43,7 +43,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             super::turn(&entity, cx, 50).await;
             let done = cx.update(|window, cx| {
                 entity.update(cx, |this, cx| {
-                    assert!(start.elapsed() < Duration::from_secs(40), "previews step {step}: {}", this.status);
+                    assert!(start.elapsed() < crate::verify::patience(40), "previews step {step}: {}", this.status);
                     if this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() {
                         return;
                     }

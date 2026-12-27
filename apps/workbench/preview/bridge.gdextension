@@ -4,3 +4,4 @@ compatibility_minimum = 4.7
 
 [libraries]
 macos.arm64 = "res://__workbench/bin/libengine.dylib"
+linux.x86_64 = "res://__workbench/bin/libengine.so"

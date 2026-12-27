@@ -24,6 +24,7 @@ class Mode(unittest.TestCase):
             root = Path(folder)
             (root / "tests").mkdir()
             shutil.copy(EDITOR / "check.sh", root)
+            shutil.copytree(EDITOR / "tools", root / "tools")
             program = f'import os, sys\nopen(os.environ["WORKBENCH_DOCK_REPORT"], "a").write({report!r})\nprint("MODE PASSED")\nsys.exit({code})\n'
             (root / "tests/session.py").write_text(program)
             (root / "tests/platformer.sh").write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/session.py"\n')
@@ -85,6 +86,7 @@ class Cells(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             shutil.copytree(EDITOR / "tests", root / "editor/tests")
+            shutil.copytree(EDITOR / "tools", root / "editor/tools")
             (root / "source").mkdir()
             (root / "source/project.godot").write_text("[rendering]\n")
             for name, code in {"editor/open.sh": 'cat "$SAYS"', "Godot.app/Contents/MacOS/Godot": "exit 3"}.items():
@@ -104,6 +106,7 @@ class Lint(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             shutil.copy(EDITOR / "check.sh", root)
+            shutil.copytree(EDITOR / "tools", root / "tools")
             (root / "open.sh").write_text("#!/bin/sh\n")
             (root / "open.sh").chmod(0o755)
             host = root / "cache/build/host"

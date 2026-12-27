@@ -9,7 +9,7 @@ use crate::layout::Panel;
 use crate::{TestInput, Workbench, run_test_input, test_key};
 use gpui::{App, WeakEntity, Window};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const SECRETS: &str = "[preset.0]\n\nscript_encryption_key=\"cle\"\n\n[preset.0.options]\n\n";
 
@@ -208,7 +208,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(50), "export step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(50), "export step {step}: {}", this.status);
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || (step > 0 && this.exports.waiting()) || this.exports.working()
                         })
                         .unwrap();

@@ -8,7 +8,7 @@ use crate::file_actions::NewFile;
 use crate::{Workbench, revival};
 use gpui::{App, WeakEntity, Window};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const COPY: &str = "ExtraFloor1Copy";
 const BASE: &str = "stage/plateforme.gd";
@@ -178,7 +178,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                 cx.update(|window, cx| {
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "classes step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(80), "classes step {step}: {}", this.status);
                             this.busy()
                                 || !this.classes.settled()
                                 || this.external.running()

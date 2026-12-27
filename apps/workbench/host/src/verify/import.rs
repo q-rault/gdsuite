@@ -9,7 +9,7 @@ use crate::layout::Panel;
 use crate::{Workbench, previews, test_key};
 use gpui::{App, WeakEntity, Window};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const TILES: &str = "stage/tiles_albedo.webp";
 const SOUND: &str = "coin/sound_coin.wav";
@@ -184,7 +184,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     let key = previews::file_key(&format!("res://{TILES}"));
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(80), "import step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(80), "import step {step}: {}", this.status);
                             this.busy()
                                 || this.properties.pending.is_some()
                                 || this.properties.pending_edit.is_some()

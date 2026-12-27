@@ -1,8 +1,10 @@
 //! Runs inside stock Godot: shares finished images and reads the host's input.
 
-#[path = "background_macos.rs"]
+#[cfg_attr(target_os = "macos", path = "background_macos.rs")]
+#[cfg_attr(target_os = "linux", path = "background_linux.rs")]
 mod background;
-#[path = "copy_metal.rs"]
+#[cfg_attr(target_os = "macos", path = "copy_metal.rs")]
+#[cfg_attr(target_os = "linux", path = "copy_none.rs")]
 mod copy;
 
 use godot::classes::{Image, RenderingServer};

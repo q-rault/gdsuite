@@ -8,7 +8,7 @@ publish = false
 gpui = "=0.3.0"
 gpui-component = "=1.1.0"
 regex = "1"
-gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders"] }
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
 futures = "0.3"
 shared = { path = "../shared" }
 gdsyntax = { path = @GDSYNTAX@ }
@@ -16,9 +16,6 @@ gdsyntax = { path = @GDSYNTAX@ }
 gdanalyzer = { path = @GDANALYZER@ }
 gdtidy = { path = @GDTIDY@ }
 libc = "0.2"
-objc2 = "0.6"
-objc2-foundation = "0.3"
-objc2-io-surface = "0.3"
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -26,6 +23,14 @@ tempfile = "3"
 # Reads the pictures of resources that Godot renders, in the tests.
 image = { version = "0.25", default-features = false, features = ["png"] }
 gif = { version = "0.14", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-io-surface = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+trash = "5"
 
 [features]
 # The test build: runs without a window, and records GIFs of the end-to-end

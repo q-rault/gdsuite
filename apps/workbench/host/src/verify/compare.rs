@@ -113,7 +113,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             window.draw(cx).clear(cx);
                             entity
                                 .update(cx, |this, _| {
-                                    assert!(start.elapsed() < Duration::from_secs(80), "compare step {step}: {}", this.status);
+                                    assert!(start.elapsed() < crate::verify::patience(80), "compare step {step}: {}", this.status);
                                     this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.compare.busy() || this.compare.waiting()
                                         // A click selects the node, once Godot answers.
                                         || step == 2 && this.selected_paths.as_slice() != ["Lamp"]

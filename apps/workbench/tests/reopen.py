@@ -95,7 +95,7 @@ def check(name, expected):
     reference = Path(tempfile.mkdtemp(prefix="kept.", dir=project.parent))
     try:
         # The kept entry aside, the same project from scratch.
-        entry.rename(reference / "entry")
+        shutil.move(entry, reference / "entry")
         scratch, did, slow = prepare()
         assert did == "new"
         fresh = result(scratch / "project")
@@ -104,7 +104,7 @@ def check(name, expected):
         with (entry.parent / "lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             shutil.rmtree(entry)
-            (reference / "entry").rename(entry)
+            shutil.move(reference / "entry", entry)
     finally:
         shutil.rmtree(reference)
     for part in fresh:

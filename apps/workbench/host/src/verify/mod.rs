@@ -572,6 +572,13 @@ impl Round {
     }
 }
 
+/// How long a test may take. `WORKBENCH_PATIENCE` multiplies it, where no graphics card
+/// draws: these limits stop a test that hangs, they do not measure the editor.
+pub(crate) fn patience(seconds: u64) -> std::time::Duration {
+    let times = std::env::var("WORKBENCH_PATIENCE").ok().and_then(|times| times.parse().ok()).unwrap_or(1);
+    std::time::Duration::from_secs(seconds * times)
+}
+
 /// Until Godot is done with all that the test asked before: see `ask_turn`. The conditions
 /// of the test then see what its last step did, however slow the computer. Without a
 /// preview to ask, for a demo, or with `check.sh e2e --isolated`, `rest` milliseconds.
@@ -586,7 +593,7 @@ pub(crate) async fn turn(entity: &gpui::WeakEntity<Workbench>, cx: &mut gpui::As
         // One look of the windowless editor at what came: see `headless::PAUSE`.
         cx.background_executor().timer(Duration::from_millis(4)).await;
         let answered = match asked {
-            Ok(Some(turn)) => entity.update(cx, |this, _| this.test.turned >= turn || !runs(this)).unwrap_or(true) || start.elapsed() > Duration::from_secs(2),
+            Ok(Some(turn)) => entity.update(cx, |this, _| this.test.turned >= turn || !runs(this)).unwrap_or(true) || start.elapsed() > patience(2),
             _ => start.elapsed() >= Duration::from_millis(rest),
         };
         if answered {

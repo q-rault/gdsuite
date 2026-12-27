@@ -3,7 +3,7 @@
 
 use crate::{Workbench, script::buffer::Pos};
 use gpui::{App, WeakEntity, Window};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const SHADER: &str = "res://shader/tint.gdshader";
 /// The line of `ALBEDO`, from 0.
@@ -40,7 +40,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             super::turn(&entity, cx, 50).await;
             let done = cx.update(|window, cx| {
                 entity.update(cx, |this, cx| {
-                    assert!(start.elapsed() < Duration::from_secs(40), "shader step {step}: {}", this.status);
+                    assert!(start.elapsed() < crate::verify::patience(40), "shader step {step}: {}", this.status);
                     if this.busy() {
                         return;
                     }

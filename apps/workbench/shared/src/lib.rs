@@ -5,10 +5,12 @@ mod host;
 pub mod net;
 pub use host::{BRIDGE, DOCK_ICON, DOCK_REPORT, Engine, Event, GAME_LIMIT, SILENT};
 
-// What another system would do its own way.
-#[path = "background_macos.rs"]
+// Each system has its own images, and its own way to keep Godot in the background.
+#[cfg_attr(target_os = "macos", path = "background_macos.rs")]
+#[cfg_attr(target_os = "linux", path = "background_linux.rs")]
 mod background;
-#[path = "image_macos.rs"]
+#[cfg_attr(target_os = "macos", path = "image_macos.rs")]
+#[cfg_attr(target_os = "linux", path = "image_memory.rs")]
 mod image;
 pub use background::{in_background, without_dock_icon};
 pub use image::*;

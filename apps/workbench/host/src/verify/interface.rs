@@ -452,7 +452,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             window.draw(cx).clear(cx);
                             entity
                                 .update(cx, |this, _| {
-                                    assert!(start.elapsed() < Duration::from_secs(80), "interface step {step}: {}", this.status);
+                                    assert!(start.elapsed() < crate::verify::patience(80), "interface step {step}: {}", this.status);
                                     this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy() || this.test.hovering.is_some_and(|since| since.elapsed() < Duration::from_millis(800))
                                 })
                                 .unwrap()

@@ -2,7 +2,7 @@ use crate::{NodeKind, TestInput, Workbench, run_test_input, transform::Component
 use gpui::{App, WeakEntity, Window, point, px};
 use std::{
     path::Path,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &mut App) {
@@ -15,7 +15,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
             let done = cx.update(|window, cx| {
                 let scale = window.scale_factor();
                 let input = entity.update(cx, |this, cx| {
-                    assert!(start.elapsed() < Duration::from_secs(30), "canvas step {step}: {}", this.status);
+                    assert!(start.elapsed() < crate::verify::patience(30), "canvas step {step}: {}", this.status);
                     if this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() {
                         return None;
                     }

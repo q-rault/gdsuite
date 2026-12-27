@@ -109,7 +109,9 @@ def needs_import(before, after, identities, project):
 
 def clone(*sources, target):
     # -c clones on APFS: no data is copied. -p keeps the dates Godot compares.
-    subprocess.run(["cp", "-cRp", *sources, target], check=True)
+    # GNU's own word for a clone falls back to a copy.
+    how = ["-cRp"] if sys.platform == "darwin" else ["--reflink=auto", "-Rp"]
+    subprocess.run(["cp", *how, *sources, target], check=True)
 
 
 def copy_project(project, target):
@@ -127,7 +129,7 @@ def copy_project(project, target):
         for name in folders + files:
             path = os.path.join(folder, name)
             info = os.lstat(path)
-            if info.st_flags & stat.UF_IMMUTABLE:
+            if getattr(info, "st_flags", 0) & stat.UF_IMMUTABLE:
                 # A file locked in the Finder: the copy must stay writable.
                 os.chflags(path, info.st_flags & ~stat.UF_IMMUTABLE, follow_symlinks=False)
             if stat.S_ISLNK(info.st_mode) and leaves(target, path):

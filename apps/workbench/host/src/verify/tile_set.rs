@@ -8,7 +8,7 @@ use crate::layout::Panel;
 use crate::{TestInput, Workbench, run_test_input, test_key};
 use gpui::{App, Modifiers, MouseButton, MouseUpEvent, PlatformInput, WeakEntity, Window};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const TILES: &str = "res://tileset/sol.tres";
 
@@ -254,7 +254,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                     window.draw(cx).clear(cx);
                     let waiting = entity
                         .update(cx, |this, _| {
-                            assert!(start.elapsed() < Duration::from_secs(60), "tileset step {step}: {}", this.status);
+                            assert!(start.elapsed() < crate::verify::patience(60), "tileset step {step}: {}", this.status);
                             let shown = this.panel_shown(Panel::TileSet) && this.tile_layer().is_some();
                             this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || shown && !this.tile_set_settled()
                         })

@@ -11,6 +11,7 @@ import time
 
 EDITOR = Path(__file__).resolve().parent.parent
 CHECK = EDITOR / "check.sh"
+LIBRARY = "libengine.dylib" if sys.platform == "darwin" else "libengine.so"
 CACHE = Path(os.environ.get("WORKBENCH_CACHE") or EDITOR / ".build").resolve()
 os.environ["WORKBENCH_STEP"] = "prebuilt"
 # If this test is killed, its sessions end soon after.
@@ -30,7 +31,7 @@ def start(**environment):
 class Session:
     def __init__(self, name):
         self.name = name
-        self.folder = Path(f"/private/tmp/swb-session.{name}")
+        self.folder = Path(os.environ["WORKBENCH_TEMPORARY"], f"swb-session.{name}")
 
     def answer(self, *words):
         done = check("do", self.name, *words)
@@ -125,10 +126,11 @@ def game(session):
 
 
 def main():
-    library = CACHE / "target-demo/release/libengine.dylib"
+    library = CACHE / "target-demo/release" / LIBRARY
     godot = CACHE / "Godot.app/Contents/MacOS/Godot"
     subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
-    subprocess.run([sys.executable, "-B", EDITOR / "tests/dock.py", godot, library], check=True, timeout=40)
+    if sys.platform == "darwin":
+        subprocess.run([sys.executable, "-B", EDITOR / "tests/dock.py", godot, library], check=True, timeout=40)
     began = time.time()
     # Only a game has a time limit: this one must not reach the preview, nor the editor.
     session = start(WORKBENCH_GAME_LIMIT="2")
