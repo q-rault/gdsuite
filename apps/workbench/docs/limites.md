@@ -659,4 +659,5 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - Un jeu lancé par un test s’arrête avec son éditeur, mais pas au bout de deux minutes comme sur macOS et Linux. *(Windows)*
 - Un projet qui contient un lien symbolique ne s’ouvre que si Windows permet d’en créer, avec le mode développeur par exemple. *(Windows)*
 - Godot 4.8 s’arrête parfois pendant son démarrage ou un import, surtout quand plusieurs tournent à la fois. Son code de sortie est `0xc06d007f`, aussi avec `--version` seul, ou il signale une erreur de mémoire pendant l’import. Un mode peut donc échouer sans rapport avec le changement : lisez son journal, puis relancez-le. *(Windows)*
+- Dans les champs de Workbench, un accent tapé sans AltGr, comme **^** sur un clavier français, s’écrit tout de suite : **^** puis **e** donne « ^ê » ou « ^e », pas « ê ». L’éditeur de code n’a pas ce défaut, et un accent tapé avec AltGr se combine. *(Windows, accents)*
 - Un nouveau worktree compile tout : il ne reprend pas la compilation d’un autre. *(Windows)*

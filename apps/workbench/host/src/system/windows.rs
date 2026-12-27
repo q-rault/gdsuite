@@ -1,5 +1,7 @@
 //! What the editor asks of Windows directly.
 
+pub(crate) mod keyboard;
+
 use gpui::Window;
 use std::io;
 use std::os::windows::fs::MetadataExt;

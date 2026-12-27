@@ -117,6 +117,25 @@ fn typed_with_both(key: &Keystroke) -> Option<Keystroke> {
     (held.control && held.alt && !held.platform).then(|| Keystroke { modifiers: Modifiers::default(), key: text.clone(), key_char: Some(text.clone()) })
 }
 
+/// What a key types with AltGr in a field of the editor, which has to take the key:
+/// a character, or `Some(None)` for an accent, which waits for the next key as Windows
+/// does. None for any other key, which goes on with the accent already in its text.
+pub(crate) fn in_field(key: &Keystroke) -> Option<Option<Keystroke>> {
+    let character = alt_gr(key);
+    #[cfg(windows)]
+    if let Some(pressed) = key.key_char.as_deref().and_then(crate::system::keyboard::Pressed::typing) {
+        let accent = pressed.is_accent();
+        // Without AltGr, Windows gets the accent by itself if the field leaves it.
+        if character.is_some() || !accent {
+            pressed.take();
+        }
+        if character.is_some() && accent {
+            return Some(None);
+        }
+    }
+    character.map(Some)
+}
+
 /// A shortcut of this system as its menus write it: ⌘⇧Z, or Ctrl+Maj+Z.
 pub(crate) fn display(keys: &str) -> String {
     display_on(MAC, keys)
@@ -230,6 +249,50 @@ mod tests {
         }
         for keys in ["ctrl-alt-f", "ctrl-alt-f->f", "ctrl-z->ż", "alt-z->ż", "z->z"] {
             assert_eq!(typed(keys), None, "{keys}");
+        }
+    }
+
+    /// What a field has after these keys of a French keyboard. `+` before a key is AltGr.
+    /// The field takes each key, or leaves it to Windows after reading it.
+    #[cfg(windows)]
+    fn french(keys: &str, takes: bool) -> String {
+        let keyboard = crate::system::keyboard::french::French::plug();
+        let mut field = String::new();
+        for key in keys.split(' ') {
+            let (name, with_alt_gr) = key.strip_prefix('+').map_or((key, false), |name| (name, true));
+            keyboard.press(name, with_alt_gr, |key| {
+                let typed = in_field(&key);
+                let left = typed.is_none() && !takes;
+                if let Some(text) = typed.unwrap_or(Some(key)).and_then(|key| key.key_char) {
+                    field.push_str(&text);
+                }
+                left
+            });
+        }
+        field
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_accent_of_alt_gr_waits_for_the_next_key() {
+        for takes in [false, true] {
+            for (keys, text) in [
+                ("+2", ""),
+                ("+2 n", "ñ"),
+                ("+2 space", "~"),
+                ("+2 x", "~x"),
+                // The accent serves once.
+                ("+2 n a", "ña"),
+                ("+2 space n", "~n"),
+                ("+2 x n", "~xn"),
+                ("+2 +2 n", "~~n"),
+                ("+7 e", "è"),
+                // The other characters come at once.
+                ("+0 +3 +4 +e a", "@#{€a"),
+                ("+2 +0 a", "~@a"),
+            ] {
+                assert_eq!(french(keys, takes), text, "{keys}, the field takes its keys: {takes}");
+            }
         }
     }
 

@@ -67,6 +67,22 @@ impl Interface<'_> {
         }
     }
 
+    /// Accents on a French keyboard, where they need AltGr, in a field that has the keys.
+    /// These keys type at once, unlike those of `alt_gr`.
+    #[cfg(windows)]
+    fn accents(&mut self) {
+        let keyboard = crate::system::keyboard::french::French::plug();
+        for (key, alt_gr) in [("2", true), ("n", false), ("2", true), ("space", false), ("2", true), ("x", false), ("a", false)] {
+            keyboard.press(key, alt_gr, |keystroke| {
+                let event = gpui::KeyDownEvent { keystroke, is_held: false, prefer_character_input: alt_gr };
+                self.window.dispatch_event(PlatformInput::KeyDown(event), self.cx).propagate
+            });
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn accents(&mut self) {}
+
     fn script_editor(&mut self, step: usize) -> bool {
         match step {
             0 => {
@@ -129,6 +145,7 @@ impl Interface<'_> {
                 self.draw();
                 self.key("cmd-f");
                 self.draw();
+                self.accents();
                 // On a Polish keyboard, then on a French one.
                 self.alt_gr(&["ctrl-alt-z->ż", "ctrl-alt-l->ł", "ctrl-alt-o->ó", "ctrl-alt-0->@"]);
             }
@@ -137,22 +154,23 @@ impl Interface<'_> {
                 assert_eq!(self.with(|this| match &this.script.prompt {
                     Some(Prompt::Find(bar)) => bar.query.clone(),
                     _ => panic!("the find bar is not there any more"),
-                }), "żłó@");
+                }), "ñ~~xażłó@");
                 assert_eq!(self.held().1.matches("SHOOT_SCALE: float").count(), 1, "nothing was undone");
                 // The bar keeps its text for the next search.
-                (0..4).for_each(|_| self.key("backspace"));
+                (0..9).for_each(|_| self.key("backspace"));
                 self.key("escape");
                 self.press("filter:Filtrer les méthodes");
+                self.accents();
                 self.alt_gr(&["ctrl-alt-3->#", "ctrl-alt-4->{"]);
             }
             5 => {
                 if cfg!(windows) {
                     let typed = self.with(|this| this.number_input.take().filter(|input| input.target == InputTarget::MethodFilter).map(|input| input.text));
-                    assert_eq!(typed.as_deref(), Some("#{"));
+                    assert_eq!(typed.as_deref(), Some("ñ~~xa#{"));
                     self.filter("Filtrer les méthodes", "");
                     self.key("enter");
                     self.click_code(false, 0);
-                    println!("SCRIPT EDITOR ALTGR PASS types in the find bar and in a filter");
+                    println!("SCRIPT EDITOR ALTGR PASS types in the find bar and in a filter, accents too");
                 }
             }
             6 => {

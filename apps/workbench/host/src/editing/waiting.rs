@@ -281,10 +281,14 @@ impl Workbench {
                 return;
             }
             // In a field, what AltGr types comes before the shortcuts. The code editor does it by itself.
-            if let Some(key) = crate::keys::alt_gr(&event.keystroke)
+            if cfg!(windows)
                 && entity.read_with(cx, |this, cx| this.typing() && !this.project.capturing() && !this.script_component_focused(from, cx)).unwrap_or(false)
+                && let Some(typed) = crate::keys::in_field(&event.keystroke)
             {
-                from.defer(cx, move |window, cx| _ = window.dispatch_keystroke(key, cx));
+                // An accent types nothing until the next key.
+                if let Some(key) = typed {
+                    from.defer(cx, move |window, cx| _ = window.dispatch_keystroke(key, cx));
+                }
                 cx.stop_propagation();
                 return;
             }
