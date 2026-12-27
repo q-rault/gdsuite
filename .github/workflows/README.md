@@ -24,7 +24,7 @@ happens on macOS. Workbench's macOS job starts once its Linux build passed.
 
 ## Workbench's end-to-end tests
 
-`build` compiles Workbench once, eight jobs named `modes N of 8` share its modes,
+`build` compiles Workbench once, nine jobs named `modes N of 9` share its modes,
 and `modes` sums them up: its summary names each mode that failed, and why. The
 logs, and the last picture of each failed mode, are in the `modes-N` artifacts.
 No mode is run again by itself.

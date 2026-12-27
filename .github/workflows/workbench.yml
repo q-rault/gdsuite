@@ -70,6 +70,10 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Nobody debugs these builds: they compile sooner, and their caches are smaller.
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -114,11 +118,11 @@ jobs:
   part:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    name: modes ${{ matrix.part }} of 8
+    name: modes ${{ matrix.part }} of 9
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -149,9 +153,9 @@ jobs:
       - run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build
       # The next step decides: a mode can be known not to pass here.
       - name: End-to-end tests
-        run: ./check.sh e2e -j 3 --part ${{ matrix.part }}/8 || true
+        run: ./check.sh e2e -j 3 --part ${{ matrix.part }}/9 || true
       - name: Failed modes
-        run: ./check.sh report tests/linux-known.txt .build/check ${{ matrix.part }}/8
+        run: ./check.sh report tests/linux-known.txt .build/check ${{ matrix.part }}/9
       # A mode that passed leaves no picture.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
@@ -192,6 +196,10 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Nobody debugs these builds: they compile sooner, and their caches are smaller.
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
