@@ -4,6 +4,7 @@
 use super::{CENTER, Drag, Source, TileSets, Version, View, away};
 use crate::files::{ProjectFileDrag, SceneFileDrag};
 use crate::{Workbench, icons, layout::Panel, theme};
+use crate::system::PathText as _;
 use gpui::{
     Bounds, Context, ContentMask, Div, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, Window, canvas, div,
     fill, outline, point, prelude::*, px, rgb, rgba, size,
@@ -267,7 +268,7 @@ impl Workbench {
                 cx.notify();
             }))
             .on_drop(cx.listener(|this, drag: &SceneFileDrag, _, cx| {
-                this.add_tile_source(&format!("res://{}", drag.0.display()));
+                this.add_tile_source(&format!("res://{}", drag.0.slashed()));
                 cx.notify();
             }))
             .children(rows)

@@ -61,6 +61,22 @@ pub(crate) fn die() {
     unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
 }
 
+/// What `canonicalize` gives, as people write it.
+pub(super) fn plain(path: std::path::PathBuf) -> std::path::PathBuf {
+    path
+}
+
+/// Runs a shell script.
+pub(crate) fn script(script: &Path) -> Command {
+    Command::new(script)
+}
+
+/// The platform that draws text for an editor without a window.
+#[cfg(feature = "testing")]
+pub(crate) fn headless_platform() -> std::rc::Rc<dyn gpui::Platform> {
+    gpui_platform::current_platform(true)
+}
+
 /// The process that started this one.
 #[cfg(feature = "testing")]
 pub(crate) use std::os::unix::process::parent_id;

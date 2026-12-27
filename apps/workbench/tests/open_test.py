@@ -6,6 +6,8 @@ import tempfile
 import unittest
 
 EDITOR = Path(__file__).resolve().parent.parent
+# Windows does not run a script by its first line.
+SHELL = ["bash"] if os.name == "nt" else []
 LEFT = {"WORKBENCH_HEADLESS": "1", "WORKBENCH_DEMO_DIR": "/nowhere"}
 
 
@@ -33,7 +35,7 @@ class Opened(unittest.TestCase):
             "CARGO_TARGET_DIR": str(self.root / "target"),
             "GODOT_APP": str(self.root / "Godot.app"),
         }
-        run = subprocess.run([EDITOR / "open.sh", *arguments], env=env, capture_output=True, text=True)
+        run = subprocess.run([*SHELL, EDITOR / "open.sh", *arguments], env=env, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         return run.stdout.strip()
 

@@ -129,9 +129,9 @@ lint_build() {
   fi
   # The warnings of GDSuite's crates belong to its own checks.
   count=$(grep -c '^warning: ' "$log" | tr -d ' ' || true)
-  ours=$(grep -A 3 '^warning: ' "$log" | grep -c -- '--> \(src\|host\|engine\|shared\)/' || true)
+  ours=$(grep -A 3 '^warning: ' "$log" | grep -c -- '--> \(src\|host\|engine\|shared\)[/\]' || true)
   if [ "$ours" -gt 0 ]; then
-    grep -B 1 -A 6 -- '--> \(src\|host\|engine\|shared\)/' "$log" | head -n 60
+    grep -B 1 -A 6 -- '--> \(src\|host\|engine\|shared\)[/\]' "$log" | head -n 60
     echo "$name: $ours warnings in the editor (log: $log)"
     return 1
   fi
@@ -159,7 +159,7 @@ run_mode() {
   rm -rf "$times" && mkdir "$times" && : > "$times/start"
   began=$(date +%s)
   set +e
-  HOME="$home" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_TIMES="$times" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
+  HOME="$home" APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_DOCK_REPORT="$dock" WORKBENCH_TIMES="$times" WORKBENCH_LOG="$logs/$mode.editor.log" perl -e '
     my $limit = shift;
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
@@ -282,6 +282,9 @@ godot() {
 # An editor without a window, in a folder of its own directly under
 # $temporary: the path of a socket is limited to 104 bytes.
 sessions=$temporary/swb-session
+# Git Bash does not see that the file of a socket is one.
+socket=S
+[ -z "$exe" ] || socket=e
 
 session() {
   local action=${1:-} name=${2:-}
@@ -301,7 +304,7 @@ session() {
 }
 
 session_known() {
-  [ -z "${1:-}" ] || [ ! -S "$sessions.$1/socket" ] || return 0
+  [ -z "${1:-}" ] || [ ! -$socket "$sessions.$1/socket" ] || return 0
   echo "no session ${1:-without a name}: it may have ended (its log: $logs/session-${1:-NAME}.log)" >&2
   return 1
 }
@@ -342,7 +345,7 @@ run_session() {
   mkdir "$folder/home" "$folder/trash"
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"
-  HOME="$folder/home" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
+  HOME="$folder/home" APPDATA="$folder/home/AppData/Roaming" LOCALAPPDATA="$folder/home/AppData/Local" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
     WORKBENCH_IMPORT_BY_CONTENT=1 \
     WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" --test "$folder/project" "$scene" "session:$folder/socket"
 }
@@ -404,13 +407,20 @@ layout() {
 
 # Only processes run from this checkout's build: never the user's own Godot.
 leftovers() {
-  found=$(ps -axo pid=,command= | grep -F -e "$cache/GDSuite Workbench.app" -e "$cache/demo/GDSuite Workbench.app" -e "$cache/Godot.app" -e swb-test. | grep -v grep || true)
+  listed=$(processes) || { echo "leftovers: the processes cannot be listed" >&2; return 1; }
+  found=$(printf '%s\n' "$listed" | grep -F -e "$cache/GDSuite Workbench.app" -e "$cache/demo/GDSuite Workbench.app" -e "$cache/Godot.app" -e swb-test. | grep -v grep || true)
   if [ -n "$found" ]; then echo "$found"; return 1; fi
   echo "leftovers: none"
 }
 
 command=${1:-}
 [ "$#" -gt 0 ] && shift
+# No window of a test may show, nor take the focus: Windows needs a desktop apart for that.
+case "$command $*" in
+  *--window*) ;;
+  "session open"*) hide_windows stay "$0" "$command" "$@" ;;
+  e2e*|layout*|all*) hide_windows stop "$0" "$command" "$@" ;;
+esac
 case "$command" in
   build) build "$@" ;;
   unit) unit ;;

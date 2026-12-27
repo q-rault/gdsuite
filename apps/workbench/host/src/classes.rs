@@ -6,6 +6,7 @@
 
 use crate::revival::State;
 use crate::*;
+use crate::system::PathText as _;
 use gdanalyzer::ast::Kind;
 use gdanalyzer::project::resolve_path;
 use std::collections::BTreeMap;
@@ -228,7 +229,7 @@ fn declared_classes(root: &Path, before: &[Class]) -> Vec<Class> {
     let mut classes: BTreeMap<String, Class> =
         before.iter().filter(|class| class.language != "GDScript" || class.path.starts_with(OWN)).map(|class| (class.name.clone(), class.clone())).collect();
     for file in scripts(root) {
-        let path = format!("res://{}", file.display());
+        let path = format!("res://{}", file.slashed());
         let Some(text) = source(&path).filter(|text| !path.starts_with(OWN) && text.contains("class_name")) else { continue };
         let Some((mut class, extends)) = declared(&text, &path) else { continue };
         if class.name.is_empty() {

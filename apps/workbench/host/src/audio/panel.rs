@@ -7,6 +7,7 @@ use crate::inspector::InputTarget;
 use crate::popup::Entry;
 use crate::workspaces::DragLabel;
 use crate::{Workbench, icons, layout::Panel, theme};
+use crate::system::PathText as _;
 use gpui::{
     Bounds, ContentMask, Context, Div, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Stateful, Window, canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
     size,
@@ -525,7 +526,7 @@ impl Workbench {
             .px(px(10.))
             .gap(px(4.))
             .child(div().flex_none().mr(px(10.)).child("Disposition :"))
-            .child(div().id("audio-file").flex_1().min_w_0().truncate().tooltip(theme::hint(audio.file.display().to_string())).child(file))
+            .child(div().id("audio-file").flex_1().min_w_0().truncate().tooltip(theme::hint(audio.file.slashed())).child(file))
             // Not in Godot, which undoes the buses with the scene.
             .child(step(false, cx))
             .child(step(true, cx))

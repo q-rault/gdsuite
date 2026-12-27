@@ -50,6 +50,9 @@ class Imports(Folder):
         super().setUp()
         self.godot = self.write("godot", GODOT)
         self.godot.chmod(0o755)
+        if os.name == "nt":
+            # Windows does not run a script by its first line.
+            self.godot = self.write("godot.bat", f'@"{sys.executable}" "%~dp0godot" %*')
         self.log = self.root / "import.log"
 
     def check(self, before, after):

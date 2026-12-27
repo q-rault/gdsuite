@@ -14,6 +14,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(EDITOR / "tools"))
 import kept_shaders
 
+# Windows does not run a script by its first line.
+SHELL = ["bash"] if os.name == "nt" else []
 MESSAGE = "Godot took a Dock icon while it started."
 
 
@@ -30,7 +32,7 @@ class Mode(unittest.TestCase):
             (root / "tests/platformer.sh").write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/session.py"\n')
             (root / "tests/platformer.sh").chmod(0o755)
             environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache")}
-            subprocess.run([root / "check.sh", "_mode", mode], env=environment, check=True)
+            subprocess.run([*SHELL, root / "check.sh", "_mode", mode], env=environment, check=True)
             logs = root / "cache/check"
             return (logs / f"{mode}.result").read_text(), (logs / f"{mode}.log").read_text()
 
@@ -58,7 +60,7 @@ class Mode(unittest.TestCase):
             (root / "tests/platformer.sh").chmod(0o755)
             shutil.copytree(EDITOR / "tools", root / "tools")
             environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache")}
-            subprocess.run([root / "check.sh", "_mode", "start"], env=environment, check=True)
+            subprocess.run([*SHELL, root / "check.sh", "_mode", "start"], env=environment, check=True)
             self.kept = list(root.glob("cache/shaders-tests/**/*.cache"))
             return (root / "cache/check/start.result").read_text()
 
@@ -96,7 +98,7 @@ class Cells(unittest.TestCase):
             environment = {**os.environ, "GODOT_APP": str(root / "Godot.app"), "WORKBENCH_ISOLATED": "1", "SAYS": str(root / "says")}
             for said, found in (("", False), ("ERROR: The cell is gone.\n", True)):
                 (root / "says").write_text(steps + said)
-                run = subprocess.run([root / "editor/tests/platformer.sh", root / "source", "cells"], env=environment, capture_output=True, text=True)
+                run = subprocess.run([*SHELL, root / "editor/tests/platformer.sh", root / "source", "cells"], env=environment, capture_output=True, text=True)
                 self.assertEqual("Godot reported errors" in run.stdout, found, run.stdout + run.stderr)
 
 
@@ -115,7 +117,7 @@ class Lint(unittest.TestCase):
             (host / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "host"\nversion = "0.1.0"\n')
             (host / "src/main.rs").write_text(code)
             environment = {**os.environ, "WORKBENCH_CACHE": str(root / "cache"), "CARGO_TERM_COLOR": "always"}
-            return subprocess.run([root / "check.sh", "lint"], env=environment, capture_output=True, text=True)
+            return subprocess.run([*SHELL, root / "check.sh", "lint"], env=environment, capture_output=True, text=True)
 
     def test_a_warning_counts_when_cargo_colours_its_output(self):
         clean = self.lint("fn main() {}\n")

@@ -1970,6 +1970,7 @@ dependencies = [
 name = "gdsuite-workbench"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "futures",
  "gdanalyzer",
  "gdsyntax",
@@ -1978,6 +1979,7 @@ dependencies = [
  "gpui",
  "gpui-component",
  "gpui_platform",
+ "gpui_renderer_d3d11",
  "image",
  "libc",
  "objc2 0.6.5",
@@ -1990,6 +1992,8 @@ dependencies = [
  "shared",
  "tempfile",
  "trash",
+ "windows 0.62.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5698,6 +5702,8 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-io-surface",
  "objc2-metal 0.3.2",
+ "uds_windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

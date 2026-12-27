@@ -5,6 +5,7 @@
 use super::{OpenScript, ScriptEditor};
 use crate::layout::Panel;
 use crate::{Workbench, theme};
+use crate::system::PathText as _;
 use gpui::{ClickEvent, Context, div, prelude::*, px, rgb};
 use std::path::{Path, PathBuf};
 
@@ -343,7 +344,7 @@ impl Workbench {
     /// Opens the scripts of the last session, without showing the panel.
     pub(crate) fn restore_scripts(&mut self, scripts: &[String], shown: Option<&str>) {
         for script in scripts {
-            let Ok(path) = self.files.absolute(Path::new(script)).and_then(|path| path.canonicalize()) else { continue };
+            let Ok(path) = self.files.absolute(Path::new(script)).and_then(|path| path.real()) else { continue };
             if let Ok(text) = std::fs::read_to_string(&path) {
                 self.script.add(OpenScript::new(path, self.files.root(), text));
             }

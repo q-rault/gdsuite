@@ -11,15 +11,18 @@ import time
 
 EDITOR = Path(__file__).resolve().parent.parent
 CHECK = EDITOR / "check.sh"
-LIBRARY = "libengine.dylib" if sys.platform == "darwin" else "libengine.so"
+WINDOWS = sys.platform == "win32"
+# Windows does not run a script by its first line.
+SHELL = ["bash"] if WINDOWS else []
 CACHE = Path(os.environ.get("WORKBENCH_CACHE") or EDITOR / ".build").resolve()
 os.environ["WORKBENCH_STEP"] = "prebuilt"
+LIBRARY = "libengine.dylib" if sys.platform == "darwin" else "libengine.so"
 # If this test is killed, its sessions end soon after.
 os.environ["WORKBENCH_SESSION_IDLE"] = "60"
 
 
 def check(*words, **environment):
-    return subprocess.run([CHECK, "session", *words], capture_output=True, text=True, env={**os.environ, **environment})
+    return subprocess.run([*SHELL, CHECK, "session", *words], capture_output=True, text=True, env={**os.environ, **environment})
 
 
 def start(**environment):
@@ -93,15 +96,34 @@ def godot_error(session):
     print("SESSION ERROR PASS reported, and the session goes on")
 
 
+def listed():
+    """What Windows has in place of `ps`: the id, the parent and the command of each process,
+    on one line, with `/` in the paths."""
+    script = r"""[Console]::OutputEncoding = [Text.Encoding]::UTF8
+        Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)".Replace("\", "/") -replace "\s+", " " }"""
+    lines = subprocess.run(["powershell.exe", "-NoProfile", "-Command", script], capture_output=True, text=True, check=True).stdout.splitlines()
+    return [(int(pid), int(parent), command) for pid, parent, command in (line.split(" ", 2) for line in lines if line.count(" ") > 1)]
+
+
 def processes(text):
     """The processes that name this text in their command, by id."""
-    listed = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, check=True).stdout
-    lines = [line.strip().split(" ", 1) for line in listed.splitlines()]
+    if WINDOWS:
+        return {pid: command for pid, _, command in listed() if text in command}
+    listing = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, check=True).stdout
+    lines = [line.strip().split(" ", 1) for line in listing.splitlines()]
     return {int(pid): command for pid, command in lines if text in command}
 
 
 def parent(pid):
+    if WINDOWS:
+        return next((parent for other, parent, _ in listed() if other == pid), 0)
     return int(subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True).stdout or 0)
+
+
+def left_by(*sessions):
+    """What still runs for these sessions, and what stays of their folders."""
+    names = [session.folder.name for session in sessions]
+    return [command for name in names for command in processes(name).values()] + [name for session, name in zip(sessions, names) if session.folder.exists()]
 
 
 def wait(done, seconds, what):
@@ -114,21 +136,25 @@ def wait(done, seconds, what):
 def game(session):
     """The game that `run RunProject` starts, once its import is over."""
     def running():
-        found = processes(f"--path {session.folder}/project")
+        found = processes(f"--path {session.folder.as_posix()}/project")
         return {pid: command for pid, command in found.items() if "--import" not in command}
 
     session.answer("run", "RunProject")
     wait(running, 30, "the game did not start")
     [(pid, command)] = running().items()
     assert "--audio-driver Dummy" in command, command
-    assert os.getpgid(pid) == pid, "the game leads its own group"
+    # Windows has no groups: the test of a killed session shows that its games end too.
+    if not WINDOWS:
+        assert os.getpgid(pid) == pid, "the game leads its own group"
     return running
 
 
 def main():
     library = CACHE / "target-demo/release" / LIBRARY
     godot = CACHE / "Godot.app/Contents/MacOS/Godot"
-    subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
+    # On Windows, a job of the editor ends the games, not the engine library.
+    if not WINDOWS:
+        subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40)
     if sys.platform == "darwin":
         subprocess.run([sys.executable, "-B", EDITOR / "tests/dock.py", godot, library], check=True, timeout=40)
     began = time.time()
@@ -150,13 +176,15 @@ def main():
         print("SESSION IDLE PASS two at once, and the unused one ended")
 
         # A game never outlives its session, even when that one is killed.
-        killed = other = start()
+        idle, killed = other, start()
+        other = killed
         left = game(killed)
         preview = processes("res://__workbench/engine.tscn")
-        [editor] = [pid for pid, command in processes(f"session:{killed.folder}/socket").items() if "gdsuite-workbench" in command]
+        [editor] = [pid for pid, command in processes(f"session:{killed.folder.as_posix()}/socket").items() if "gdsuite-workbench" in command]
         preview = {pid for pid in preview if parent(pid) == editor}
         assert len(preview) == 1
-        os.kill(editor, signal.SIGKILL)
+        # Python ends a process of Windows at once with any of these.
+        os.kill(editor, signal.SIGTERM if WINDOWS else signal.SIGKILL)
         wait(lambda: not left() and not preview & processes("engine.tscn").keys(), 5, "Godot outlived the killed session")
         wait(lambda: not killed.folder.exists(), 5, "the killed session left its folder")
         left = game(session)
@@ -166,6 +194,8 @@ def main():
             check("close", other.name)
     assert closed.stdout.strip() == f"session {session.name} closed", closed.stdout + closed.stderr
     assert not session.folder.exists() and not left(), "the game outlived its session"
+    if WINDOWS:
+        wait(lambda: not left_by(session, idle, killed), 5, "a session left something behind")
     print("SESSION GAME PASS silent, and stopped with its session")
     print("SESSION PASS")
     # As platformer.sh does, for check.sh.

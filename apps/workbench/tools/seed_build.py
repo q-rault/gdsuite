@@ -17,7 +17,10 @@ A target directory from before this rule loses them too, once.
 Without a usable source, Cargo compiles everything.
 """
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # Windows
 import os
 from pathlib import Path
 import re
@@ -46,6 +49,9 @@ def worktrees(editor):
 
 def sources(editors, name="target"):
     """The target directories that finished a build, the most recent first."""
+    if fcntl is None:
+        # Windows cannot clone files, and copying a build is slow: Cargo compiles everything.
+        return []
     found = []
     for editor in editors:
         target = editor / ".build" / name

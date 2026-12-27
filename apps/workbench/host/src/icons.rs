@@ -345,8 +345,8 @@ mod tests {
         std::fs::write(directory.join(GODOT).join("Save.svg"), "<svg/>").unwrap();
         std::fs::write(directory.join("mine").join("Save.svg"), "<svg/>").unwrap();
         let found = |name| path_in(&directory, "mine", name).map(|path| path.to_string());
-        assert!(found("Save").unwrap().ends_with("mine/Save.svg"), "the set's own icon");
-        assert!(found("ToolMove").unwrap().ends_with("godot/ToolMove.svg"), "Godot's icon");
+        assert!(Path::new(&found("Save").unwrap()).ends_with("mine/Save.svg"), "the set's own icon");
+        assert!(Path::new(&found("ToolMove").unwrap()).ends_with("godot/ToolMove.svg"), "Godot's icon");
         assert_eq!(found("Nothing"), None);
         assert_eq!(class_fallback(true, true, false), "Control");
         assert_eq!(class_fallback(false, true, false), "Node2D");

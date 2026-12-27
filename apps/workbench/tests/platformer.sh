@@ -4,6 +4,7 @@ set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 editor=$(dirname -- "$tests")
 . "$editor/tools/system.sh"
+tests="$editor/tests"
 source_project=$(CDPATH= cd -- "$1" && pwd -P)
 mode=${2:-inspector}
 case "$mode" in
@@ -153,7 +154,7 @@ import_project() {
   fi
 }
 # An editor that fails leaves the game it launched: it runs on this folder only.
-trap 'pkill -9 -f -- "--path $tmp/project" || true; rm -rf "$tmp"' EXIT
+trap 'pkill -9 -f -- "--path $tmp/project" || true; remove "$tmp"' EXIT
 # The editor's own output; check.sh keeps it next to its summary.
 log=${WORKBENCH_LOG:-"$tmp/workbench.log"}
 rsync -a --exclude=.godot --exclude=.git "$source_project/" "$tmp/project/"
@@ -165,7 +166,7 @@ import sys
 path, method = Path(sys.argv[1]), sys.argv[2]
 text = re.sub(r'^renderer/rendering_method(?:\.[^=]+)?=.*\n', '', path.read_text(), flags=re.M)
 # The mobile feature is not active on a computer, even for the Mobile renderer.
-system = 'macos' if sys.platform == 'darwin' else 'linux'
+system = {'darwin': 'macos', 'win32': 'windows'}.get(sys.platform, 'linux')
 settings = f'renderer/rendering_method="{method}"\nrenderer/rendering_method.mobile="forward_plus"\n'
 if method == "mobile":
     settings = f'renderer/rendering_method="forward_plus"\nrenderer/rendering_method.{system}="mobile"\nrenderer/rendering_method.mobile="gl_compatibility"\n'
@@ -1818,8 +1819,8 @@ if [ "$mode" = start ]; then
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" $test_build "$tmp/project" "$scene" > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the test never lists nor shows the user's projects.
   GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
-  HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
-  export GODOT_APP HOME WORKBENCH_STEP WORKBENCH_START_VERIFY WORKBENCH_SESSION
+  HOME="$tmp/home" APPDATA="$tmp/home/AppData/Roaming" LOCALAPPDATA="$tmp/home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_START_VERIFY=1 WORKBENCH_SESSION="$tmp/sessions.json"
+  export GODOT_APP HOME APPDATA LOCALAPPDATA WORKBENCH_STEP WORKBENCH_START_VERIFY WORKBENCH_SESSION
   games="$HOME/Jeux"
   mkdir -p "$games/vide" "$HOME/$godot_data"
   mv "$tmp/project" "$games/platformer"
@@ -1912,8 +1913,8 @@ if [ "$mode" = export ]; then
   [ "${WORKBENCH_STEP:-}" = prebuilt ] || WORKBENCH_STEP=build "$tests/../open.sh" $test_build "$tmp/project" stage/stage.tscn > "$log" 2>&1 || { cat "$log"; exit 1; }
   # A home of its own: the templates of the test never go among the user's.
   GODOT_APP=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
-  HOME="$tmp/home" WORKBENCH_STEP=prebuilt WORKBENCH_EXPORT_FILES="$tmp/fichiers"
-  export GODOT_APP HOME WORKBENCH_STEP WORKBENCH_EXPORT_FILES
+  HOME="$tmp/home" APPDATA="$tmp/home/AppData/Roaming" LOCALAPPDATA="$tmp/home/AppData/Local" WORKBENCH_STEP=prebuilt WORKBENCH_EXPORT_FILES="$tmp/fichiers"
+  export GODOT_APP HOME APPDATA LOCALAPPDATA WORKBENCH_STEP WORKBENCH_EXPORT_FILES
   mkdir -p "$HOME" "$tmp/fichiers" "$tmp/project/export"
   # Godot copies a template without running it: the head of a program for x86_64 does.
   python3 - "$tmp/fichiers" "$tmp/project/project.godot" <<'PY_EXPORT'
@@ -1989,7 +1990,7 @@ if [ "$mode" = import ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 expected = ["coin/sound_coin.wav.import", "enemy/enemy.glb.import", "import/nouveau.webp", "import/nouveau.webp.import", "stage/tiles_albedo.webp.import"]
@@ -2018,7 +2019,7 @@ if [ "$mode" = model ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 expected = ["enemy/RESET.res", "enemy/corps.res", "enemy/enemy.glb.import", "enemy/idle.res", "enemy/impact.res", "enemy/walk.res"]
@@ -2311,7 +2312,7 @@ if [ "$mode" = external ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 expected = ["README.md", "coin/coin.gd", "coin/coin.tscn", "enemy/enemy.tscn", "game.tscn", "neuf/image.webp", "neuf/image.webp.import", "stage/stage.tscn"]
@@ -2330,7 +2331,7 @@ if [ "$mode" = scripts ]; then
 from pathlib import Path
 import re, sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 expected = dict(old)
 assert new["player/follow_camera.gd"].replace("# Ici\n", "", 1) == old["player/follow_camera.gd"] + "\n# Un\n"
@@ -2373,7 +2374,7 @@ field = lambda entry, name: re.search(rf'"{name}": &?"([^"]*)"', entry).group(1)
 godot = sorted(" ".join(field(entry, name) for name in ("class", "base", "path")) for entry in re.findall(r"\{(.*?)\}", text, re.S))
 ours = sorted(line[6:] for line in log.read_text(errors="replace").splitlines() if line.startswith("CLASS "))
 assert godot == ours and any(line.startswith("Tapis Plateforme ") for line in ours), (godot, ours)
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["stage/glissante.gd", "stage/plateforme.gd", "stage/stage.tscn", "tapis.gd"]:
@@ -2391,7 +2392,7 @@ if [ "$mode" = daily ]; then
 from pathlib import Path
 import re, sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["coin/coin.tscn", "stage/copie.tscn", "stage/stage.tscn"]:
@@ -2422,7 +2423,7 @@ if [ "$mode" = crash ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_text(errors="replace") for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["coin/coin.gd", "coin/coin.tscn", "stage/stage.tscn"]:
@@ -2452,7 +2453,7 @@ def moved(name):
         if name.startswith(old):
             return new + name[len(old):]
     return name
-listed = lambda root: {str(path.relative_to(root)) for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 expected = {moved(name) for name in listed(before)} | {"stage/carte.tscn"}
 if listed(after) != expected:
     sys.exit(f"other files changed: {sorted(listed(after) ^ expected)}")
@@ -2678,7 +2679,8 @@ if [ "$mode" = export ]; then
   done
   if grep "^SCRIPT ERROR" "$log"; then exit 1; fi
   godot="$GODOT_APP/Contents/MacOS/Godot"
-  [ -x "$tmp/sortie/jeu.x86_64" ] && grep -aq "Linux release" "$tmp/sortie/jeu.x86_64" || { echo "the game is not exported"; exit 1; }
+  # Windows does not mark the files that can run.
+  { [ -n "$exe" ] || [ -x "$tmp/sortie/jeu.x86_64" ]; } && grep -aq "Linux release" "$tmp/sortie/jeu.x86_64" || { echo "the game is not exported"; exit 1; }
   [ -z "$(ls -A "$HOME/$godot_data/export_templates" | grep workbench)" ] || { echo "unpacked templates stay"; exit 1; }
   # The pack holds the chosen scene, its script, and not the rest of the project.
   mkdir "$tmp/vide"
@@ -2688,7 +2690,7 @@ if [ "$mode" = export ]; then
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-listed = lambda root: {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
+listed = lambda root: {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file() and ".godot" not in path.parts}
 old, new = listed(before), listed(after)
 changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 if changed != ["export_presets.cfg"]:

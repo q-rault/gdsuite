@@ -6,6 +6,7 @@ use crate::inspector::{InputTarget, NumberInput};
 use crate::{audio, export, import};
 use crate::project::{PREFIX, SETTINGS};
 use crate::{Workbench, theme};
+use crate::system::PathText as _;
 use gpui::{Context, Div, MouseButton, Pixels, Point, div, prelude::*, px, rgb};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -270,7 +271,7 @@ fn default_resource_file(scene: &str, class: &str) -> String {
         name.push(character.to_ascii_lowercase());
         previous = Some(character);
     }
-    let folder = std::path::Path::new(scene).parent().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
+    let folder = std::path::Path::new(scene).parent().map(|folder| folder.slashed()).unwrap_or_default();
     if folder.is_empty() { format!("{name}.tres") } else { format!("{folder}/{name}.tres") }
 }
 
@@ -1033,7 +1034,7 @@ impl Workbench {
             let name = name.clone();
             widget.drag_over::<crate::files::SceneFileDrag>(|style, _, _, _| style.bg(rgb(theme::get().selected)).rounded(crate::theme::small())).on_drop(cx.listener(
                 move |this, drag: &crate::files::SceneFileDrag, _, cx| {
-                    if let Err(error) = this.set_resource_file(&name, Some(format!("res://{}", drag.0.display()))) {
+                    if let Err(error) = this.set_resource_file(&name, Some(format!("res://{}", drag.0.slashed()))) {
                         this.status = error;
                     }
                     cx.notify();

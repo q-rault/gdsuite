@@ -19,7 +19,6 @@ named after KEY and the content of the files, not after where the project is:
 each test opens a new copy of the same files.
 """
 from contextlib import contextmanager
-import fcntl
 import hashlib
 import json
 import os
@@ -30,6 +29,12 @@ import stat
 import subprocess
 import sys
 import tempfile
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+    import msvcrt
 
 KEPT = 12
 BY_CONTENT = bool(os.environ.get("WORKBENCH_IMPORT_BY_CONTENT"))
@@ -64,7 +69,7 @@ def signatures(root):
         for name in files:
             if name == ".DS_Store":
                 continue
-            path = os.path.normpath(os.path.join(relative, name))
+            path = Path(relative, name).as_posix()
             try:
                 info = os.lstat(os.path.join(folder, name))
             except FileNotFoundError:
@@ -108,6 +113,14 @@ def needs_import(before, after, identities, project):
 
 
 def clone(*sources, target):
+    if sys.platform == "win32":
+        for source in map(Path, sources):
+            to = target / source.name if target.is_dir() else target
+            if source.is_dir():
+                shutil.copytree(source, to, symlinks=True)
+            else:
+                shutil.copy2(source, to, follow_symlinks=False)
+        return
     # -c clones on APFS: no data is copied. -p keeps the dates Godot compares.
     # GNU's own word for a clone falls back to a copy.
     how = ["-cRp"] if sys.platform == "darwin" else ["--reflink=auto", "-Rp"]
@@ -147,7 +160,16 @@ def leaves(root, link):
 def locked(root):
     root.mkdir(parents=True, exist_ok=True)
     with (root / "lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        if fcntl:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        else:
+            # Ends with the file, as the other one.
+            while True:
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    continue
         yield
 
 

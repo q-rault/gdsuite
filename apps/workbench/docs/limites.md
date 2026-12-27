@@ -649,3 +649,13 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - Aucune version n’est distribuée : il faut compiler l’éditeur. Il n’est ni signé, ni notarisé. *(entrée dans GDSuite)*
 - Les réglages et les onglets de Scene Workbench, l’ancien nom, sont repris au premier lancement, mais pas ses copies de secours : rouvrez l’ancienne version pour les récupérer. *(entrée dans GDSuite)*
 - Les démos sont dans une release de GitHub et non dans Git : une ancienne version de la page montre donc les démos d’aujourd’hui. *(entrée dans GDSuite)*
+
+## Windows
+
+- L’éditeur se compile et ses tests de bout en bout tournent sans fenêtre, mais rien n’est distribué : `open.sh` demande Git Bash, Python et Rust. GitHub ne vérifie pas encore Windows. *(Windows)*
+- La vraie fenêtre n’est pas testée. Elle n’a pas de boutons pour la réduire, l’agrandir et la fermer. *(Windows)*
+- L’image de la vue passe par le processeur, sans texture partagée. *(Windows)*
+- `layout` compare des mesures faites avec les polices de macOS : il échoue sur Windows. *(Windows)*
+- Un jeu lancé par un test s’arrête avec son éditeur, mais pas au bout de deux minutes comme sur macOS et Linux. *(Windows)*
+- Un projet qui contient un lien symbolique ne s’ouvre que si Windows permet d’en créer, avec le mode développeur par exemple. *(Windows)*
+- Un nouveau worktree compile tout : il ne reprend pas la compilation d’un autre. *(Windows)*
