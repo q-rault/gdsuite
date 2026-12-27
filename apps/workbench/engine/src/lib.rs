@@ -2,9 +2,10 @@
 
 #[cfg_attr(target_os = "macos", path = "background_macos.rs")]
 #[cfg_attr(target_os = "linux", path = "background_linux.rs")]
+#[cfg_attr(windows, path = "background_windows.rs")]
 mod background;
 #[cfg_attr(target_os = "macos", path = "copy_metal.rs")]
-#[cfg_attr(target_os = "linux", path = "copy_none.rs")]
+#[cfg_attr(any(target_os = "linux", windows), path = "copy_none.rs")]
 mod copy;
 
 use godot::classes::{Image, RenderingServer};

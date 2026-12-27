@@ -14,6 +14,7 @@ use crate::file_actions::NewFile;
 use crate::inspector::InputTarget;
 use crate::popup::Entry;
 use crate::{Workbench, keys as shortcuts, layout::Panel, theme};
+use crate::system::PathText as _;
 use gpui::{
     App, Bounds, ClipboardItem, Context, Div, Focusable as _, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Stateful, Window, canvas, div, fill, point,
     prelude::*, px, rgb, rgba, size,
@@ -756,15 +757,15 @@ impl Workbench {
             return Err(format!("Le nom doit finir par .{}.", from.extension().unwrap_or_default().to_string_lossy()));
         }
         if to != from && self.script.every().any(|open| open.path == to) {
-            return Err(format!("{} est ouvert : fermez-le d’abord.", relative.display()));
+            return Err(format!("{} est ouvert : fermez-le d’abord.", relative.slashed()));
         }
         let Some(open) = self.script.every_mut().find(|open| open.path == from) else { return Ok(()) };
         if to != from {
             let text = open.buffer.text();
             // The preview's copy of the project needs the file too.
-            std::fs::write(to, &text).and_then(|()| std::fs::write(self.preview.join(&relative), &text)).map_err(|error| format!("Impossible d’enregistrer {}. {error}", relative.display()))?;
+            std::fs::write(to, &text).and_then(|()| std::fs::write(self.preview.join(&relative), &text)).map_err(|error| format!("Impossible d’enregistrer {}. {error}", relative.slashed()))?;
             open.path = to.to_path_buf();
-            open.resource = format!("res://{}", relative.display());
+            open.resource = format!("res://{}", relative.slashed());
             open.checking = None;
             open.analyzed = None;
             self.files.refresh();

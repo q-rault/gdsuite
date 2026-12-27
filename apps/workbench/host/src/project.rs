@@ -9,6 +9,7 @@ use crate::files::{ProjectFileDrag, SceneFileDrag};
 use crate::inspector::{InputTarget, NumberInput};
 use crate::properties::{NodeProperty, flatten};
 use crate::{Workbench, icons, layout::Panel, theme};
+use crate::system::PathText as _;
 use gpui::{Context, Div, MouseButton, NavigationDirection, ScrollHandle, Stateful, div, prelude::*, px, rgb};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -975,7 +976,7 @@ impl Workbench {
     }
 
     fn drop_autoload(&mut self, path: &Path, cx: &mut Context<Self>) {
-        if let Err(error) = self.add_autoload("", &path.to_string_lossy()) {
+        if let Err(error) = self.add_autoload("", &path.slashed()) {
             self.status = error;
         }
         cx.notify();

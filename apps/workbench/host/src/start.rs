@@ -5,6 +5,7 @@
 use crate::files::hit_point;
 use crate::projects::{self, NewProject, Project, Renderer, Root, home, short};
 use crate::{demo, icons, layout, script, tabs, theme, verify, workspaces};
+use crate::system::PathText as _;
 use gpui::{
     App, Bounds, Context, Div, Entity, FocusHandle, KeyBinding, Menu, MenuItem, MouseButton, Pixels, Point, Render,
     SharedString, Stateful, Subscription, Window, WindowBounds, WindowOptions, div, img, prelude::*, px, rgb, size,
@@ -36,7 +37,7 @@ pub fn print_scene(project: Option<OsString>) {
     let project = PathBuf::from(project.expect("launch with open.sh"));
     let last = tabs::last_scene(session_path().as_deref(), &project);
     match projects::scene_to_open(&project, last.as_deref()) {
-        Some(scene) => println!("{}", scene.display()),
+        Some(scene) => println!("{}", scene.slashed()),
         None => std::process::exit(3),
     }
 }
@@ -52,7 +53,7 @@ pub(crate) enum Screen {
 /// `open.sh`, for the same build as this one: a normal launch ignores what tests set.
 pub fn open_script() -> std::io::Result<Command> {
     let script = std::env::var_os("WORKBENCH_OPEN_SCRIPT").ok_or_else(|| std::io::Error::other("Lancez l’éditeur avec open.sh."))?;
-    let mut command = Command::new(script);
+    let mut command = crate::system::script(script.as_ref());
     command.args(cfg!(feature = "testing").then_some("--test"));
     Ok(command)
 }
@@ -262,7 +263,7 @@ impl Start {
     }
 
     pub(crate) fn open_project(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = match folder.canonicalize() {
+        let folder = match folder.real() {
             Ok(folder) if folder.join("project.godot").is_file() => folder,
             _ => {
                 self.error = format!("Aucun projet Godot dans {}.", short(&folder));

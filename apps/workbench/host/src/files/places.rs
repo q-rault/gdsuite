@@ -7,6 +7,7 @@ use crate::file_actions::FolderDrag;
 use crate::popup;
 use crate::relocate::{self, Move};
 use crate::{Workbench, theme};
+use crate::system::PathText as _;
 use gpui::{ClickEvent, Context, Div, Pixels, Point, Stateful, Window, prelude::*, px, rgb};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -147,7 +148,7 @@ impl Files {
     }
 
     pub(crate) fn is_favorite(&self, path: &Path) -> bool {
-        let path = format!("res://{}", path.display());
+        let path = format!("res://{}", path.slashed());
         self.favorites.lines.iter().any(|line| line.trim_end_matches('/') == path)
     }
 
@@ -155,7 +156,7 @@ impl Files {
     pub(crate) fn mark(&mut self, paths: &[PathBuf], favorite: bool) -> std::io::Result<()> {
         self.read_favorites();
         for path in paths {
-            let line = format!("res://{}{}", path.display(), if self.root.join(path).is_dir() { "/" } else { "" });
+            let line = format!("res://{}{}", path.slashed(), if self.root.join(path).is_dir() { "/" } else { "" });
             self.favorites.lines.retain(|known| favorite || *known != line);
             if favorite && !self.favorites.lines.contains(&line) {
                 self.favorites.lines.push(line);
@@ -178,7 +179,7 @@ impl Files {
             let Some(path) = line.strip_prefix("res://") else { continue };
             let (path, end) = path.strip_suffix('/').map_or((path, ""), |path| (path, "/"));
             if let Some(target) = relocate::target(changes, Path::new(path)) {
-                *line = format!("res://{}{end}", target.display());
+                *line = format!("res://{}{end}", target.slashed());
                 moved = true;
             }
         }
@@ -193,7 +194,7 @@ impl Files {
     fn place(&self) -> String {
         match &self.selected {
             Some(name) if self.shows_tree() => name.clone(),
-            _ => self.directory.to_string_lossy().into_owned(),
+            _ => self.directory.slashed(),
         }
     }
 
@@ -242,7 +243,7 @@ impl Files {
         let parent = path.parent().unwrap_or(Path::new(""));
         if self.shows_tree() {
             self.unfold(parent);
-            self.choose((!path.as_os_str().is_empty()).then(|| path.to_string_lossy().into_owned()));
+            self.choose((!path.as_os_str().is_empty()).then(|| path.slashed()));
             self.read_tree();
         } else {
             self.show(if folder { path } else { parent }.to_path_buf());
@@ -375,7 +376,7 @@ mod tests {
 
     fn project(files: &[&str]) -> (tempfile::TempDir, Files) {
         let folder = tempfile::tempdir().unwrap();
-        let root = folder.path().canonicalize().unwrap();
+        let root = folder.path().real().unwrap();
         for file in files {
             fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
             fs::write(root.join(file), "").unwrap();

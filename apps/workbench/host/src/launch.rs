@@ -469,6 +469,7 @@ mod tests {
         assert_eq!(plain("\u{1b}[0m"), "");
     }
 
+    #[cfg(unix)]
     #[test]
     fn captures_both_pipes_before_reporting_a_failed_exit() {
         let output = Stream::default();

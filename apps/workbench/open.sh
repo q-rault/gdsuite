@@ -134,10 +134,10 @@ PY
   cp "$editor/host/Info.plist" "$workbench/Contents/"
   cp "$editor/host/Workbench.icns" "$workbench/Contents/Resources/"
   rsync -a --delete --exclude=update-godot.sh "$editor/host/icons/" "$workbench/Contents/Resources/icons/"
-  if ! cmp -s "$target/release/gdsuite-workbench" "$executable"; then
+  if ! cmp -s "$target/release/gdsuite-workbench$exe" "$executable$exe"; then
     staged=$(mktemp "$workbench/Contents/MacOS/workbench.XXXXXX")
-    cp -p "$target/release/gdsuite-workbench" "$staged"
-    mv -f "$staged" "$executable"
+    cp -p "$target/release/gdsuite-workbench$exe" "$staged"
+    mv -f "$staged" "$executable$exe"
   fi
   ;;
 esac
@@ -162,7 +162,7 @@ scratch=$(mktemp -d "$temporary/swb.XXXXXX")
 if [ "${WORKBENCH_KEEP_PREVIEW:-}" = 1 ]; then
   printf 'Copie temporaire : %s\n' "$scratch"
 else
-  trap 'rm -rf "$scratch"' EXIT
+  trap 'remove "$scratch"' EXIT
 fi
 # What the kept import depends on, besides the project itself.
 key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$target/release/$library"; } | shasum | cut -d ' ' -f 1)
@@ -193,7 +193,7 @@ for folder, folders, files in os.walk(root):
         folders.clear()
         continue
     folders[:] = [name for name in folders if not name.startswith(".")]
-    found += [os.path.relpath(os.path.join(folder, name), root) for name in files if name.endswith(".gdextension")]
+    found += [os.path.relpath(os.path.join(folder, name), root).replace(os.sep, "/") for name in files if name.endswith(".gdextension")]
 os.makedirs(os.path.join(root, ".godot"), exist_ok=True)
 with open(os.path.join(root, ".godot", "extension_list.cfg"), "w") as extensions:
     extensions.writelines(f"res://{path}\n" for path in sorted(found))

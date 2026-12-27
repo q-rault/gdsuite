@@ -2,6 +2,7 @@
 //! what GDSuite finds (`gdanalyzer::rename::node`). They change in their
 //! editors, opened as tabs when they were closed, and are saved with the scene.
 
+use crate::system::PathText as _;
 use super::{OpenScript, Workbench};
 use gdanalyzer::rename::node::{PathEdit, apply_paths, move_node};
 use gpui::Context;
@@ -176,7 +177,7 @@ impl Workbench {
     /// Changes a script in its editor; a closed one opens as a tab.
     fn change_script(&mut self, script: &Followed) -> Result<PathBuf, String> {
         let file = script.path.strip_prefix("res://").unwrap_or(&script.path);
-        let path = self.files.absolute(Path::new(file)).and_then(|path| path.canonicalize()).map_err(|_| file.to_owned())?;
+        let path = self.files.absolute(Path::new(file)).and_then(|path| path.real()).map_err(|_| file.to_owned())?;
         if self.script.find(&path).is_none() {
             let text = std::fs::read_to_string(&path).map_err(|_| file.to_owned())?;
             let open = OpenScript::new(path.clone(), self.files.root(), text);

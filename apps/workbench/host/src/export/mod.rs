@@ -11,6 +11,7 @@ use crate::launch::Process;
 use crate::project::text::Change;
 use crate::properties::{NodeProperty, flatten};
 use crate::{Workbench, layout::Panel};
+use crate::system::PathText as _;
 use gpui::{Context, ScrollHandle, Window};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -218,7 +219,7 @@ fn write(files: &[Written], back: bool) -> Result<(), String> {
             (_, Some(text)) => fs::write(&file.path, text),
             (_, None) => fs::remove_file(&file.path),
         };
-        done.map_err(|error| format!("Impossible d’écrire {}. {error}", file.path.display()))?;
+        done.map_err(|error| format!("Impossible d’écrire {}. {error}", file.path.slashed()))?;
     }
     Ok(())
 }
@@ -228,10 +229,10 @@ fn from_project(root: &Path, file: &Path) -> String {
     let shared = root.components().zip(file.components()).take_while(|(a, b)| a == b).count();
     // Only `/` in common: on another disk, for example.
     if shared < 2 {
-        return file.display().to_string();
+        return file.slashed();
     }
     let up = root.components().skip(shared).map(|_| Component::ParentDir);
-    up.chain(file.components().skip(shared)).collect::<PathBuf>().display().to_string()
+    up.chain(file.components().skip(shared)).collect::<PathBuf>().slashed()
 }
 
 fn size(path: &Path) -> String {
@@ -588,7 +589,7 @@ impl Workbench {
                 // Godot may end well without the file, or leave the one of an earlier export.
                 let fresh = fs::metadata(&path).and_then(|info| info.modified()).is_ok_and(|at| at + Duration::from_secs(2) >= started);
                 if success && fresh {
-                    let path = path.canonicalize().unwrap_or(path);
+                    let path = path.real().unwrap_or(path);
                     let status = format!("{name} exporté : {}{}", path.file_name().unwrap_or_default().to_string_lossy(), size(&path));
                     self.exports.exported = Some(path);
                     self.files.refresh();

@@ -21,7 +21,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 ## Plateforme et aperçu
 
-- macOS sur Apple Silicon seulement. Linux et Windows restent à faire (L6).
+- Distribué pour macOS sur Apple Silicon seulement. Il se compile aussi sous Linux et sous Windows (voir **Windows**), sans version à télécharger (L6).
 - ~~Scènes 3D seulement.~~ Levée : voir **Vue 2D**.
 - ~~L’aperçu utilise toujours Forward+.~~ Levée (moteur de rendu de l’aperçu).
 - Une scène sans lumière ou sans environnement reçoit ceux de l’aperçu, comme dans Godot. Le jeu ne les a pas : éteignez-les dans l’en-tête de la vue pour voir le rendu réel.
@@ -653,3 +653,14 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - Aucune version n’est distribuée : il faut compiler l’éditeur. Il n’est ni signé, ni notarisé. *(entrée dans GDSuite)*
 - Les réglages et les onglets de Scene Workbench, l’ancien nom, sont repris au premier lancement, mais pas ses copies de secours : rouvrez l’ancienne version pour les récupérer. *(entrée dans GDSuite)*
 - Les démos sont dans une release de GitHub et non dans Git : une ancienne version de la page montre donc les démos d’aujourd’hui. *(entrée dans GDSuite)*
+
+## Windows
+
+- L’éditeur se compile et ses tests de bout en bout tournent sans fenêtre, mais rien n’est distribué : `open.sh` demande Git Bash, Python et Rust. GitHub ne vérifie pas encore Windows. *(Windows)*
+- La vraie fenêtre n’est pas testée. Elle n’a pas de boutons pour la réduire, l’agrandir et la fermer. *(Windows)*
+- L’image de la vue passe par le processeur, sans texture partagée. *(Windows)*
+- `layout` compare des mesures faites avec les polices de macOS : il échoue sur Windows. *(Windows)*
+- Un jeu lancé par un test s’arrête avec son éditeur, mais pas au bout de deux minutes comme sur macOS et Linux. *(Windows)*
+- Un projet qui contient un lien symbolique ne s’ouvre que si Windows permet d’en créer, avec le mode développeur par exemple. *(Windows)*
+- Godot 4.8 s’arrête parfois pendant son démarrage ou un import, surtout quand plusieurs tournent à la fois. Son code de sortie est `0xc06d007f`, aussi avec `--version` seul, ou il signale une erreur de mémoire pendant l’import. Un mode peut donc échouer sans rapport avec le changement : lisez son journal, puis relancez-le. *(Windows)*
+- Un nouveau worktree compile tout : il ne reprend pas la compilation d’un autre. *(Windows)*

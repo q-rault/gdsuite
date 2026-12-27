@@ -4,7 +4,10 @@ Usage: reopen.py PROJECT SCENE, on a disposable project.
 After each change, the copy must hold what an import from scratch gives: the
 classes, the UIDs, the imported files and the settings Godot writes for them.
 """
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import os
 from pathlib import Path
@@ -16,6 +19,8 @@ import sys
 import tempfile
 import time
 
+# Windows does not run a script by its first line.
+SHELL = ["sh"] if sys.platform == "win32" else []
 editor = Path(__file__).resolve().parent.parent
 project, scene = Path(sys.argv[1]).resolve(), sys.argv[2]
 sys.dont_write_bytecode = True
@@ -36,7 +41,7 @@ def prepare():
     env = dict(os.environ, WORKBENCH_STEP="import", WORKBENCH_KEEP_PREVIEW="1")
     began = time.monotonic()
     test_build = ["--test"] if os.environ.get("WORKBENCH_HEADLESS") else []
-    run = subprocess.run([editor / "open.sh", *test_build, project, scene], env=env, capture_output=True, text=True)
+    run = subprocess.run([*SHELL, editor / "open.sh", *test_build, project, scene], env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stdout + run.stderr
     scratch = Path(re.search(r"^Copie temporaire : (.*)$", run.stdout, re.M)[1])
     did = [state for state, text in SAID.items() if text in run.stdout]
@@ -58,7 +63,7 @@ def result(copy):
     godot = copy / ".godot"
     classes = (godot / "global_script_class_cache.cfg").read_text()
     files = {
-        str(path.relative_to(copy)): hashlib.sha1(path.read_bytes()).hexdigest()
+        path.relative_to(copy).as_posix(): hashlib.sha1(path.read_bytes()).hexdigest()
         for path in copy.rglob("*")
         if path.is_file() and ".godot" not in path.parts and "__workbench" not in path.parts
     }
@@ -102,7 +107,8 @@ def check(name, expected):
         shutil.rmtree(scratch)
         # Other tests drop the entries they cannot read, such as one half removed.
         with (entry.parent / "lock").open("w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            if fcntl:
+                fcntl.flock(lock, fcntl.LOCK_EX)
             shutil.rmtree(entry)
             shutil.move(reference / "entry", entry)
     finally:

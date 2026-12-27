@@ -10,6 +10,7 @@ use crate::inspector::{InputTarget, NumberInput};
 use crate::layout::Panel;
 use crate::properties::{NodeProperty, flatten};
 use crate::{Workbench, project::text};
+use crate::system::PathText as _;
 use gpui::{Bounds, Pixels, Point, ScrollHandle, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -304,7 +305,7 @@ fn read(path: &Path) -> Result<Option<String>, String> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(format!("Impossible de lire {}. {error}", path.display())),
+        Err(error) => Err(format!("Impossible de lire {}. {error}", path.slashed())),
     }
 }
 
@@ -367,7 +368,7 @@ impl Workbench {
     pub(crate) fn open_bus_layout(&mut self, file: &Path) -> Result<(), String> {
         let text = read(&self.files.root().join(file))?.unwrap_or_default();
         if !text.lines().next().is_some_and(|line| line.starts_with("[gd_resource") && line.contains("type=\"AudioBusLayout\"")) {
-            return Err(format!("{} n’est pas une disposition de bus audio.", file.display()));
+            return Err(format!("{} n’est pas une disposition de bus audio.", file.slashed()));
         }
         self.audio.opened = Some(file.to_path_buf());
         self.audio.chosen = None;
@@ -388,12 +389,12 @@ impl Workbench {
         let uid = crate::projects::new_uid();
         let text = with_uid(text.as_deref().unwrap_or("\n\n[resource]\n"), &uid);
         for root in [self.files.root().to_path_buf(), self.preview.clone()] {
-            write(&root.join(file), Some(&text)).map_err(|error| format!("Impossible d’écrire {}. {error}", file.display()))?;
+            write(&root.join(file), Some(&text)).map_err(|error| format!("Impossible d’écrire {}. {error}", file.slashed()))?;
         }
-        self.revival.register(&uid, &format!("res://{}", file.display()));
+        self.revival.register(&uid, &format!("res://{}", file.slashed()));
         self.files.refresh();
         self.open_bus_layout(file)?;
-        self.status = format!("{} enregistré.", file.display());
+        self.status = format!("{} enregistré.", file.slashed());
         Ok(())
     }
 
@@ -537,7 +538,7 @@ impl Workbench {
                 }
                 self.audio.chosen = chosen;
                 self.audio.receive(message.buses, message.classes, message.properties);
-                self.status = format!("{} enregistré.", self.audio.file.display());
+                self.status = format!("{} enregistré.", self.audio.file.slashed());
                 // A node's `bus` offers the names there are now.
                 self.request_properties();
             }
@@ -554,10 +555,10 @@ impl Workbench {
         let file = self.audio.file.clone();
         let path = self.files.root().join(&file);
         if read(&path)?.as_deref() != before {
-            return Err(format!("{} a changé entre-temps. Rien n’a été écrit.", file.display()));
+            return Err(format!("{} a changé entre-temps. Rien n’a été écrit.", file.slashed()));
         }
         if before != after {
-            write(&path, after).map_err(|error| format!("Impossible d’écrire {}. {error}", file.display()))?;
+            write(&path, after).map_err(|error| format!("Impossible d’écrire {}. {error}", file.slashed()))?;
             let _ = write(&self.preview.join(&file), after);
             if before.is_none() || after.is_none() {
                 self.files.refresh();

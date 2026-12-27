@@ -5,6 +5,7 @@ use super::{KeyInfo, ROW, Track, strip_row};
 use crate::files::ProjectFileDrag;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::{Workbench, find_files, theme};
+use crate::system::PathText as _;
 use gpui::{Context, Div, MouseButton, div, prelude::*, px, relative, rgb, rgba};
 use serde::Deserialize;
 use serde_json::json;
@@ -76,7 +77,7 @@ impl Workbench {
             self.animation.pending_methods = Some(request);
             self.send(&format!("animation_methods {}", json!({ "request": request, "player": player, "animation": clip, "track": index })));
         } else {
-            self.animation.sounds = find_files::files(self.files.root(), "", &SOUNDS).iter().map(|file| file.to_string_lossy().into_owned()).collect();
+            self.animation.sounds = find_files::files(self.files.root(), "", &SOUNDS).iter().map(|file| file.slashed()).collect();
         }
         self.number_input = Some(NumberInput { target: InputTarget::AnimationCall(Call::Choose { replace }), text: String::new(), select_all: false });
         self.status = "Tapez pour filtrer · Entrée prend le premier choix · Échap pour annuler".into();

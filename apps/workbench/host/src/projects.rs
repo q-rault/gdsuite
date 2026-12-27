@@ -2,6 +2,7 @@
 //! scene to open in each, and new projects written as Godot 4.8 writes them.
 
 use crate::project::text;
+use crate::system::PathText as _;
 use std::collections::BTreeMap;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Component, Path, PathBuf};
@@ -94,7 +95,7 @@ impl Project {
     pub fn read(folder: &Path) -> Result<Self, String> {
         let file = folder.join("project.godot");
         let settings = std::fs::read_to_string(&file)
-            .map_err(|error| format!("Impossible de lire {}. {error}", file.display()))?;
+            .map_err(|error| format!("Impossible de lire {}. {error}", file.slashed()))?;
         let name = setting(&settings, "application/config/name")
             .or_else(|| folder.file_name().map(|name| name.to_string_lossy().into_owned()))
             .unwrap_or_default();
@@ -131,9 +132,9 @@ pub fn recent(opened: &BTreeMap<String, u64>, godot: Option<&Path>) -> Vec<Proje
     let list = godot.and_then(|path| std::fs::read_to_string(path).ok()).unwrap_or_default();
     let mut found: BTreeMap<PathBuf, Project> = BTreeMap::new();
     for folder in opened.keys().map(PathBuf::from).chain(godot_projects(&list)) {
-        let Ok(folder) = folder.canonicalize() else { continue };
+        let Ok(folder) = folder.real() else { continue };
         let Ok(mut project) = Project::read(&folder) else { continue };
-        if let Some(seconds) = opened.get(&*folder.to_string_lossy()) {
+        if let Some(seconds) = opened.get(&*folder.slashed()) {
             project.used = project.used.max(SystemTime::UNIX_EPOCH + Duration::from_secs(*seconds));
         }
         found.insert(folder, project);
@@ -514,12 +515,12 @@ mod tests {
     #[test]
     fn lists_the_last_used_projects_first_without_the_missing_ones() {
         let temporary = tempfile::tempdir().unwrap();
-        let root = temporary.path().canonicalize().unwrap();
+        let root = temporary.path().real().unwrap();
         for name in ["old", "new [1]"] {
             write(&root, &format!("{name}/project.godot"), "config_version=5\n");
         }
         let list = root.join("projects.cfg");
-        let folder = |name: &str| root.join(name).to_string_lossy().into_owned();
+        let folder = |name: &str| root.join(name).slashed();
         write(&root, "projects.cfg", &format!("[{}]\n\nfavorite=false\n\n[{}]\n\nfavorite=true\n", folder("new [1]"), folder("gone")));
         let far = 32_503_680_000;
         let projects = recent(&BTreeMap::from([(folder("old"), far), (folder("gone"), far)]), Some(&list));

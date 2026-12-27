@@ -111,6 +111,7 @@ class Copies(unittest.TestCase):
         scratch, state = self.open()
         self.assertEqual((read(scratch), state), ("mine", "update"))
 
+    @unittest.skipIf(os.name == "nt", "Windows lets only an administrator make links")
     def test_the_copy_leaves_out_links_outside_and_godot_folders(self):
         self.write("sub/.godot/x", "")
         self.write(".git/x", "")
@@ -122,10 +123,11 @@ class Copies(unittest.TestCase):
             os.chflags(self.project / "a.gd", 2)
             self.addCleanup(os.chflags, self.project / "a.gd", 0)
         copy = self.open()[0] / "project"
-        names = {str(path.relative_to(copy)) for path in copy.rglob("*")}
+        names = {path.relative_to(copy).as_posix() for path in copy.rglob("*")}
         self.assertEqual(names, {"project.godot", "a.tscn", "a.gd", "inside.gd", "sub"})
         (copy / "a.gd").write_text("writable")
 
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "Python has no such socket on Windows")
     def test_a_socket_does_not_prevent_the_copy(self):
         with socket.socket(socket.AF_UNIX) as server:
             server.bind(str(self.project / "s"))

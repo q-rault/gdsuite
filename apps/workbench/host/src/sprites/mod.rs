@@ -13,6 +13,7 @@ use crate::document::{SpriteClip, SpriteFrame, SpritePicture, SpriteTexture};
 use crate::messages::Flow;
 use crate::previews::decode_base64;
 use crate::{Workbench, layout::Panel};
+use crate::system::PathText as _;
 use changes::{Change, Outcome};
 use cutter::Cutter;
 use gpui::{Context, RenderImage};
@@ -369,7 +370,7 @@ impl Workbench {
             let Ok(Ok(Some(paths))) = answer.await else { return };
             let _ = entity.update(cx, |this, cx| {
                 let files: Option<Vec<String>> =
-                    paths.iter().map(|path| Some(format!("res://{}", path.strip_prefix(this.files.root()).ok()?.display()))).collect();
+                    paths.iter().map(|path| Some(format!("res://{}", path.strip_prefix(this.files.root()).ok()?.slashed()))).collect();
                 match files {
                     Some(files) => this.drop_pictures(&files, None, sheet),
                     None => this.status = "Cette image n’est pas dans le projet ouvert.".into(),

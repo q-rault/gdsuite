@@ -102,6 +102,20 @@ autre worktree teste.
 
 Pour qu’un contrôle soit cliquable par `press`, donnez-lui un nom avec `point_of` ou `hit_box`.
 
+## Sur Windows
+
+`check.sh` et `open.sh` se lancent dans Git Bash, avec Rust, Python (`python`) et Perl, que Git
+fournit. Les scripts gardent les mêmes chemins que sur macOS : placez Godot 4.8 dans
+`Godot.app/Contents/MacOS/Godot.exe` (le programme normal, pas celui en `_console`), puis donnez
+ce `Godot.app` à `GODOT_APP`.
+
+- `e2e`, `layout` et `session open` tournent sur un bureau Windows à part, que l’écran ne montre
+  jamais (`tools/hidden_desktop.py`) : ni un jeu, ni l’aperçu n’y prend le focus.
+- `./check.sh e2e --window` et `demo` ouvrent de vraies fenêtres, qui prennent le focus : ne les
+  lancez pas sans demander.
+- `tools/shims/windows` remplace les commandes de macOS qui manquent, et `tools/system.sh` donne
+  les dossiers.
+
 ## Vérifier la mise en page
 
 `./check.sh layout` ouvre une session sans fenêtre et visite les panneaux, les menus, les listes

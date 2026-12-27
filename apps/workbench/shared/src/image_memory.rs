@@ -153,6 +153,7 @@ pub fn write_rgba(surface: &Memory, at: (usize, usize), size: (usize, usize), da
     true
 }
 
+#[cfg(unix)]
 mod system {
     use std::ffi::CString;
     use std::fs::File;
@@ -264,6 +265,88 @@ mod system {
     }
 }
 
+#[cfg(windows)]
+mod system {
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::System::Memory::{
+        CreateFileMappingW, FILE_MAP_ALL_ACCESS, MEMORY_BASIC_INFORMATION,
+        MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, OpenFileMappingW, PAGE_READWRITE,
+        UnmapViewOfFile, VirtualQuery,
+    };
+
+    /// Windows drops the image with its last handle, also after a crash.
+    pub struct Mapping {
+        handle: HANDLE,
+        view: MEMORY_MAPPED_VIEW_ADDRESS,
+    }
+
+    fn name(id: u32) -> Vec<u16> {
+        format!("Local\\gdsuite-workbench-{id:08x}\0")
+            .encode_utf16()
+            .collect()
+    }
+
+    fn map(handle: HANDLE) -> Option<(Mapping, *mut u8)> {
+        // SAFETY: the whole of a mapping that is open.
+        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, 0) };
+        if view.Value.is_null() {
+            // SAFETY: open, and not used after this.
+            unsafe { CloseHandle(handle) };
+            return None;
+        }
+        Some((Mapping { handle, view }, view.Value.cast()))
+    }
+
+    impl Mapping {
+        pub fn create(id: u32, length: usize) -> Option<(Self, *mut u8)> {
+            // SAFETY: the name ends with a zero.
+            unsafe {
+                let handle = CreateFileMappingW(
+                    INVALID_HANDLE_VALUE,
+                    std::ptr::null(),
+                    PAGE_READWRITE,
+                    (length as u64 >> 32) as u32,
+                    length as u32,
+                    name(id).as_ptr(),
+                );
+                if handle.is_null() {
+                    return None;
+                }
+                if GetLastError() == ERROR_ALREADY_EXISTS {
+                    CloseHandle(handle);
+                    return None;
+                }
+                map(handle)
+            }
+        }
+
+        pub fn open(id: u32) -> Option<(Self, *mut u8, usize)> {
+            // SAFETY: the name ends with a zero.
+            let handle = unsafe { OpenFileMappingW(FILE_MAP_ALL_ACCESS, 0, name(id).as_ptr()) };
+            if handle.is_null() {
+                return None;
+            }
+            let (mapping, base) = map(handle)?;
+            let mut info = MEMORY_BASIC_INFORMATION::default();
+            // SAFETY: only reads what Windows knows of this view.
+            let known = unsafe { VirtualQuery(base.cast(), &mut info, size_of_val(&info)) };
+            (known > 0).then_some((mapping, base, info.RegionSize))
+        }
+    }
+
+    impl Drop for Mapping {
+        fn drop(&mut self) {
+            // SAFETY: both made by `map`.
+            unsafe {
+                UnmapViewOfFile(self.view);
+                CloseHandle(self.handle);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,6 +370,8 @@ mod tests {
         assert!(open_surface(id).is_none());
     }
 
+    // Windows leaves nothing: see its `Mapping`.
+    #[cfg(unix)]
     #[test]
     fn what_a_killed_process_left_is_removed() {
         let left = std::path::Path::new(system::NAMES).join(format!("{}test-{}", system::PREFIX, std::process::id()));

@@ -1,5 +1,4 @@
 """The rules of tools/seed_build.py, without Cargo."""
-import fcntl
 import os
 from pathlib import Path
 import subprocess
@@ -12,7 +11,10 @@ TOOLS = Path(__file__).resolve().parent.parent / "tools"
 sys.path.insert(0, str(TOOLS))
 import seed_build
 
+fcntl = seed_build.fcntl
 
+
+@unittest.skipUnless(fcntl, "on Windows, Cargo compiles everything")
 class Seeds(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

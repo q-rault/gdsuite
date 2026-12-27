@@ -15,7 +15,6 @@ gdsyntax = { path = @GDSYNTAX@ }
 # GDSuite's analyzer and formatter, for the Script panel.
 gdanalyzer = { path = @GDANALYZER@ }
 gdtidy = { path = @GDTIDY@ }
-libc = "0.2"
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -24,18 +23,27 @@ tempfile = "3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 gif = { version = "0.14", optional = true }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-io-surface = "0.3"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(not(target_os = "macos"))'.dependencies]
 trash = "5"
+
+[target.'cfg(windows)'.dependencies]
+anyhow = { version = "1", optional = true }
+gpui_renderer_d3d11 = { version = "=0.3.0", optional = true, features = ["test-support"] }
+windows = { version = "0.62", optional = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [features]
 # The test build: runs without a window, and records GIFs of the end-to-end
 # tests. It contains GPUI's code for tests, so it is not what users run.
-testing = ["dep:gif", "gpui_platform/test-support"]
+testing = ["dep:gif", "dep:anyhow", "dep:gpui_renderer_d3d11", "dep:windows", "gpui_platform/test-support"]
 
 [workspace]
 

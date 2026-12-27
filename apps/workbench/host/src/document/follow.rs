@@ -229,6 +229,7 @@ impl super::Document {
 
 #[cfg(test)]
 mod tests {
+    use crate::system::PathText as _;
     use super::*;
 
     const COIN: &str = "[gd_scene format=3]\n\n[node name=\"Coin\" type=\"Area3D\"]\n\n[node name=\"Body\" type=\"Node3D\" parent=\".\"]\n\n[node name=\"Mesh\" type=\"Node3D\" parent=\"Body\"]\n";
@@ -310,7 +311,7 @@ mod tests {
     #[test]
     fn an_open_scene_follows_with_its_history() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().canonicalize().unwrap().join("stage.tscn");
+        let path = folder.path().real().unwrap().join("stage.tscn");
         std::fs::write(&path, STAGE).unwrap();
         let mut document = super::super::Document::open(path).unwrap();
         let change = document.rename("A/Body/Lamp", "Lampe", &[]).unwrap().unwrap();

@@ -23,6 +23,8 @@ pub enum Event {
 pub const BRIDGE: &str = "__workbench/bin/libengine.dylib";
 #[cfg(target_os = "linux")]
 pub const BRIDGE: &str = "__workbench/bin/libengine.so";
+#[cfg(windows)]
+pub const BRIDGE: &str = "__workbench/bin/engine.dll";
 
 /// Begins the message of a Godot that `in_background` did not keep out of the Dock.
 pub const DOCK_ICON: &str = "Godot took a Dock icon";
@@ -71,6 +73,9 @@ impl Engine {
             .arg(&path)
             .arg(scene)
             .spawn()?;
+        // Until it ends, Windows keeps its files from being removed.
+        #[cfg(windows)]
+        crate::background::end_with_this(&child);
         let stdout = child.stdout.take().expect("piped preview stdout");
         let stderr = child.stderr.take().expect("piped preview stderr");
         let output = Arc::new(output);

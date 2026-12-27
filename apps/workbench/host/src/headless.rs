@@ -26,7 +26,7 @@ pub(crate) struct Host<V> {
 
 impl<V: Render + 'static> Host<V> {
     pub(crate) fn new(room: Size<Pixels>, ink: Option<Ink>, prepare: impl FnOnce(&mut App), view: impl FnOnce(&mut Window, &mut Context<V>) -> V) -> Self {
-        let platform = gpui_platform::current_platform(true);
+        let platform = crate::system::headless_platform();
         crate::system::stay_hidden();
         crate::verify_text_pixels(platform.as_ref());
         let fonts = platform.text_system();
