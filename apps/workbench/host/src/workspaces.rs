@@ -1,6 +1,7 @@
 use super::{Workbench, button, theme};
 use crate::commands::{Command, KeymapId, Look, ProfileId};
 use crate::dimmed::Cover;
+use crate::fit::{Fit, Forms};
 use crate::layout::{Axis, Dock, FOCUS, Half, Layout, Panel, Placement, STOCK, Side};
 use gpui::{
     Bounds, Context, Div, MouseButton, Pixels, SharedString, Stateful, Window, canvas, div, prelude::*, px,
@@ -60,8 +61,55 @@ enum Drop {
     Area(Panel, Placement),
 }
 
+/// A panel's header, from a wide panel to one as narrow as it can be. Its
+/// buttons are whole in all of them.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Form {
+    /// An area of Zones with room to spare: its name never gets shorter.
+    Named,
+    /// The name gets shorter, then the detail does.
+    Whole,
+    /// An icon in place of the name of a menu.
+    Short,
+    /// Also without the icon of the panel.
+    Handle,
+    /// Also with hardly any space.
+    Tight,
+}
+
+impl Form {
+    fn pictured(self) -> bool {
+        matches!(self, Self::Named | Self::Whole | Self::Short)
+    }
+
+    /// Of the menus.
+    fn short(self) -> bool {
+        matches!(self, Self::Short | Self::Handle | Self::Tight)
+    }
+}
+
+/// The detail of a header, for the tooltip of another control while it does not show.
+#[derive(Clone)]
+pub(crate) struct Hidden {
+    text: SharedString,
+    gone: Rc<Cell<bool>>,
+}
+
+impl Hidden {
+    pub(crate) fn text(&self) -> Option<&str> {
+        self.gone.get().then_some(self.text.as_ref())
+    }
+}
+
+/// What a header no longer shows, then what the control does.
+pub(crate) fn header_hint(name: Option<&str>, hidden: Option<&Hidden>, hint: &str) -> String {
+    [name, hidden.and_then(Hidden::text), Some(hint)].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+}
+
 /// So close to an edge of the window, a panel goes along all of it.
 const EDGE: f32 = 26.;
+/// More than the header of any area of Zones needs.
+const ROOMY: f32 = 280.;
 
 /// The side of `area` the pointer is near, or its middle.
 fn placement_at(area: Bounds<Pixels>, at: gpui::Point<Pixels>, middle: bool) -> Placement {
@@ -106,6 +154,11 @@ impl WorkspaceControls {
     /// Whether one of its menus, or the place of a dragged panel, is over the panels.
     pub(crate) fn floats(&self) -> bool {
         self.open || self.panel_menu.is_some() || self.drop.is_some()
+    }
+
+    /// The panel whose menu is open.
+    pub(crate) fn panel_of_menu(&self) -> Option<Panel> {
+        self.panel_menu.map(|(panel, _)| panel)
     }
 
     pub(crate) fn close_panel_menu(&mut self) {
@@ -432,27 +485,38 @@ impl Workbench {
     }
 
     /// What an area can become, as in Blender, with the button that shows the list.
-    fn area_type(&self, panel: Panel, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn area_type(&self, panel: Panel, form: Form, hidden: Option<Hidden>, cx: &mut Context<Self>) -> Stateful<Div> {
         let palette = theme::get();
+        let (label, short) = (self.panel_name(panel), panel.short_label());
+        let mut name = Fit::new(label).or_text(short);
+        for (index, text) in [Some(label), short].into_iter().flatten().enumerate() {
+            name = name.over(index, self.point_of(format!("title:{panel:?}:{text}"), cx));
+        }
+        let replaced = name.replaced();
         let open = self.workspace_controls.types == Some(panel);
         div()
             .id(SharedString::from(format!("area-{panel:?}")))
             .relative()
             .flex()
-            .flex_none()
             .items_center()
-            .gap(px(6.))
+            .gap(px(if form == Form::Tight { 0. } else { 6. }))
             .h(theme::tall(24.))
-            .px_2()
+            .px(px(if form == Form::Tight { 2. } else { 8. }))
             .rounded(crate::theme::medium())
             .cursor_pointer()
             .bg(rgb(if open { palette.selected } else { palette.control }))
             .hover(|style| style.bg(rgb(palette.hover)))
             .children(self.point_of(format!("area:{panel:?}"), cx))
-            .child(crate::godot::picture(self.panel_icon(panel)))
-            .child(div().text_size(theme::text(12.)).child(self.panel_name(panel)))
+            .children(form.pictured().then(|| crate::godot::picture(self.panel_icon(panel))))
+            .children(form.pictured().then(|| {
+                let text = div().text_size(theme::text(12.));
+                if form == Form::Named { text.relative().children(self.point_of(format!("title:{panel:?}:{label}"), cx)).child(label) } else { text.min_w_0().child(name) }
+            }))
             .child(theme::icon(crate::icons::MORE, palette.muted).size(px(12.)))
-            .tooltip(theme::hint("Changer, diviser ou fermer cette zone"))
+            .tooltip(move |_, cx| {
+                let shorter = form != Form::Named && (!form.pictured() || replaced.get());
+                theme::tooltip(cx, header_hint(shorter.then_some(label), hidden.as_ref(), "Changer, diviser ou fermer cette zone"))
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
@@ -1027,6 +1091,13 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Puts a panel alone along the right side, this wide, for the tests.
+    pub(crate) fn dock_right(&mut self, panel: Panel, width: f32) {
+        self.layout.move_to_edge(panel, Axis::Horizontal, false);
+        let room = f32::from(self.workspace_controls.body.get().size.width) - theme::style().gap;
+        self.layout.resize(&[], room - width, room, 0.5);
+    }
+
     /// Shows one panel alone, as its button does, for the tests.
     pub(crate) fn expand_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
         self.workspace_controls.solo = Some(panel);
@@ -1044,12 +1115,25 @@ impl Workbench {
         let (editing, navigation) = tools
             .map(|[editing, navigation]| (Some(editing), Some(navigation)))
             .unwrap_or_default();
+        // The tests give every panel a long one.
+        let detail = self.test.detail.clone().unwrap_or(detail);
         let solo = self.workspace_controls.solo == Some(panel);
-        let menus = self.header_menu_buttons(panel, cx);
         let strip = self.header_menu_strip(panel, cx);
+        // Cut when it must be. It has only the room that the buttons leave, so it can go away: `Hidden` then gives it to another tooltip.
+        let cut = |size: f32, cx: &mut Context<Self>| {
+            if detail.is_empty() {
+                return (None, None);
+            }
+            let text = Fit::new(detail.clone()).or_cut().over(0, self.point_of(format!("detail:{panel:?}"), cx));
+            let hidden = Hidden { text: detail.clone(), gone: text.replaced() };
+            let shown = div().id(SharedString::from(format!("detail-{panel:?}"))).min_w_0().text_size(theme::text(size)).text_color(rgb(theme::get().muted)).tooltip(theme::hint(detail.clone())).child(text);
+            (Some(shown), Some(hidden))
+        };
         if theme::godot() {
             // The dock's tab has its name: a bar stays only for its tools.
-            let empty = detail.is_empty() && editing.is_none() && (menus.is_none() || panel == Panel::Scene);
+            let menus = self.header_menu_buttons(panel, false, None, cx);
+            let detail = cut(12., cx).0;
+            let empty = detail.is_none() && editing.is_none() && (menus.is_none() || panel == Panel::Scene);
             let tools = (!empty).then(|| {
                 let line = || div().flex_none().w(px(2.)).h(theme::tall(24.)).bg(rgb(theme::get().window));
                 div()
@@ -1066,7 +1150,11 @@ impl Workbench {
                     .children(navigation.map(|navigation| div().flex().items_center().gap(px(8.)).child(line()).child(navigation).child(line())))
                     .children(menus.filter(|_| panel != Panel::Scene))
                     .child(div().flex_1())
-                    .child(div().min_w_0().text_size(theme::text(12.)).text_color(rgb(theme::get().muted)).truncate().child(detail))
+                    .child(match detail {
+                        Some(detail) => detail.into_any_element(),
+                        // An empty text still counts when the tools wrap: without it, a full bar loses its second line and the view under it moves.
+                        None => div().text_size(theme::text(12.)).child(SharedString::default()).into_any_element(),
+                    })
             });
             return div().map(|top| if strip.is_some() { top.flex_initial().min_h_0() } else { top.flex_none() }).w_full().flex().flex_col().children(tools).children(strip);
         }
@@ -1081,66 +1169,107 @@ impl Workbench {
             _ => true,
         };
         let height = theme::tall(if interface.modern() || theme::style_id() != theme::StyleId::Workbench { theme::style().header } else { super::PANE_HEADER });
-        let header = div()
-            .when(editing.is_none(), |header| header.h(height))
-            .when(editing.is_some(), |header| header.min_h(height).when(!interface.modern(), |header| header.py_1()).flex_wrap())
-            .flex_none()
-            .w_full()
-            .px_2()
-            .flex()
-            .items_center()
-            .map(|header| if interface.modern() { header.gap_1() } else { header.gap_2() })
-            .bg(rgb(theme::head(panel.sidebar())))
-            .border_b_1()
-            .border_color(rgb(theme::get().border))
-            .children(zones.then(|| self.area_type(panel, cx)))
-            .children((!zones && named).then(|| self.panel_grip(panel, true, cx)))
-            .children(menus)
-            .children(editing)
-            .child(div().flex_1())
-            .children(navigation)
-            .children((!detail.is_empty()).then(|| {
-                div()
-                    .min_w_0()
-                    .text_size(theme::text(11.))
-                    .text_color(rgb(theme::get().muted))
-                    .truncate()
-                    .child(detail)
-            }))
-            .child(
-                theme::icon_control(crate::icons::MAXIMIZE, solo)
-                    .size(theme::tall(24.))
-                    .id(format!("expand-{panel:?}"))
-                    .relative()
-                    .flex_none()
-                    .tooltip(move |_, cx| {
-                        theme::tooltip(
-                            cx,
-                            if solo {
-                                "Restaurer la disposition (Échap)"
-                            } else {
-                                "Agrandir ce panneau"
-                            },
-                        )
-                    })
-                    .children(
-                        (self.verify.is_some() && panel == Panel::Inspector).then(|| {
-                            let entity = cx.entity();
-                            hit_point(move |point, cx| {
-                                entity.update(cx, |this, _| {
-                                    this.workspace_controls.verify_expand = Some(point)
-                                });
-                            })
-                        }),
+        let expand = |form: Form, cx: &mut Context<Self>| {
+            theme::icon_control(crate::icons::MAXIMIZE, solo)
+                .size(if form == Form::Tight { px(24.) } else { theme::tall(24.) })
+                .id(format!("expand-{panel:?}"))
+                .children(self.point_of(format!("expand:{panel:?}"), cx))
+                .relative()
+                .flex_none()
+                .tooltip(move |_, cx| {
+                    theme::tooltip(
+                        cx,
+                        if solo {
+                            "Restaurer la disposition (Échap)"
+                        } else {
+                            "Agrandir ce panneau"
+                        },
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.viewport_drag.is_some() {
-                            this.finish_pointer(None);
-                        }
-                        this.workspace_controls.solo = if solo { None } else { Some(panel) };
-                        this.refresh_panels(cx);
-                    })),
-            );
+                })
+                .children(
+                    (self.verify.is_some() && panel == Panel::Inspector).then(|| {
+                        let entity = cx.entity();
+                        hit_point(move |point, cx| {
+                            entity.update(cx, |this, _| {
+                                this.workspace_controls.verify_expand = Some(point)
+                            });
+                        })
+                    }),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.viewport_drag.is_some() {
+                        this.finish_pointer(None);
+                    }
+                    this.workspace_controls.solo = if solo { None } else { Some(panel) };
+                    this.refresh_panels(cx);
+                }))
+        };
+        let grip = |form: Form, hidden: Option<Hidden>, cx: &mut Context<Self>| {
+            // They give their place before the detail does.
+            let mut grip = if zones { self.area_type(panel, form, hidden, cx) } else { self.panel_grip(panel, form, hidden, cx) };
+            grip.style().flex_shrink = Some(1000.);
+            grip
+        };
+        let gripped = zones || named;
+        let row = |form: Form| {
+            div().w_full().flex().items_center().map(|row| match form {
+                Form::Tight => row.px(px(2.)),
+                _ if interface.modern() => row.px_2().gap_1(),
+                _ => row.px_2().gap_2(),
+            })
+        };
+        // Its width in the last frame. A text that is measured can be half a point lower than one that is not.
+        let roomy = zones && detail.is_empty() && self.workspace_controls.areas.borrow().iter().any(|(shown, bounds)| *shown == panel && bounds.size.width > px(theme::wide(ROOMY)));
+        let header = if roomy && editing.is_none() {
+            row(Form::Named).h(height).child(grip(Form::Named, None, cx)).children(self.header_menu_buttons(panel, false, None, cx)).child(div().flex_1()).child(expand(Form::Named, cx))
+        } else if editing.is_some() {
+            // These go on several lines.
+            let (detail, hidden) = cut(11., cx);
+            row(Form::Whole)
+                .min_h(height)
+                .when(!interface.modern(), |header| header.py_1())
+                .flex_wrap()
+                .children(gripped.then(|| grip(Form::Whole, hidden.clone(), cx)))
+                .children(self.header_menu_buttons(panel, false, hidden.filter(|_| !gripped), cx))
+                .children(editing)
+                .child(div().flex_1())
+                .children(navigation)
+                .children(detail)
+                .child(expand(Form::Whole, cx))
+        } else {
+            let forms = [Form::Whole, Form::Short, Form::Handle, Form::Tight].map(|form| {
+                // Without a name to hover, the detail must keep some room of its own.
+                let least = if gripped || detail.is_empty() { 0. } else { 30. };
+                let fixed = row(form)
+                    .children(gripped.then(|| {
+                        let icons = |sides: f32, gap: f32, icons: &[f32]| sides + icons.iter().sum::<f32>() + gap * icons.len() as f32;
+                        div().flex_none().w(px(match form {
+                            Form::Named | Form::Whole | Form::Short if zones => icons(16., 6., &[16., 0., 12.]) - 6.,
+                            Form::Named | Form::Whole | Form::Short => icons(16., 4., &[16., 16.]),
+                            Form::Handle if zones => 28.,
+                            Form::Handle => 32.,
+                            Form::Tight if zones => 16.,
+                            Form::Tight => 20.,
+                        }))
+                    }))
+                    .children(self.header_menu_buttons(panel, form.short(), None, cx))
+                    .child(div())
+                    .children((!detail.is_empty()).then(|| div().flex_none().w(px(least))))
+                    .child(expand(form, cx));
+                let (text, hidden) = cut(11., cx);
+                let whole = row(form)
+                    .h_full()
+                    .children(gripped.then(|| grip(form, hidden.clone(), cx)))
+                    .children(self.header_menu_buttons(panel, form.short(), hidden.filter(|_| !gripped), cx))
+                    .child(div().flex_1())
+                    .children(text)
+                    .child(expand(form, cx));
+                (fixed, whole)
+            });
+            // Its lower border is in its height.
+            div().h(height).child(Forms::new(height - px(1.), forms))
+        };
+        let header = header.flex_none().w_full().bg(rgb(theme::head(panel.sidebar()))).border_b_1().border_color(rgb(theme::get().border));
         let types = self.area_types(panel, cx);
         div()
             .map(|top| if types.is_some() || strip.is_some() { top.flex_initial().min_h_0() } else { top.flex_none() })
@@ -1152,18 +1281,29 @@ impl Workbench {
             .children(strip)
     }
 
-    fn panel_grip(&self, panel: Panel, title: bool, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+    fn panel_grip(&self, panel: Panel, form: Form, hidden: Option<Hidden>, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let entity = cx.entity();
         let moving = self.panel_menu_open(panel);
+        let icon = || crate::godot::picture(self.panel_icon(panel));
+        // Too narrow for its name, the panel has its short one, then its icon only.
+        let pictured = self.layout.interface().modern();
+        let (label, short) = (self.panel_name(panel), panel.short_label());
+        let name = form.pictured().then(|| {
+            let mut name = Fit::new(label).or_text(short);
+            for (index, text) in [Some(label), short].into_iter().flatten().enumerate() {
+                name = name.over(index, self.point_of(format!("title:{panel:?}:{text}"), cx));
+            }
+            if pictured { name } else { name.or_icon(icon(), px(16.)) }
+        });
+        let replaced = name.as_ref().map(Fit::replaced);
         div()
-            .id(format!("grip-{title}-{panel:?}"))
+            .id(format!("grip-{panel:?}"))
             .h(theme::tall(28.))
-            .min_w_0()
             .relative()
             .flex()
             .items_center()
             .gap_1()
-            .px_2()
+            .px(px(if form == Form::Tight { 2. } else { 8. }))
             .rounded(crate::theme::medium())
             .cursor_grab()
             .when(moving, |grip| grip.bg(rgb(theme::get().selected)))
@@ -1171,17 +1311,15 @@ impl Workbench {
             .child(
                 theme::icon("DragHandle", if moving { theme::get().accent_text } else { theme::get().muted }),
             )
-            .children((title && self.layout.interface().modern()).then(|| crate::godot::picture(self.panel_icon(panel))))
-            .children(title.then(|| {
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(self.panel_name(panel))
-            }))
-            .tooltip(|_, cx| theme::tooltip(cx, "Glisser pour déplacer, cliquer pour les autres actions"))
+            .children((form.pictured() && pictured).then(icon))
+            .children(name.map(|name| div().min_w_0().font_weight(gpui::FontWeight::SEMIBOLD).child(name)))
+            .tooltip(move |_, cx| {
+                let hint = "Glisser pour déplacer, cliquer pour les autres actions";
+                let replaced = replaced.as_ref().is_none_or(|replaced| replaced.get());
+                theme::tooltip(cx, header_hint(replaced.then_some(label), hidden.as_ref(), hint))
+            })
             .children(
-                (self.verify.is_some() && title && panel == Panel::Inspector).then(|| {
+                (self.verify.is_some() && panel == Panel::Inspector).then(|| {
                     let entity = entity.clone();
                     hit_point(move |point, cx| {
                         entity.update(cx, |this, _| {
@@ -1190,7 +1328,7 @@ impl Workbench {
                     })
                 }),
             )
-            .children(title.then(|| self.point_of(format!("grip:{panel:?}"), cx)).flatten())
+            .children(self.point_of(format!("grip:{panel:?}"), cx))
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| this.open_panel_menu(panel, event.position(), cx)))
             .on_drag(panel, move |panel, _, _, cx| {
                 entity.update(cx, |this, cx| this.start_moving(*panel, cx));

@@ -6,6 +6,7 @@ mod diff;
 mod git;
 pub(crate) mod scene;
 
+use crate::fit::Fit;
 use crate::layout::Panel;
 use crate::{Workbench, icons, theme};
 pub(crate) use diff::Kind;
@@ -407,8 +408,8 @@ impl Workbench {
         let compare = &self.compare;
         let rows = Arc::new(compare.rows());
         let shown = !compare.hidden;
-        let view = div().relative().children(self.property_point("compare:view".into(), cx)).child(
-            theme::control("Dans la vue", shown).id("compare-view").h(theme::tall(22.)).text_size(theme::text(11.)).tooltip(theme::hint("Montrer les différences dans la vue 2D ou 3D")).on_mouse_down(
+        let view = div().relative().min_w_0().children(self.property_point("compare:view".into(), cx)).child(
+            theme::control("", shown).w_full().child(Fit::new("Dans la vue").or_icon(theme::icon("GuiVisibilityVisible", theme::get().text), px(16.))).id("compare-view").h(theme::tall(22.)).text_size(theme::text(11.)).tooltip(theme::hint("Montrer les différences dans la vue 2D ou 3D")).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.compare.hidden ^= true;
@@ -441,7 +442,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .bg(rgb(palette.field))
-            .child(self.pane_header(Panel::Compare, compare.summary(), Some([theme::tool_group().child(view), theme::tool_group().child(again)]), cx))
+            .child(self.pane_header(Panel::Compare, compare.summary(), Some([theme::tool_group().flex_initial().min_w_0().child(view), theme::tool_group().child(again)]), cx))
             .child(
                 div().flex().flex_1().min_h_0().child(self.comparison_versions(cx)).child(match message {
                     Some(message) => div().flex_1().min_w_0().p_3().text_size(theme::text(12.)).text_color(rgb(palette.muted)).child(message),

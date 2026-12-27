@@ -2822,7 +2822,7 @@ elif [ "$mode" = assets ]; then
   done
   grep -Eq '^ASSETS PASS' "$log"
 elif [ "$mode" = interface ]; then
-  for step in TREE EYE INSPECTOR BOTTOM AREAS FILES SCENES TOOLS SWITCH; do
+  for step in TREE EYE INSPECTOR BOTTOM AREAS FILES SCENES TOOLS TITLE HINTS SWITCH; do
     grep -Eq "^INTERFACE $step PASS" "$log" || { echo "missing INTERFACE $step PASS"; exit 1; }
   done
   grep -Eq '^INTERFACE PASS$' "$log"

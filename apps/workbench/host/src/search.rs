@@ -120,13 +120,25 @@ pub fn matches(query: &str) -> Vec<Command> {
     found.into_iter().map(|(_, _, command)| command).collect()
 }
 
+/// The keys of the search of commands, then of files: whole, then shorter for a narrow bar.
+const HELP: [[&str; 3]; 2] = [
+    ["Rechercher une commande · Entrée pour lancer · ← → pour choisir · Échap pour fermer", "Entrée pour lancer · Échap pour fermer", "Échap pour fermer"],
+    ["Ouvrir un fichier · Entrée pour ouvrir · ← → pour choisir · Échap pour fermer", "Entrée pour ouvrir · Échap pour fermer", "Échap pour fermer"],
+];
+
 impl Workbench {
+    /// The shorter forms of the search's help, while the status bar shows it.
+    pub(crate) fn search_help(&self) -> Option<[&'static str; 2]> {
+        self.command_search.as_ref()?;
+        HELP.iter().find(|help| self.status == help[0]).map(|help| [help[1], help[2]])
+    }
+
     pub(super) fn open_command_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.rename_input = None;
         self.number_input = None;
         self.add_palette = false;
         self.command_search = Some(CommandSearch::default());
-        self.status = "Rechercher une commande · Entrée pour lancer · ← → pour choisir · Échap pour fermer".into();
+        self.status = HELP[0][0].into();
         window.focus(&self.focus, cx);
     }
 
@@ -140,7 +152,7 @@ impl Workbench {
         self.open_command_search(window, cx);
         let files = crate::find_files::files(self.files.root(), "", kinds).iter().map(|file| file.to_string_lossy().into_owned()).collect();
         self.command_search = Some(CommandSearch { files: Some(files), ..Default::default() });
-        self.status = "Ouvrir un fichier · Entrée pour ouvrir · ← → pour choisir · Échap pour fermer".into();
+        self.status = HELP[1][0].into();
     }
 
     fn take_found(&mut self, found: Found, window: &mut Window, cx: &mut Context<Self>) {

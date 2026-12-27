@@ -10,7 +10,7 @@ use crate::{TestInput, Workbench, run_test_input, test_key, test_text, theme};
 use gpui::{App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WeakEntity, Window, point, px};
 use std::time::{Duration, Instant};
 
-const STEPS: usize = 20;
+const STEPS: usize = 27;
 
 pub(super) struct Interface<'a> {
     pub(super) entity: &'a WeakEntity<Workbench>,
@@ -130,13 +130,94 @@ impl Interface<'_> {
         });
     }
 
+    /// Its entries would bring the hidden panel back.
+    fn menu_closes_with_its_panel(&mut self) {
+        self.press("dock-menu:Système de fichiers");
+        self.at("floating:panel-menu");
+        self.command(Command::TogglePanel(Panel::Files));
+        self.hides(&[Panel::Files]);
+        self.with(|this| {
+            assert!(!this.panel_menu_open(Panel::Files), "the menu of a hidden panel");
+            assert!(this.covered.is_none(), "a hole in the view without its menu");
+        });
+        self.command(Command::ResetLayout);
+        self.shows(&[Panel::Files]);
+    }
+
+    /// From a wide panel to a narrow one: its name, the short one, then its icon alone.
+    fn title_gets_shorter(&mut self, handle: &str) {
+        let mut seen: Vec<Option<&str>> = Vec::new();
+        self.command(Command::ResetLayout);
+        for width in (9..=40).rev() {
+            self.with(|this| {
+                this.dock_right(Panel::Scene, width as f32 * 10.);
+                this.test.forget();
+            });
+            self.draw();
+            let title = self.with(|this| {
+                assert!(this.test.points.contains_key(handle), "the header has no {handle}");
+                let shown: Vec<_> = ["Arbre de scène", "Scène"].into_iter().filter(|name| this.test.points.contains_key(&format!("title:Scene:{name}"))).collect();
+                assert!(shown.len() < 2, "two names at once: {shown:?}");
+                shown.first().copied()
+            });
+            if seen.last() != Some(&title) {
+                seen.push(title);
+            }
+        }
+        assert_eq!(seen, [Some("Arbre de scène"), Some("Scène"), None]);
+    }
+
+    /// From a wide panel to a narrow one: the summary of a search never goes away.
+    /// Its control is only drawn with its text.
+    fn summary_stays(&mut self) {
+        self.with(|this| {
+            let place = crate::layout::Axis::Horizontal;
+            this.layout.move_to_edge(Panel::Search, place, false);
+        });
+        let mut widths = Vec::new();
+        for share in (5..=38).rev() {
+            self.with(|this| {
+                this.layout.set_share(&[], 1. - share as f32 * 0.025);
+                this.test.forget();
+            });
+            self.draw();
+            widths.push(self.with(|this| {
+                let detail = this.test.probes.get("detail:Search").unwrap_or_else(|| panic!("the summary goes away, with {share} of 40 for its panel"));
+                f32::from(detail.bounds.intersect(&detail.content_mask.bounds).size.width)
+            }));
+        }
+        assert!(widths.iter().all(|width| *width >= 15.), "the summary goes away: {widths:?}");
+        assert!(widths[widths.len() - 1] < widths[0], "the panel is never too narrow for its summary: {widths:?}");
+    }
+
+    /// Puts the pointer at the left end of a control, for its tooltip. `tooltip_says` reads it in a later step.
+    fn point_at(&mut self, name: &str) {
+        self.at(name);
+        let left = self.with(|this| this.test.probes[name].bounds);
+        let position = point(left.left() + px(3.), left.center().y);
+        theme::SHOWN.set(None);
+        self.window.dispatch_event(PlatformInput::MouseMove(gpui::MouseMoveEvent { position, ..Default::default() }), self.cx);
+        self.with(|this| this.test.hovering = Some(Instant::now()));
+    }
+
+    #[track_caller]
+    fn tooltip_says(&mut self, text: &str) {
+        self.with(|this| this.test.hovering = None);
+        let shown = theme::SHOWN.take().unwrap_or_default();
+        assert!(shown.contains(text), "the tooltip says {shown:?}, not {text:?}");
+    }
+
     fn step(&mut self, step: usize) {
         const DOCKS: [Panel; 4] = [Panel::Scene, Panel::Files, Panel::Viewport, Panel::Inspector];
         match step {
             0 => {
                 assert!(theme::godot());
                 self.shows(&DOCKS);
+                self.at("hint:Filtrer les nœuds");
                 self.filter("Filtrer les nœuds", "FLOOR");
+                self.with(|this| this.test.forget());
+                self.draw();
+                self.with(|this| assert!(!this.test.points.contains_key("hint:Filtrer les nœuds"), "a text that was typed is no hint"));
                 assert_eq!(self.tree(), ["Stage", "ExtraFloor1", "ExtraFloor2"], "the filter follows the keys");
                 self.key("enter");
                 assert_eq!(self.tree().len(), 3);
@@ -287,6 +368,7 @@ impl Interface<'_> {
                 });
                 self.key("escape");
                 self.with(|this| assert!(this.node_classes.dialog.is_none()));
+                self.menu_closes_with_its_panel();
                 self.command(Command::TogglePanel(Panel::Compare));
                 self.shows(&[Panel::Compare, Panel::Viewport, Panel::Scene, Panel::Inspector]);
             }
@@ -317,6 +399,54 @@ impl Interface<'_> {
                 self.with(|this| assert!(!this.files.shows_tree()));
             }
             19 => {
+                self.command(Command::Profile(ProfileId::Documents));
+                self.title_gets_shorter("grip:Scene");
+                self.command(Command::Profile(ProfileId::Zones));
+                self.title_gets_shorter("area:Scene");
+                self.command(Command::ResetLayout);
+                self.command(Command::Profile(ProfileId::Documents));
+                self.command(Command::ResetLayout);
+                println!("INTERFACE TITLE PASS a narrow panel shows its short name, then its icon");
+                self.command(Command::FindInFiles);
+                test_text("velocity", self.window, self.cx);
+                self.key("enter");
+            }
+            20 => {
+                self.summary_stays();
+                self.point_at("detail:Search");
+            }
+            21 => {
+                self.tooltip_says(" résultats dans ");
+                // Too narrow for its number: the handle tells it.
+                self.with(|this| {
+                    this.test.detail = Some("1234567 résultats dans 89 fichiers".into());
+                    this.dock_right(Panel::Search, crate::layout::CLOSES);
+                });
+                self.point_at("grip:Search");
+                self.with(|this| assert!(!this.test.points.contains_key("detail:Search"), "a number that is cut"));
+            }
+            22 => {
+                self.tooltip_says("Recherche · 1234567 résultats dans 89 fichiers · ");
+                self.with(|this| this.test.detail = None);
+                self.key("escape");
+                self.command(Command::ResetLayout);
+                self.point_at("filter:Filtrer les nœuds");
+            }
+            23 => {
+                self.tooltip_says("Filtrer les nœuds");
+                self.command(Command::Profile(ProfileId::Godot));
+                self.command(Command::Search);
+                self.point_at("godot:status");
+            }
+            24 => {
+                self.tooltip_says("Entrée pour lancer · ← → pour choisir · Échap pour fermer");
+                self.key("escape");
+                println!("INTERFACE HINTS PASS what is cut is whole in a tooltip");
+            }
+            25 => {
+                self.command(Command::Profile(ProfileId::Workbench));
+            }
+            26 => {
                 self.command(Command::Profile(ProfileId::Godot));
                 assert!(theme::godot());
                 self.with(|this| assert!(this.files.shows_tree()));
@@ -343,7 +473,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             entity
                                 .update(cx, |this, _| {
                                     assert!(start.elapsed() < crate::verify::patience(80), "interface step {step}: {}", this.status);
-                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running()
+                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy() || this.test.hovering.is_some_and(|since| since.elapsed() < Duration::from_millis(800))
                                 })
                                 .unwrap()
                         })
