@@ -38,6 +38,12 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   `workbench.yml` nomme ceux qui échouent, et leurs journaux et images sont dans les fichiers `modes-N` du run.
   Un mode qui ne peut pas y passer est dans `tests/linux-known.txt`, avec sa raison. N’en ajoutez pas
   un qui échoue au hasard : cherchez la cause. Retirez-en un dès qu’il passe, sinon le job échoue.
+- Avant chaque push qui touche au code Rust, lancez `./check.sh lint` : il compile aussi l’application
+  ordinaire. `./check.sh build test` ne compile que celle des tests, et peut réussir quand l’autre ne compile plus.
+- La suite complète sur un Mac n’est nécessaire que si la PR touche ce que Linux ne prouve pas : le code propre
+  à macOS (`system/macos.rs`, les fichiers `*_macos.rs`, un `cfg` de macOS), la fenêtre, un script lancé sur Mac,
+  ou un mode de `tests/linux-known.txt`. Sinon, le job `modes` sur Linux et le job `check` sur macOS suffisent.
+  Lancez-la toujours avant une release.
 - `./check.sh leftovers` doit répondre `none` à la fin.
 - `./check.sh demo <mode…>` pour refaire des GIF dans `docs/demos/`, que Git ignore. Les pages
   montrent ceux de la release `workbench-demos` : après accord, envoyez-les avec

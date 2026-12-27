@@ -12,6 +12,9 @@ name: workbench
 #
 # This workflow runs code from pull requests, also from forks: it can only read,
 # its actions are pinned to a commit, and only main saves the build caches.
+#
+# A new push does not cancel the Linux jobs of the one before, so a fix can be
+# pushed at once. Only the macOS job, whose runners are scarce, is cancelled.
 on:
   push:
     branches: [main]
@@ -27,10 +30,6 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
-
-concurrency:
-  group: workbench-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -67,6 +66,8 @@ jobs:
   # The build without a window that the end-to-end tests share.
   build:
     needs: plan
+    outputs:
+      outdated: ${{ steps.head.outputs.outdated }}
     # Also when the plan was skipped or failed.
     if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -116,8 +117,19 @@ jobs:
           compression-level: 0
           overwrite: true
           retention-days: 1
+      # The macOS job of an older push, starting late, would cancel the newer one.
+      - name: Has the pull request moved on?
+        id: head
+        if: github.event_name == 'pull_request'
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/pull/$NUMBER/head" | cut -f1)
+          if [ -n "$head" ] && [ "$head" != "$SHA" ]; then echo "outdated=true" >> "$GITHUB_OUTPUT"; fi
 
-  # Each part ends red if one of its modes does. `modes` says it for all of them.
+  # A part stays green when a mode fails, with a warning: `modes` fails once for all
+  # of them, so that whoever watches the pull request hears of it once.
   part:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -158,7 +170,9 @@ jobs:
       - name: End-to-end tests
         run: ./check.sh e2e -j 3 --part ${{ matrix.part }}/9 || true
       - name: Failed modes
-        run: ./check.sh report tests/linux-known.txt .build/check ${{ matrix.part }}/9
+        run: >-
+          ./check.sh report tests/linux-known.txt .build/check ${{ matrix.part }}/9
+          || echo "::warning::The modes job will fail: see the modes of this part above"
       # A mode that passed leaves no picture.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
@@ -241,7 +255,12 @@ jobs:
   check:
     needs: [plan, build]
     # What does not compile on Linux takes none of the few macOS runners.
-    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' && needs.build.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.run != 'false' && needs.build.result == 'success'
+      && needs.build.outputs.outdated != 'true' }}
+    concurrency:
+      group: workbench-macos-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # Apple Silicon.
     runs-on: macos-latest
     timeout-minutes: 60

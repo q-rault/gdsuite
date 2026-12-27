@@ -27,7 +27,11 @@ happens on macOS. Workbench's macOS job starts once its Linux build passed.
 `build` compiles Workbench once, nine jobs named `modes N of 9` share its modes,
 and `modes` sums them up: its summary names each mode that failed, and why. The
 logs, and the last picture of each failed mode, are in the `modes-N` artifacts.
-No mode is run again by itself.
+No mode is run again by itself. A `modes N of 9` job stays green when a mode fails:
+only `modes` turns red, once.
+
+A new push doesn't cancel the Linux jobs of the one before, only its macOS job.
+Push a fix as soon as it is ready.
 
 The runners have no graphics card, so Mesa draws with the processor and the
 tests get longer time limits. A mode that cannot pass there is listed with its
