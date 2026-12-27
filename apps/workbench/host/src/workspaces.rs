@@ -487,8 +487,11 @@ impl Workbench {
     /// What an area can become, as in Blender, with the button that shows the list.
     fn area_type(&self, panel: Panel, form: Form, hidden: Option<Hidden>, cx: &mut Context<Self>) -> Stateful<Div> {
         let palette = theme::get();
-        let label = self.panel_name(panel);
-        let name = Fit::new(label);
+        let (label, short) = (self.panel_name(panel), panel.short_label());
+        let mut name = Fit::new(label).or_text(short);
+        for (index, text) in [Some(label), short].into_iter().flatten().enumerate() {
+            name = name.over(index, self.point_of(format!("title:{panel:?}:{text}"), cx));
+        }
         let replaced = name.replaced();
         let open = self.workspace_controls.types == Some(panel);
         div()
@@ -507,7 +510,7 @@ impl Workbench {
             .children(form.pictured().then(|| crate::godot::picture(self.panel_icon(panel))))
             .children(form.pictured().then(|| {
                 let text = div().text_size(theme::text(12.));
-                if form == Form::Named { text.child(label) } else { text.min_w_0().child(name) }
+                if form == Form::Named { text.relative().children(self.point_of(format!("title:{panel:?}:{label}"), cx)).child(label) } else { text.min_w_0().child(name) }
             }))
             .child(theme::icon(crate::icons::MORE, palette.muted).size(px(12.)))
             .tooltip(move |_, cx| {

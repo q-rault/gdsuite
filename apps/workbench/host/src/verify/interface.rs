@@ -142,16 +142,17 @@ impl Interface<'_> {
     }
 
     /// From a wide panel to a narrow one: its name, the short one, then its icon alone.
-    fn title_gets_shorter(&mut self) {
+    fn title_gets_shorter(&mut self, handle: &str) {
         let mut seen: Vec<Option<&str>> = Vec::new();
-        for share in (4..=16).rev() {
+        self.command(Command::ResetLayout);
+        for width in (9..=40).rev() {
             self.with(|this| {
-                this.layout.set_share(&[], share as f32 * 0.025);
+                this.dock_right(Panel::Scene, width as f32 * 10.);
                 this.test.forget();
             });
             self.draw();
             let title = self.with(|this| {
-                assert!(this.test.points.contains_key("grip:Scene"), "the header has no handle");
+                assert!(this.test.points.contains_key(handle), "the header has no {handle}");
                 let shown: Vec<_> = ["Arbre de scène", "Scène"].into_iter().filter(|name| this.test.points.contains_key(&format!("title:Scene:{name}"))).collect();
                 assert!(shown.len() < 2, "two names at once: {shown:?}");
                 shown.first().copied()
@@ -396,7 +397,11 @@ impl Interface<'_> {
             }
             19 => {
                 self.command(Command::Profile(ProfileId::Documents));
-                self.title_gets_shorter();
+                self.title_gets_shorter("grip:Scene");
+                self.command(Command::Profile(ProfileId::Zones));
+                self.title_gets_shorter("area:Scene");
+                self.command(Command::ResetLayout);
+                self.command(Command::Profile(ProfileId::Documents));
                 self.command(Command::ResetLayout);
                 println!("INTERFACE TITLE PASS a narrow panel shows its short name, then its icon");
                 self.command(Command::FindInFiles);
