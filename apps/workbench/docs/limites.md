@@ -21,7 +21,7 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 ## Plateforme et aperçu
 
-- Distribué pour macOS sur Apple Silicon seulement. Il se compile aussi sous Linux et sous Windows (voir **Windows**), sans version à télécharger (L6).
+- macOS sur Apple Silicon est la plateforme de référence. Workbench se compile aussi sous Linux et sous Windows (voir **Windows**). Aucune de ces plateformes n’a de version à télécharger.
 - ~~Scènes 3D seulement.~~ Levée : voir **Vue 2D**.
 - ~~L’aperçu utilise toujours Forward+.~~ Levée (moteur de rendu de l’aperçu).
 - Une scène sans lumière ou sans environnement reçoit ceux de l’aperçu, comme dans Godot. Le jeu ne les a pas : éteignez-les dans l’en-tête de la vue pour voir le rendu réel.
@@ -650,7 +650,7 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 
 ## Dépôt et distribution
 
-- Les tests de bout en bout demandent une fenêtre et un processeur graphique : GitHub ne lance que la compilation, les tests unitaires et Clippy. *(entrée dans GDSuite)*
+- GitHub lance les tests de bout en bout sans fenêtre sous Linux, avec rendu logiciel. Le job macOS compile Workbench et lance les tests unitaires et Clippy. Les essais avec une vraie fenêtre restent à faire sur la plateforme concernée.
 - Aucune version n’est distribuée : il faut compiler l’éditeur. Il n’est ni signé, ni notarisé. *(entrée dans GDSuite)*
 - Les réglages et les onglets de Scene Workbench, l’ancien nom, sont repris au premier lancement, mais pas ses copies de secours : rouvrez l’ancienne version pour les récupérer. *(entrée dans GDSuite)*
 - Les démos sont dans une release de GitHub et non dans Git : une ancienne version de la page montre donc les démos d’aujourd’hui. *(entrée dans GDSuite)*

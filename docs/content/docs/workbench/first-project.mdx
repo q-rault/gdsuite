@@ -1,0 +1,24 @@
+---
+title: Edit your first project
+description: Open an existing project, change a scene and its script, and verify the result in Godot and Git.
+---
+
+Start with a small Godot 4.8 project in a Git checkout with a clean working tree. For a first run, choose a text scene (`.tscn`) with a visible node and an attached GDScript. [Launch Workbench](/workbench/install) and choose the project's `project.godot`.
+
+## Edit the scene and script
+
+1. Select the node in the scene tree. Change one position value in the Inspector and check that the viewport updates. Undo once, confirm the previous value returns, then redo.
+2. Choose **Ouvrir le script** in the node's context menu. To keep the script beside the viewport, choose **Duo** in the layout picker. Make a small change, such as adding a `print()` call to an existing `_ready()` method.
+3. Use **Enregistrer le script**, then **Enregistrer toutes les scènes**. Check any diagnostics in the script editor before you run.
+
+## Run and inspect the result
+
+In **Jeu**, choose **Lancer la scène ouverte** if the scene can run on its own. Otherwise choose **Lancer le projet** and navigate to your scene. Godot opens the game in its own window. Check **Sortie** for the message you added. If you set a breakpoint on the new line, the debugger can show the call stack and local variables when execution reaches it.
+
+**Jeu → Lancer les tests du projet** runs gdtest for projects that use it. [Install the GDSuite CLI](/install) and put it on your PATH, or set `GDSUITE_BIN` to its path before launching Workbench.
+
+## Review the changes
+
+Use **Fenêtre → Comparaison** to compare the open scene with the commit you started from. Review the script alongside it with `git diff` from the project directory. When switching to stock Godot, save and close the scene in Workbench before editing that same scene there.
+
+For more examples, see the [Workbench feature reference](https://github.com/q-rault/gdsuite/tree/main/apps/workbench#readme) and [what Workbench adds to Godot](https://github.com/q-rault/gdsuite/blob/main/apps/workbench/docs/differences.md).
