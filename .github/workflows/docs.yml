@@ -23,6 +23,9 @@ on:
       - .github/workflows/docs.yml
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: docs-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
