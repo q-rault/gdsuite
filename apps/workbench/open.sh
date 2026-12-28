@@ -81,7 +81,7 @@ fi
 if [ "${WORKBENCH_STEP:-}" != sources ]; then
   WORKBENCH_GODOT="$godot_app/Contents/MacOS/Godot"
   export WORKBENCH_GODOT
-  original_version=$("$WORKBENCH_GODOT" --version)
+  original_version=$("$WORKBENCH_GODOT" --version) || original_version=
   case "$original_version" in
     4.8.*) ;;
     *) printf 'Godot 4.8 is required. Set GODOT_APP to its .app bundle.\n' >&2; exit 2 ;;
