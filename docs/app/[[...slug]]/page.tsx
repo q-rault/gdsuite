@@ -2,6 +2,7 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/page
 import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/components/mdx';
 import { source } from '@/lib/source';
+import { isWorkbench } from '@/lib/docs/site';
 import { VersionNotice } from '@/components/version-switcher';
 import { MovedPage } from '@/components/moved-page';
 import { movedPages } from '@/lib/docs/moved-pages';
@@ -13,7 +14,7 @@ export default async function Page(props: {
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) {
-    const movedTo = movedPages[params.slug?.join('/') ?? ''];
+    const movedTo = !isWorkbench && movedPages[params.slug?.join('/') ?? ''];
     if (movedTo) return <MovedPage to={movedTo} />;
     notFound();
   }
@@ -22,7 +23,8 @@ export default async function Page(props: {
   // Link imported pages to their sources in crates/<tool>/docs.
   const route = params.slug?.join('/') ?? '';
   const imported = (editSources as Record<string, { repo: string; path: string }>)[route];
-  const edit = imported ?? { repo: 'gdsuite', path: `docs/content/docs/${page.path}` };
+  const content = isWorkbench ? 'workbench' : 'docs';
+  const edit = imported ?? { repo: 'gdsuite', path: `docs/content/${content}/${page.path}` };
 
   return (
     <DocsPage
@@ -30,7 +32,7 @@ export default async function Page(props: {
       full={page.data.full}
       editOnGithub={{ owner: 'q-rault', repo: edit.repo, sha: 'main', path: edit.path }}
     >
-      <VersionNotice />
+      {!isWorkbench && <VersionNotice />}
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
@@ -42,7 +44,7 @@ export default async function Page(props: {
 
 export function generateStaticParams() {
   // The old addresses of pages that moved stay, as redirects.
-  const moved = Object.keys(movedPages).map((route) => ({ slug: route.split('/') }));
+  const moved = isWorkbench ? [] : Object.keys(movedPages).map((route) => ({ slug: route.split('/') }));
   return [...source.generateParams(), ...moved];
 }
 
@@ -52,7 +54,9 @@ export async function generateMetadata(props: {
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) {
-    if (movedPages[params.slug?.join('/') ?? '']) return { title: 'Moved', robots: { index: false } };
+    if (!isWorkbench && movedPages[params.slug?.join('/') ?? '']) {
+      return { title: 'Moved', robots: { index: false } };
+    }
     notFound();
   }
 

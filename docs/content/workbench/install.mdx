@@ -22,7 +22,7 @@ GODOT_APP="/Applications/Godot.app" ./open.sh
 
 ## Linux
 
-Use a desktop session with working Vulkan drivers. Install the native development libraries GPUI uses, including XKB, Wayland, XCB, and Fontconfig. The [Linux CI setup](https://github.com/q-rault/gdsuite/blob/main/.github/actions/workbench-linux/action.yml) lists the Ubuntu packages.
+Use a desktop session with working Vulkan drivers. Install `rsync` and the native development libraries GPUI uses, including XKB, Wayland, XCB, and Fontconfig. The [Linux CI setup](https://github.com/q-rault/gdsuite/blob/main/.github/actions/workbench-linux/action.yml) lists the Ubuntu packages.
 
 Put the Godot 4.8 Linux executable at `Godot.app/Contents/MacOS/Godot`, mark it executable, and point Workbench at that directory:
 
@@ -46,4 +46,4 @@ With no project argument, the launcher opens the project picker. To go straight 
 GODOT_APP="/path/to/Godot.app" ./open.sh "/path/to/your/project"
 ```
 
-If the launcher reports a cached Godot build mismatch after you change Godot binaries, set `WORKBENCH_CACHE` to a fresh directory. For the next step, [edit a scene and run it](/workbench/first-project).
+For the next step, [edit a scene and run it](/first-project). If the editor stops before it opens a project, see [Troubleshooting](/troubleshooting).

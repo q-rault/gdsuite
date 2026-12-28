@@ -20,11 +20,13 @@ function sync() {
 
 if (!sync()) process.exit(1);
 
-const watched = [
-  path.join(docsRoot, 'content', 'docs'),
-  path.join(docsRoot, 'content', 'parts'),
-  ...tools.map((tool) => path.join(workspace, tool, 'docs')),
-].filter((dir) => fs.existsSync(dir));
+const watched = (process.env.DOCS_PRODUCT === 'workbench'
+  ? [path.join(docsRoot, 'content', 'workbench')]
+  : [
+      path.join(docsRoot, 'content', 'docs'),
+      path.join(docsRoot, 'content', 'parts'),
+      ...tools.map((tool) => path.join(workspace, tool, 'docs')),
+    ]).filter((dir) => fs.existsSync(dir));
 
 let timer;
 for (const dir of watched) {

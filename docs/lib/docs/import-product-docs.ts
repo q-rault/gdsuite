@@ -30,6 +30,15 @@ const RELATIVE_IMPORT_RE =
   /^\s*import\s.+?from\s+['"](\.\/|\.\.\/)/m;
 
 function main() {
+  if (process.env.DOCS_PRODUCT === 'workbench') {
+    const source = path.join(path.dirname(AUTHORED_CONTENT_DIR), 'workbench');
+    fs.rmSync(GENERATED_CONTENT_DIR, { recursive: true, force: true });
+    copyDir(source, GENERATED_CONTENT_DIR);
+    writeEditSources([]);
+    console.log('synced Workbench docs');
+    return;
+  }
+
   prepareGeneratedTree();
 
   const imported: ImportedDocPage[] = [];

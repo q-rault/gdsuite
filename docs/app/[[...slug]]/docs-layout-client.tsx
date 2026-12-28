@@ -4,7 +4,6 @@ import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import type * as PageTree from 'fumadocs-core/page-tree';
 import type { ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
 import { SidebarScrollPreserver } from './sidebar-scroll-preserver';
 import { SidebarItem } from 'fumadocs-ui/components/layout/sidebar';
 import { VersionSwitcher } from '@/components/version-switcher';
@@ -52,38 +51,19 @@ function CompactItem({ item }: { item: PageTree.Item }) {
 type Props = BaseLayoutProps & {
   tree: PageTree.Root;
   children: ReactNode;
+  showVersions: boolean;
 };
 
-export function DocsLayoutClient({ tree, children, ...props }: Props) {
-  const pathname = usePathname();
-  const workbenchPath = '/workbench';
-  const workbench = tree.children.find(
-    (item): item is PageTree.Folder =>
-      item.type === 'folder' && item.index?.url === workbenchPath,
-  );
-  const inWorkbench = workbench &&
-    (pathname === workbenchPath || pathname.startsWith(`${workbenchPath}/`));
-  const sidebarTree = inWorkbench
-    ? { ...tree, children: [workbench] }
-    : { ...tree, children: tree.children.filter((item) => item !== workbench) };
-
+export function DocsLayoutClient({ tree, children, showVersions, ...props }: Props) {
   return (
     <>
       <SidebarScrollPreserver />
       <DocsLayout
-        tree={sidebarTree}
+        tree={tree}
         {...props}
-        nav={inWorkbench ? { ...props.nav, title: 'Workbench Docs', url: workbenchPath } : props.nav}
-        links={[
-          ...(workbench ? [{
-            text: inWorkbench ? 'GDSuite Docs' : 'Workbench Docs',
-            url: inWorkbench ? '/' : workbenchPath,
-          }] : []),
-          ...(props.links ?? []),
-        ]}
         sidebar={{
           tabs: false,
-          banner: <VersionSwitcher />,
+          banner: showVersions ? <VersionSwitcher /> : undefined,
           defaultOpenLevel: Number.POSITIVE_INFINITY,
           components: {
             Folder: StaticFolder,

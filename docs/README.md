@@ -10,6 +10,23 @@ npm run dev      # http://localhost:3000/gdsuite
 npm run build    # static site in out/
 ```
 
+## Workbench docs
+
+The Workbench site has its own pages in `content/workbench/` and shares the
+site code. From `docs/`, use `npm run dev:workbench` for a preview at
+`http://localhost:3000/gdsuite-workbench/`, or `npm run build:workbench` to
+build and validate the static site in `out/`. The suite and Workbench builds
+share generated directories. Run them sequentially and copy each export
+before building the other.
+
+The default Workbench URL is `https://q-rault.github.io/gdsuite-workbench/`.
+A GitHub Pages project site at that URL can publish the static export from a
+`q-rault/gdsuite-workbench` hosting repository. Its workflow can check out
+GDSuite at the desired ref, build the Workbench docs, and deploy `docs/out/`.
+The source and any dedicated Workbench releases can live in GDSuite. Publish
+the Workbench site before shipping the switch in the GDSuite docs: the suite's
+link checker validates links to other GitHub Pages sites.
+
 ## Published versions
 
 Every published version is built from a tag by `.github/workflows/docs.yml`:

@@ -7,7 +7,8 @@ const withMDX = createMDX();
 // static build under that root: the stable release at the root, a preview at
 // /next, kept older majors at /v<major> (see scripts/docs-versions.mjs). Set
 // DOCS_SITE_ROOT='' for a domain root.
-const siteRoot = process.env.DOCS_SITE_ROOT ?? '/gdsuite';
+const workbench = process.env.DOCS_PRODUCT === 'workbench';
+const siteRoot = process.env.DOCS_SITE_ROOT ?? (workbench ? '/gdsuite-workbench' : '/gdsuite');
 const versionPath = process.env.DOCS_VERSION_PATH ?? '';
 const basePath = versionPath ? `${siteRoot}/${versionPath}` : siteRoot;
 

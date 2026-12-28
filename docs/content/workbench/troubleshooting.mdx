@@ -1,0 +1,26 @@
+---
+title: Troubleshooting
+description: Diagnose launch and import problems, restart the preview, and recover scene edits.
+---
+
+## Workbench stops before opening
+
+Run `open.sh` from a terminal so you can read the build and import output. If it says Godot 4.8 is required, check the executable inside the directory selected by `GODOT_APP` against the [setup for your platform](/install). If you replaced that executable and the launcher reports a cache mismatch, set `WORKBENCH_CACHE` to a fresh directory.
+
+On Windows, if Godot exits during startup or import, try starting the same Godot executable with `--version` from Git Bash. An intermittent failure at that step can happen before Workbench opens. The [Windows notes](https://github.com/q-rault/gdsuite/blob/main/apps/workbench/docs/limites.md#windows) list known issues.
+
+## The preview stops responding
+
+Workbench runs the preview in a separate Godot process. After a crash it can restart the preview and restore the open scene, including edits that were already applied. If the preview stays unresponsive, wait for the banner or choose **Vue → Relancer l’aperçu**. An edit that was still being processed when Godot stopped may need to be reapplied.
+
+If Workbench itself closes, reopen the same project. Choose **Récupérer** on the recovery banner to bring back the edits. Review them before saving.
+
+## A file changed in another editor
+
+If Workbench warns that a file changed on disk, choose **Annuler** if you need time to compare the two versions. **Recharger depuis le disque** discards your unsaved edits to the listed files. **Ignorer les changements extérieurs** overwrites the disk versions with what's open in Workbench. Before switching to stock Godot, save and close the scene in Workbench.
+
+## Report a problem
+
+Include your operating system, Godot version, Workbench commit, and steps to reproduce the problem. For launch and import problems, include the relevant terminal output. A small project that demonstrates the behavior is especially helpful.
+
+[Report an issue on GitHub](https://github.com/q-rault/gdsuite/issues/new/choose).
