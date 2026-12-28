@@ -70,8 +70,10 @@ independent release, including alpha, beta and RC builds.
 It updates the version in `Cargo.toml`, `.gdsuite-release.toml` (`[suite]`,
 which `doctor` shows) and `Cargo.lock`, runs the tests (only `cargo check` when main's CI already passed on that commit), merges
 `release: v<version>` into `main` through a pull request it opens and merges
-itself (`main` takes no direct push), pushes the tag and starts Publish release and
-the docs deploy (`docs.yml`). The run summary shows the version it picked.
+itself (`main` takes no direct push), pushes the tag and starts Publish release.
+The run summary shows the version it picked. The docs workflow starts after
+Publish release succeeds. A pushed tag or a release still waiting for a runner
+cannot publish docs.
 
 A stable release also moves the major tag (`v0`, later `v1`) to itself:
 projects run the GitHub Action (`action.yml`) with
@@ -178,5 +180,26 @@ prereleases also go to crates.io as before.
   fine-grained token needs **Contents** and **Pull requests** read/write
   on `q-rault/gdsuite` so those PRs trigger CI.
 
-The docs site is published from release and prerelease tags. See
+The docs site is published from published stable releases and prereleases. See
 [docs/README.md](docs/README.md#published-versions).
+
+## Releasing Workbench
+
+Run **Publish Workbench release** on `main` with a version such as
+`0.1.0-alpha.1`. Leave **dry run** on to build the docs and check Workbench
+before publishing. The workflow runs the isolated suite in real macOS windows
+and checks the headless session separately. The source release uses a
+`workbench-v<version>` tag and keeps GDSuite's repository-wide Latest release
+and installation links pointed at GDSuite.
+
+The release attaches `workbench-docs.tar.gz`, the static export built from the
+same commit. The `q-rault/q-rault.github.io` Workbench Pages workflow deploys
+that asset under `/gdsuite-workbench/`. Set `WORKBENCH_PAGES_TOKEN` to a
+fine-grained token with Actions write access to the public site repository for
+immediate dispatch. Without it, start the Pages workflow manually or let
+the public site's scheduled sync pick up the published release. A failed
+deployment can retry from the same release asset.
+
+After the first successful Pages deployment, set `WORKBENCH_DOCS_LIVE=true`
+as a GDSuite repository variable. The next GDSuite release built from source
+with the switch will link to the live Workbench site.

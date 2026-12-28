@@ -9,7 +9,8 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always. A change to `apps/` alone only runs `plan` and `check` |
 | `workbench` | GDSuite Workbench: end-to-end tests without a window, unit tests and Clippy on Linux; build, unit tests and Clippy on macOS | `apps/workbench/` or a crate it uses changes. On main, only what no pull request tested |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
-| `docs` | Builds the docs and the Playground; deploys them from main and release tags | The docs change; in pull requests, also gdsyntax, gdanalyzer or gdtidy |
+| `docs` | Builds the GDSuite docs and Playground | On relevant pull requests; deploys after a successful GDSuite release |
+| `Publish Workbench release` | Builds the standalone docs | On Workbench docs pull requests |
 | `vscode`, `zed` | The editor extensions | The extension changes; for `vscode`, also the LSP, gdanalyzer or gdsyntax |
 | `action e2e` | The GitHub Action, as a project uses it | `action.yml` or `action/` changes |
 | `setup-godot` | The action that installs Godot in the other workflows | That action or `godot-versions.json` changes |
@@ -57,6 +58,7 @@ saves the build caches.
 | --- | --- |
 | `Cut release` | Tests, bumps the version, tags, then starts `Publish release` |
 | `Publish release` | Publishes the tag to crates.io, GitHub and the extension marketplaces |
+| `Publish Workbench release` | Tests in real macOS windows, builds the docs, and publishes a Workbench source release |
 | `Screenshots` | Takes the docs' editor screenshots again |
 | `engine-data` | Extracts the engine API of a Godot version for gdanalyzer |
 

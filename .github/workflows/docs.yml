@@ -1,27 +1,15 @@
 name: docs
 # Each checkout contains its own tool docs. Older release tags still need
 # side-by-side checkouts of the tool repositories.
-# PRs build their own docs. Release and prerelease tags, and changes on main
-# to the docs or docs/versions.config.json, rebuild
+# PRs build their own docs. A successful Publish release run rebuilds
 # every published version and deploy them to GitHub Pages: the latest release
 # at the root, the latest prerelease at /next while it is newer, and the
 # majors listed in docs/versions.config.json at /v<major> (see
 # docs/scripts/docs-versions.mjs).
 on:
-  push:
-    branches: [main]
-    # Release and prerelease tags, not the major tag (v0) each release moves
-    # for the action: Pages only accepts it from main (environment rule),
-    # so its runs could only fail, and the release redeploys from main.
-    tags: ['v*.*.*', '!v*-nightly.*']
-    paths:
-      # Until a release ships the static docs, the stable docs are built from
-      # main, so docs changes on main redeploy. After that, only
-      # docs/versions.config.json, docs/scripts/** and this file need to. A
-      # new version (Cargo.toml, .gdsuite-release.toml) redeploys from its tag.
-      - 'docs/**'
-      - 'crates/*/docs/**'
-      - .github/workflows/docs.yml
+  workflow_run:
+    workflows: [Publish release]
+    types: [completed]
   pull_request:
     paths:
       - 'crates/gdsyntax/**'
@@ -29,16 +17,25 @@ on:
       - 'crates/gdtidy/**'
       - Cargo.toml
       - 'docs/**'
+      - '!docs/content/workbench/**'
+      - '!docs/scripts/workbench.mjs'
       - 'crates/*/docs/**'
       - .github/workflows/docs.yml
   workflow_dispatch:
 
 concurrency:
-  group: docs-${{ github.ref }}
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         startsWith(github.event.workflow_run.head_branch, 'v'))))
     runs-on: ubuntu-latest
     outputs:
       builds: ${{ steps.plan.outputs.builds }}
@@ -51,6 +48,7 @@ jobs:
         env:
           DOCS_MAIN_REF: ${{ github.event_name == 'pull_request' && github.sha || 'origin/main' }}
           IS_PR: ${{ github.event_name == 'pull_request' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$IS_PR" = true ]; then
             echo "builds=[{\"ref\":\"$DOCS_MAIN_REF\",\"path\":\"\",\"channel\":\"stable\",\"artifact\":\"docs-root\",\"main\":true}]" >> "$GITHUB_OUTPUT"
@@ -149,6 +147,8 @@ jobs:
         env:
           DOCS_VERSION_PATH: ${{ matrix.path }}
           DOCS_CHANNEL: ${{ matrix.channel }}
+          # Enable the public link after the first Workbench Pages deployment.
+          DOCS_WORKBENCH_LINK: ${{ vars.WORKBENCH_DOCS_LIVE == 'true' && 'true' || 'false' }}
       # Older tags have no link check.
       - name: Check links
         if: hashFiles('gdsuite/docs/scripts/check-links.mjs') != ''
@@ -169,14 +169,9 @@ jobs:
           retention-days: 1
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.builds != '[]'
     needs: [plan, build]
     runs-on: ubuntu-latest
-    # One deploy at a time: a release pushes main and a tag together, and the
-    # run for the tag, which sees the new release, must not be cancelled.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

@@ -80,5 +80,5 @@ jobs:
             gh release upload nightly dist/download.cfg --clobber
           else
             gh release create nightly dist/download.cfg --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Nightly channel" --notes "The manifest points to the latest verified nightly. Each version has a separate release."
+              --title "GDSuite Nightly channel" --notes "The manifest points to the latest verified nightly. Each version has a separate release."
           fi

@@ -3,7 +3,7 @@
 // `versions=<json>` for $GITHUB_OUTPUT. Run from the repository root with
 // tags fetched.
 //
-// Every published version comes from a tag:
+// Every docs version comes from a published GitHub release:
 //
 // - `/`        the latest release tag (vX.Y.Z), the stable docs.
 // - `/next`    the latest prerelease tag (vX.Y.Z-beta.1, -rc.1...), only
@@ -13,10 +13,6 @@
 //              `archived_majors` in docs/versions.config.json on main. Remove
 //              a major from the list to unpublish it.
 //
-// Until a repository makes its first release with these docs, its latest
-// release tag cannot be built as a static site; the stable docs are then
-// built from main instead, and the next release ends that.
-
 import { execFileSync } from 'node:child_process';
 
 const mainRef = process.env.DOCS_MAIN_REF || 'origin/main';
@@ -75,9 +71,14 @@ function readConfig() {
   }
 }
 
+const published = new Set(execFileSync('gh', [
+  'api', '--paginate', `repos/${process.env.GITHUB_REPOSITORY}/releases?per_page=100`,
+  '--jq', '.[] | select(.draft == false) | .tag_name',
+], { encoding: 'utf8' }).trim().split(/\r?\n/));
+
 const tags = git('tag', '--list', 'v*')
   .split('\n')
-  .filter(Boolean)
+  .filter((tag) => published.has(tag))
   .map((tag) => ({ tag, version: parse(tag) }))
   .filter((entry) => entry.version && !entry.version.pre?.startsWith('nightly.'))
   .sort((a, b) => compare(a.version, b.version));
@@ -92,22 +93,15 @@ function add(ref, path, channel) {
     channel,
     label: cargoVersion(ref),
     artifact: `docs-${path || 'root'}`,
-    // Built from main rather than a tag (see the header).
-    main: ref === mainRef,
+    main: false,
   });
 }
 
 // Stable.
-if (latest && buildable(latest.tag)) {
-  add(latest.tag, '', 'stable');
-} else {
-  console.error(
-    latest
-      ? `${latest.tag} predates the static docs: building the stable docs from main until the next release`
-      : 'no release yet: building the stable docs from main',
-  );
-  add(mainRef, '', 'stable');
+if (!latest || !buildable(latest.tag)) {
+  throw new Error('No published stable GDSuite release with a static docs build.');
 }
+add(latest.tag, '', 'stable');
 
 // Preview.
 const preview = tags.at(-1);
