@@ -3,22 +3,35 @@ description: >-
   What GDSuite Workbench needs on a Linux runner to be built and tested without a
   window: Godot where open.sh looks for it, a renderer that draws with the processor,
   a display that nobody sees, and the libraries GPUI links to.
+inputs:
+  phase:
+    description: unit (compile and lint), build (prepare the test bundle), or test (use the bundle)
+    required: true
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/setup-godot
+    - if: inputs.phase == 'build'
+      uses: ./.github/actions/setup-godot
       with:
         version: '4.8'
     - name: Packages
       shell: bash
       env:
         KEPT: ${{ runner.temp }}/debs
+        PHASE: ${{ inputs.phase }}
       run: |
         packages=(
-          xvfb rsync mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
+          rsync
           libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev
-          libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
         )
+        case "$PHASE" in
+          unit) ;;
+          build|test) packages+=(
+            xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
+            libxcursor1 libxinerama1 libxi6 libxrandr2 fonts-ibm-plex fonts-noto-core fonts-dejavu-core
+          ) ;;
+          *) echo "::error::Unknown Workbench setup phase $PHASE"; exit 1 ;;
+        esac
         apt() { sudo timeout -k 5 "$1" apt-get -q -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o "Dir::Cache::archives=$KEPT" -o APT::Keep-Downloaded-Packages=true "${@:2}"; }
         install() { apt "$1" update && apt "$2" install -y --no-install-recommends "${packages[@]}"; }
         # Another job of this run downloaded them already.
@@ -32,13 +45,24 @@ runs:
           sudo dpkg --configure -a
           install 90 240
         }
-    - name: Godot and a display
+    - name: Stage Godot for the build
+      if: inputs.phase == 'build'
       shell: bash
       run: |
         # The scripts expect the layout of macOS.
         app="$RUNNER_TEMP/Godot.app"
         mkdir -p "$app/Contents/MacOS"
         cp "$GODOT_EXE" "$app/Contents/MacOS/Godot"
+        echo "GODOT_APP=$app" >> "$GITHUB_ENV"
+    - name: Godot and a display for the tests
+      if: inputs.phase == 'test'
+      shell: bash
+      run: |
+        godot="$GITHUB_WORKSPACE/apps/workbench/.build/Godot.app"
+        # Keep the original and the self-contained copy distinct, including for exports.
+        app="$RUNNER_TEMP/Godot.app"
+        mkdir -p "$app/Contents/MacOS"
+        cp "$godot/Contents/MacOS/Godot" "$app/Contents/MacOS/Godot"
         Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
         {
           echo "GODOT_APP=$app"

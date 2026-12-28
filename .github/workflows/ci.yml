@@ -139,8 +139,8 @@ jobs:
           # e2e.yml restores this cache too.
           shared-key: test
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.godot == needs.plan.outputs.latest }}
-      # Run the engine-independent tests once per OS, before setting GODOT_EXE.
-      - if: matrix.godot == needs.plan.outputs.latest
+      # Windows runs these in parallel with the Godot job below.
+      - if: matrix.godot == needs.plan.outputs.latest && runner.os != 'Windows'
         run: cargo test --workspace --exclude gdcompile --locked
       - uses: ./.github/actions/setup-godot
         with:
@@ -161,6 +161,21 @@ jobs:
           "$gdtest" --reporter tap
           py=$(command -v python3 || command -v python)
           "$py" benchmarks/migration_corpus.py --gdtest-bin "$gdtest" --godot-exe "$GODOT_EXE"
+
+  windows-unit:
+    name: Windows workspace tests
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # The Godot job saves different targets, including the cache e2e.yml uses.
+          shared-key: windows-unit
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --workspace --exclude gdcompile --locked
 
   # scripts/install.sh and install.ps1, as the docs give them, against the
   # latest release: the archive's SHA-256 checked, gdsuite runs.
@@ -191,7 +206,7 @@ jobs:
   # One status for branch protection, including failures in the plan.
   check:
     if: always()
-    needs: [plan, lint, test, install-scripts]
+    needs: [plan, lint, test, windows-unit, install-scripts]
     runs-on: ubuntu-latest
     steps:
       # alert-on-failure.yml knows this step by its name.

@@ -52,7 +52,7 @@ class Opened(unittest.TestCase):
         for path in gone:
             path.parent.mkdir(parents=True)
             path.touch()
-        self.open("--start", WORKBENCH_STEP="sources")
+        self.open("--start", WORKBENCH_STEP="sources", GODOT_APP=str(self.root / "no-godot"))
         self.assertEqual([path for path in gone if path.exists()], [])
         for path in "Cargo.toml", "host/Cargo.toml", "host/src/main.rs", "host/icons", "engine/src/lib.rs":
             self.assertTrue((build / path).exists(), path)

@@ -82,7 +82,7 @@ class Plan(unittest.TestCase):
     def test_workbench_trusts_a_pull_request_with_the_same_files(self):
         tree = self.git("rev-parse", "HEAD^{tree}")
 
-        def needed(caches=("workbench-1", "workbench-linux-1"), tested=tree, runs=({},)):
+        def needed(caches=("workbench-1", "workbench-linux-1"), tested=tree, runs=({"id": 42},), macos="success"):
             def api(path):
                 if path.startswith("actions/caches"):
                     return {"actions_caches": [{"key": cache} for cache in caches]}
@@ -90,6 +90,12 @@ class Plan(unittest.TestCase):
                     return [{"number": 1, "head": {"sha": "abc"}}]
                 if path.startswith("git/commits/"):
                     return {"tree": {"sha": tested}}
+                if path == "actions/runs/42/jobs?per_page=100":
+                    return {"jobs": [
+                        {"name": "Linux fast feedback", "conclusion": "success"},
+                        {"name": "modes", "conclusion": "success"},
+                        {"name": "check", "conclusion": macos},
+                    ]}
                 return {"workflow_runs": list(runs)}
             with patch.object(ci_plan, "api", api):
                 return ci_plan.workbench()[0]
@@ -99,6 +105,7 @@ class Plan(unittest.TestCase):
         self.assertTrue(needed(caches=("workbench-1",)))
         self.assertTrue(needed(tested="other"))
         self.assertTrue(needed(runs=()))
+        self.assertTrue(needed(macos="skipped"))
 
     def test_an_error_tests_everything(self):
         def fail():

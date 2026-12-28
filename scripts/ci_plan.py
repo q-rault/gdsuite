@@ -63,8 +63,12 @@ def workbench():
         if api(f"git/commits/{head}")["tree"]["sha"] != tree:
             continue
         runs = api(f"actions/workflows/workbench.yml/runs?head_sha={head}&event=pull_request&status=success")
-        if runs["workflow_runs"]:
-            return False, f"#{pull['number']} passed with exactly these files"
+        for run in runs["workflow_runs"]:
+            jobs = api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+            passed = {job["name"] for job in jobs if job["conclusion"] == "success"}
+            # An outdated PR can have green Linux checks and a skipped macOS job.
+            if {"Linux fast feedback", "modes", "check"} <= passed:
+                return False, f"#{pull['number']} passed on Linux and macOS with exactly these files"
     return True, "no pull request passed with exactly these files"
 
 

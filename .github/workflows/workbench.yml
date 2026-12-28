@@ -21,12 +21,16 @@ on:
     paths: &paths
       - .github/workflows/workbench.yml
       - .github/actions/workbench-linux/**
+      - .github/actions/setup-godot/**
+      - scripts/ci_plan.py
+      - scripts/nightly.py
       - apps/workbench/**
       - '!apps/workbench/**/*.md'
       - crates/gdanalyzer/**
       - crates/gdsyntax/**
       - crates/gdtidy/**
       - Cargo.toml
+      - Cargo.lock
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -52,15 +56,22 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - &rust-cache-version
+        name: Identify the Rust compiler
+        run: |
+          version=$(rustc -vV | sed -n 's/^commit-hash: //p')
+          test -n "$version"
+          echo "RUST_CACHE_VERSION=$version" >> "$GITHUB_ENV"
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           # The same keys as the cache steps below. The macOS job restores any that
           # starts with `workbench-`: those of Linux must not.
           CACHE_KEYS: >-
-            workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
-            linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
-            linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+            workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
+            linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
+            linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
         run: python3 -B scripts/ci_plan.py workbench
 
   # The build without a window that the end-to-end tests share.
@@ -81,7 +92,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - *rust-cache-version
       - uses: ./.github/actions/workbench-linux
+        with:
+          phase: build
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache
         with:
@@ -89,7 +103,7 @@ jobs:
             ~/.cargo/registry
             apps/workbench/.build/target-demo
             apps/workbench/.build/gdsuite
-          key: linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}
+          key: linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
           restore-keys: linux-workbench-tests-
       - name: Build
         working-directory: apps/workbench
@@ -166,6 +180,8 @@ jobs:
           path: ${{ runner.temp }}/built
       - run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build && mv .build/debs "$RUNNER_TEMP/"
       - uses: ./.github/actions/workbench-linux
+        with:
+          phase: test
       # The next step decides: a mode can be known not to pass here.
       - name: End-to-end tests
         run: ./check.sh e2e -j 3 --part ${{ matrix.part }}/9 || true
@@ -178,6 +194,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: modes-${{ matrix.part }}
+          if-no-files-found: error
           path: |
             apps/workbench/.build/check/*.result
             apps/workbench/.build/check/*.log
@@ -186,9 +203,9 @@ jobs:
           overwrite: true
 
   modes:
-    needs: [build, part]
-    # Also when a part found no runner: its modes then have no result.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [plan, build, part]
+    # Report missing shards and fail if infrastructure failed even when reports exist.
+    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -196,20 +213,33 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.build.result == 'success'
         with:
           pattern: modes-*
           path: ${{ runner.temp }}/modes
       # rerun-no-runner.yml knows this name: such a step only sums up the other jobs.
       - name: Require all checks to pass
         working-directory: apps/workbench
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          PART_RESULT: ${{ needs.part.result }}
         run: |
+          if [ "$BUILD_RESULT" != success ]; then
+            echo "::error::The Workbench E2E build ended with $BUILD_RESULT"
+            exit 1
+          fi
           passed=
           mkdir -p "$RUNNER_TEMP/modes"
           if ./check.sh report tests/linux-known.txt "$RUNNER_TEMP/modes" > "$RUNNER_TEMP/report.md"; then passed=1; fi
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"
-          [ -n "$passed" ]
+          if [ "$PART_RESULT" != success ]; then
+            echo "::error::The Workbench E2E matrix ended with $PART_RESULT"
+            exit 1
+          fi
+          test -n "$passed"
 
   unit:
+    name: Linux fast feedback
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -225,15 +255,26 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
+      - *rust-cache-version
       - uses: ./.github/actions/workbench-linux
+        with:
+          phase: unit
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache
         with:
           path: |
             ~/.cargo/registry
             apps/workbench/.build/target
-          key: linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          key: linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
           restore-keys: linux-workbench-unit-
+      - name: Reduce code generation for host unit tests
+        working-directory: apps/workbench
+        run: |
+          mkdir -p .cargo
+          cat > .cargo/config.toml <<'EOF'
+          [profile.release.package.gdsuite-workbench]
+          opt-level = 0
+          EOF
       - name: Unit tests
         working-directory: apps/workbench
         run: ./check.sh unit
@@ -271,6 +312,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
+      - *rust-cache-version
       - uses: ./.github/actions/setup-godot
         with:
           version: '4.8'
@@ -281,7 +323,7 @@ jobs:
           path: |
             ~/.cargo/registry
             apps/workbench/.build/target
-          key: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}
+          key: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
           restore-keys: workbench-
       - name: Build, unit tests and Clippy
         working-directory: apps/workbench

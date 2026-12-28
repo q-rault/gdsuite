@@ -78,21 +78,24 @@ if [ -n "$testing" ]; then
   target="$target-demo"
   features="--features testing"
 fi
-case "$("$godot_app/Contents/MacOS/Godot" --version)" in
-  4.8.*) ;;
-  *) printf 'Godot 4.8 is required. Set GODOT_APP to its .app bundle.\n' >&2; exit 2 ;;
-esac
-if [ ! -x "$cache/Godot.app/Contents/MacOS/Godot" ]; then
-  ditto "$godot_app" "$cache/Godot.app"
+if [ "${WORKBENCH_STEP:-}" != sources ]; then
+  WORKBENCH_GODOT="$godot_app/Contents/MacOS/Godot"
+  export WORKBENCH_GODOT
+  original_version=$("$WORKBENCH_GODOT" --version)
+  case "$original_version" in
+    4.8.*) ;;
+    *) printf 'Godot 4.8 is required. Set GODOT_APP to its .app bundle.\n' >&2; exit 2 ;;
+  esac
+  if [ ! -x "$cache/Godot.app/Contents/MacOS/Godot" ]; then
+    ditto "$godot_app" "$cache/Godot.app"
+  fi
+  touch "$cache/Godot.app/Contents/MacOS/_sc_"
+  godot="$cache/Godot.app/Contents/MacOS/Godot"
+  # The original Godot has the user's export templates, keys and SDKs.
+  test "$("$godot" --version)" = "$original_version" || {
+    printf 'The cached Godot build differs. Use a fresh WORKBENCH_CACHE.\n' >&2; exit 2;
+  }
 fi
-touch "$cache/Godot.app/Contents/MacOS/_sc_"
-godot="$cache/Godot.app/Contents/MacOS/Godot"
-# The user's own Godot exports: it has their export templates, keys and SDKs, which this copy does not see.
-WORKBENCH_GODOT="$godot_app/Contents/MacOS/Godot"
-export WORKBENCH_GODOT
-test "$("$godot" --version)" = "$("$godot_app/Contents/MacOS/Godot" --version)" || {
-  printf 'The cached Godot build differs. Use a fresh WORKBENCH_CACHE.\n' >&2; exit 2;
-}
 workbench="$cache/GDSuite Workbench.app"
 # The test build has its own app, so both builds can run side by side.
 [ -n "$features" ] && workbench="$cache/demo/GDSuite Workbench.app"
