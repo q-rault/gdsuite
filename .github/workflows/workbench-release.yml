@@ -77,7 +77,9 @@ jobs:
     name: Test Workbench in real macOS windows
     needs: plan
     runs-on: macos-latest
-    timeout-minutes: 60
+    # Cold builds and the isolated windowed suite need separate time budgets.
+    # Leave room to upload the logs if any of the test steps time out.
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
@@ -93,21 +95,42 @@ jobs:
         with:
           version: '4.8'
       - run: cargo build --locked -p gdsuite
-      - name: Run unit, layout and isolated end-to-end checks
+      - name: Set Workbench test paths
+        run: |
+          {
+            echo "GODOT_APP=${GODOT_EXE%/Contents/MacOS/Godot}"
+            echo "WORKBENCH_PLATFORMER=$GITHUB_WORKSPACE/demos/3d/platformer"
+            echo "GDSUITE_BIN=$GITHUB_WORKSPACE/target/debug/gdsuite"
+          } >> "$GITHUB_ENV"
+      - name: Run unit, lint, Godot inventory and layout checks
+        timeout-minutes: 60
         working-directory: apps/workbench
         run: |
-          export GODOT_APP="${GODOT_EXE%/Contents/MacOS/Godot}"
-          export WORKBENCH_PLATFORMER="$GITHUB_WORKSPACE/demos/3d/platformer"
-          export GDSUITE_BIN="$GITHUB_WORKSPACE/target/debug/gdsuite"
           ./check.sh unit
           ./check.sh lint
           ./check.sh godot
           ./check.sh layout
+      - name: Run the isolated windowed suite
+        timeout-minutes: 80
+        working-directory: apps/workbench
+        run: |
+          (
+            while sleep 60; do
+              completed=$(find .build/check -name '*.result' | wc -l | tr -d ' ')
+              echo "Windowed suite: $completed modes have results"
+            done
+          ) &
+          progress=$!
+          trap 'kill "$progress" 2>/dev/null || true' EXIT
           ./check.sh e2e --isolated --window
+      - name: Run the headless session and check for leftover processes
+        timeout-minutes: 10
+        working-directory: apps/workbench
+        run: |
           ./check.sh e2e --isolated session
           ./check.sh leftovers
       - uses: actions/upload-artifact@v6
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: workbench-macos-logs
           path: apps/workbench/.build/check/
