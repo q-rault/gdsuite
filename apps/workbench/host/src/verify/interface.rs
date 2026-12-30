@@ -195,7 +195,7 @@ impl Interface<'_> {
         self.at(name);
         let left = self.with(|this| this.test.probes[name].bounds);
         let position = point(left.left() + px(3.), left.center().y);
-        theme::SHOWN.set(None);
+        theme::SHOWN.take();
         self.window.dispatch_event(PlatformInput::MouseMove(gpui::MouseMoveEvent { position, ..Default::default() }), self.cx);
         self.with(|this| this.test.hovering = Some(Instant::now()));
     }
@@ -487,7 +487,11 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                             entity
                                 .update(cx, |this, _| {
                                     assert!(start.elapsed() < crate::verify::patience(80), "interface step {step}: {}", this.status);
-                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy() || this.test.hovering.is_some_and(|since| since.elapsed() < Duration::from_millis(800))
+                                    let waiting_for_tooltip = this.test.hovering.is_some_and(|since| {
+                                        since.elapsed() < crate::verify::patience(3)
+                                            && theme::SHOWN.with_borrow(Option::is_none)
+                                    });
+                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy() || waiting_for_tooltip
                                 })
                                 .unwrap()
                         })
