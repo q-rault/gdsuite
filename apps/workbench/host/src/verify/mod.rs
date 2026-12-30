@@ -485,8 +485,8 @@ pub(crate) struct State {
     pub(crate) step: usize,
     /// In place of the detail of every panel's header.
     pub(crate) detail: Option<gpui::SharedString>,
-    /// Since when the pointer waits for a tooltip.
-    pub(crate) hovering: Option<std::time::Instant>,
+    /// Where the synthetic pointer waits for a tooltip, and since when.
+    pub(crate) hovering: Option<(Point<Pixels>, std::time::Instant)>,
     pub(crate) start: Option<Pose>,
     pub(crate) poses: Vec<Pose>,
     pub(crate) group_poses: Vec<Vec<NodePose>>,

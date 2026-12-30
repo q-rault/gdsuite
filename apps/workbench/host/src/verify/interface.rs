@@ -12,6 +12,10 @@ use std::time::{Duration, Instant};
 
 const STEPS: usize = 29;
 
+fn move_pointer(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    window.dispatch_event(PlatformInput::MouseMove(gpui::MouseMoveEvent { position, ..Default::default() }), cx);
+}
+
 pub(super) struct Interface<'a> {
     pub(super) entity: &'a WeakEntity<Workbench>,
     pub(super) window: &'a mut Window,
@@ -193,11 +197,14 @@ impl Interface<'_> {
     /// Puts the pointer at the left end of a control, for its tooltip. `tooltip_says` reads it in a later step.
     fn point_at(&mut self, name: &str) {
         self.at(name);
-        let left = self.with(|this| this.test.probes[name].bounds);
-        let position = point(left.left() + px(3.), left.center().y);
+        let visible = self.with(|this| {
+            let probe = &this.test.probes[name];
+            probe.bounds.intersect(&probe.content_mask.bounds)
+        });
+        let position = point(visible.left() + px(3.).min(visible.size.width / 2.), visible.center().y);
         theme::SHOWN.take();
-        self.window.dispatch_event(PlatformInput::MouseMove(gpui::MouseMoveEvent { position, ..Default::default() }), self.cx);
-        self.with(|this| this.test.hovering = Some(Instant::now()));
+        move_pointer(position, self.window, self.cx);
+        self.with(|this| this.test.hovering = Some((position, Instant::now())));
     }
 
     #[track_caller]
@@ -484,16 +491,24 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                         .update(|window, cx| {
                             window.refresh();
                             window.draw(cx).clear(cx);
-                            entity
+                            let (waiting, hover) = entity
                                 .update(cx, |this, _| {
                                     assert!(start.elapsed() < crate::verify::patience(80), "interface step {step}: {}", this.status);
-                                    let waiting_for_tooltip = this.test.hovering.is_some_and(|since| {
-                                        since.elapsed() < crate::verify::patience(3)
-                                            && theme::SHOWN.with_borrow(Option::is_none)
-                                    });
-                                    this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy() || waiting_for_tooltip
+                                    let waiting = this.busy() || this.properties.pending.is_some() || this.properties.pending_edit.is_some() || this.external.running() || this.find_files.busy();
+                                    (waiting, this.test.hovering)
                                 })
-                                .unwrap()
+                                .unwrap();
+                            if let Some((position, since)) = hover
+                                && since.elapsed() < crate::verify::patience(3)
+                                && theme::SHOWN.with_borrow(Option::is_none)
+                            {
+                                // GPUI can replace the synthetic position with the OS pointer
+                                // when bounds change. Hover the freshly painted control again.
+                                // A move within the same hitbox preserves GPUI's pending timer.
+                                move_pointer(position, window, cx);
+                                return true;
+                            }
+                            waiting
                         })
                         .unwrap();
                     if !waiting {
