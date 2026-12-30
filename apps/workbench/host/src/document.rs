@@ -2224,6 +2224,14 @@ fn serialize_number(number: f64) -> Option<String> {
 mod tests {
 
     #[test]
+    fn preview_coordinate_keeps_godots_scene_spelling() {
+        // JSON.stringify(..., full_precision=true) widens the Vector3 component
+        // to double. It must still be exactly representable in single precision.
+        let coordinate: f64 = serde_json::from_str("18.982379913330078").unwrap();
+        assert_eq!(serialize_number(coordinate).as_deref(), Some("18.98238"));
+    }
+
+    #[test]
     fn writes_inserts_and_removes_one_node_property() {
         let scene = "[gd_scene format=3]\n\n[node name=\"World\" type=\"Node3D\"]\n\n[node name=\"Floor\" type=\"MeshInstance3D\" parent=\".\"]\ncast_shadow = 0\nlayers = 3\n";
         let directory = tempfile::tempdir().unwrap();

@@ -17,7 +17,8 @@ gdanalyzer = { path = @GDANALYZER@ }
 gdtidy = { path = @GDTIDY@ }
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# Keep Godot's full-precision preview coordinates exact through JSON decoding.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 tempfile = "3"
 # Reads the pictures of resources that Godot renders, in the tests.
 image = { version = "0.25", default-features = false, features = ["png"] }

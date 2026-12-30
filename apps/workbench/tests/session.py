@@ -157,6 +157,9 @@ def game(session):
 def main():
     library = CACHE / "target-demo/release" / LIBRARY
     godot = CACHE / "Godot.app/Contents/MacOS/Godot"
+    executable = CACHE / "demo/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench"
+    if WINDOWS:
+        executable = executable.with_suffix(".exe")
     # On Windows, a job of the editor ends the games, not the engine library.
     if not WINDOWS:
         subprocess.run([sys.executable, "-B", EDITOR / "tests/watchdog.py", godot, library], check=True, timeout=40 * PATIENCE)
@@ -185,7 +188,13 @@ def main():
         other = killed
         left = game(killed)
         preview = processes("res://__workbench/engine.tscn")
-        [editor] = [pid for pid, command in processes(f"session:{killed.folder.as_posix()}/socket").items() if "gdsuite-workbench" in command]
+        # The checkout path can contain the repository name, including in the
+        # commands of the shell processes that launched the editor.
+        commands = processes(f"session:{killed.folder.as_posix()}/socket")
+        binary = executable.as_posix()
+        editors = [pid for pid, command in commands.items() if command.startswith((f"{binary} ", f'"{binary}" '))]
+        assert len(editors) == 1, commands
+        [editor] = editors
         preview = {pid for pid in preview if parent(pid) == editor}
         assert len(preview) == 1
         # Python ends a process of Windows at once with any of these.
