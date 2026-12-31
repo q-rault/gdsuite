@@ -448,24 +448,14 @@ fn main_class_member(project: &Project, path: &str, name: &str) -> bool {
 /// Whether an engine class or one of its bases has a member `name`.
 fn native_has(project: &Project, class: &str, name: &str) -> bool {
     let engine = crate::engine::engine_for(project.godot_version());
-    let mut class = class.to_string();
-    for _ in 0..64 {
-        let Some(c) = engine.classes.get(&class) else {
-            return false;
-        };
-        if c.methods.contains_key(name)
-            || c.properties.contains_key(name)
-            || c.signals.contains(name)
-            || c.constants.contains_key(name)
-        {
-            return true;
-        }
-        if c.inherits.is_empty() {
-            return false;
-        }
-        class = c.inherits.clone();
-    }
-    false
+    engine
+        .owner(class, |c| {
+            c.method_info(name).is_some()
+                || c.property(name).is_some()
+                || c.has_signal(name)
+                || c.has_integer_constant(name)
+        })
+        .is_some()
 }
 
 /// The new name must not be a member of the script's class or its bases,
@@ -480,14 +470,15 @@ fn member_name_free(project: &Project, path: &str, new_name: &str) -> Result<(),
             "{owner} has a member \"{new_name}\""
         )));
     }
+    let engine = crate::engine::engine_for(project.godot_version());
     if let Some(native) = &native
-        && native_has(project, native, new_name)
+        && (native_has(project, native, new_name)
+            || engine.owner(native, |c| c.has_enum(new_name)).is_some())
     {
         return Err(RenameError::Taken(format!(
             "{native} has a member \"{new_name}\""
         )));
     }
-    let engine = crate::engine::engine_for(project.godot_version());
     if project.class_path(new_name).is_some()
         || project.autoload_path(new_name).is_some()
         || engine.classes.contains_key(new_name)
@@ -985,10 +976,21 @@ mod tests {
             renamed(&p, "res://a.gd", a, "_ready", "_go"),
             Err(RenameError::NotRenamable(_))
         ));
-        assert!(matches!(
-            renamed(&p, "res://a.gd", a, "speed", "name"),
-            Err(RenameError::Taken(_))
-        ));
+        for taken in [
+            "name",
+            "free",
+            "_notification",
+            "ProcessMode",
+            "PROCESS_MODE_INHERIT",
+        ] {
+            assert!(
+                matches!(
+                    renamed(&p, "res://a.gd", a, "speed", taken),
+                    Err(RenameError::Taken(_))
+                ),
+                "{taken}"
+            );
+        }
         assert!(matches!(
             renamed(&p, "res://a.gd", a, "speed", "Node2D"),
             Err(RenameError::Taken(_))

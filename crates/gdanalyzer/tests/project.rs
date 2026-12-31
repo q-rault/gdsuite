@@ -1360,3 +1360,369 @@ func use_members(target):
         .collect();
     assert_eq!(unused, ["_unused"]);
 }
+
+/// Each way to declare the local name `n`, as functions of a class.
+fn local_contexts(n: &str) -> [(&'static str, String); 7] {
+    [
+        (
+            "variable",
+            format!("func f() -> void:\n\tvar {n} := 1\n\tprint({n})\n"),
+        ),
+        (
+            "constant",
+            format!("func f() -> void:\n\tconst {n} := 1\n\tprint({n})\n"),
+        ),
+        (
+            "parameter",
+            format!("func f({n}: int) -> void:\n\tprint({n})\n"),
+        ),
+        (
+            "rest parameter",
+            format!("func f(...{n}: Array) -> void:\n\tprint({n})\n"),
+        ),
+        (
+            "lambda parameter",
+            format!("func f() -> Callable:\n\treturn func({n}: int) -> void: print({n})\n"),
+        ),
+        (
+            "for iterator",
+            format!("func f(list: Array) -> void:\n\tfor {n} in list:\n\t\tprint({n})\n"),
+        ),
+        (
+            "match bind",
+            format!(
+                "func f(list: Array) -> void:\n\tmatch list:\n\t\t[var {n}]:\n\t\t\tprint({n})\n"
+            ),
+        ),
+    ]
+}
+
+/// The report of one script, checked as each Godot version it follows.
+fn reports(source: &str) -> Vec<String> {
+    use gdanalyzer::engine::GodotVersion;
+    [GodotVersion::V4_6, GodotVersion::V4_7, GodotVersion::V4_8]
+        .into_iter()
+        .map(|version| {
+            let mut p = project(&[("res://a.gd", source)]);
+            p.set_godot_version(version);
+            check(&p, "res://a.gd")
+        })
+        .collect()
+}
+
+#[test]
+fn names_of_methods_without_a_bind_are_not_shadowed() {
+    // `ClassDB::has_method` finds neither `Object.free()` nor virtual methods.
+    for (base, name) in [
+        ("RefCounted", "free"),
+        ("Node", "free"),
+        ("Node", "_ready"),
+        ("Node", "_process"),
+        ("Node", "_enter_tree"),
+        ("Node2D", "_draw"),
+    ] {
+        for (context, code) in local_contexts(name) {
+            for out in reports(&format!("extends {base}\n\n{code}")) {
+                assert!(
+                    !out.contains("SHADOWED") && !out.contains("ERROR"),
+                    "{context} {name} in {base}: {out}"
+                );
+            }
+            let inner = code.replace("\n\t", "\n\t\t").replace("func f", "\tfunc f");
+            for out in reports(&format!(
+                "extends RefCounted\n\nclass Inner extends {base}:\n{inner}"
+            )) {
+                assert!(
+                    !out.contains("SHADOWED") && !out.contains("ERROR"),
+                    "{context} {name} in an inner {base}: {out}"
+                );
+            }
+        }
+        for member in [
+            format!("var {name} := 1\n"),
+            format!("const {name} := 1\n"),
+            format!("class {name}:\n\tpass\n"),
+        ] {
+            for out in reports(&format!("extends {base}\n\n{member}")) {
+                assert!(
+                    !out.contains("SHADOWED") && !out.contains("ERROR"),
+                    "{member} in {base}: {out}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn names_of_native_members_are_shadowed() {
+    for (base, name, what, owner) in [
+        ("Node", "get_name", "method", "Node"),
+        ("Node2D", "get_name", "method", "Node"),
+        ("RefCounted", "reference", "method", "RefCounted"),
+        ("Node", "ready", "signal", "Node"),
+        ("Node", "name", "property", "Node"),
+        ("Node", "ProcessMode", "enum", "Node"),
+        ("Node", "PROCESS_MODE_INHERIT", "constant", "Node"),
+        ("Node2D", "NOTIFICATION_READY", "constant", "Node"),
+        ("Label", "PRESET_CENTER", "constant", "Control"),
+        // Left out of the extension API.
+        ("Label", "_set_position", "method", "Control"),
+        ("Curve", "_data", "property", "Curve"),
+        ("EditorDock", "_tab_style_changed", "signal", "EditorDock"),
+    ] {
+        let expected =
+            format!("is shadowing an already-declared {what} in the base class \"{owner}\".");
+        for (context, code) in local_contexts(name) {
+            for out in reports(&format!("extends {base}\n\n{code}")) {
+                assert!(
+                    out.contains("(SHADOWED_VARIABLE_BASE_CLASS)") && out.contains(&expected),
+                    "{context} {name} in {base}: {out}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_virtual_method_the_script_defines_is_shadowed() {
+    let ready = "func _ready() -> void:\n\tpass\n";
+    for (context, code) in local_contexts("_ready") {
+        for out in reports(&format!("extends Node\n\n{ready}\n{code}")) {
+            assert!(
+                out.contains("(SHADOWED_VARIABLE)")
+                    && out.contains("is shadowing an already-declared function at line 3"),
+                "{context}: {out}"
+            );
+        }
+        let base = format!("class_name Base\nextends Node\n\n{ready}");
+        let p = project(&[
+            ("res://base.gd", &base),
+            ("res://a.gd", &format!("extends Base\n\n{code}")),
+        ]);
+        let out = check(&p, "res://a.gd");
+        assert!(
+            out.contains("(SHADOWED_VARIABLE_BASE_CLASS)")
+                && out.contains("function at line 4 in the base class \"Base\"."),
+            "{context}: {out}"
+        );
+    }
+}
+
+#[test]
+fn overriding_free_is_not_overriding_a_native_method() {
+    for out in reports("extends Node\n\nfunc free() -> void:\n\tpass\n") {
+        assert!(out.starts_with("GDTEST_OK"), "{out}");
+        assert!(!out.contains("NATIVE_METHOD_OVERRIDE"), "{out}");
+    }
+    for out in reports("extends Node\n\nfunc get_name() -> StringName:\n\treturn &\"\"\n") {
+        assert!(
+            out.contains(
+                "(NATIVE_METHOD_OVERRIDE) The method \"get_name()\" overrides a method from native class \"Node\"."
+            ),
+            "{out}"
+        );
+    }
+}
+
+#[test]
+fn free_is_still_a_method_with_a_signature() {
+    // Not a virtual one: a script can call the parent's.
+    for source in [
+        "extends Node\n\nfunc f() -> void:\n\tsuper.free()\n",
+        "extends Node\n\nfunc free() -> void:\n\tsuper()\n",
+        "extends Node\n\nfunc f(n: Node) -> void:\n\tn.free()\n\tprint(n.free)\n",
+    ] {
+        for out in reports(source) {
+            assert!(out.starts_with("GDTEST_OK"), "{source}{out}");
+        }
+    }
+    for (source, error) in [
+        (
+            "extends Node\n\nfunc _ready() -> void:\n\tsuper()\n",
+            "line 4: Cannot call the parent class' virtual function \"_ready()\" because it hasn't been defined.",
+        ),
+        (
+            "extends Node\n\nfunc free(a: int) -> void:\n\tprint(a)\n",
+            "line 3: The function signature doesn't match the parent. Parent signature is \"free() -> void\".",
+        ),
+        (
+            "extends Node\n\nfunc f(n: Node) -> void:\n\tn.free(1)\n",
+            "line 4: Too many arguments for \"free()\" call. Expected at most 0 but received 1.",
+        ),
+    ] {
+        for out in reports(source) {
+            assert!(out.contains(error), "{source}{out}");
+        }
+    }
+}
+
+#[test]
+fn a_member_named_like_a_virtual_method_can_be_unused() {
+    // The false shadowing warning hid this one, on the same line.
+    for out in reports("extends Node\n\nvar _ready := 1\n") {
+        assert!(out.contains("(UNUSED_PRIVATE_CLASS_VARIABLE)"), "{out}");
+        assert!(!out.contains("SHADOWED"), "{out}");
+    }
+}
+
+#[test]
+fn names_a_native_class_does_not_have_are_not_shadowed() {
+    // `_set_position` is Control's, `_data` Curve's.
+    for (base, names) in [
+        ("Control", &["absent_name", "_absent_name", "_data"][..]),
+        ("Node", &["PRESET_CENTER", "_set_position"]),
+    ] {
+        for name in names {
+            for (context, code) in local_contexts(name) {
+                for out in reports(&format!("extends {base}\n\n{code}")) {
+                    assert!(
+                        !out.contains("SHADOWED") && !out.contains("ERROR"),
+                        "{context} {name} in {base}: {out}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn internal_native_members_are_used_like_others() {
+    let source = "extends Control
+
+func f(c: Curve) -> void:
+\t_set_position(Vector2.ZERO)
+\tprint(_set_position, c._limits)
+\t_set_position()
+\tvar text: String = c._limits
+\tprint(text)
+\t_absent()
+";
+    for out in reports(source) {
+        for line in ["line 4:", "line 5:", "line 8:"] {
+            assert!(!out.contains(line), "{out}");
+        }
+        for line in [
+            "line 6: Too few arguments for \"_set_position()\" call. Expected at least 1 but received 0.",
+            "line 7: Cannot assign a value of type Array to variable \"text\" with specified type String.",
+            "line 9: Function \"_absent()\" not found in base self.",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+    }
+    for out in reports("extends Control\n\nfunc _set_position() -> void:\n\tpass\n") {
+        assert!(
+            out.contains("Parent signature is \"_set_position(Vector2) -> void\"."),
+            "{out}"
+        );
+    }
+    for out in reports("extends Control\n\nfunc _set_position(p: Vector2) -> void:\n\tprint(p)\n") {
+        assert!(out.contains("(NATIVE_METHOD_OVERRIDE) The method \"_set_position()\" overrides a method from native class \"Control\"."), "{out}");
+    }
+    // Declared again as members: only a property or a signal conflicts.
+    for (source, conflicts) in [
+        ("extends Curve\n\nvar _data := 1\n", true),
+        ("extends Control\n\nvar _set_position := 1\n", false),
+    ] {
+        for out in reports(source) {
+            assert_eq!(
+                out.contains("redefined (original in native class"),
+                conflicts,
+                "{out}"
+            );
+        }
+    }
+}
+
+#[test]
+fn virtual_methods_of_object_have_a_signature() {
+    for (source, error) in [
+        (
+            "extends Node\n\nfunc _notification(what: int) -> void:\n\tsuper(what)\n",
+            "line 4: Cannot call the parent class' virtual function \"_notification()\" because it hasn't been defined.",
+        ),
+        (
+            "extends Node\n\nfunc _to_string() -> int:\n\treturn 1\n",
+            "line 3: The function signature doesn't match the parent. Parent signature is \"_to_string() -> String\".",
+        ),
+    ] {
+        for out in reports(source) {
+            assert!(out.contains(error), "{source}{out}");
+        }
+    }
+    for out in reports("extends Node\n\nfunc _init(a: int) -> void:\n\tprint(a, _get)\n") {
+        assert!(out.starts_with("GDTEST_OK"), "{out}");
+    }
+}
+
+#[test]
+fn an_untyped_override_returns_what_its_parent_does_since_godot_4_7() {
+    let source =
+        "extends Control\n\nfunc _get_minimum_size():\n\tpass\n\nfunc _to_string():\n\tpass\n";
+    let [v4_6, v4_7, v4_8] = &reports(source)[..] else {
+        unreachable!()
+    };
+    assert!(v4_6.starts_with("GDTEST_OK"), "{v4_6}");
+    for out in [v4_7, v4_8] {
+        for line in [3, 6] {
+            assert!(
+                out.contains(&format!("line {line}: Not all code paths return a value.")),
+                "{out}"
+            );
+        }
+    }
+}
+
+#[test]
+fn properties_have_the_type_of_their_getter() {
+    let source = "extends Control
+
+func f(n: NavigationPolygon) -> void:
+\tvar mode: String = layout_mode
+\tvar outlines: String = n.outlines
+\tprint(mode, outlines)
+";
+    for out in reports(source) {
+        for line in [
+            "line 4: Cannot assign a value of type Control.LayoutMode to variable \"mode\"",
+            "line 5: Cannot assign a value of type Array[PackedVector2Array] to variable \"outlines\"",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+    }
+}
+
+#[test]
+fn a_method_is_bound_virtual_or_neither() {
+    use gdanalyzer::engine::{GodotVersion, MethodKind, engine_for};
+    for version in [GodotVersion::V4_6, GodotVersion::V4_7, GodotVersion::V4_8] {
+        let engine = engine_for(version);
+        let unbound: Vec<_> = engine
+            .classes
+            .iter()
+            .flat_map(|(class, c)| {
+                c.methods
+                    .iter()
+                    .chain(&c.internal.methods)
+                    .filter(|(_, m)| m.kind == MethodKind::Unbound)
+                    .map(move |(name, _)| format!("{class}.{name}"))
+            })
+            .collect();
+        assert_eq!(unbound, ["Object.free"]);
+        let object = &engine.classes["Object"];
+        assert!(!object.has_method("free") && object.object_has_method("free"));
+        let node = &engine.classes["Node"];
+        assert!(!node.has_method("_ready") && !node.object_has_method("_ready"));
+        assert!(node.method_info("_ready").is_some() && node.has_method("get_name"));
+        assert_eq!(
+            engine.owner("Label", |c| c.has_method("_set_position")),
+            Some("Control")
+        );
+        assert_eq!(engine.owner("Label", |c| c.has_method("absent")), None);
+        for (name, c) in &engine.classes {
+            assert!(
+                c.internal.methods.keys().all(|m| m.starts_with('_')),
+                "{name}"
+            );
+        }
+    }
+}

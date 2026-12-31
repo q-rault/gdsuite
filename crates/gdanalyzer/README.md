@@ -35,8 +35,8 @@ never an error Godot would not report.
   new Godot version is a diff to carry over.
 - **The engine API** (`engine`) comes from Godot itself:
   `data/engine-4.8.json`, `data/engine-4.7.2.json` and `data/engine-4.6.3.json` are extracted from
-  `godot --dump-extension-api` by `scripts/slim_api.py` (the `engine-data`
-  workflow does it for any release). A project's version is the one in
+  `godot --dump-extension-api` and ClassDB by `scripts/slim_api.py` (the
+  `engine-data` workflow does it for any release). A project's version is the one in
   `config/features` of its `project.godot`: a 4.6 project doesn't see what
   4.7 added, such as new classes, new arguments and the
   `CONFUSABLE_TEMPORARY_MODIFICATION` warning. Godot 4.5 projects get 4.6's

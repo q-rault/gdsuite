@@ -1,6 +1,6 @@
-//! What the analyzer needs to know about the engine (Godot 4.7.2): built-in
-//! operators, native classes and their members, global enums and utility
-//! functions. Extracted from `extension_api.json` by scripts/slim_api.py.
+//! What the analyzer needs to know about the engine: built-in operators, native
+//! classes and their members, global enums and utility functions. Extracted from
+//! `extension_api.json` and ClassDB by scripts/slim_api.py.
 
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -20,22 +20,97 @@ pub struct Method {
     /// How many of the last arguments have a default value.
     pub defaults: usize,
     pub is_vararg: bool,
-    /// For a native class's method: virtual. For a built-in type's: const.
-    pub flag: bool,
+    pub kind: MethodKind,
+    /// Only known for a built-in type's method.
+    pub is_const: bool,
+}
+
+/// How Godot knows a method.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MethodKind {
+    /// It has a MethodBind, as nearly all methods do.
+    Bound,
+    /// Without a MethodBind, for scripts to define: `Node._ready`.
+    Virtual,
+    /// Neither: `Object.free()`, that `Object::callp` handles itself.
+    Unbound,
 }
 
 pub struct NativeClass {
     pub inherits: String,
     pub instantiable: bool,
+    /// The documented methods. `method_info` finds the internal ones too.
     pub methods: HashMap<String, Method>,
-    /// name -> (type, read-only)
+    /// The documented properties, name -> (type, read-only). `property` finds
+    /// the internal ones too.
     pub properties: HashMap<String, (String, bool)>,
+    /// The documented signals. `has_signal` finds the internal ones too.
     pub signals: HashSet<String>,
+    pub internal: InternalMembers,
+    /// Without the enums' values: `has_integer_constant` finds both.
     pub constants: HashMap<String, i64>,
     pub enums: HashSet<String>,
     pub enum_values: HashSet<String>,
     /// enum -> its values, in order.
     pub enum_members: HashMap<String, Vec<(String, i64)>>,
+}
+
+/// A native class's members that only ClassDB has, not the extension API:
+/// `Control._set_position`. Scripts can use them, so they count wherever Godot
+/// asks ClassDB, but nothing should suggest them. Their names start with "_".
+#[derive(Default)]
+pub struct InternalMembers {
+    pub methods: HashMap<String, Method>,
+    /// name -> (type, read-only)
+    pub properties: HashMap<String, (String, bool)>,
+    pub signals: HashSet<String>,
+}
+
+/// What Godot asks ClassDB about a class, without its parents: each function is
+/// the one of the same name, with `p_no_inheritance`. `Engine::owner` walks up
+/// the parents.
+impl NativeClass {
+    /// `ClassDB::get_method_info`: any method, virtual and `free` included.
+    pub fn method_info(&self, name: &str) -> Option<&Method> {
+        self.methods
+            .get(name)
+            .or_else(|| self.internal.methods.get(name))
+    }
+
+    /// `ClassDB::has_method`: a method with a MethodBind.
+    pub fn has_method(&self, name: &str) -> bool {
+        self.method_info(name)
+            .is_some_and(|m| m.kind == MethodKind::Bound)
+    }
+
+    /// `Object::has_method`, for an object without a script: what can be called
+    /// by its name.
+    pub fn object_has_method(&self, name: &str) -> bool {
+        self.method_info(name)
+            .is_some_and(|m| m.kind != MethodKind::Virtual)
+    }
+
+    /// `ClassDB::has_property`, with its (type, read-only).
+    pub fn property(&self, name: &str) -> Option<&(String, bool)> {
+        self.properties
+            .get(name)
+            .or_else(|| self.internal.properties.get(name))
+    }
+
+    /// `ClassDB::has_signal`.
+    pub fn has_signal(&self, name: &str) -> bool {
+        self.signals.contains(name) || self.internal.signals.contains(name)
+    }
+
+    /// `ClassDB::has_integer_constant`: the values of enums too.
+    pub fn has_integer_constant(&self, name: &str) -> bool {
+        self.constants.contains_key(name) || self.enum_values.contains(name)
+    }
+
+    /// `ClassDB::has_enum`.
+    pub fn has_enum(&self, name: &str) -> bool {
+        self.enums.contains(name)
+    }
 }
 
 pub struct BuiltinClass {
@@ -166,14 +241,59 @@ fn load(data: &str) -> Engine {
                 is_vararg: v[if has_static { rest + 1 } else { rest }]
                     .as_bool()
                     .unwrap_or(false),
-                flag: has_static && v[rest + 2].as_bool().unwrap_or(false),
+                kind: MethodKind::Bound,
+                is_const: false,
             }
         };
-        let methods = |m: &Value| -> HashMap<String, Method> {
+        // The sixth value: virtual for a class's method, const for a built-in
+        // type's.
+        let flag = |v: &Value| v[5].as_bool().unwrap_or(false);
+        let native_methods = |m: &Value, unbound: &HashSet<String>| -> HashMap<String, Method> {
             m.as_object()
                 .map(|o| {
                     o.iter()
-                        .map(|(k, v)| (k.clone(), method(v, true)))
+                        .map(|(k, v)| {
+                            let kind = if flag(v) {
+                                MethodKind::Virtual
+                            } else if unbound.contains(k) {
+                                MethodKind::Unbound
+                            } else {
+                                MethodKind::Bound
+                            };
+                            (
+                                k.clone(),
+                                Method {
+                                    kind,
+                                    ..method(v, true)
+                                },
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let builtin_methods = |m: &Value| -> HashMap<String, Method> {
+            m.as_object()
+                .map(|o| {
+                    o.iter()
+                        .map(|(k, v)| {
+                            (
+                                k.clone(),
+                                Method {
+                                    is_const: flag(v),
+                                    ..method(v, true)
+                                },
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let properties = |p: &Value| -> HashMap<String, (String, bool)> {
+            p.as_object()
+                .map(|o| {
+                    o.iter()
+                        .map(|(k, v)| (k.clone(), (s(&v[0]), v[1].as_bool().unwrap_or(false))))
                         .collect()
                 })
                 .unwrap_or_default()
@@ -216,23 +336,21 @@ fn load(data: &str) -> Engine {
         }
         let mut classes = HashMap::new();
         for (name, c) in v["classes"].as_object().unwrap() {
+            let unbound = names(&c["unbound"]);
+            let internal = &c["internal"];
             classes.insert(
                 name.clone(),
                 NativeClass {
                     inherits: s(&c["inherits"]),
                     instantiable: c["instantiable"].as_bool().unwrap_or(false),
-                    methods: methods(&c["methods"]),
-                    properties: c["properties"]
-                        .as_object()
-                        .map(|o| {
-                            o.iter()
-                                .map(|(k, v)| {
-                                    (k.clone(), (s(&v[0]), v[1].as_bool().unwrap_or(false)))
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default(),
+                    methods: native_methods(&c["methods"], &unbound),
+                    properties: properties(&c["properties"]),
                     signals: names(&c["signals"]),
+                    internal: InternalMembers {
+                        methods: native_methods(&internal["methods"], &unbound),
+                        properties: properties(&internal["properties"]),
+                        signals: names(&internal["signals"]),
+                    },
                     constants: c["constants"]
                         .as_object()
                         .map(|o| {
@@ -254,28 +372,12 @@ fn load(data: &str) -> Engine {
                 },
             );
         }
-        // `Object.free()` is bound by ClassDB but absent from the extension
-        // API.
-        if let Some(object) = classes.get_mut("Object") {
-            object.methods.insert(
-                "free".to_string(),
-                Method {
-                    ret: "void".to_string(),
-                    is_static: false,
-                    args: Vec::new(),
-                    arg_names: Vec::new(),
-                    defaults: 0,
-                    is_vararg: false,
-                    flag: false,
-                },
-            );
-        }
         let mut builtins = HashMap::new();
         for (name, b) in v["builtins"].as_object().unwrap() {
             builtins.insert(
                 name.clone(),
                 BuiltinClass {
-                    methods: methods(&b["methods"]),
+                    methods: builtin_methods(&b["methods"]),
                     members: strmap(&b["members"]),
                     constants: strmap(&b["constants"]),
                     enums: names(&b["enums"]),
@@ -327,6 +429,18 @@ fn load(data: &str) -> Engine {
 impl Engine {
     pub fn class_exists(&self, name: &str) -> bool {
         self.classes.contains_key(name)
+    }
+
+    /// `class` or the nearest of its parents for which `has` is true, such as
+    /// `|c| c.has_method("get_name")`.
+    pub fn owner(&self, class: &str, has: impl Fn(&NativeClass) -> bool) -> Option<&str> {
+        let (mut name, mut class) = self.classes.get_key_value(class)?;
+        loop {
+            if has(class) {
+                return Some(name);
+            }
+            (name, class) = self.classes.get_key_value(&class.inherits)?;
+        }
     }
 
     pub fn is_parent_class(&self, class: &str, parent: &str) -> bool {
