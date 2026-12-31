@@ -300,6 +300,11 @@ impl Workbench {
     }
 
     fn new_node_of(&mut self, name: &str) -> Result<(), String> {
+        self.new_node_in(name, None, None)
+    }
+
+    /// Spike: the same edit with its parent and its name given, for `actions`.
+    pub(crate) fn new_node_in(&mut self, name: &str, under: Option<&str>, called: Option<&str>) -> Result<(), String> {
         if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
@@ -320,7 +325,7 @@ impl Workbench {
             let file = std::path::Path::new(path.trim_start_matches("res://"));
             (path.clone(), crate::relocate::uid(self.files.root(), file).unwrap_or_default())
         });
-        if self.node_classes.dialog.as_ref().is_some_and(|dialog| dialog.change) {
+        if under.is_none() && self.node_classes.dialog.as_ref().is_some_and(|dialog| dialog.change) {
             let native = native.name.clone();
             return self.change_type(name, &native, script);
         }
@@ -331,14 +336,15 @@ impl Workbench {
             let text = crate::projects::scene(name, &native.name, "");
             return self.create_root(text, script);
         }
-        let parent = match self.selected_paths.as_slice() {
-            [path] => path.clone(),
-            [] => ".".into(),
+        let parent = match (under, self.selected_paths.as_slice()) {
+            (Some(path), _) => path.to_owned(),
+            (None, [path]) => path.clone(),
+            (None, []) => ".".into(),
             _ => return Err("Sélectionnez un seul parent pour le nouveau nœud.".into()),
         };
         let row = self.nodes.iter().find(|row| row.path == parent).ok_or("Le parent n’est plus dans la scène.")?;
         // A node's name and class live as long as the program: a few bytes for each one used.
-        let kind = NodeKind::Class { class: native.name.clone().leak(), name: name.to_owned().leak(), control: is("Control") };
+        let kind = NodeKind::Class { class: native.name.clone().leak(), name: called.unwrap_or(name).to_owned().leak(), control: is("Control") };
         let live = self.live_paths();
         let change = if self.nodes.first().is_some_and(|root| root.inherited) {
             let base_ids: Vec<_> = self.nodes.iter().filter(|row| row.inherited).map(|row| row.base_id).collect();

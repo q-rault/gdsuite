@@ -171,7 +171,7 @@ impl Render for Workbench {
                     cx.notify();
                     return;
                 }
-                if key.key == "escape" && this.tree_dragging && cx.stop_active_drag(window) {
+                if key.key == "escape" && !crate::mutants::on("escape-drag") && this.tree_dragging && cx.stop_active_drag(window) {
                     this.tree_dragging = false;
                     this.status = "Déplacement du nœud annulé.".into();
                     cx.notify();

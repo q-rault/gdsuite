@@ -208,6 +208,7 @@ impl Workbench {
             let (Some(before), Some(after), Some(world_pose)) = (before, after, world_pose) else {
                 return Err("Godot n’a pas fourni la transformation du nœud.".into());
             };
+            let after = if crate::mutants::on("pose") { before } else { after };
             let Some(change) = self.document.reparent(
                 &source, &parent, &self.live_paths(), before, after, &tracks,
             )? else {

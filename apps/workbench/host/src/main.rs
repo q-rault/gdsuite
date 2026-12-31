@@ -69,6 +69,11 @@ mod properties;
 mod ramps;
 mod value_drag;
 mod script;
+mod mutants;
+#[cfg(feature = "testing")]
+mod actions;
+#[cfg(feature = "testing")]
+mod live;
 #[cfg(feature = "testing")]
 mod session;
 mod signals;
@@ -688,9 +693,14 @@ fn main() {
                 ..Default::default()
             },
             move |window, cx| {
-                cx.new(|cx| {
+                let root = cx.new(|cx| {
                     Workbench::open(options, window, cx).unwrap_or_else(|error| panic!("{error}"))
-                })
+                });
+                #[cfg(feature = "testing")]
+                if let Ok(path) = std::env::var("WORKBENCH_SOCKET") {
+                    live::serve(&path, &root, window, cx);
+                }
+                root
             },
         )
         .detach();

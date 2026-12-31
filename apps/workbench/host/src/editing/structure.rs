@@ -239,6 +239,7 @@ impl Workbench {
         };
         let parent = match self.selected_paths.as_slice() {
             [] => ".",
+            [_] if crate::mutants::on("paste-parent") => ".",
             [path] if beside => path.rsplit_once('/').map_or(".", |(parent, _)| parent),
             [path] => path,
             _ => {
@@ -281,7 +282,7 @@ impl Workbench {
             self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
             return;
         }
-        let result = match self.document.reorder(&self.selected_paths, up) {
+        let result = match self.document.reorder(&self.selected_paths, up != crate::mutants::on("order")) {
             Ok(Some(change)) => self.stage_edit(change),
             Ok(None) => Err(if up { "Ce nœud est déjà le premier de son parent." } else { "Ce nœud est déjà le dernier de son parent." }.into()),
             Err(error) => Err(error),

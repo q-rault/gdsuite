@@ -1035,6 +1035,7 @@ impl KeyEquivalents {
 
 pub(super) fn bindings(keymap: KeymapId, equivalents: &KeyEquivalents, cx: &App) -> Vec<KeyBinding> {
     Command::all()
+        .filter(|command| !(crate::mutants::on("undo-key") && matches!(command, Command::Undo)))
         .flat_map(|command| {
             let context: Option<std::rc::Rc<_>> = command.context().map(|text| KeyBindingContextPredicate::parse(text).unwrap().into());
             command.shortcuts(keymap).iter().map(move |keys| {

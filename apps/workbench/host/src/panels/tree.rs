@@ -102,7 +102,9 @@ impl Workbench {
                                 .on_drop(move |drag: &SceneRowDrag, _, cx| {
                                     drop.update(cx, |this, cx| {
                                         this.release_row();
-                                        if let Err(error) = this.drop_scene_node(&drag.0, &target) {
+                                        if crate::mutants::on("drop-row") {
+                                            // Nothing.
+                                        } else if let Err(error) = this.drop_scene_node(&drag.0, &target) {
                                             this.status = error;
                                         }
                                         cx.notify();
@@ -334,7 +336,9 @@ impl Workbench {
                                 .on_drop(move |drag: &SceneRowDrag, _, cx| {
                                     drop.update(cx, |this, cx| {
                                         this.release_row();
-                                        if let Err(error) = this.drop_scene_node(&drag.0, &target) {
+                                        if crate::mutants::on("drop-row") {
+                                            // Nothing.
+                                        } else if let Err(error) = this.drop_scene_node(&drag.0, &target) {
                                             this.status = error;
                                         }
                                         cx.notify();

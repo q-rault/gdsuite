@@ -68,7 +68,7 @@ pub(crate) fn run(mut host: Host<Workbench>, path: &str) -> ! {
 }
 
 /// Reads each request on a thread of its own: a client that says nothing holds nobody.
-fn listen(path: &str) -> channel::Receiver<Request> {
+pub(crate) fn listen(path: &str) -> channel::Receiver<Request> {
     let listener = UnixListener::bind(path).unwrap_or_else(|error| panic!("{path}: {error}"));
     let (sender, requests) = channel::channel();
     std::thread::spawn(move || {
@@ -259,6 +259,17 @@ impl Host<Workbench> {
                 }
                 return Ok(json!({ "report": report, "passes": passes }));
             }
+            "node" | "scene" => {
+                if arguments.get(1).is_some_and(|name| name == "create") && self.with(|this, _, _| this.ask_node_classes()) {
+                    self.settle();
+                }
+                if self.with(|this, _, _| this.select_for_pose(arguments)) {
+                    self.settle();
+                }
+                let before = self.with(|this, _, _| this.before_action(arguments))?;
+                let settled = self.settle();
+                return self.with(|this, _, _| this.after_action(before, settled));
+            }
             "return" => self.with(|this, window, cx| this.window_returned(window, cx)),
             "state" => {}
             "quit" => return Ok(json!({ "ended": true })),
@@ -299,12 +310,12 @@ impl Host<Workbench> {
 
 impl Workbench {
     /// Whether the scene is there, or Godot refused it.
-    fn loaded(&self) -> bool {
+    pub(crate) fn loaded(&self) -> bool {
         !self.nodes.is_empty() || !self.test.errors.is_empty() || self.document.is_empty()
     }
 
     /// Whether nothing waits for Godot. The editor may wait for the user.
-    fn settled(&self) -> bool {
+    pub(crate) fn settled(&self) -> bool {
         // G, R and S wait for the pointer, not for Godot.
         let gesture = self.viewport_drag.as_ref().is_some_and(|drag| drag.modal.is_some() && !drag.ending);
         self.frames

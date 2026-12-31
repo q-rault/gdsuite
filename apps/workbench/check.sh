@@ -154,7 +154,7 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began dock times pictures
+  local mode=$1 home="$logs/home-$1" limit=${WORKBENCH_MODE_LIMIT:-120} began dock times pictures
   dock="$(cd "$logs" && pwd)/$mode.dock"
   # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
   times="$(cd "$logs" && pwd)/$mode.times"
@@ -373,6 +373,13 @@ run_session() {
   mkdir "$folder/home" "$folder/trash"
   # A link that leaves the project becomes a file: saving never reaches the original.
   rsync -a --copy-unsafe-links --exclude=.godot --exclude=.git "$project/" "$folder/project/"
+  # Spike: an editor with its window, as the user opens it, that also listens.
+  if [ -n "${WORKBENCH_SESSION_WINDOW:-}" ]; then
+    HOME="$folder/home" APPDATA="$folder/home/AppData/Roaming" LOCALAPPDATA="$folder/home/AppData/Local" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS= WORKBENCH_STEP=prebuilt \
+      WORKBENCH_IMPORT_BY_CONTENT=1 WORKBENCH_SOCKET="$folder/socket" \
+      WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" --test "$folder/project" "$scene"
+    return
+  fi
   HOME="$folder/home" APPDATA="$folder/home/AppData/Roaming" LOCALAPPDATA="$folder/home/AppData/Local" WORKBENCH_TRASH="$folder/trash" WORKBENCH_DEMO_DIR= WORKBENCH_HEADLESS=1 WORKBENCH_STEP=prebuilt \
     WORKBENCH_IMPORT_BY_CONTENT=1 \
     WORKBENCH_INTERFACE="${WORKBENCH_INTERFACE:-godot}" "$editor/open.sh" --test "$folder/project" "$scene" "session:$folder/socket"

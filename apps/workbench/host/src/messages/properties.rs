@@ -56,7 +56,7 @@ impl Workbench {
                 .and_then(|change| self.stage_edit(change)),
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "canvas edit failed: {error}");
+            assert!(self.verify.is_none() || self.modes.session, "canvas edit failed: {error}");
             self.status = error;
         }
         cx.notify();
@@ -69,6 +69,7 @@ impl Workbench {
             return Flow::Break(None);
         }
         self.properties.pending_edit = None;
+        let after = if crate::mutants::on("default") { after.or(before.clone()) } else { after };
         let change = match error {
             Some(error) => Err(error),
             None if !changes.is_empty() => self.document.set_resource_lines(&file, &resource, &changes, &order, &self.selected_paths),
@@ -102,7 +103,7 @@ impl Workbench {
             self.values.settle();
         }
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "property edit failed: {error}");
+            assert!(self.verify.is_none() || self.modes.session, "property edit failed: {error}");
             self.status = error;
         }
         cx.notify();
@@ -125,7 +126,7 @@ impl Workbench {
             self.resource_created();
         }
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "property edit failed: {error}");
+            assert!(self.verify.is_none() || self.modes.session, "property edit failed: {error}");
             self.status = error;
         }
         cx.notify();
@@ -144,7 +145,7 @@ impl Workbench {
             None => self.resource_saved(&path, &embedded, &file, &text, &uid, &kind),
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "resource save failed: {error}");
+            assert!(self.verify.is_none() || self.modes.session, "resource save failed: {error}");
             self.status = error;
         }
         cx.notify();
@@ -166,7 +167,7 @@ impl Workbench {
         };
         let result = change.and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "resource file edit failed: {error}");
+            assert!(self.verify.is_none() || self.modes.session, "resource file edit failed: {error}");
             self.discard_new_shader();
             self.status = error;
         } else {

@@ -104,6 +104,9 @@ impl Workbench {
     /// selected is at once; one of several stays among them until the release, for
     /// a drag. The inspector keeps the last node until then: the drag may end there.
     pub(crate) fn press_row(&mut self, path: &str, toggle: bool) {
+        if crate::mutants::on("press-row") {
+            return;
+        }
         let before = self.inspected();
         self.selecting.pressed = None;
         let done = toggle || !self.waits() && !self.selected_paths.iter().any(|selected| selected == path);
@@ -117,6 +120,9 @@ impl Workbench {
 
     /// The button is released on the row where it was pressed.
     pub(crate) fn click_row(&mut self, path: &str) {
+        if crate::mutants::on("press-row") {
+            return;
+        }
         let pressed = self.selecting.pressed.take_if(|pressed| pressed.path == path);
         if pressed.is_some_and(|pressed| !pressed.done) {
             self.select(path, false);

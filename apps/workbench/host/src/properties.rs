@@ -420,6 +420,14 @@ impl Workbench {
             return Err("Une modification est déjà en cours.".into());
         }
         let path = self.edited_path()?;
+        self.new_node_resource(&path, name, class)
+    }
+
+    /// [`Self::new_resource`] for a node given by its path.
+    pub(crate) fn new_node_resource(&mut self, path: &str, name: &str, class: &str) -> Result<(), String> {
+        if self.busy() || self.properties.pending_edit.is_some() {
+            return Err("Une modification est déjà en cours.".into());
+        }
         self.properties.request += 1;
         let request = self.properties.request;
         self.properties.pending_edit = Some(request);
@@ -448,7 +456,7 @@ impl Workbench {
     }
 
     /// [`Self::set_resource_file`] for a node given by its path.
-    pub(super) fn set_node_resource_file(&mut self, path: &str, name: &str, file: Option<String>) -> Result<(), String> {
+    pub(crate) fn set_node_resource_file(&mut self, path: &str, name: &str, file: Option<String>) -> Result<(), String> {
         if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Une modification est déjà en cours.".into());
         }
@@ -576,6 +584,14 @@ impl Workbench {
             return Err("Une modification est déjà en cours.".into());
         }
         let path = self.edited_path()?;
+        self.edit_node_property(&path, name, value)
+    }
+
+    /// [`Self::edit_property`] for a node given by its path.
+    pub(crate) fn edit_node_property(&mut self, path: &str, name: &str, value: serde_json::Value) -> Result<(), String> {
+        if self.busy() || self.properties.pending_edit.is_some() {
+            return Err("Une modification est déjà en cours.".into());
+        }
         self.properties.request += 1;
         let request = self.properties.request;
         let command = if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
@@ -606,6 +622,9 @@ impl Workbench {
 
     /// Validates a typed property field.
     pub(super) fn finish_property_input(&mut self, group: usize, index: usize, component: usize, text: &str, untouched: bool) -> Result<(), String> {
+        if crate::mutants::on("number-field") {
+            return Ok(());
+        }
         let property = self.property(group, index).cloned().ok_or("Cette propriété n’existe plus.")?;
         // A field shows three decimals: left as it is, it keeps the others.
         let shown = match property.components().get(component) {
