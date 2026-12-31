@@ -10,7 +10,8 @@ Monde
 │   └ Minuteur      son signal timeout cache la Lampe
 ├ Jardin            à (0, 0, 10)
 │ ├ Arbre
-│ └ Banc
+│ ├ Banc
+│ └ Fleur
 └ Coffre            la scène coffre.tscn
 ```
 
@@ -154,14 +155,14 @@ Refusé : rien ne change.
 ## Monter un nœud
 
 ```
-select Jardin/Banc
+select Jardin/Fleur
 run MoveNodeUp
 ```
 ```diff
-  Jardin: Node3D (position (0, 0, 10))
-+ Jardin/Banc: Node3D
   Jardin/Arbre: Node3D
-- Jardin/Banc: Node3D
++ Jardin/Fleur: Node3D
+  Jardin/Banc: Node3D
+- Jardin/Fleur: Node3D
   Coffre: Node3D de coffre.tscn
 ```
 
@@ -176,11 +177,13 @@ run MoveNodeDown
 + Jardin: Node3D (position (0, 0, 10))
 + Jardin/Arbre: Node3D
 + Jardin/Banc: Node3D
++ Jardin/Fleur: Node3D
   Maison: Node3D (position (5, 0, 0), rotation (0, 90, 0))
   Maison/Lampe/Minuteur: Timer
 - Jardin: Node3D (position (0, 0, 10))
 - Jardin/Arbre: Node3D
 - Jardin/Banc: Node3D
+- Jardin/Fleur: Node3D
   Coffre: Node3D de coffre.tscn
 ```
 
@@ -241,6 +244,7 @@ run MakeRoot
 - Jardin: Node3D (position (0, 0, 10))
 - Jardin/Arbre: Node3D
 - Jardin/Banc: Node3D
+- Jardin/Fleur: Node3D
 - Coffre: Node3D de coffre.tscn
 - Maison/Lampe/Minuteur.timeout -> Maison/Lampe.hide()
 + .: Node3D (position (5, 0, 0), rotation (0, 90, 0))
@@ -251,6 +255,7 @@ run MakeRoot
 + Monde/Jardin: Node3D (position (0, 0, 10))
 + Monde/Jardin/Arbre: Node3D
 + Monde/Jardin/Banc: Node3D
++ Monde/Jardin/Fleur: Node3D
 + Monde/Coffre: Node3D de coffre.tscn
 + Lampe/Minuteur.timeout -> Lampe.hide()
 ```

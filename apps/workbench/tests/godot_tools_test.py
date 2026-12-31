@@ -37,6 +37,28 @@ class GodotTools(unittest.TestCase):
         self.assertEqual(len(errors), 4, errors)
         self.assertEqual(tools.check_tools([{**GRID, "commands": ["ShowGrid"]}]), [])
 
+    def test_a_readable_test_proves_what_we_have_only(self):
+        owners, _ = tools.sort_items(tools.items(a_list()), [GRID, REST])
+        self.assertEqual(tools.check_proofs({"shortcut:grid/show": "Montrer"}, owners), [])
+        errors = tools.check_proofs({"dock:3D > Bake": "Cuire", "menu:Nowhere": "Rien"}, owners)
+        self.assertEqual(errors, ["« Cuire » prouve dock:3D > Bake, que godot-tools.toml dit absent", "« Rien » prouve menu:Nowhere, que Godot n’a pas"])
+
+    def test_a_readable_test_is_read_or_refused(self):
+        def read(text):
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder, "domaine.md")
+                path.write_text("# Domaine\n\n## Un test\n" + text, encoding="utf-8")
+                return tools.features.read(path)
+
+        steps = "\n```\nselect A\nrun Duplicate\n```\n"
+        [test] = read("\nProuve aussi : `menu:A`\n" + steps + "```diff\n+ A2: Node\n```\n")
+        self.assertEqual((test.domain, test.commands(), test.change), ("Domaine", ["Duplicate"], ["+ A2: Node"]))
+        self.assertEqual(set(tools.features.proven([test])), {"shortcut:scene_tree/duplicate", "menu:A"})
+        [refused] = read(steps + "\nRefusé : rien ne change.\n")
+        self.assertEqual(tools.features.proven([refused]), {})
+        for wrong in (steps, steps + "\nRefusé\n```diff\n+ A\n```\n", "\n```\nsaute A\n```\n```diff\n+ A\n```\n"):
+            self.assertRaises(ValueError, read, wrong)
+
     def test_a_partial_tool_says_which_items_are_not_there(self):
         partial = {**GRID, "state": "partial", "lacks": "le bouton", "without": ["dock:3D > View > *"]}
         owners, errors = tools.sort_items(tools.items(a_list()), [partial, REST])

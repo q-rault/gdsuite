@@ -133,7 +133,8 @@ def prove(editor, feature, start):
         editor.do("key", "escape")
     editor.undo_all()
     if editor.text() != start:
-        raise AssertionError(f"« {feature.name} » laisse une scène que l’annulation ne rend pas : la suite est arrêtée")
+        problems = problems or ["annuler ne rend pas la scène de départ :\n" + difference(start.splitlines(), editor.text().splitlines())]
+        raise AssertionError("\n".join([f"FAIL {feature.name}, et les tests suivants n’ont plus leur scène de départ", *problems]))
     return scene, problems
 
 

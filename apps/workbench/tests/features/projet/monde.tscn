@@ -26,6 +26,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
 
 [node name="Banc" type="Node3D" parent="Jardin" unique_id=8]
 
+[node name="Fleur" type="Node3D" parent="Jardin" unique_id=10]
+
 [node name="Coffre" parent="." unique_id=9 instance=ExtResource("1_coffre")]
 
 [connection signal="timeout" from="Maison/Lampe/Minuteur" to="Maison/Lampe" method="hide"]
