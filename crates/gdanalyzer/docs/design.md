@@ -245,6 +245,7 @@ gdanalyzer targets Godot 4.8. A new Godot release means:
    `analyzer.rs`, and that of `gdscript_parser.cpp` beyond syntax to
    `lower.rs`.
 3. `data/engine-<version>.json` is extracted from the new engine:
-   `godot --headless --dump-extension-api`, then
-   `python3 scripts/slim_api.py extension_api.json data/engine-<version>.json`.
+   `godot --headless --dump-extension-api`, then `scripts/class_db.gd` for the
+   members the extension API leaves out (its first lines say how), then
+   `python3 scripts/slim_api.py extension_api.json class_db.json data/engine-<version>.json`.
 4. `conformance` on the new test scripts shows what changed.

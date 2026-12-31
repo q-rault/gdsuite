@@ -423,6 +423,13 @@ fn add_members(
                             .constants
                             .keys()
                             .chain(&builtin.enums)
+                            .chain(
+                                builtin
+                                    .enum_members
+                                    .values()
+                                    .flatten()
+                                    .map(|(name, _)| name),
+                            )
                             .map(String::as_str),
                     );
                 }
@@ -615,6 +622,8 @@ mod tests {
             ("global_pos|", "global_position"),
             ("Image.create_e|", "create_empty"),
             ("Node.ProcessMode.PROCESS_MODE_INH|", "PROCESS_MODE_INHERIT"),
+            ("Vector3.AXIS_|", "AXIS_X"),
+            ("light.fre|", "free"),
             ("pri|", "print"),
         ] {
             let buffer = format!("{source}\t{code}");
@@ -626,6 +635,17 @@ mod tests {
         assert!(names.contains(&"RotationEditMode"), "{names:?}");
         assert!(!names.contains(&"global_position"));
         assert!(!names.contains(&"look_at"));
+    }
+
+    #[test]
+    fn internal_members_are_not_suggested() {
+        let source = "extends Control\nfunc f(c: Curve):\n";
+        for code in ["_set_pos|", "self._|", "c._|"] {
+            let found = completion(&Project::new(), &format!("{source}\t{code}"));
+            for internal in ["_set_position", "_data", "_notification"] {
+                assert!(!names(&found).contains(&internal), "{code}: {internal}");
+            }
+        }
     }
 
     #[test]

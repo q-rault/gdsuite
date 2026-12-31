@@ -414,14 +414,19 @@ func _node_has_method(state: SceneState, node_path: String, method: String) -> V
 			for info: Dictionary in script.get_script_method_list():
 				if info["name"] == method:
 					return true
-			return ClassDB.class_has_method(script.get_instance_base_type(), method)
+			return _native_has_method(script.get_instance_base_type(), method)
 		if state.get_node_instance(node) != null:
 			return null
 		var type: String = str(state.get_node_type(node))
 		if type == "" or not ClassDB.class_exists(type):
 			return null
-		return ClassDB.class_has_method(type, method)
+		return _native_has_method(type, method)
 	return null
+
+
+# As `Object.has_method`: ClassDB doesn't have `free`, that Object handles itself.
+func _native_has_method(type: String, method: String) -> bool:
+	return method == "free" or ClassDB.class_has_method(type, method)
 
 
 # A node's path in its scene, as the .tscn writes it: "." for the root.

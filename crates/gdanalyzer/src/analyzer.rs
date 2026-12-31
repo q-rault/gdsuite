@@ -14,7 +14,7 @@
 //! silent where it isn't sure instead of reporting a false error.
 
 use crate::ast::*;
-use crate::engine::{Engine, GodotVersion, engine, engine_for};
+use crate::engine::{Engine, GodotVersion, MethodKind, engine, engine_for};
 use crate::project::Project;
 use crate::script::ParsedScript;
 use crate::types::{DataType, TypeKind, TypeSource, VariantType};
@@ -1700,21 +1700,15 @@ impl<'a> Analyzer<'a> {
                 external: None,
             }))
         };
-        if let Some(owner) =
-            self.native_has(native.to_string(), |i| i.properties.contains_key(name))
-        {
-            let (ty, read_only) = self.e.classes[&owner].properties[name].clone();
-            // `type_from_property` of the getter's return: an enum is typed.
-            let mut t = if ty.starts_with("enum::") {
-                self.engine_type(&ty)
-            } else {
-                self.type_from_engine(&ty)
-            };
+        if let Some(owner) = self.native_has(native.to_string(), |i| i.property(name).is_some()) {
+            let (ty, read_only) = self.e.classes[&owner].property(name).cloned().unwrap();
+            // `type_from_property` of the getter's return.
+            let mut t = self.engine_type(&ty);
             t.is_read_only = read_only;
             return hit(HitKind::NativeProperty, t);
         }
         if self
-            .native_has(native.to_string(), |i| i.methods.contains_key(name))
+            .native_has(native.to_string(), |i| i.method_info(name).is_some())
             .is_some()
         {
             return hit(
@@ -1723,7 +1717,7 @@ impl<'a> Analyzer<'a> {
             );
         }
         if self
-            .native_has(native.to_string(), |i| i.signals.contains(name))
+            .native_has(native.to_string(), |i| i.has_signal(name))
             .is_some()
         {
             return hit(
@@ -1732,7 +1726,7 @@ impl<'a> Analyzer<'a> {
             );
         }
         if self
-            .native_has(native.to_string(), |i| i.enums.contains(name))
+            .native_has(native.to_string(), |i| i.has_enum(name))
             .is_some()
         {
             return hit(
@@ -1740,9 +1734,7 @@ impl<'a> Analyzer<'a> {
                 self.native_enum_type(name, native, true),
             );
         }
-        if let Some(owner) = self.native_has(native.to_string(), |i| {
-            i.constants.contains_key(name) || i.enum_values.contains(name)
-        }) {
+        if let Some(owner) = self.native_has(native.to_string(), |i| i.has_integer_constant(name)) {
             let info = &self.e.classes[&owner];
             let in_enum = info
                 .enum_members
@@ -1786,19 +1778,10 @@ impl<'a> Analyzer<'a> {
     /// A native class's member, walking up its parents.
     fn native_has(
         &self,
-        mut class: String,
+        class: String,
         f: impl Fn(&crate::engine::NativeClass) -> bool,
     ) -> Option<String> {
-        while let Some(info) = self.e.classes.get(&class) {
-            if f(info) {
-                return Some(class);
-            }
-            if info.inherits.is_empty() {
-                break;
-            }
-            class = info.inherits.clone();
-        }
-        None
+        self.e.owner(&class, f).map(str::to_string)
     }
 
     /// A type named in the engine data ("int", "Node", "enum::...").
@@ -2718,10 +2701,7 @@ impl<'a> Analyzer<'a> {
         let in_native = name == "script"
             || self
                 .native_has(native.clone(), |i| {
-                    i.signals.contains(name)
-                        || i.properties.contains_key(name)
-                        || i.constants.contains_key(name)
-                        || i.enum_values.contains(name)
+                    i.has_signal(name) || i.property(name).is_some() || i.has_integer_constant(name)
                 })
                 .is_some();
         if in_native {
@@ -3571,7 +3551,7 @@ impl<'a> Analyzer<'a> {
                 TypeKind::Native => {
                     let link_name = self.name(chain[1]);
                     if self
-                        .native_has(result.native_type.clone(), |i| i.enums.contains(&link_name))
+                        .native_has(result.native_type.clone(), |i| i.has_enum(&link_name))
                         .is_some()
                     {
                         if chain.len() > 2 {
@@ -3643,10 +3623,7 @@ impl<'a> Analyzer<'a> {
             return false;
         };
         let native = self.dt(c).native_type;
-        !native.is_empty()
-            && self
-                .native_has(native, |i| i.enums.contains(name))
-                .is_some()
+        !native.is_empty() && self.native_has(native, |i| i.has_enum(name)).is_some()
     }
 
     /// Whether `class`'s chain of script classes reaches `target` (by fully
@@ -4421,15 +4398,15 @@ impl<'a> Analyzer<'a> {
         let mut native = self.dt(class).native_type;
         if !native.is_empty() {
             while let Some(info) = self.e.classes.get(&native) {
-                let what = if info.methods.contains_key(&name) {
+                let what = if info.has_method(&name) {
                     "method"
-                } else if info.signals.contains(&name) {
+                } else if info.has_signal(&name) {
                     "signal"
-                } else if info.properties.contains_key(&name) {
+                } else if info.property(&name).is_some() {
                     "property"
-                } else if info.constants.contains_key(&name) {
+                } else if info.has_integer_constant(&name) {
                     "constant"
-                } else if info.enums.contains(&name) {
+                } else if info.has_enum(&name) {
                     "enum"
                 } else {
                     ""
@@ -4627,30 +4604,9 @@ impl<'a> Analyzer<'a> {
             return;
         }
         base.is_meta_type = false;
-        let parent = if name == "_get_property_list"
-            && self.script_chain_function(&base, name) == Some(false)
-        {
-            // Object's virtual, left out of the extension API.
-            let mut ret = DataType::builtin(VariantType::Array, TypeSource::AnnotatedExplicit);
-            ret.set_container_element_type(
-                0,
-                DataType::builtin(VariantType::Dictionary, TypeSource::AnnotatedExplicit),
-            );
-            Sig {
-                ret,
-                params: vec![],
-                defaults: 0,
-                vararg: false,
-                is_static: false,
-                is_virtual: true,
-                is_abstract: false,
-                is_coroutine: false,
-            }
-        } else {
-            match self.get_function_signature(f, false, &base, name) {
-                SigLookup::Found(sig) => *sig,
-                _ => return,
-            }
+        let parent = match self.get_function_signature(f, false, &base, name) {
+            SigLookup::Found(sig) => *sig,
+            _ => return,
         };
         if parent.ret.unknown
             || parent.ret.is_resolving()
@@ -4660,12 +4616,15 @@ impl<'a> Analyzer<'a> {
         }
         let mut valid = fd.is_static == parent.is_static;
         if fd.return_type.is_none() {
-            let t = if name == "_get_property_list" && parent.is_virtual {
-                DataType::builtin(VariantType::Array, TypeSource::AnnotatedInferred)
-            } else {
-                parent.ret.clone()
-            };
-            self.set_dt(f, t);
+            // Godot 4.6 leaves it untyped, whatever the parent returns.
+            if self.version > GodotVersion::V4_6 {
+                let t = if name == "_get_property_list" && parent.is_virtual {
+                    DataType::builtin(VariantType::Array, TypeSource::AnnotatedInferred)
+                } else {
+                    parent.ret.clone()
+                };
+                self.set_dt(f, t);
+            }
         } else {
             let ret = self.dt(f);
             if ret.unknown {
@@ -4751,9 +4710,7 @@ impl<'a> Analyzer<'a> {
         // A native method that isn't virtual (it has a method bind).
         if self.script_chain_function(&base, name) == Some(false)
             && !parent.is_virtual
-            && let Some(owner) = self.native_has(base.native_type.clone(), |i| {
-                i.methods.get(name).is_some_and(|m| !m.flag)
-            })
+            && let Some(owner) = self.native_has(base.native_type.clone(), |i| i.has_method(name))
         {
             self.warn(f, "NATIVE_METHOD_OVERRIDE", vec![name.to_string(), owner]);
         }
@@ -6444,7 +6401,7 @@ impl<'a> Analyzer<'a> {
                                 .builtins
                                 .get(bt.builtin_type.name())
                                 .and_then(|b| b.methods.get(&member))
-                                .is_some_and(|m| !m.flag);
+                                .is_some_and(|m| !m.is_const);
                             if non_const {
                                 self.warn(
                                     current,
@@ -6815,10 +6772,13 @@ impl<'a> Analyzer<'a> {
             Some((b, n)) if !self.e.global_enums.contains(qualified) => (b, n),
             _ => ("", qualified),
         };
+        let no_values = Vec::new();
         let values = if base.is_empty() {
             self.e.global_enum_members.get(qualified)
         } else if let Some(c) = self.e.classes.get(base) {
-            c.enum_members.get(name)
+            // `Control.LayoutMode` is a type for ClassDB, but not an enum it has:
+            // Godot gives it no values.
+            c.enum_members.get(name).or(Some(&no_values))
         } else {
             self.e
                 .builtins
@@ -6849,7 +6809,7 @@ impl<'a> Analyzer<'a> {
     /// `make_native_enum_type`: the enum `name` of `native` or of the parent
     /// that declares it.
     fn native_enum_type(&self, name: &str, native: &str, meta: bool) -> DataType {
-        match self.native_has(native.to_string(), |i| i.enums.contains(name)) {
+        match self.native_has(native.to_string(), |i| i.has_enum(name)) {
             Some(owner) => self.engine_enum_type(&format!("{owner}.{name}"), meta),
             None => DataType::unknown(),
         }
@@ -7099,50 +7059,19 @@ impl<'a> Analyzer<'a> {
         }
         if let Some(m) = self.native_method(&native, function_name) {
             let mut sig = self.sig_from_engine(&m, false);
-            sig.is_virtual = m.flag;
+            sig.is_virtual = m.kind == MethodKind::Virtual;
             if self.e.singletons.contains(&native) {
                 sig.is_static = true;
             }
             return SigLookup::Found(Box::new(sig));
-        }
-        if function_name == "_init" {
-            // Object's virtual constructor, left out of the extension API.
-            return SigLookup::Found(Box::new(Sig {
-                ret: DataType::builtin(VariantType::Nil, TypeSource::AnnotatedExplicit),
-                params: Vec::new(),
-                defaults: 0,
-                vararg: false,
-                is_static: false,
-                is_virtual: true,
-                is_abstract: false,
-                is_coroutine: false,
-            }));
-        }
-        // Object's other virtual methods (`BIND_OBJ_CORE_METHOD`, the same
-        // in Godot 4.6 to 4.8) aren't in the extension API; Godot finds them.
-        if matches!(
-            function_name,
-            "_get"
-                | "_get_property_list"
-                | "_iter_get"
-                | "_iter_init"
-                | "_iter_next"
-                | "_notification"
-                | "_property_can_revert"
-                | "_property_get_revert"
-                | "_set"
-                | "_to_string"
-                | "_validate_property"
-        ) {
-            return SigLookup::Unknown;
         }
         SigLookup::NotFound
     }
 
     /// A native class's method, walking up its parents.
     fn native_method(&self, class: &str, name: &str) -> Option<crate::engine::Method> {
-        let owner = self.native_has(class.to_string(), |i| i.methods.contains_key(name))?;
-        Some(self.e.classes[&owner].methods[name].clone())
+        let owner = self.e.owner(class, |i| i.method_info(name).is_some())?;
+        self.e.classes[owner].method_info(name).cloned()
     }
 
     /// Whether `expr` preloads something other than a script: a resource,
@@ -8117,7 +8046,7 @@ impl<'a> Analyzer<'a> {
             None
         };
         if let Some(m) = method {
-            if !m.is_static && !m.flag {
+            if !m.is_static && !m.is_const {
                 self.push_error(
                     format!("Cannot call non-const Dictionary function \"{function_name}()\" on enum \"{enum_name}\"."),
                     expr,

@@ -647,16 +647,12 @@ fn native_has_method(
     class: &str,
     method: &str,
 ) -> Option<bool> {
-    let mut current = engine.classes.get(class)?;
-    loop {
-        if current.methods.contains_key(method) {
-            return Some(true);
-        }
-        if current.inherits.is_empty() {
-            return Some(false);
-        }
-        current = engine.classes.get(&current.inherits)?;
-    }
+    engine.classes.get(class)?;
+    Some(
+        engine
+            .owner(class, |c| c.object_has_method(method))
+            .is_some(),
+    )
 }
 
 /// Whether the script at `path` (a `res://` path), its base scripts or its

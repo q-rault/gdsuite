@@ -24,7 +24,9 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           "$GODOT_EXE" --headless --dump-extension-api
-          python3 "$GITHUB_WORKSPACE/crates/gdanalyzer/scripts/slim_api.py" extension_api.json "$GITHUB_WORKSPACE/crates/gdanalyzer/data/engine-${GODOT}.json"
+          mkdir class_db && touch class_db/project.godot
+          "$GODOT_EXE" --headless --path class_db --script "$GITHUB_WORKSPACE/crates/gdanalyzer/scripts/class_db.gd" -- "$PWD/class_db.json"
+          python3 "$GITHUB_WORKSPACE/crates/gdanalyzer/scripts/slim_api.py" extension_api.json class_db.json "$GITHUB_WORKSPACE/crates/gdanalyzer/data/engine-${GODOT}.json"
       - uses: actions/upload-artifact@v6
         with:
           name: engine-${{ inputs.godot }}
