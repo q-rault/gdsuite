@@ -41,7 +41,11 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   un qui échoue au hasard : cherchez la cause. Retirez-en un dès qu’il passe, sinon le job échoue.
 - Avant chaque push qui touche au code Rust, lancez `./check.sh lint` : il compile aussi l’application
   ordinaire. `./check.sh build test` ne compile que celle des tests, et peut réussir quand l’autre ne compile plus.
-- Le job `modes` sur Linux et le job `check` sur macOS suffisent, sauf pour ce qu’ils ne prouvent pas.
+- Le workflow `workbench macos` compile et lance les tests unitaires sur macOS : chaque nuit si Workbench a
+  changé, et sur les PR qui touchent `engine/`, `shared/`, `launcher/`, `host/src/system/`, `host/src/keys.rs`
+  ou les dépendances. Si une PR met un `cfg` de macOS ailleurs, lancez-le sur sa branche :
+  `gh workflow run workbench-macos.yml --ref <branche>`.
+- Le job `modes` sur Linux et ce workflow suffisent, sauf pour ce qu’ils ne prouvent pas.
   Lancez alors sur un Mac, avant la fusion :
   - la suite complète, si la PR touche le code propre à macOS (`system/macos.rs`, les fichiers `*_macos.rs`,
     un `cfg` de macOS), la fenêtre, un script lancé sur Mac, ou le dessin par la carte graphique : Linux

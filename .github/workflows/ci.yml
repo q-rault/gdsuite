@@ -21,13 +21,17 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  # What to test. A change to GDSuite Workbench alone (apps/) has nothing to test
-  # here: it has its own Cargo workspace and workflow. The run still ends green,
-  # as Nightly and Cut release ask for one on main's last commit.
+  # Which jobs the changes can affect: scripts/ci_plan.py says, with an output named
+  # after each job. A change to GDSuite Workbench alone (apps/) affects none: it has
+  # its own Cargo workspace and workflow. The run still ends green, as Nightly and
+  # Cut release ask for one on main's last commit.
   plan:
     runs-on: ubuntu-latest
     outputs:
-      run: ${{ steps.plan.outputs.run }}
+      lint: ${{ steps.plan.outputs.lint }}
+      unit: ${{ steps.plan.outputs.unit }}
+      test: ${{ steps.plan.outputs.test }}
+      install-scripts: ${{ steps.plan.outputs.install-scripts }}
       matrix: ${{ steps.versions.outputs.matrix }}
       latest: ${{ steps.versions.outputs.latest }}
     steps:
@@ -41,9 +45,15 @@ jobs:
       - id: versions
         uses: ./.github/actions/godot-versions
         with:
-          # Linux covers each series. Add macOS after merge.
-          latest-on: ${{ github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]' }}
+          # Linux covers each series. e2e.yml tests macOS, before each nightly and release.
+          latest-on: '["windows-latest"]'
           deprecated: 'true'
+      # A few seconds: not worth a job.
+      - name: Test the CI and release scripts
+        run: |
+          python3 -B scripts/test_ci_plan.py
+          python3 -B scripts/test_nightly.py
+          python3 -B scripts/test_publish_workspace.py
       # A warning, not a failure: a pull request that changes what users see
       # (commands, settings, messages, the editor addon) and no page of the docs.
       - name: Docs changed with user-facing code?
@@ -61,7 +71,7 @@ jobs:
   # like) from Linux without their linkers. The OS jobs below only test.
   lint:
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -75,9 +85,6 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
       - run: python3 scripts/release.py check-version-sync
-      - run: python3 -B scripts/test_publish_workspace.py
-      - run: python3 -B scripts/test_nightly.py
-      - run: python3 -B scripts/test_ci_plan.py
       # Two versions of a GD* crate means a tool was built against an older
       # library: the binary would carry both (gdanalyzer's engine data is
       # 1.6 MB per Godot version) and they could disagree.
@@ -121,7 +128,7 @@ jobs:
   test:
     name: ${{ matrix.os }} / Godot ${{ matrix.godot }}
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: needs.plan.outputs.test == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -139,9 +146,6 @@ jobs:
           # e2e.yml restores this cache too.
           shared-key: test
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.godot == needs.plan.outputs.latest }}
-      # Windows runs these in parallel with the Godot job below.
-      - if: matrix.godot == needs.plan.outputs.latest && runner.os != 'Windows'
-        run: cargo test --workspace --exclude gdcompile --locked
       - uses: ./.github/actions/setup-godot
         with:
           version: ${{ matrix.godot }}
@@ -162,27 +166,34 @@ jobs:
           py=$(command -v python3 || command -v python)
           "$py" benchmarks/migration_corpus.py --gdtest-bin "$gdtest" --godot-exe "$GODOT_EXE"
 
-  windows-unit:
-    name: Windows workspace tests
+  # What needs no Godot.
+  unit:
+    name: workspace tests (${{ matrix.os }})
     needs: plan
-    if: needs.plan.outputs.run == 'true'
-    runs-on: windows-latest
+    if: needs.plan.outputs.unit != '[]'
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.unit) }}
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
         with:
           # The Godot job saves different targets, including the cache e2e.yml uses.
-          shared-key: windows-unit
+          shared-key: unit
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --workspace --exclude gdcompile --locked
+      # A change to gdcompile's docs alone starts no Godot job.
+      - run: cargo test -p gdcompile --test docs --locked
 
   # scripts/install.sh and install.ps1, as the docs give them, against the
   # latest release: the archive's SHA-256 checked, gdsuite runs.
   install-scripts:
     name: install script (${{ matrix.os }})
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: needs.plan.outputs.install-scripts == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -206,7 +217,7 @@ jobs:
   # One status for branch protection, including failures in the plan.
   check:
     if: always()
-    needs: [plan, lint, test, windows-unit, install-scripts]
+    needs: [plan, lint, test, unit, install-scripts]
     runs-on: ubuntu-latest
     steps:
       # alert-on-failure.yml knows this step by its name.
@@ -215,6 +226,7 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -e '
-            (if .plan.outputs.run == "false" then "skipped" else "success" end) as $expected
-            | .plan.result == "success" and all(del(.plan)[]; .result == $expected)
+            .plan as $plan | $plan.result == "success" and all(del(.plan) | to_entries[];
+              $plan.outputs[.key] as $planned
+              | .value.result == (if $planned == "false" or $planned == "[]" then "skipped" else "success" end))
           ' <<< "$RESULTS"

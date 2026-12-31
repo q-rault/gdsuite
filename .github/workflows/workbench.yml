@@ -1,9 +1,11 @@
 name: workbench
 
 # GDSuite Workbench, the editor in apps/workbench, also when a crate it uses
-# changes. On Linux: its unit tests, Clippy, and every end-to-end test without a
-# window, in several parts at once. On macOS, which its users have: its build,
-# unit tests and Clippy.
+# changes: its unit tests, Clippy, and every end-to-end test without a window, in
+# several parts at once. All on Linux: workbench-macos.yml builds it on macOS.
+#
+# A pull request that only changes the crates runs the unit tests and Clippy, which
+# compile all of Workbench. main then runs the end-to-end tests.
 #
 # The Linux runners have no graphics card: Mesa draws with the processor, so the
 # tests get longer limits. A mode that cannot pass there is listed with its reason
@@ -13,8 +15,7 @@ name: workbench
 # This workflow runs code from pull requests, also from forks: it can only read,
 # its actions are pinned to a commit, and only main saves the build caches.
 #
-# A new push does not cancel the Linux jobs of the one before, so a fix can be
-# pushed at once. Only the macOS job, whose runners are scarce, is cancelled.
+# A new push does not cancel the jobs of the one before, so a fix can be pushed at once.
 on:
   push:
     branches: [main]
@@ -22,13 +23,19 @@ on:
       - .github/workflows/workbench.yml
       - .github/actions/workbench-linux/**
       - .github/actions/setup-godot/**
-      - scripts/ci_plan.py
-      - scripts/nightly.py
       - apps/workbench/**
       - '!apps/workbench/**/*.md'
-      - crates/gdanalyzer/**
-      - crates/gdsyntax/**
-      - crates/gdtidy/**
+      # workbench-godot-tools.yml checks these.
+      - '!apps/workbench/godot/**'
+      - '!apps/workbench/godot-tools.toml'
+      # Only what Workbench compiles: not their tests, nor their docs.
+      - crates/gdanalyzer/src/**
+      - crates/gdanalyzer/data/**
+      - crates/gdanalyzer/Cargo.toml
+      - crates/gdsyntax/src/**
+      - crates/gdsyntax/Cargo.toml
+      - crates/gdtidy/src/**
+      - crates/gdtidy/Cargo.toml
       - Cargo.toml
       - Cargo.lock
   pull_request:
@@ -39,12 +46,11 @@ permissions:
   contents: read
 
 jobs:
-  # A merged pull request was usually tested with exactly the files main then
-  # has. Testing them again would hold a macOS runner, which are scarce: other
-  # runs have failed for want of one. main tests what no pull request did, and
-  # when its cache is missing.
+  # On a pull request: whether the end-to-end tests can change. On main: a merged pull
+  # request was usually tested with exactly the files main then has, so main tests
+  # what no pull request did, and when its cache is missing.
   plan:
-    if: github.event_name == 'push'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -52,9 +58,12 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
+      modes: ${{ steps.plan.outputs.modes }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # The merge of a pull request, and its base.
+          fetch-depth: 2
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - &rust-cache-version
@@ -66,10 +75,8 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          # The same keys as the cache steps below. The macOS job restores any that
-          # starts with `workbench-`: those of Linux must not.
+          # The same keys as the cache steps below.
           CACHE_KEYS: >-
-            workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
             linux-workbench-tests-${{ hashFiles('apps/workbench/**/Cargo.lock', 'Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
             linux-workbench-unit-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
         run: python3 -B scripts/ci_plan.py workbench
@@ -77,10 +84,8 @@ jobs:
   # The build without a window that the end-to-end tests share.
   build:
     needs: plan
-    outputs:
-      outdated: ${{ steps.head.outputs.outdated }}
     # Also when the plan was skipped or failed.
-    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.modes != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -131,16 +136,6 @@ jobs:
           compression-level: 0
           overwrite: true
           retention-days: 1
-      # The macOS job of an older push, starting late, would cancel the newer one.
-      - name: Has the pull request moved on?
-        id: head
-        if: github.event_name == 'pull_request'
-        env:
-          NUMBER: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/pull/$NUMBER/head" | cut -f1)
-          if [ -n "$head" ] && [ "$head" != "$SHA" ]; then echo "outdated=true" >> "$GITHUB_OUTPUT"; fi
 
   # A part stays green when a mode fails, with a warning: `modes` fails once for all
   # of them, so that whoever watches the pull request hears of it once.
@@ -205,7 +200,7 @@ jobs:
   modes:
     needs: [plan, build, part]
     # Report missing shards and fail if infrastructure failed even when reports exist.
-    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.modes != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -282,56 +277,6 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: apps/workbench
         run: ./check.sh lint
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
-        with:
-          path: |
-            ~/.cargo/registry
-            apps/workbench/.build/target
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Logs of what failed
-        if: failure()
-        run: tail -n 60 apps/workbench/.build/check/*.log
-
-  check:
-    needs: [plan, build]
-    # What does not compile on Linux takes none of the few macOS runners.
-    if: >-
-      ${{ !cancelled() && needs.plan.outputs.run != 'false' && needs.build.result == 'success'
-      && needs.build.outputs.outdated != 'true' }}
-    concurrency:
-      group: workbench-macos-${{ github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    # Apple Silicon.
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          components: clippy
-      - *rust-cache-version
-      - uses: ./.github/actions/setup-godot
-        with:
-          version: '4.8'
-      # Saves from main only: PR caches are not visible to other PRs.
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        id: cache
-        with:
-          path: |
-            ~/.cargo/registry
-            apps/workbench/.build/target
-          key: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
-          restore-keys: workbench-
-      - name: Build, unit tests and Clippy
-        working-directory: apps/workbench
-        run: |
-          export GODOT_APP="${GODOT_EXE%/Contents/MacOS/Godot}"
-          ./check.sh build
-          ./check.sh unit
-          ./check.sh lint
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         with:

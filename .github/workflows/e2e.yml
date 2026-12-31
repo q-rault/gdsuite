@@ -43,16 +43,26 @@ jobs:
         with:
           ref: ${{ inputs.source || github.sha }}
       # The runner's own Rust, like ci.yml's test jobs, whose cache this
-      # restores: the cache is only for the same Rust version. It is not saved
-      # from here, ci.yml keeps it fresh.
+      # restores: the cache is only for the same Rust version. ci.yml keeps it
+      # fresh, except on macOS, which only this workflow tests.
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test
-          save-if: false
+          save-if: ${{ runner.os == 'macOS' && github.ref == 'refs/heads/main' }}
       - run: cargo build -p gdsuite --locked
       - uses: ./.github/actions/setup-godot
         with:
           version: ${{ matrix.godot }}
+      # ci.yml tests Linux and Windows on each change. macOS runners are scarce:
+      # it is tested here, before each nightly and each release.
+      - name: Workspace tests and GDScript self-tests
+        if: runner.os == 'macOS'
+        run: |
+          cargo test --workspace --locked
+          cd crates/gdtest
+          # Godot can crash on exit after import. The tests check the class cache.
+          "$GODOT_EXE" --headless --path . --import || true
+          ../../target/debug/gdtest --reporter tap
       - name: Run the documented workflow in a new project
         shell: bash
         env:

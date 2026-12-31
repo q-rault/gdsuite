@@ -17,7 +17,7 @@ class Plan(unittest.TestCase):
         self.root = Path(tmp.name) / "repo"
         self.root.mkdir()
         self.out = Path(tmp.name) / "output"
-        env = patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", CACHE_KEYS="workbench-1 workbench-linux-1",
+        env = patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", CACHE_KEYS="tests-1 unit-1",
                          GITHUB_OUTPUT=str(self.out), GITHUB_STEP_SUMMARY=os.devnull)
         env.start()
         self.addCleanup(env.stop)
@@ -42,7 +42,21 @@ class Plan(unittest.TestCase):
     def on_main(self, *passed):
         runs = [{"head_sha": sha, "event": "push"} for sha in passed]
         with patch.object(ci_plan, "api", return_value={"workflow_runs": runs}):
-            return ci_plan.gdsuite()[0]
+            return any(ci_plan.gdsuite()[0].values())
+
+    def in_pull_request(self, command, *names):
+        """What a pull request that changes these files tests."""
+        base = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "--detach")
+        for name in names:
+            self.change(name)
+        head = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", base)
+        self.git("merge", "-q", "--no-ff", "-m", "merge", head)
+        with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request"):
+            outputs = command()[0]
+        self.git("checkout", "-q", base)
+        return outputs
 
     def test_workbench_alone_is_skipped_on_main(self):
         self.change("apps/workbench/open.sh")
@@ -61,28 +75,66 @@ class Plan(unittest.TestCase):
         self.assertTrue(self.on_main("0" * 40))
         fork = {"workflow_runs": [{"head_sha": self.first, "event": "pull_request"}]}
         with patch.object(ci_plan, "api", return_value=fork):
-            self.assertTrue(ci_plan.gdsuite()[0])
+            self.assertTrue(all(ci_plan.gdsuite()[0].values()))
 
     def test_pull_request_is_compared_with_its_base(self):
-        base = self.git("branch", "--show-current")
-        for name, needed in [("apps/workbench/open.sh", False), ("src/main.rs", True)]:
-            self.git("checkout", "-qb", f"pr-{needed}", base)
-            self.change(name)
-            self.git("checkout", "-q", "--detach", base)
-            self.git("merge", "-q", "--no-ff", "-m", "merge", f"pr-{needed}")
-            with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request"):
-                self.assertEqual(ci_plan.gdsuite()[0], needed)
+        linux, windows = "ubuntu-latest", "windows-latest"
+        for names, lint, unit, godot, install in [
+            (["apps/workbench/open.sh", "AGENTS.md", ".github/workflows/docs.yml", "docs/app/page.tsx"], False, [], False, False),
+            (["docs/content/docs/index.mdx"], False, [linux], False, False),
+            (["crates/gdcompile/docs/cli-reference.mdx", "crates/gdtidy/README.md"], False, [linux], False, False),
+            (["src/main.rs"], True, [linux, windows], False, False),
+            (["crates/gdtidy/src/lib.rs"], True, [linux, windows], False, False),
+            (["crates/gdsyntax/src/lib.rs"], True, [linux, windows], True, False),
+            (["Cargo.lock"], True, [linux, windows], True, False),
+            (["scripts/install.sh", "scripts/nightly.py"], False, [], False, True),
+            ([".github/actions/setup-godot/action.yml", "docs/content/docs/index.mdx"], False, [linux], True, False),
+            ([".github/workflows/ci.yml"], True, [linux, windows], True, True),
+            (["a-new-folder/file"], True, [linux, windows], True, True),
+        ]:
+            with self.subTest(names):
+                self.assertEqual(self.in_pull_request(ci_plan.gdsuite, *names),
+                                 {"lint": lint, "unit": unit, "test": godot, "install-scripts": install})
+
+    def test_a_file_that_is_gone_can_break_a_link_of_the_docs(self):
+        passed = self.change("rfcs/install.md")
+        self.git("mv", "rfcs/install.md", "rfcs/setup.md")
+        self.git("commit", "-qm", "rename")
+        self.assertTrue(self.on_main(passed))
+
+    def test_a_pull_request_on_the_crates_skips_workbenchs_end_to_end_tests(self):
+        for names, modes in [
+            (["crates/gdanalyzer/src/lib.rs", "Cargo.lock"], False),
+            (["crates/gdanalyzer/src/lib.rs", "apps/workbench/README.md", "apps/workbench/godot-tools.toml"], False),
+            (["crates/gdanalyzer/src/lib.rs", "apps/workbench/open.sh"], True),
+            ([".github/workflows/workbench.yml"], True),
+        ]:
+            with self.subTest(names):
+                self.assertEqual(self.in_pull_request(ci_plan.workbench, *names), {"run": True, "modes": modes})
+
+    def test_macos_runs_once_for_what_changed(self):
+        def needed(event="schedule"):
+            runs = {"workflow_runs": [{"head_sha": self.first, "event": "schedule"}]}
+            with patch.object(ci_plan, "api", return_value=runs), patch.dict(os.environ, GITHUB_EVENT_NAME=event):
+                return ci_plan.macos()[0]["run"]
+
+        self.change("apps/workbench/README.md")
+        self.change("crates/gdanalyzer/tests/project.rs")
+        self.assertFalse(needed())
+        self.assertTrue(needed("workflow_dispatch"))
+        self.change("crates/gdanalyzer/src/lib.rs")
+        self.assertTrue(needed())
 
     def test_by_hand_and_release_branches_test_everything(self):
         with patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch"):
-            self.assertTrue(ci_plan.gdsuite()[0])
+            self.assertTrue(all(ci_plan.gdsuite()[0].values()))
         with patch.dict(os.environ, GITHUB_REF="refs/heads/release-1"):
-            self.assertTrue(ci_plan.gdsuite()[0])
+            self.assertTrue(all(ci_plan.gdsuite()[0].values()))
 
     def test_workbench_trusts_a_pull_request_with_the_same_files(self):
         tree = self.git("rev-parse", "HEAD^{tree}")
 
-        def needed(caches=("workbench-1", "workbench-linux-1"), tested=tree, runs=({"id": 42},), macos="success"):
+        def needed(caches=("tests-1", "unit-1"), tested=tree, runs=({"id": 42},), modes="success"):
             def api(path):
                 if path.startswith("actions/caches"):
                     return {"actions_caches": [{"key": cache} for cache in caches]}
@@ -93,25 +145,29 @@ class Plan(unittest.TestCase):
                 if path == "actions/runs/42/jobs?per_page=100":
                     return {"jobs": [
                         {"name": "Linux fast feedback", "conclusion": "success"},
-                        {"name": "modes", "conclusion": "success"},
-                        {"name": "check", "conclusion": macos},
+                        {"name": "modes", "conclusion": modes},
                     ]}
                 return {"workflow_runs": list(runs)}
             with patch.object(ci_plan, "api", api):
-                return ci_plan.workbench()[0]
+                outputs = ci_plan.workbench()[0]
+                self.assertEqual(outputs["run"], outputs["modes"])
+                return outputs["run"]
 
         self.assertFalse(needed())
-        self.assertTrue(needed(caches=("workbench-10", "workbench-linux-1")))
-        self.assertTrue(needed(caches=("workbench-1",)))
+        self.assertTrue(needed(caches=("tests-10", "unit-1")))
+        self.assertTrue(needed(caches=("tests-1",)))
         self.assertTrue(needed(tested="other"))
         self.assertTrue(needed(runs=()))
-        self.assertTrue(needed(macos="skipped"))
+        self.assertTrue(needed(modes="skipped"))
 
     def test_an_error_tests_everything(self):
-        def fail():
-            raise subprocess.CalledProcessError(1, "gh")
-        ci_plan.main(fail)
-        self.assertEqual(self.out.read_text(), "run=true\n")
+        with patch.object(ci_plan, "api", side_effect=subprocess.CalledProcessError(1, "gh")):
+            ci_plan.main(ci_plan.gdsuite)
+            ci_plan.main(ci_plan.workbench)
+        self.assertEqual(self.out.read_text().splitlines(), [
+            "lint=true", 'unit=["ubuntu-latest", "windows-latest"]', "test=true", "install-scripts=true",
+            "run=true", "modes=true",
+        ])
 
 
 if __name__ == "__main__":

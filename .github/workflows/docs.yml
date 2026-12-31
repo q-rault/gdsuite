@@ -12,9 +12,14 @@ on:
     types: [completed]
   pull_request:
     paths:
-      - 'crates/gdsyntax/**'
-      - 'crates/gdanalyzer/**'
-      - 'crates/gdtidy/**'
+      # What the Playground compiles.
+      - 'crates/gdsyntax/src/**'
+      - 'crates/gdsyntax/Cargo.toml'
+      - 'crates/gdanalyzer/src/**'
+      - 'crates/gdanalyzer/data/**'
+      - 'crates/gdanalyzer/Cargo.toml'
+      - 'crates/gdtidy/src/**'
+      - 'crates/gdtidy/Cargo.toml'
       - Cargo.toml
       - 'docs/**'
       - '!docs/content/workbench/**'
