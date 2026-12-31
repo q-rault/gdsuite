@@ -33,6 +33,38 @@ Ce que ce chiffre ne dit pas :
 | Projet | 45 | 10 | 22 % |
 | Aide | 9 | 8 | 89 % |
 
+## Ce qui est prouvé, élément par élément
+
+Dans ces domaines, chaque action a un [test lisible](../tests/features/LISEZMOI.md), que le vrai Godot refait et dont il compare le résultat. Le mode `features` échoue si un seul ne passe pas. Les autres domaines n’ont encore que les tests cités par outil, plus bas.
+
+| Domaine | Prouvés | Présents, sans preuve | Absents |
+| --- | ---: | ---: | ---: |
+| Arbre de scène | 22 | 35 | 15 |
+
+### Arbre de scène : présents, sans preuve
+
+| Outil | Éléments |
+| --- | --- |
+| Montrer ou cacher, verrouiller et grouper | `dock:2D > Groups the selected node with its children. This…`, `dock:2D > Lock selected node, preventing selection and move…`, `dock:2D > Ungroups the selected node from its children. Chi…`, `dock:2D > Unlock selected node, allowing selection and move…`, `dock:3D > Groups the selected node with its children. This…`, `dock:3D > Lock selected node, preventing selection and move…`, `dock:3D > Ungroups the selected node from its children. Chi…`, `dock:3D > Unlock selected node, allowing selection and move…` |
+| Groupes d’un nœud et du projet | `dock:Groups`, `dock:Groups > Add a new group.`, `shortcut:docks/open_groups` |
+| Historique des actions | `dock:History`, `dock:History > Global`, `dock:History > Scene`, `shortcut:docks/open_history` |
+| Créer un nœud, avec le choix de la racine | `dock:Scene`, `dock:Scene > 2D Scene`, `dock:Scene > 3D Scene`, `dock:Scene > Other Node`, `dock:Scene > Toggle the display of favorite nodes.`, `dock:Scene > User Interface` |
+| Attacher un script | `dock:Scene > Attach a new or existing script to the selecte…`, `shortcut:scene_tree/attach_script` |
+| Filtrer l’arbre et ses options | `dock:Scene > Extra scene options.` |
+| Instancier une scène et modifier ses enfants | `dock:Scene > Instantiate a scene file as a Node. Creates an…`, `plugin:PackedSceneEditorPlugin`, `shortcut:scene_tree/open_scene_in_editor`, `shortcut:scene_tree/toggle_editable_children` |
+| Copier, couper, coller, dupliquer et supprimer des nœuds | `dock:Scene > Paste From Clipboard`, `shortcut:scene_tree/delete_no_confirm` |
+| Signaux et connexions | `dock:Signals`, `shortcut:connections_editor/disconnect` |
+| Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot | `shortcut:scene_tree/batch_rename`, `shortcut:scene_tree/show_in_file_system` |
+| Renommer, ordonner et changer de parent | `shortcut:scene_tree/copy_node_path` |
+
+### Arbre de scène : écarts mesurés avec Godot
+
+- Dupliquer un nœud : la copie s’appelle « LampeCopy », et non « Lampe2 ».
+- Dupliquer deux nœuds : la copie s’appelle « ArbreCopy », et non « Arbre2 ».
+- Dupliquer par le menu du clic droit : la copie s’appelle « BancCopy », et non « Banc2 ».
+- Coller à côté : le nœud collé va à la fin, et non juste après le nœud choisi.
+- Renommer avec un nom déjà pris : Godot accepte, et numérote le nom : « Arbre2 ».
+
 ## Scènes et fichiers
 
 | | Outil | Éléments | Ce qui manque, ou la raison | Tests |

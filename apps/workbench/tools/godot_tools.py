@@ -39,6 +39,8 @@ import tomllib
 from collections import Counter
 from pathlib import Path
 
+import features
+
 TOOLS = Path(__file__).resolve().parent
 EDITOR = TOOLS.parent
 ROOT = EDITOR
@@ -258,7 +260,7 @@ def known_tests():
     units = set()
     for path in (EDITOR / "host/src").rglob("*.rs"):
         units |= {f"unit:{name}" for name in re.findall(r"#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn (\w+)", path.read_text(encoding="utf-8"))}
-    return {"inspector", *re.search(r"\[(.*)\]", usage)[1].split("|")} | units
+    return {"inspector", "features", *re.search(r"\[(.*)\]", usage)[1].split("|")} | units
 
 
 def check_tools(tools):
@@ -286,6 +288,17 @@ def check_tools(tools):
     return errors
 
 
+def check_proofs(proofs, owners):
+    """A test of tests/features/ cannot prove what Godot does not have, or what we say we lack."""
+    errors = []
+    for item, test in proofs.items():
+        if item not in owners:
+            errors.append(f"« {test} » prouve {item}, que Godot n’a pas")
+        elif not we_have(item, owners[item]):
+            errors.append(f"« {test} » prouve {item}, que godot-tools.toml dit absent")
+    return errors
+
+
 def sources_of(owners, data):
     """The files behind each tool: those it cites, and those of its items."""
     files = {}
@@ -298,7 +311,7 @@ def sources_of(owners, data):
     return files
 
 
-def page(config, owners):
+def page(config, owners, tests):
     tools = config["tool"]
     count = Counter(owner["name"] for owner in owners.values())
     ours = Counter(owner["name"] for name, owner in owners.items() if we_have(name, owner))
@@ -325,6 +338,7 @@ def page(config, owners):
         whole, got = sum(count[name] for name in mine), sum(ours[name] for name in mine)
         if whole:
             lines.append(f"| {domain} | {whole} | {got} | {round(100 * got / whole)} % |")
+    lines += proofs_table(owners, tests)
     for domain in domains:
         lines += ["", f"## {domain}", "", "| | Outil | Éléments | Ce qui manque, ou la raison | Tests |", "| :---: | --- | ---: | --- | --- |"]
         for tool in sorted((tool for tool in tools if tool["domain"] == domain), key=lambda tool: list(STATES).index(tool["state"])):
@@ -333,6 +347,29 @@ def page(config, owners):
             lines.append(f"| {SIGNS[tool['state']]} | {tool['name']} | {size} | {tool.get('lacks') or tool.get('why') or ''} | {tests} |")
     lines += ["", " · ".join(f"{SIGNS[name]} {label}" for name, label in STATES.items()), ""]
     return "\n".join(lines)
+
+
+def proofs_table(owners, tests):
+    """What tests/features/ proves, element by element, in the domains that have a file there."""
+    proofs = features.proven(tests)
+    lines = ["", "## Ce qui est prouvé, élément par élément", "",
+        "Dans ces domaines, chaque action a un [test lisible](../tests/features/LISEZMOI.md), que le vrai Godot refait et dont il compare le résultat. "
+        "Le mode `features` échoue si un seul ne passe pas. Les autres domaines n’ont encore que les tests cités par outil, plus bas.", "",
+        "| Domaine | Prouvés | Présents, sans preuve | Absents |", "| --- | ---: | ---: | ---: |"]
+    details = []
+    for domain in dict.fromkeys(test.domain for test in tests):
+        mine = {name: tool for name, tool in owners.items() if tool["domain"] == domain and tool["state"] != "declined"}
+        have = [name for name, tool in mine.items() if we_have(name, tool)]
+        bare = sorted(name for name in have if name not in proofs)
+        lines.append(f"| {domain} | {len(have) - len(bare)} | {len(bare)} | {len(mine) - len(have)} |")
+        details += ["", f"### {domain} : présents, sans preuve", "", "| Outil | Éléments |", "| --- | --- |"]
+        for tool in dict.fromkeys(mine[name]["name"] for name in bare):
+            # Some buttons have no other name than their whole explanation.
+            labels = [label if len(label) <= 60 else label[:59].rstrip() + "…" for label in bare if mine[label]["name"] == tool]
+            details.append(f"| {tool} | {', '.join(f'`{label}`' for label in labels)} |")
+        gaps = [f"- {test.name} : {test.differs}" for test in tests if test.domain == domain and test.differs]
+        details += ["", f"### {domain} : écarts mesurés avec Godot", "", *gaps] if gaps else []
+    return lines + details
 
 
 # What changes with another Godot.
@@ -402,6 +439,8 @@ def main():
     tools = config.get("tool", [])
     owners, errors = sort_items(items(data), tools)
     errors += check_tools(tools)
+    tests = features.all_features()
+    errors += check_proofs(features.proven(tests), owners)
     if args.command == "compare":
         if errors:
             sys.exit("run check first: " + errors[0])
@@ -423,7 +462,7 @@ def main():
         print(text)
         sys.exit(3 if report else 0)
     if not errors:
-        text = page(config, owners)
+        text = page(config, owners, tests)
         if args.command == "page":
             PAGE.write_text(text, encoding="utf-8")
         elif not PAGE.exists() or PAGE.read_text(encoding="utf-8") != text:

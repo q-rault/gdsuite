@@ -212,6 +212,12 @@ impl Host<Workbench> {
             }
             "press" => self.click(word(1)?, MouseButton::Left)?,
             "menu" => self.click(word(1)?, MouseButton::Right)?,
+            "drag" => self.drag(word(1)?, word(2)?)?,
+            // What `ask_branch` does with the answer of the file dialog, which a test cannot open.
+            "save_branch" => {
+                let file = std::path::PathBuf::from(word(1)?);
+                self.with(|this, _, _| this.save_branch(&file))?;
+            }
             "key" => {
                 let key = word(1)?;
                 let os = self.cx.update(|cx| cx.platform_info().os);

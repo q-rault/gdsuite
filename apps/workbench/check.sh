@@ -65,7 +65,7 @@ mkdir -p "$logs"
 
 # Every mode platformer.sh knows, read from its usage line, plus the default.
 all_modes() {
-  printf 'inspector session '
+  printf 'inspector session features '
   sed -n 2p "$editor/tests/platformer.sh" | sed 's/.*\[\(.*\)\]/\1/' | tr '|' ' '
 }
 
@@ -158,8 +158,8 @@ run_mode() {
   dock="$(cd "$logs" && pwd)/$mode.dock"
   # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
   times="$(cd "$logs" && pwd)/$mode.times"
-  if [ "$mode" = session ]; then
-    set -- python3 -B "$editor/tests/session.py"
+  if [ "$mode" = session ] || [ "$mode" = features ]; then
+    set -- python3 -B "$editor/tests/$mode.py"
   else
     set -- "$editor/tests/platformer.sh" "$platformer" "$mode"
   fi
@@ -246,7 +246,7 @@ e2e() {
     build test || return 1
   else
     # A session never has a window.
-    set -- $(printf '%s\n' "$@" | grep -vx session)
+    set -- $(printf '%s\n' "$@" | grep -vx 'session\|features')
     [ "$#" -gt 0 ] || { echo "e2e: no mode to run in a window"; return 0; }
     build || return 1
     case " $* " in *" profiles "*) build test || return 1 ;; esac
