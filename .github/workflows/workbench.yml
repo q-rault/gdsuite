@@ -198,6 +198,7 @@ jobs:
           path: |
             apps/workbench/.build/check/*.result
             apps/workbench/.build/check/*.log
+            apps/workbench/.build/check/features-report.md
             apps/workbench/.build/check/*-pictures/
           retention-days: 7
           overwrite: true

@@ -154,7 +154,8 @@ avec le nom de l’étape, et rayez une limite quand elle est levée. La section
 commencer** donne l’ordre : ce qui fait perdre du travail passe avant tout le reste.
 
 Quand une étape ajoute ou complète un outil de Godot, changez son état dans
-`godot-tools.toml`, puis lancez `python3 tools/godot_tools.py page` :
+`godot-tools.toml`, puis lancez `python3 tools/godot_tools.py page`.
+Chaque commande a sa ligne dans `host/src/actions.toml`, avec ses éléments de Godot et ses raccourcis.
 Une action qui change la scène a un test lisible dans `tests/features/`, que le vrai Godot refait :
 voir [ses explications](tests/features/LISEZMOI.md). Il n’y en a encore que pour l’arbre de scène.
 

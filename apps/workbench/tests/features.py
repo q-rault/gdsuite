@@ -1,13 +1,14 @@
-"""Proves the actions that tests/features/*.md describe, on a real editor without a window.
+"""Proves the actions that the tables of tests/features/*.md describe, on a real editor without a window.
 
 check.sh e2e runs it as the `features` mode, after the test build. For each test:
 
-- Workbench does the steps, and the scene that Godot reads then has the change of the test;
+- Workbench does the steps, and each action changes the scene;
 - one undo after the other gives back the first scene to the byte, and redo the last one;
-- the steps give the same scene by the shortcuts of Godot, for the commands that have one;
-- the real editor of Godot does the same steps, and saves the same scene.
+- the steps give the same scene by the other ways that actions.toml has for them: the
+  shortcuts of Godot, the menu of a node, the button of a panel;
+- the real editor of Godot does the same steps, and saves the same scene, or the gap of the test.
 
-`--write` fills the diff blocks that are still empty with the change obtained: read it.
+What each action changed is in features-report.md, next to the log: read it for a new test.
 """
 import difflib
 import json
@@ -31,7 +32,13 @@ PROGRAM = CACHE / f"demo/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench{
 GODOT = CACHE / f"Godot.app/Contents/MacOS/Godot{SUFFIX}"
 PATIENCE = int(os.environ.get("WORKBENCH_PATIENCE") or 1)
 PROJECT, SCENE = features.FOLDER / "projet", "monde.tscn"
-KEYS = {command: key for command, (_, key) in features.shortcuts(sys.platform == "darwin").items()}
+SYSTEM = "mac" if sys.platform == "darwin" else "keys"
+# The ways to an action, beside its command.
+WAYS = {"key": "au clavier", "menu": "par le clic droit", "button": "par son bouton"}
+# Workbench and Godot both accept to give a node the name that it has: a test that only does
+# this must fail, or a broken action would pass for the same as Godot.
+WITNESS = features.Feature("Témoin : une action sans effet", "", [
+    features.read_step(step, features.actions()) for step in ("select Jardin", "rename Jardin")])
 
 
 def check(*words):
@@ -66,25 +73,35 @@ class Workbench:
     def text(self):
         return self.do("text")["text"]
 
-    def run(self, command, by_key=False):
-        self.do("key", KEYS[command]) if by_key and command in KEYS else self.do("run", command)
-
-    def step(self, step, by_key=False):
-        verb, *words = step
-        if verb in ("select", "save_branch"):
-            self.do(verb, *words)
-        elif verb == "run":
-            self.run(words[0], by_key)
-        elif verb == "menu":
-            self.do("menu", f"row:{words[0]}")
-            self.do("press", f"menu:{self.labels[words[1]]}")
-        elif verb == "drag":
-            source = f"file:{words[0]}" if words[0].endswith(".tscn") else f"row:{words[0]}"
-            self.do("drag", source, f"row:{words[1]}")
+    def run(self, action, way=None):
+        label = self.labels[action.command]
+        if way == "key" and getattr(action, SYSTEM):
+            self.do("key", getattr(action, SYSTEM))
+        elif way == "menu" and way in action.by:
+            self.do("menu", f"row:{self.do('state')['selection'][-1]}")
+            self.do("press", f"menu:{label}")
+        elif way == "button" and way in action.by:
+            self.do("press", f"godot:{label}")
         else:
-            self.run(features.DIALOGS[verb], by_key)
-            self.do("type", words[0])
-            self.do("key", "enter")
+            self.do("run", action.command)
+
+    def step(self, step, way=None):
+        verb, action = step.words[0], step.action
+        if verb == "select":
+            self.do("select", *step.nodes)
+        elif verb == "menu":
+            self.do("menu", f"row:{step.nodes[0]}")
+            self.do("press", f"menu:{self.labels[action.command]}")
+        elif verb == "drag":
+            self.do("drag", f"{'file' if action.drag == 'scene' else 'row'}:{step.nodes[0]}", f"row:{step.nodes[1]}")
+        elif action.asks == "file":
+            # The dialog of the system cannot be opened: the session has a word of its own.
+            self.do(verb, step.answer)
+        else:
+            self.run(action, way)
+            if step.answer:
+                self.do("type", step.answer)
+                self.do("key", "enter")
 
     def undo_all(self):
         while self.do("state")["undo"]:
@@ -96,18 +113,29 @@ def without_ids(text):
     return re.sub(r" unique_id=\d+", "", re.sub(r'uid="uid://\w+"', "", text))
 
 
-def prove(editor, feature, start):
+def ways(test):
+    """The other ways that some action of the test has. A step that is itself a click has one only."""
+    ours = [step.action for step in test.steps if step.action and step.words[0] not in ("menu", "drag") and step.action.asks != "file"]
+    return [way for way in WAYS if any(getattr(action, SYSTEM) if way == "key" else way in action.by for action in ours)]
+
+
+def prove(editor, test, start):
     """Does the test in Workbench. Gives the scene it leaves, and what went wrong."""
     problems = []
     editor.do("select", ".")
+    scene = start
     try:
-        for step in feature.steps:
+        for step in test.steps:
             editor.step(step)
+            before, scene = scene, editor.text()
+            if step.action and not step.action.quiet and scene == before and not (test.refused and step is test.steps[-1]):
+                problems.append(f"« {step} » : {features.NOTHING}")
     except Refused as refusal:
-        if not feature.refused:
-            problems.append(f"l’étape « {' '.join(step)} » est refusée : {refusal}")
-    scene, undo = editor.text(), editor.do("state")["undo"]
-    if feature.refused:
+        scene = editor.text()
+        if not test.refused or step is not test.steps[-1]:
+            problems.append(f"l’étape « {step} » est refusée : {refusal}")
+    undo = editor.do("state")["undo"]
+    if test.refused:
         if scene != start or undo:
             problems.append(f"l’action devait être refusée, mais elle a changé la scène ({', '.join(undo) or 'sans annulation'})")
     elif not problems:
@@ -119,22 +147,24 @@ def prove(editor, feature, start):
             editor.do("run", "Redo")
         if editor.text() != scene:
             problems.append("rétablir ne rend pas le résultat :\n" + difference(scene.splitlines(), editor.text().splitlines()))
-        editor.undo_all()
-        if any(command in KEYS for command in feature.commands()):
+        for way in ways(test):
+            editor.undo_all()
+            editor.do("select", ".")
             try:
-                for step in feature.steps:
-                    editor.step(step, by_key=True)
+                for step in test.steps:
+                    editor.step(step, way)
                 if without_ids(editor.text()) != without_ids(scene):
-                    keys = ", ".join(f"{KEYS[command]} ({command})" for command in feature.commands() if command in KEYS)
-                    problems.append(f"les raccourcis {keys} ne donnent pas la même scène :\n" + difference(scene.splitlines(), editor.text().splitlines()))
+                    problems.append(f"{WAYS[way]}, la scène n’est pas la même :\n" + difference(scene.splitlines(), editor.text().splitlines()))
             except Refused as refusal:
-                problems.append(f"au clavier, l’étape « {' '.join(step)} » est refusée : {refusal}")
+                problems.append(f"{WAYS[way]}, l’étape « {step} » est refusée : {refusal}")
+                if editor.do("state")["typing"]:
+                    editor.do("key", "escape")
     if editor.do("state")["typing"]:
         editor.do("key", "escape")
     editor.undo_all()
     if editor.text() != start:
         problems = problems or ["annuler ne rend pas la scène de départ :\n" + difference(start.splitlines(), editor.text().splitlines())]
-        raise AssertionError("\n".join([f"FAIL {feature.name}, et les tests suivants n’ont plus leur scène de départ", *problems]))
+        raise AssertionError("\n".join([f"FAIL {test.name}, et les tests suivants n’ont plus leur scène de départ", *problems]))
     return scene, problems
 
 
@@ -165,10 +195,18 @@ def new_project(folder):
     return folder
 
 
+def for_godot(step):
+    """A step, as rejeu/plugin.gd does it."""
+    if step.words[0] == "drag":
+        return {"drag": step.nodes[0], "onto": step.nodes[1]}
+    asked = {"select": step.nodes} if step.nodes else {}
+    return asked | ({"replay": step.action.replay, "asks": step.action.asks, "answer": step.answer} if step.action else {})
+
+
 def replay(work, tests):
     """The real editor of Godot does the same steps."""
     project = new_project(work / "godot")
-    asked = [{"steps": test.steps, "out": f"res://essai{index}.tscn"} for index, test in enumerate(tests)]
+    asked = [{"steps": [for_godot(step) for step in test.steps], "out": f"res://essai{index}.tscn"} for index, test in enumerate(tests)]
     (work / "rejeu.json").write_text(json.dumps({"scene": f"res://{SCENE}", "tests": asked}), encoding="utf-8")
     with open(project / "project.godot", "a", encoding="utf-8") as settings:
         settings.write('\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/rejeu/plugin.cfg")\n')
@@ -200,17 +238,20 @@ def lines_of(read, index, extra):
     return found + [f"[{file}] {line}" for file in extra for line in read[f"res://{file}"] or ["illisible"]]
 
 
-def write(test, change):
-    for path in features.FOLDER.glob("*.md"):
-        text = path.read_text(encoding="utf-8")
-        start = text.find(f"\n## {test.name}\n")
-        if start >= 0:
-            place = text.index("```diff\n", start) + len("```diff\n")
-            path.write_text(text[:place] + change + "\n" + text[place:], encoding="utf-8", newline="\n")
+def report(results):
+    """What each action did, for the person who reads a new test."""
+    lines = ["# Ce que les actions ont changé", "", "Page écrite par `./check.sh e2e features`, à partir des scènes que Godot relit."]
+    for test, change, gap in results:
+        lines += ["", f"## {test.name}", "", " ".join(f"`{step}`" for step in test.steps), "", "```diff", change or "(rien)", "```"]
+        if gap:
+            lines += ["", f"Écart avec Godot (- Godot, + Workbench) : {test.differs or 'non déclaré'}", "", "```diff", gap, "```"]
+    path = Path(os.environ.get("WORKBENCH_LOG") or CACHE / "check/features").with_name("features-report.md")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return path
 
 
 def main():
-    tests = features.all_features()
+    tests = [*features.all_features(), WITNESS]
     began = time.time()
     with tempfile.TemporaryDirectory(prefix="features-", ignore_cleanup_errors=True) as folder:
         work = Path(folder).resolve()
@@ -225,7 +266,7 @@ def main():
                 scene, found = prove(editor, test, start)
                 (ours / f"essai{index}.tscn").write_text(scene, encoding="utf-8", newline="\n")
                 problems.append(found)
-            written = [[step[1] for step in test.steps if step[0] == "save_branch"] for test in tests]
+            written = [[step.answer for step in test.steps if step.action and step.action.asks == "file"] for test in tests]
             files = sorted({file for one in written for file in one})
             for file in files:
                 shutil.copy(editor.folder / "project" / file, ours / file)
@@ -242,26 +283,25 @@ def main():
         for name, out, process in reading:
             finish(process, work / f"profil-{name}", "la lecture des scènes")
             reads.append(json.loads(out.read_text(encoding="utf-8")))
-    failed = 0
+    failed, results = 0, []
     before = reads[0][f"res://{SCENE}"]
     for index, (test, found) in enumerate(zip(tests, problems)):
         mine, theirs = (lines_of(one, index, written[index]) for one in reads)
-        change = difference(before, mine)
-        if "--write" in sys.argv and not test.refused and not test.change:
-            write(test, change)
-        elif not test.refused and change != "\n".join(test.change):
-            found.append(f"la scène n’a pas le changement attendu. Changement obtenu :\n{change or '(aucun)'}")
         answer = answers.get(f"res://essai{index}.tscn", "")
-        if answer and not test.refused:
-            found.append(f"Godot n’a pas pu faire la même chose : {answer}")
-        elif not test.differs and mine != theirs:
-            found.append(f"Godot ne donne pas la même scène (- Godot, + Workbench) :\n{difference(theirs, mine)}")
-        elif test.differs and mine == theirs:
-            found.append("l’écart avec Godot a disparu : retirez sa ligne")
+        found += features.judge(test, before, mine, theirs, answer, difference)
+        if answer.startswith("rejeu : ") and test.refused:
+            found.append(f"le rejeu n’a pas pu demander l’action à Godot : {answer}")
+        if test is WITNESS:
+            # Seen when it is done, and seen when the scenes are compared.
+            seen = [problem for problem in found if features.NOTHING in problem]
+            found = [] if len(seen) == len(found) == 2 else [f"le garde-fou ne voit plus une action sans effet : {found}"]
+        else:
+            results.append((test, difference(before, mine), difference(theirs, mine)))
         failed += bool(found)
         print(f"{'FAIL' if found else 'PASS'} {test.name}")
         for problem in found:
             print("    " + problem.replace("\n", "\n      "))
+    print(f"REPORT {report(results)}")
     print(f"FEATURES {len(tests) - failed}/{len(tests)} in {time.time() - began:.1f}s")
     if failed:
         sys.exit(1)

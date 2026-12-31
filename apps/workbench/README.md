@@ -823,7 +823,7 @@ Le mode `tracks` sélectionne `RayFloor`, ajoute une piste de position à `walk`
 
 ## Suivre les outils de Godot
 
-`godot-tools.toml` dit, pour chaque outil de l’éditeur Godot, si nous l’avons, avec quelles commandes et quel test. `./check.sh godot` le compare à la liste gardée dans `godot/`, sans avoir besoin de Godot : un outil oublié, une commande ou un test qui n’existe pas le font échouer. `tools/godot_tools.py page` écrit ensuite [la page de couverture](docs/couverture.md).
+`godot-tools.toml` dit, pour chaque outil de l’éditeur Godot, si nous l’avons, et avec quel test. `host/src/actions.toml` a une ligne par action : notre commande, ses éléments dans Godot, ses raccourcis et la façon de la rejouer. `./check.sh godot` les compare à la liste gardée dans `godot/`, sans avoir besoin de Godot : un outil oublié, une commande ou un test qui n’existe pas le font échouer. `tools/godot_tools.py page` écrit ensuite [la page de couverture](docs/couverture.md).
 
 Chaque lundi, GitHub compare la dernière version stable de Godot avec celle que nous suivons. S’il y a une différence, une issue donne les outils ajoutés, retirés ou renommés, les raccourcis et les réglages par défaut modifiés, et ceux de nos outils dont le code a changé dans Godot. Pour passer à cette version : changez `tag` dans `godot-tools.toml`, lancez `python3 tools/godot_tools.py record --godot <Godot>`, puis classez ce que `check` signale.
 

@@ -8,7 +8,7 @@ Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur sp�
 
 Ce que ce chiffre ne dit pas :
 
-- Tous les éléments comptent pareil, un éditeur entier comme une case à cocher. Une fonction qui a un bouton et un raccourci compte deux fois.
+- Tous les éléments comptent pareil, un éditeur entier comme une case à cocher. Une fonction qui a un bouton et un raccourci compte deux fois ici, et une seule dans le compte par fonctions.
 - Un test prouve qu’un outil marche, pas que chaque détail est identique à Godot.
 - Le contenu des fenêtres de Godot, comme ses réglages, n’est pas compté élément par élément.
 - Ce que Workbench fait en plus n’est pas ici : voir [Différences avec Godot](differences.md).
@@ -33,37 +33,63 @@ Ce que ce chiffre ne dit pas :
 | Projet | 45 | 10 | 22 % |
 | Aide | 9 | 8 | 89 % |
 
-## Ce qui est prouvé, élément par élément
+## Compté en fonctions
 
-Dans ces domaines, chaque action a un [test lisible](../tests/features/LISEZMOI.md), que le vrai Godot refait et dont il compare le résultat. Le mode `features` échoue si un seul ne passe pas. Les autres domaines n’ont encore que les tests cités par outil, plus bas.
+Une fonction est ce qu’une personne fait, comme « verrouiller », quel que soit le nombre de menus, de boutons et de raccourcis qui y mènent. La liste, en anglais, est dans [actions.toml](../host/src/actions.toml). Elle n’est complète, et vérifiée comme telle, que dans ces domaines. Un [test lisible](../tests/features/LISEZMOI.md) fait faire la même chose au vrai Godot et compare les deux scènes : le mode `features` échoue si le résultat n’est plus celui de ce tableau.
 
-| Domaine | Prouvés | Présents, sans preuve | Absents |
-| --- | ---: | ---: | ---: |
-| Arbre de scène | 22 | 35 | 15 |
+| Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arbre de scène | 43 | 18 | 3 | 10 | 4 | 8 |
 
-### Arbre de scène : présents, sans preuve
+### Arbre de scène, fonction par fonction
 
-| Outil | Éléments |
-| --- | --- |
-| Montrer ou cacher, verrouiller et grouper | `dock:2D > Groups the selected node with its children. This…`, `dock:2D > Lock selected node, preventing selection and move…`, `dock:2D > Ungroups the selected node from its children. Chi…`, `dock:2D > Unlock selected node, allowing selection and move…`, `dock:3D > Groups the selected node with its children. This…`, `dock:3D > Lock selected node, preventing selection and move…`, `dock:3D > Ungroups the selected node from its children. Chi…`, `dock:3D > Unlock selected node, allowing selection and move…` |
-| Groupes d’un nœud et du projet | `dock:Groups`, `dock:Groups > Add a new group.`, `shortcut:docks/open_groups` |
-| Historique des actions | `dock:History`, `dock:History > Global`, `dock:History > Scene`, `shortcut:docks/open_history` |
-| Créer un nœud, avec le choix de la racine | `dock:Scene`, `dock:Scene > 2D Scene`, `dock:Scene > 3D Scene`, `dock:Scene > Other Node`, `dock:Scene > Toggle the display of favorite nodes.`, `dock:Scene > User Interface` |
-| Attacher un script | `dock:Scene > Attach a new or existing script to the selecte…`, `shortcut:scene_tree/attach_script` |
-| Filtrer l’arbre et ses options | `dock:Scene > Extra scene options.` |
-| Instancier une scène et modifier ses enfants | `dock:Scene > Instantiate a scene file as a Node. Creates an…`, `plugin:PackedSceneEditorPlugin`, `shortcut:scene_tree/open_scene_in_editor`, `shortcut:scene_tree/toggle_editable_children` |
-| Copier, couper, coller, dupliquer et supprimer des nœuds | `dock:Scene > Paste From Clipboard`, `shortcut:scene_tree/delete_no_confirm` |
-| Signaux et connexions | `dock:Signals`, `shortcut:connections_editor/disconnect` |
-| Transformer l’arbre : changer le type, nouvelle racine, enregistrer la branche, renommer en lot | `shortcut:scene_tree/batch_rename`, `shortcut:scene_tree/show_in_file_system` |
-| Renommer, ordonner et changer de parent | `shortcut:scene_tree/copy_node_path` |
+« Nos accès » sont ceux que le mode `features` essaie un par un, avec le même résultat. Les autres accès de Godot sont comptés plus bas, par éléments.
 
-### Arbre de scène : écarts mesurés avec Godot
-
-- Dupliquer un nœud : la copie s’appelle « LampeCopy », et non « Lampe2 ».
-- Dupliquer deux nœuds : la copie s’appelle « ArbreCopy », et non « Arbre2 ».
-- Dupliquer par le menu du clic droit : la copie s’appelle « BancCopy », et non « Banc2 ».
-- Coller à côté : le nœud collé va à la fin, et non juste après le nœud choisi.
-- Renommer avec un nom déjà pris : Godot accepte, et numérote le nom : « Arbre2 ».
+| | Fonction | Nos accès, vérifiés | Preuve, ou écart |
+| :---: | --- | --- | --- |
+| ✅ | Add a node | commande, raccourci, clic droit, bouton | Créer un nœud |
+| ✅ | Instantiate a scene | souris | Déposer une scène sur un nœud |
+| ✅ | Cut | commande, raccourci | Couper et coller |
+| ✅ | Copy | commande, raccourci | Copier et coller |
+| ✅ | Paste as child | commande, raccourci | Copier et coller |
+| ✅ | Delete | commande, raccourci, clic droit | Supprimer un nœud, ses enfants et leurs connexions |
+| ✅ | Access as unique name | commande, clic droit | Donner un nom unique |
+| ✅ | Move up | commande, raccourci | Monter un nœud |
+| ✅ | Move down | commande, raccourci | Descendre un nœud |
+| ✅ | Reparent | souris | Changer de parent à la souris |
+| ✅ | Change type | commande, clic droit | Changer le type |
+| ✅ | Make scene root | commande, clic droit | Prendre un nœud comme racine |
+| ✅ | Save branch as scene | commande | Enregistrer une branche comme scène |
+| ✅ | Show or hide | commande, raccourci | Cacher un nœud |
+| ✅ | Lock | commande, raccourci, clic droit | Verrouiller un nœud |
+| ✅ | Unlock | commande, raccourci, clic droit | Déverrouiller un nœud |
+| ✅ | Group the children | commande, raccourci, clic droit | Regrouper les enfants d’un nœud |
+| ✅ | Ungroup the children | commande, raccourci, clic droit | Dégrouper les enfants d’un nœud |
+| ↔️ | Paste as sibling | commande, raccourci | Coller à côté : le nœud collé va à la fin, et non juste après le nœud choisi |
+| ↔️ | Duplicate | commande, raccourci, clic droit | Dupliquer un nœud : la copie s’appelle « LampeCopy », et non « Lampe2 » |
+| ↔️ | Rename | commande, raccourci, clic droit, bouton | Renommer avec un nom déjà pris : Godot accepte, et numérote le nom : « Arbre2 » |
+| ☑️ | Choose the root of a new scene |  | `new-scene` |
+| ☑️ | Show favorite nodes |  | `new-scene` |
+| ☑️ | Batch rename |  | `tree` |
+| ☑️ | Editable children |  | `editable` |
+| ☑️ | Show in the file system |  | `tree` |
+| ☑️ | Attach a script |  | `script` |
+| ☑️ | Show the scene tree |  | `interface` |
+| ☑️ | Groups of a node and of the project |  | `groups` |
+| ☑️ | Connect and disconnect a signal |  | `signals` |
+| ☑️ | Go back to an action of the history |  | `groups` |
+| ❔ | Paste in an empty scene |  |  |
+| ❔ | Copy the node path |  |  |
+| ❔ | Open the scene of an instance |  |  |
+| ❔ | Open the options of the tree |  |  |
+| ⬜ | Paste as replacement |  |  |
+| ⬜ | Reparent to a new node |  |  |
+| ⬜ | Detach a script |  |  |
+| ⬜ | Extend a script |  |  |
+| ⬜ | Filter by type or by group |  |  |
+| ⬜ | Tree options: expand, center, warnings |  |  |
+| ⬜ | Expand or collapse a whole branch |  |  |
+| ⬜ | Rename or delete a group with the keyboard |  |  |
 
 ## Scènes et fichiers
 

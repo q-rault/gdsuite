@@ -7,8 +7,9 @@ Workbench has, and what a new Godot changes.
 
     godot_tools.py check
         Fails when a tool of that list is in no entry of godot-tools.toml, when
-        an entry cites a tool, a command or a test that does not exist, or when
-        docs/couverture.md is not the page that `page` writes. Needs no Godot.
+        an entry cites a tool or a test that does not exist, when host/src/actions.toml
+        does not agree with it, or when docs/couverture.md is not the page that
+        `page` writes. Needs no Godot.
 
     godot_tools.py page
         Writes docs/couverture.md.
@@ -264,7 +265,7 @@ def known_tests():
 
 
 def check_tools(tools):
-    errors, commands, tests = [], known_commands(), known_tests()
+    errors, tests = [], known_tests()
     for name, count in Counter(tool["name"] for tool in tools).items():
         if count > 1:
             errors.append(f"deux outils ont le nom {name}")
@@ -281,21 +282,56 @@ def check_tools(tools):
             say("without ne va qu’avec l’état partial")
         if state == "declined" and not tool.get("why"):
             say("dites pourquoi il est écarté (why)")
-        for command in set(tool.get("commands", [])) - commands:
-            say(f"la commande {command} n’existe pas")
         for test in set(tool.get("tests", [])) - tests:
             say(f"le test {test} n’existe pas")
     return errors
 
 
-def check_proofs(proofs, owners):
-    """A test of tests/features/ cannot prove what Godot does not have, or what we say we lack."""
-    errors = []
-    for item, test in proofs.items():
-        if item not in owners:
-            errors.append(f"« {test} » prouve {item}, que Godot n’a pas")
-        elif not we_have(item, owners[item]):
-            errors.append(f"« {test} » prouve {item}, que godot-tools.toml dit absent")
+def functions_of(actions, owners):
+    """Gives the elements of Godot to the functions of actions.toml: function → its elements.
+    Then the domain of each group: the one of its elements."""
+    errors, found, taken, domains = [], {}, {}, {}
+    for action in actions:
+        say = lambda text: errors.append(f"actions.toml, {action.name} : {text}")
+        mine = found.setdefault(action, [])
+        for text in action.godot:
+            names = [name for name in sorted(owners) if pattern(text).fullmatch(name)]
+            if not names:
+                say(f"ne désigne rien, {text}")
+            for name in names:
+                if domains.setdefault(action.group, owners[name]["domain"]) != owners[name]["domain"]:
+                    say(f"{name} est du domaine {owners[name]['domain']}, et son groupe de {domains[action.group]}")
+                if name in taken:
+                    say(f"{name} est déjà dans « {taken[name]} »")
+                taken[name] = action.name
+                mine.append(name)
+    return found, domains, errors
+
+
+def check_actions(actions, owners, tests):
+    """Each action exists, and in the domains of tests/features/, no element of Godot is forgotten."""
+    functions, domains, errors = functions_of(actions, owners)
+    commands, known = known_commands(), known_tests()
+    for (group, name), count in Counter((action.group, action.name) for action in actions).items():
+        if count > 1:
+            errors.append(f"actions.toml : deux actions de {group} ont le nom {name}")
+    for action, mine in functions.items():
+        say = lambda text: errors.append(f"actions.toml, {action.name} : {text}")
+        have = [name for name in mine if we_have(name, owners[name])]
+        if action.group not in domains:
+            say(f"rien ne dit de quel domaine est {action.group}")
+        if action.command and action.command.split("(")[0] not in commands:
+            say(f"la commande {action.command} n’existe pas")
+        if bool(action.keys) != bool(action.mac) or action.keys and not action.command:
+            say("un raccourci a une commande, et ses deux touches (keys, mac)")
+        for test in set(action.tests) - known:
+            say(f"le test {test} n’existe pas")
+        if mine and not have and (action.command or action.drag or action.tests):
+            say("godot-tools.toml dit que nous n’avons aucun de ses éléments")
+    listed = {name for mine in functions.values() for name in mine}
+    for domain in dict.fromkeys(test.domain for test in tests):
+        errors += [f"actions.toml n’a aucune fonction pour {name}" for name, tool in owners.items()
+            if tool["domain"] == domain and tool["state"] != "declined" and name not in listed]
     return errors
 
 
@@ -311,7 +347,7 @@ def sources_of(owners, data):
     return files
 
 
-def page(config, owners, tests):
+def page(config, owners, tests, actions):
     tools = config["tool"]
     count = Counter(owner["name"] for owner in owners.values())
     ours = Counter(owner["name"] for name, owner in owners.items() if we_have(name, owner))
@@ -326,7 +362,7 @@ def page(config, owners, tests):
         f"{sum(count[tool['name']] for tool in tools if tool['state'] == 'declined')} autres éléments sont écartés, avec une raison, et ne comptent pas.", "",
         "Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur spécialisé. La liste vient de Godot lui-même : son éditeur, lancé sans fenêtre, dit ce qu’il affiche, et son code donne les éditeurs spécialisés et les raccourcis. Le classement est dans [godot-tools.toml](../godot-tools.toml).", "",
         "Ce que ce chiffre ne dit pas :", "",
-        "- Tous les éléments comptent pareil, un éditeur entier comme une case à cocher. Une fonction qui a un bouton et un raccourci compte deux fois.",
+        "- Tous les éléments comptent pareil, un éditeur entier comme une case à cocher. Une fonction qui a un bouton et un raccourci compte deux fois ici, et une seule dans le compte par fonctions.",
         "- Un test prouve qu’un outil marche, pas que chaque détail est identique à Godot.",
         "- Le contenu des fenêtres de Godot, comme ses réglages, n’est pas compté élément par élément.",
         "- Ce que Workbench fait en plus n’est pas ici : voir [Différences avec Godot](differences.md).", "",
@@ -338,7 +374,7 @@ def page(config, owners, tests):
         whole, got = sum(count[name] for name in mine), sum(ours[name] for name in mine)
         if whole:
             lines.append(f"| {domain} | {whole} | {got} | {round(100 * got / whole)} % |")
-    lines += proofs_table(owners, tests)
+    lines += functions_table(owners, tests, actions)
     for domain in domains:
         lines += ["", f"## {domain}", "", "| | Outil | Éléments | Ce qui manque, ou la raison | Tests |", "| :---: | --- | ---: | --- | --- |"]
         for tool in sorted((tool for tool in tools if tool["domain"] == domain), key=lambda tool: list(STATES).index(tool["state"])):
@@ -349,26 +385,45 @@ def page(config, owners, tests):
     return "\n".join(lines)
 
 
-def proofs_table(owners, tests):
-    """What tests/features/ proves, element by element, in the domains that have a file there."""
-    proofs = features.proven(tests)
-    lines = ["", "## Ce qui est prouvé, élément par élément", "",
-        "Dans ces domaines, chaque action a un [test lisible](../tests/features/LISEZMOI.md), que le vrai Godot refait et dont il compare le résultat. "
-        "Le mode `features` échoue si un seul ne passe pas. Les autres domaines n’ont encore que les tests cités par outil, plus bas.", "",
-        "| Domaine | Prouvés | Présents, sans preuve | Absents |", "| --- | ---: | ---: | ---: |"]
+PROOFS = {"same": "✅", "gap": "↔️", "ours": "☑️", "bare": "❔", "absent": "⬜"}
+
+
+def functions_table(owners, tests, actions):
+    """The functions of the domains that have a file in tests/features/: each counts once,
+    whatever the number of its menus, buttons and shortcuts."""
+    proofs, (functions, domains, _) = features.proofs(tests), functions_of(actions, owners)
+
+    def state(action):
+        if action in proofs:
+            return "gap" if proofs[action][1] else "same"
+        if not any(we_have(name, owners[name]) for name in functions[action]):
+            return "absent"
+        return "ours" if action.tests else "bare"
+
+    lines = ["", "## Compté en fonctions", "",
+        "Une fonction est ce qu’une personne fait, comme « verrouiller », quel que soit le nombre de menus, de boutons et de raccourcis qui y mènent. "
+        "La liste, en anglais, est dans [actions.toml](../host/src/actions.toml). Elle n’est complète, et vérifiée comme telle, que dans ces domaines. "
+        "Un [test lisible](../tests/features/LISEZMOI.md) fait faire la même chose au vrai Godot et compare les deux scènes : le mode `features` échoue si le résultat n’est plus celui de ce tableau.", "",
+        "| Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     details = []
     for domain in dict.fromkeys(test.domain for test in tests):
-        mine = {name: tool for name, tool in owners.items() if tool["domain"] == domain and tool["state"] != "declined"}
-        have = [name for name, tool in mine.items() if we_have(name, tool)]
-        bare = sorted(name for name in have if name not in proofs)
-        lines.append(f"| {domain} | {len(have) - len(bare)} | {len(bare)} | {len(mine) - len(have)} |")
-        details += ["", f"### {domain} : présents, sans preuve", "", "| Outil | Éléments |", "| --- | --- |"]
-        for tool in dict.fromkeys(mine[name]["name"] for name in bare):
-            # Some buttons have no other name than their whole explanation.
-            labels = [label if len(label) <= 60 else label[:59].rstrip() + "…" for label in bare if mine[label]["name"] == tool]
-            details.append(f"| {tool} | {', '.join(f'`{label}`' for label in labels)} |")
-        gaps = [f"- {test.name} : {test.differs}" for test in tests if test.domain == domain and test.differs]
-        details += ["", f"### {domain} : écarts mesurés avec Godot", "", *gaps] if gaps else []
+        # What Godot does not have counts nowhere: see differences.md.
+        mine = [action for action in functions if domains.get(action.group) == domain and functions[action]]
+        count = Counter(map(state, mine))
+        lines.append(f"| {domain} | {len(mine)} | " + " | ".join(str(count[kind]) for kind in PROOFS) + " |")
+        details += ["", f"### {domain}, fonction par fonction", "",
+            "« Nos accès » sont ceux que le mode `features` essaie un par un, avec le même résultat. Les autres accès de Godot sont comptés plus bas, par éléments.", "",
+            "| | Fonction | Nos accès, vérifiés | Preuve, ou écart |", "| :---: | --- | --- | --- |"]
+        for action in sorted(mine, key=lambda action: list(PROOFS).index(state(action))):
+            kind = state(action)
+            ways = []
+            if kind in ("same", "gap"):
+                ways = [name for name, there in (("souris", action.drag), ("commande", action.command), ("raccourci", action.keys), ("clic droit", "menu" in action.by), ("bouton", "button" in action.by)) if there]
+            if action.asks == "file":
+                ways = ["commande"]
+            test, differs = proofs.get(action, ("", ""))
+            proof = f"{test} : {differs}" if differs else test or ", ".join(f"`{name}`" for name in action.tests if kind == "ours")
+            details.append(f"| {PROOFS[kind]} | {action.name} | {', '.join(ways)} | {proof} |")
     return lines + details
 
 
@@ -439,8 +494,8 @@ def main():
     tools = config.get("tool", [])
     owners, errors = sort_items(items(data), tools)
     errors += check_tools(tools)
-    tests = features.all_features()
-    errors += check_proofs(features.proven(tests), owners)
+    tests, actions = features.all_features(), features.actions()
+    errors += check_actions(actions, owners, tests)
     if args.command == "compare":
         if errors:
             sys.exit("run check first: " + errors[0])
@@ -462,9 +517,9 @@ def main():
         print(text)
         sys.exit(3 if report else 0)
     if not errors:
-        text = page(config, owners, tests)
+        text = page(config, owners, tests, actions)
         if args.command == "page":
-            PAGE.write_text(text, encoding="utf-8")
+            PAGE.write_text(text, encoding="utf-8", newline="\n")
         elif not PAGE.exists() or PAGE.read_text(encoding="utf-8") != text:
             errors.append("docs/couverture.md n’est pas à jour : godot_tools.py page")
     if errors:
