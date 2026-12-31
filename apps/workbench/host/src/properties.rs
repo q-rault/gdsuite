@@ -232,7 +232,7 @@ pub struct Properties {
     /// The node Godot listed, and its classes from the most basic.
     pub path: Option<String>,
     pub groups: Vec<PropertyGroup>,
-    request: u64,
+    pub(crate) request: u64,
     pub pending: Option<u64>,
     pub pending_edit: Option<u64>,
     /// Open classes, by name. The node's own class opens first.

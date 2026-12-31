@@ -123,6 +123,7 @@ pub(crate) enum Message {
         #[serde(default)]
         marks: Vec<crate::compare::Mark>,
     },
+    ActionBatch(crate::actions::BatchAnswer),
     NodeProperty(payload::NodeProperty),
     NodeResourceNew(payload::NodeResourceNew),
     NodeResourceSave(payload::NodeResourceSave),
@@ -325,6 +326,7 @@ impl Workbench {
                     Message::PictureFiles(message) => self.on_picture_files(message, cx),
                     Message::Region(message) => self.on_region(message, cx),
                     Message::CanvasEnd(message) => self.on_canvas_end(message, cx),
+                    Message::ActionBatch(message) => self.on_action_batch(message, cx),
                     Message::NodeProperty(message) => self.on_node_property(message, cx),
                     Message::NodeResourceNew(message) => self.on_node_resource_new(message, cx),
                     Message::NodeResourceSave(message) => self.on_node_resource_save(message, cx),

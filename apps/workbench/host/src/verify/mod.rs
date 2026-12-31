@@ -463,6 +463,8 @@ pub(crate) struct State {
     pub(crate) pixels_after: usize,
     /// What Godot refused, until `session` reports it.
     pub(crate) errors: Vec<String>,
+    /// Spike: the answer to the last batch of `actions`.
+    pub(crate) batch: Option<serde_json::Value>,
     /// Godot acknowledged the test node's selection in this message.
     pub(crate) selection_ack: bool,
     pub(crate) scene_row: Option<Point<Pixels>>,

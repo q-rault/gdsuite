@@ -1144,6 +1144,8 @@ func _process(delta: float) -> void:
 				_answer(kind, tail, _list_node_properties)
 			"node_property":
 				_answer(kind, tail, _edit_node_property)
+			"action_batch":
+				_answer(kind, tail, _action_batch)
 			"project_list", "project_edit", "project_action", "project_autoload":
 				_answer(kind, tail, _project.bind(kind))
 			"audio_buses":
@@ -2843,6 +2845,9 @@ func _export(payload: Variant, kind: String) -> void:
 	_report(reply.merged({"kind": "export_list" if kind == "export_list" else "export_edit", "request": int(payload.get("request", 0))}))
 
 func _report(message: Dictionary) -> void:
+	if captured != null:
+		captured.append(message)
+		return
 	if message.has("request"):
 		answered_request = int(message.request)
 	var text := JSON.stringify(message, "", true, true)
@@ -3580,7 +3585,7 @@ const NOT_CREATED := ["CompressedTexture2D", "PortableCompressedTexture2D", "Pla
 	"ExternalTexture", "Texture2DRD", "VisualShader"]
 
 ## The classes a new resource of this property can have, as Godot's inspector offers them.
-func _resource_choices(info: Dictionary) -> Array:
+func _resource_choices(info: Dictionary, short := true) -> Array:
 	var classes := []
 	if int(info.hint) != PROPERTY_HINT_RESOURCE_TYPE:
 		return classes
@@ -3593,7 +3598,7 @@ func _resource_choices(info: Dictionary) -> Array:
 				classes.append(name)
 	classes.sort()
 	# A long list would hide the useful classes: Godot's own menu groups them.
-	return classes if classes.size() <= 16 else []
+	return classes if classes.size() <= 16 or not short else []
 
 ## The type a new shader starts with, from the slot its material is in.
 func _shader_type(chain: String) -> String:
@@ -4025,6 +4030,7 @@ func _compute_property_edit(payload: Variant) -> void:
 		object.set(name, wanted)
 		applied = object.get(name)
 		object.set(name, live)
+		batch_value = [object, name, applied]
 		default = _property_default(object, name)
 	else:
 		default = _script_default(node, name)
@@ -4159,7 +4165,7 @@ func _new_node_resource(payload: Variant) -> void:
 	var name: String = target.get("property", "")
 	var info := _property_info(object, name) if object else {}
 	if not object or info.is_empty() or not _properties_editable(node) or int(info.usage) & PROPERTY_USAGE_STORAGE == 0 \
-			or _scene_value(object, name) != null or not type in _resource_choices(info):
+			or _scene_value(object, name) != null or not type in _resource_choices(info, false):
 		reply["error"] = "Cette ressource ne se crée pas ici."
 		_report(reply)
 		return
@@ -4792,3 +4798,212 @@ func _edit_animation_keys(payload: Variant) -> void:
 	reply.merge({"resource": _animation_resource(animation), "edits": edits, "times": times, "select": select})
 	_with_animation_files(reply, files)
 	_report(reply)
+
+# Spike, to throw away: several actions at once, for `actions.rs`.
+
+## What the handlers of single edits answer while a batch runs them.
+var captured: Variant = null
+var batch_value := []
+var scene_source := ""
+
+## Does each action on the live scene, notes what the host has to write, then takes all of
+## it back: the scene the host sends next shows it.
+func _action_batch(payload: Dictionary) -> void:
+	scene_source = payload.scene
+	live_value.pause()
+	var undo: Array[Callable] = []
+	var replies := []
+	var error := ""
+	var number := 0
+	for action: Dictionary in payload.actions:
+		error = _batch_action(action, number, replies, undo)
+		if not error.is_empty():
+			break
+		number += 1
+	captured = null
+	undo.reverse()
+	for back in undo:
+		back.call()
+	live_value.resume()
+	var reply := {"kind": "action_batch", "request": int(payload.request), "replies": replies if error.is_empty() else []}
+	if not error.is_empty():
+		reply.error = "action %d %s: %s" % [number, JSON.stringify(payload.actions[number]).left(160), error]
+	_report(reply)
+
+func _batch_action(action: Dictionary, number: int, replies: Array, undo: Array[Callable]) -> String:
+	var known := []
+	for key in ["create", "instance", "set", "move"]:
+		if action.has(key):
+			known = {"create": ["create", "in", "name", "to"], "instance": ["instance", "in", "name", "to"],
+				"set": ["set", "class", "to"], "move": ["move", "in"]}[key]
+	if known.is_empty():
+		return "it needs create, instance, set or move"
+	for key: String in action:
+		if not key in known:
+			return "unknown key %s, it takes %s" % [key, ", ".join(known)]
+	var values: Variant = action.get("to", {})
+	if not values is Dictionary:
+		return "`to` is an object of properties"
+	if action.has("create") or action.has("instance"):
+		var parent := world.get_node_or_null(NodePath(str(action.get("in", "."))))
+		if not parent or (parent != world and parent.owner != world):
+			return "no local node %s" % action.get("in", ".")
+		var node: Node
+		var name := str(action.get("name", action.get("create", "")))
+		var reply := {"kind": "create", "parent": str(world.get_path_to(parent)), "class": "", "managed": parent is Container}
+		if action.has("create"):
+			var type := str(action.create)
+			if not ClassDB.class_exists(type) or not ClassDB.is_parent_class(type, "Node") or not ClassDB.can_instantiate(type):
+				return "%s is not a node class of Godot" % type
+			node = ClassDB.instantiate(type)
+			reply["class"] = type
+			reply["control"] = node is Control
+		else:
+			var file := str(action.instance)
+			if not ResourceLoader.exists(file, "PackedScene"):
+				return "no scene %s" % file
+			if _depends_on_scene(file, scene_source):
+				return "%s holds the open scene" % file
+			node = (ResourceLoader.load(file, "PackedScene") as PackedScene).instantiate()
+			if name.is_empty():
+				name = str(node.name)
+			_detach_scripts(node)
+			reply["kind"] = "instance"
+			reply["file"] = file
+		if name.validate_node_name() != name or name.is_empty() or parent.has_node(NodePath(name)):
+			node.free()
+			return "the name %s is taken or not valid" % name
+		node.name = name
+		parent.add_child(node)
+		node.owner = world
+		undo.append(_free_scene.bind(node))
+		reply["path"] = str(world.get_path_to(node))
+		reply["name"] = name
+		replies.append(reply)
+		return _batch_values(node, values, number, replies, undo)
+	if action.has("set"):
+		var paths: Array = action["set"] if action["set"] is Array else [action["set"]]
+		for path: Variant in paths:
+			var found: Array[Node] = []
+			if "*" in str(path):
+				for node: Node in world.find_children("*", "", true, false):
+					if node.owner == world and str(world.get_path_to(node)).match(str(path)) \
+							and ("**" in str(path) or str(path).count("/") == str(world.get_path_to(node)).count("/")):
+						found.append(node)
+			elif world.get_node_or_null(NodePath(str(path))):
+				found.append(world.get_node(NodePath(str(path))))
+			if action.has("class"):
+				found = found.filter(func(node: Node) -> bool: return node.is_class(str(action["class"])))
+			if found.is_empty():
+				return "no node %s" % path
+			for node in found:
+				var error := _batch_values(node, values, number, replies, undo)
+				if not error.is_empty():
+					return error
+		return ""
+	var node := world.get_node_or_null(NodePath(str(action.move)))
+	var target := world.get_node_or_null(NodePath(str(action.get("in", "."))))
+	if not node or not target:
+		return "no node %s" % (action.get("in", ".") if node else action.move)
+	if node.get_parent() == target:
+		return "it is already there"
+	captured = []
+	_reparent({"request": 0, "source": action.move, "parent": action.get("in", ".")})
+	var answer: Dictionary = captured[0]
+	captured = null
+	if answer.has("error"):
+		return answer.error
+	answer.merge({"source": str(action.move), "parent": str(world.get_path_to(target))})
+	replies.append(answer)
+	var from := node.get_parent()
+	var place := node.get_index()
+	var pose: Transform3D = node.transform
+	node.reparent(target)
+	node.owner = world
+	undo.append(func() -> void:
+		node.reparent(from)
+		from.move_child(node, place)
+		node.owner = world
+		node.transform = pose)
+	return ""
+
+func _batch_values(node: Node, values: Dictionary, number: int, replies: Array, undo: Array[Callable]) -> String:
+	var path := str(world.get_path_to(node))
+	for key: String in values:
+		var error := _batch_value(node, path, key.replace(":", CHAIN), values[key], number, replies, undo)
+		if not error.is_empty():
+			return "%s.%s: %s" % [path, key, error]
+	return ""
+
+func _batch_value(node: Node, path: String, property: String, value: Variant, number: int, replies: Array, undo: Array[Callable]) -> String:
+	if node is Node3D and property in ["position", "rotation", "scale"]:
+		var wanted: Variant = _field_value(TYPE_VECTOR3, value, node)
+		if wanted == null:
+			return "it takes [x, y, z]" + (", in degrees" if property == "rotation" else "")
+		var before: Variant = _pose(node)
+		var old: Transform3D = node.transform
+		undo.append(func() -> void: node.transform = old)
+		node.set("rotation_degrees" if property == "rotation" else property, wanted)
+		replies.append({"kind": "pose", "path": path, "component": property, "before": before, "after": _pose(node)})
+		return ""
+	if node is Node3D and property == "visible":
+		if not value is bool:
+			return "it takes true or false"
+		undo.append(node.set.bind("visible", node.visible))
+		node.set("visible", value)
+		replies.append({"kind": "visible", "path": path, "shown": value})
+		return ""
+	var target := _resolve(node, property, true)
+	if target.is_empty():
+		return "no resource of this scene there: give {\"new\": CLASS} to the slot first"
+	if not str(target.file).is_empty():
+		return "this resource is in %s: a batch only writes the scene" % target.file
+	var info := _property_info(target.object, target.property)
+	if info.is_empty() and target.object != node:
+		return "%s has no such property" % target.object.get_class()
+	captured = []
+	if value is Dictionary and value.has("new"):
+		if _scene_value(target.object, target.property) != null:
+			captured = null
+			return "the slot already holds a resource: change its properties with %s:NAME" % property
+		var type := str(value["new"])
+		_new_node_resource({"path": path, "property": property, "class": type})
+		var made: Dictionary = captured[0]
+		captured = null
+		if made.has("error"):
+			return "a %s does not go there (%s)" % [type, info.get("hint_string", "")]
+		var resource: Resource = ClassDB.instantiate(type)
+		# As if the scene held it already: the host knows its real id under this name.
+		resource.resource_path = "%s::batch%d" % [scene_file, replies.size()]
+		resource.resource_scene_unique_id = "batch%d" % replies.size()
+		made["mark"] = resource.resource_scene_unique_id
+		replies.append(made)
+		undo.append(target.object.set.bind(target.property, null))
+		target.object.set(target.property, resource)
+		for inner: String in value:
+			if inner != "new":
+				var error := _batch_value(node, path, property + CHAIN + inner, value[inner], number, replies, undo)
+				if not error.is_empty():
+					return "%s: %s" % [inner, error]
+		return ""
+	if value is Dictionary and value.has("file"):
+		_set_node_resource_file({"path": path, "property": property, "file": value.file})
+	else:
+		batch_value = []
+		if int(info.get("type", TYPE_NIL)) == TYPE_COLOR and value is Array and value.size() == 3:
+			value = value + [1.0]
+		_compute_property_edit({"path": path, "property": property, "value": value})
+	var answer: Dictionary = captured[0]
+	captured = null
+	if answer.has("error"):
+		if info.is_empty():
+			return "%s has no such property" % node.get_class()
+		return "%s It is a %s %s, not %s." % [answer.error, type_string(info.type), info.hint_string, JSON.stringify(value)]
+	replies.append(answer)
+	if value is Dictionary and value.has("file"):
+		undo.append(target.object.set.bind(target.property, target.object.get(target.property)))
+		target.object.set(target.property, load(value.file) if not str(value.file).is_empty() else null)
+	elif not batch_value.is_empty():
+		undo.append(batch_value[0].set.bind(batch_value[1], batch_value[0].get(batch_value[1])))
+		batch_value[0].set(batch_value[1], batch_value[2])
+	return ""

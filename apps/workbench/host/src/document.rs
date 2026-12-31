@@ -539,6 +539,13 @@ impl Document {
         document
     }
 
+    /// Spike: the same document with another text, to plan the next action of a batch on.
+    pub(crate) fn with_text(&self, text: String) -> Self {
+        let mut document = self.without_edits_of(&[]);
+        document.text = text;
+        document
+    }
+
     /// The next save writes over what other programs wrote in these files.
     pub(crate) fn write_over(&mut self, listed: &dyn Fn(&str) -> bool) {
         if let Some(disk) = self.disk_scene() {
@@ -1225,7 +1232,7 @@ impl Document {
         )
     }
 
-    fn moved_text(&self, text: &str, path: &str, component: Component, before: Pose, after: Pose) -> Result<String, String> {
+    pub(crate) fn moved_text(&self, text: &str, path: &str, component: Component, before: Pose, after: Pose) -> Result<String, String> {
         let (source, node) = self.node_section(text, path)?;
         if scene_node(text, path).is_err() && !has_transform(&node) {
             // A child of an instance takes its whole transform, as Godot writes it.

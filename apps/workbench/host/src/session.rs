@@ -99,12 +99,23 @@ pub(crate) fn ask(mut arguments: impl Iterator<Item = String>) {
     {
         *file = whole.to_string_lossy().into_owned();
     }
+    // Spike: `batch -` reads its actions from the input, without quotes for the shell.
+    if let [name, actions, ..] = words.as_mut_slice()
+        && name == "batch"
+        && actions == "-"
+    {
+        *actions = std::io::read_to_string(std::io::stdin()).unwrap_or_default();
+    }
     let answer = exchange(&socket, &words).unwrap_or_else(|error| json!({ "error": format!("the session does not answer: {error}"), "ended": true }));
     if let Some(report) = answer["report"].as_str() {
         print!("{report}");
         std::process::exit(i32::from(answer["passes"] != true));
     }
-    println!("{}", serde_json::to_string_pretty(&answer).expect("JSON"));
+    if words.first().is_some_and(|name| ["batch", "node", "scene"].contains(&name.as_str())) {
+        println!("{answer}");
+    } else {
+        println!("{}", serde_json::to_string_pretty(&answer).expect("JSON"));
+    }
     if !answer["error"].is_null() || !answer["errors"].is_null() {
         std::process::exit(1);
     }
@@ -259,7 +270,7 @@ impl Host<Workbench> {
                 }
                 return Ok(json!({ "report": report, "passes": passes }));
             }
-            "node" | "scene" => {
+            "node" | "scene" | "batch" => {
                 if arguments.get(1).is_some_and(|name| name == "create") && self.with(|this, _, _| this.ask_node_classes()) {
                     self.settle();
                 }
@@ -268,7 +279,15 @@ impl Host<Workbench> {
                 }
                 let before = self.with(|this, _, _| this.before_action(arguments))?;
                 let settled = self.settle();
-                return self.with(|this, _, _| this.after_action(before, settled));
+                let mut answer = self.with(|this, _, _| this.after_action(before, settled))?;
+                if arguments[0] == "batch" && arguments.get(2).is_some_and(|word| word == "save") {
+                    if !self.with(|this, _, _| this.save()) {
+                        return Err(format!("changed but not saved: {}", self.with(|this, _, _| this.status.clone())));
+                    }
+                    self.settle();
+                    answer["saved"] = json!(true);
+                }
+                return Ok(answer);
             }
             "return" => self.with(|this, window, cx| this.window_returned(window, cx)),
             "state" => {}
