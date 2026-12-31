@@ -48,6 +48,10 @@ highest published nightly version before the E2E matrix starts. It must
 belong to main's history and use the same base version as main. If an
 intervening release changed that version, publish a fresh nightly first.
 
+Promotion runs the scripts of the nightly source and compares its crates with
+crates.io. It stops before pushing if main's version numbers conflict with the
+ones it picked: publish a fresh nightly, then promote that one.
+
 The stable tag points to a version-only commit directly on the selected
 nightly source. The release PR applies that version change to main by
 squash, preserving subsequent work without shipping it in this stable.
@@ -64,11 +68,13 @@ independent release, including alpha, beta and RC builds.
 | bump | `patch`, `minor` or `major` |
 | pre | `none` for a stable release, or `alpha`, `beta`, `rc` |
 | version | an exact version instead, such as `0.6.0-rc.1` (overrides the two above) |
+| minor_crates | workspace crates to bump as `minor` (see [Workspace crates](#workspace-crates)) |
 | promote_nightly | use the latest published nightly as the stable source |
 | dry run | pick the version and run the tests, push nothing |
 
 It updates the version in `Cargo.toml`, `.gdsuite-release.toml` (`[suite]`,
-which `doctor` shows) and `Cargo.lock`, runs the tests (only `cargo check` when main's CI already passed on that commit), merges
+which `doctor` shows) and `Cargo.lock`, bumps the
+[workspace crates](#workspace-crates) that changed, runs the tests (only `cargo check` when main's CI already passed on that commit), merges
 `release: v<version>` into `main` through a pull request it opens and merges
 itself (`main` takes no direct push), pushes the tag and starts Publish release.
 The run summary shows the version it picked. The docs workflow starts after
@@ -145,19 +151,37 @@ Uploading it to the Godot Asset Store is a manual step: see
 
 ## Workspace crates
 
-Development uses local paths. Before cutting a stable release, bump each
-crate whose shipped code or dependencies changed, including consumers whose
-dependency requirements changed. Keep the matching version requirements in
-`[workspace.dependencies]` in the root `Cargo.toml` and the tool versions
-and harness contract in `.gdsuite-release.toml` in sync. Update the lockfile
-with `cargo update --workspace`. Cut release bumps only GDSuite itself.
+Development uses local paths. A pull request does not have to bump a crate:
+Cut release does it, with `python3 scripts/release.py bump-crates`, after
+bumping GDSuite.
 
-Cut release runs `python3 scripts/publish_workspace.py` after the bump,
-including on dry runs. It packages the workspace without uploading, then
-compares shipped sources, embedded data and dependency declarations against
-the existing versions on crates.io. A mismatch or yanked version stops
-the release before tagging. Changes to tests, README files and repository
-metadata alone do not require new versions.
+The command packages the workspace and compares what each crate ships with the
+latest version on crates.io. A crate that changed gets a new version, and so
+does every crate that depends on it, since its requirement changes. It writes:
+
+- the crate's `Cargo.toml` and its requirement in `[workspace.dependencies]`;
+- `tested` and `required_harness` in `.gdsuite-release.toml`;
+- for gdtest, `HARNESS_VERSION` and the `gdtest_editor` `plugin.cfg`;
+- every tracked `Cargo.lock` that lists the crate, including
+  `apps/workbench/host/Cargo.lock`.
+
+The bump is `patch`, or `minor` when
+[cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) finds
+a breaking change of the public API (`major` from 1.0 on). It does not see a
+change of behavior, nor a dependency's type that changed in a public API, and a
+published version cannot be replaced: name such crates in **minor_crates**. A
+version already raised by hand in a pull request is kept when it is high enough.
+
+The run summary has a table of every crate, the version it releases as and why.
+Review it with a **dry run** first. To run the command yourself, install
+cargo-semver-checks; it edits the files of your checkout.
+
+Cut release then runs `python3 scripts/publish_workspace.py`, including on dry
+runs. It packages the workspace without uploading, then compares shipped
+sources, embedded data and dependency declarations against the existing
+versions on crates.io. A mismatch or yanked version stops the release before
+tagging. Changes to tests, README files and repository metadata alone do not
+require new versions.
 
 Publish release repeats the check on the clean tag. Cargo publishes the
 missing versions together in dependency order. A retry skips matching

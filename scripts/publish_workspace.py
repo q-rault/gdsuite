@@ -12,11 +12,16 @@ import tomllib
 from urllib.request import urlopen
 
 
-def published(name, version):
+def index(name):
+    """Every version of a crate that crates.io has, yanked ones included."""
     # All GD* names have at least four characters. A network error must stop
     # the release, never be treated as evidence that a version is available.
-    with urlopen(f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}", timeout=30) as index:
-        entry = next((r for r in map(json.loads, index) if r["vers"] == version), None)
+    with urlopen(f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}", timeout=30) as response:
+        return [json.loads(line) for line in response]
+
+
+def published(name, version):
+    entry = next((r for r in index(name) if r["vers"] == version), None)
     if entry is None:
         return None
     if entry["yanked"]:
@@ -54,18 +59,30 @@ def build_inputs(archive):
     return result
 
 
+def package_workspace(allow_dirty):
+    """Package every workspace crate, without uploading. Returns the metadata and the archives' folder."""
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"]
+    ))
+    subprocess.run(["cargo", "package", "--workspace", "--locked", "--no-verify"]
+                   + (["--allow-dirty"] if allow_dirty else []), check=True)
+    return metadata, Path(metadata["target_directory"]) / "package"
+
+
+def changes(directory, name, version, archive):
+    """What a packaged crate ships differently from a published archive."""
+    local = build_inputs((directory / f"{name}-{version}.crate").read_bytes())
+    remote = build_inputs(archive)
+    return sorted(k for k in local.keys() | remote.keys() if local.get(k) != remote.get(k))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
-    metadata = json.loads(subprocess.check_output(
-        ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"]
-    ))
-    # Cut release has just changed the suite version. Publishing always runs
+    # Cut release has just changed the versions. Publishing always runs
     # in a separate clean checkout of the final tag.
-    subprocess.run(["cargo", "package", "--workspace", "--locked", "--no-verify"]
-                   + ([] if args.publish else ["--allow-dirty"]), check=True)
-    directory = Path(metadata["target_directory"]) / "package"
+    metadata, directory = package_workspace(allow_dirty=not args.publish)
     pending = []
     suite = next(p for p in metadata["packages"] if p["name"] == "gdsuite")
     conflicts = []
@@ -76,9 +93,7 @@ def main():
             print(f"Pending: {name} {version}")
             pending.append(name)
             continue
-        local = build_inputs((directory / f"{name}-{version}.crate").read_bytes())
-        remote = build_inputs(archive)
-        changed = sorted(k for k in local.keys() | remote.keys() if local.get(k) != remote.get(k))
+        changed = changes(directory, name, version, archive)
         if changed:
             conflicts.append(f"{name} {version} already published, bump it (changed: {', '.join(changed[:5])})")
         else:

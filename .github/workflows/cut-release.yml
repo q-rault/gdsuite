@@ -25,6 +25,10 @@ on:
         description: 'Exact version instead, such as 1.3.0-rc.1 (leave empty to use the two choices above)'
         type: string
         required: false
+      minor_crates:
+        description: 'Workspace crates to bump as minor, such as "gdtidy gdhealth": a change of behavior that breaks'
+        type: string
+        required: false
       promote_nightly:
         description: Build stable from the latest published nightly, even if main has advanced
         type: boolean
@@ -80,6 +84,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
 
       - name: Pick the version
         id: version
@@ -117,16 +124,20 @@ jobs:
       - name: Bump the version
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          MINOR_CRATES: ${{ inputs.minor_crates }}
         run: |
-          python3 scripts/release.py bump "$VERSION"
+          python3 -B scripts/release.py bump "$VERSION"
           cargo update --workspace
-          python3 scripts/release.py check-version-sync
+          # Writes the table of crate versions to the run summary.
+          python3 -B scripts/release.py bump-crates --minor "$MINOR_CRATES"
+          python3 -B scripts/release.py check-version-sync
           git diff --stat
 
       - name: Check packaged sources and plan crates.io uploads before tagging
         run: |
           python3 -B scripts/test_publish_workspace.py
-          python3 scripts/publish_workspace.py
+          python3 -B scripts/test_release.py
+          python3 -B scripts/publish_workspace.py
 
       # main's CI has usually tested this commit already, and the bump only
       # changes version numbers: the tests run here only when it has not.
@@ -183,7 +194,23 @@ jobs:
             # main only takes pull requests: the release commit goes through
             # one, merged at once. Merged with the default token, it starts
             # no CI, as the direct push did before.
-            git commit -m "release: v${VERSION}" -- Cargo.toml Cargo.lock .gdsuite-release.toml editor/addons/gdsuite/plugin.cfg
+            # The files release.py writes: GDSuite's version and the bumped crates'.
+            git commit -m "release: v${VERSION}" -- ':(glob)**/Cargo.toml' ':(glob)**/Cargo.lock' \
+              ':(glob)**/plugin.cfg' .gdsuite-release.toml crates/gdtest/addons
+            if ! git diff --quiet HEAD; then
+              git diff --stat HEAD
+              echo "::error::Changes left out of the release commit"
+              exit 1
+            fi
+            # A promotion's commit sits on the nightly source. Stop before
+            # pushing anything if main can no longer take it.
+            if [ "$promote" = true ]; then
+              git fetch -q origin main
+              if ! git merge-tree --write-tree origin/main HEAD >/dev/null; then
+                echo "::error::main's versions conflict with this promotion: publish a fresh nightly and promote it"
+                exit 1
+              fi
+            fi
             stamped=$(git rev-parse HEAD)
             branch="release/v${VERSION}"
             git push -f origin "HEAD:refs/heads/${branch}"
