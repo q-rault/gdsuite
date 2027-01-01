@@ -138,6 +138,15 @@ Eleven headless comparisons now include two more projects.
 | [Spatial routes](conformance/spatial) | Local and inherited Node3D translations, Shader class and mode from a spatial declaration, shortest paths in a directed AStar3D graph | Integer identity-basis transforms only, no shader compilation or 3D rendering, default graph weights, tie behavior unverified |
 | [Loopback](conformance/loopback) | Bind an ephemeral IPv4 port, send an integer Variant to the same socket, wait, receive, close and inspect binding | One-second receive timeout, no external peers, multiplayer or replication |
 
+## Native extension coverage
+
+The [extension trial](extension) now checks an explicit descriptor in the
+engine, the standalone loader and Godot. A single trusted fixture exercises
+ten lines of initialization, allocation and shutdown. It is separate from
+v7's eleven project cases. Normal project loading never opens native code.
+There is no general class registration, Variant bridge or third-party
+extension compatibility claim.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+

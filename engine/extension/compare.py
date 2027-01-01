@@ -1,4 +1,4 @@
-"""Run one Windows DLL in Godot and in the standalone extension host."""
+"""Exercise the same trusted library in Godot, the standalone host and the engine."""
 import os
 from pathlib import Path
 import shutil
@@ -41,7 +41,8 @@ def main():
     print(f"Logs in {LOGS}", flush=True)
     godot = os.environ["GODOT_EXE"]
     with tempfile.TemporaryDirectory(dir=TARGET) as tmp:
-        env = dict(os.environ, APPDATA=tmp, LOCALAPPDATA=tmp)
+        env = dict(os.environ, APPDATA=tmp, LOCALAPPDATA=tmp, XDG_DATA_HOME=tmp,
+                   XDG_CONFIG_HOME=tmp, XDG_CACHE_HOME=tmp)
         version = run("version", [godot, "--version"], env).strip()
         if version != BUILD:
             raise SystemExit(f"expected {BUILD}, got {version!r}")
@@ -49,12 +50,16 @@ def main():
         cache = project / ".godot"
         cache.mkdir(exist_ok=True)
         (cache / "extension_list.cfg").write_text("res://probe.gdextension\n", encoding="utf-8")
-        dll = shutil.copyfile(TARGET / "debug/probe.dll", project / "probe.dll")
+        filename = "probe.dll" if os.name == "nt" else "libprobe.so"
+        suffix = ".exe" if os.name == "nt" else ""
+        dll = shutil.copyfile(TARGET / "debug" / filename, project / filename)
         oracle = run("godot", [godot, "--headless", "--no-header", "--quit",
                                "--path", project], env)
-        actual = run("host", [TARGET / "debug/extension-trial.exe", dll], env)
-        if oracle != EXPECTED or actual != oracle:
-            raise SystemExit(f"unexpected trace\nGodot: {oracle!r}\nhost: {actual!r}")
+        actual = run("host", [TARGET / f"debug/extension-trial{suffix}", dll], env)
+        engine = run("engine", [HERE.parent / f"target/debug/gdsuite-engine{suffix}",
+                     "--extension-trial", project / "probe.gdextension"], env)
+        if oracle != EXPECTED or actual != oracle or engine != oracle:
+            raise SystemExit(f"unexpected trace\nGodot: {oracle!r}\nhost: {actual!r}\nengine: {engine!r}")
         print(f"{BUILD}: matched all {len(oracle.splitlines())} lines")
 
 

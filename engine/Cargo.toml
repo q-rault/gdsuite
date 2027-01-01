@@ -11,4 +11,6 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+libloading = "0.8"
+libc = "0.2"
 gdsyntax = { path = "../crates/gdsyntax" }

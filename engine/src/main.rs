@@ -1,5 +1,6 @@
 mod canvas;
 mod desktop;
+mod extension;
 mod navigation;
 mod pack;
 mod project;
@@ -51,6 +52,11 @@ struct Node {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if let [mode, descriptor] = args.as_slice()
+        && mode == "--extension-trial"
+    {
+        return project::extension(Path::new(descriptor));
+    }
     if let [mode, root, destination] = args.as_slice()
         && mode == "--export-pack"
     {
