@@ -82,3 +82,6 @@ The [v8 gate](README.md#conformance-contract-v8) retains per-target results,
 upstream checks and a known starter mismatch. Full corpus and upstream
 coverage, audiovisual parity, independent extension validation and release
 enforcement remain outstanding. Keep unverified targets separate from passes.
+The [startup sampler](README.md#track-cli-startup-performance) retains
+release CLI timings with output validation. It supports explicit
+same-workload baselines. Frame-time and subsystem tracking remain open.
