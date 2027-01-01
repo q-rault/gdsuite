@@ -1,0 +1,54 @@
+name: Restore the built crates
+description: >-
+  The target folder that main built last, the workspace's own crates included:
+  Cargo then builds only what differs from it. ci.yml's unit job saves it.
+outputs:
+  key:
+    description: The key to save a newer folder under.
+    value: ${{ steps.key.outputs.key }}
+  paths:
+    description: The paths to save, which are part of the cache's identity.
+    value: ${{ steps.key.outputs.paths }}
+  changed:
+    description: Whether a file that Cargo can read differs from what the folder was built from.
+    value: ${{ steps.times.outputs.changed }}
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        LOCK: ${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml') }}
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          # C: is much slower, and Cargo unpacks every dependency there.
+          home='D:\cargo'; sep='\'
+        else
+          home="$HOME/.cargo"; sep=/
+        fi
+        echo "CARGO_HOME=$home" >> "$GITHUB_ENV"
+        # Keeps rustc's own work too: a crate that changed is mostly reused.
+        echo "CARGO_INCREMENTAL=1" >> "$GITHUB_ENV"
+        rust="built-$RUNNER_OS-$(rustc -vV | git hash-object --stdin | cut -c1-8)-"
+        {
+          echo "rust=$rust"
+          echo "lock=$rust${LOCK:0:16}-"
+          echo "key=$rust${LOCK:0:16}-$GITHUB_SHA"
+          echo 'paths<<END'
+          echo target
+          echo "$home${sep}registry${sep}index"
+          echo "$home${sep}registry${sep}cache"
+          echo END
+        } >> "$GITHUB_OUTPUT"
+    # main starts over when the dependencies change, or the folder would keep the old
+    # ones forever. A pull request takes the closest.
+    - uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.key.outputs.paths }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ github.ref == 'refs/heads/main' && steps.key.outputs.lock || steps.key.outputs.rust }}
+    - id: times
+      shell: bash
+      run: |
+        py=$(command -v python3 || command -v python)
+        "$py" -B scripts/source_times.py restore target/sources

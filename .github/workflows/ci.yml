@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Line numbers in panics without the rest of the debug info: faster builds,
-# smaller caches. Set the same in e2e.yml, which shares the test jobs' cache.
+# smaller caches.
 env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
@@ -53,6 +53,7 @@ jobs:
       - name: Test the CI and release scripts
         run: |
           python3 -B scripts/test_ci_plan.py
+          python3 -B scripts/test_source_times.py
           python3 -B scripts/test_nightly.py
           python3 -B scripts/test_publish_workspace.py
           python3 -B scripts/test_release.py
@@ -114,13 +115,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # The dependencies the unit job built. Never saved from here: packaging points
-      # the build tracking in target/ at the packaged sources, and later builds
-      # would be stale.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: unit
-          save-if: false
+      # Only restores. Nothing may save target/ after packaging, which points its
+      # build tracking at the packaged sources: gdsuite is built before it too.
+      - uses: ./.github/actions/built-crates
+      - run: cargo build --workspace --bin gdsuite --locked
       # The packaged contents do not depend on the OS. Before the addon step,
       # which writes the addon's files.sha256 record into editor/.
       - name: Packaged workspace crates build
@@ -129,8 +127,8 @@ jobs:
       # Compile-checking needs Godot, so it runs locally (see editor/).
       - name: Format and lint the editor addon
         run: |
-          cargo run -p gdsuite --locked --quiet -- --project-root editor fmt --check addons/gdsuite
-          cargo run -p gdsuite --locked --quiet -- --project-root editor lint addons/gdsuite
+          target/debug/gdsuite --project-root editor fmt --check addons/gdsuite
+          target/debug/gdsuite --project-root editor lint addons/gdsuite
       # What Publish release does with the real archives, on empty ones.
       - name: Build the editor addon zip
         run: |
@@ -156,20 +154,15 @@ jobs:
       # The runner's own Rust, not the latest stable: updating it costs 5-20s
       # (mostly on Windows), and the tests do not need clippy's newest lints,
       # which the lint job checks.
-      # Restores the closest older cache when Cargo.lock changes, and saves a
-      # fresh one from main only (PR caches are not visible to other PRs).
-      - uses: Swatinem/rust-cache@v2
-        with:
-          # e2e.yml restores this cache too.
-          shared-key: test
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.godot == needs.plan.outputs.latest }}
+      - uses: ./.github/actions/built-crates
       - uses: ./.github/actions/setup-godot
         with:
           version: ${{ matrix.godot }}
       # gdcompile also promises to work on deprecated Godot versions.
       - run: cargo test -p gdcompile --locked
       - if: ${{ !matrix.deprecated }}
-        run: cargo build -p gdtest --locked
+        # With --workspace, the same build as the unit job's, which is restored.
+        run: cargo build --workspace --bin gdtest --locked
       - name: GDScript self-tests and migration corpus
         if: ${{ !matrix.deprecated }}
         working-directory: crates/gdtest
@@ -196,14 +189,51 @@ jobs:
         os: ${{ fromJSON(needs.plan.outputs.unit) }}
     steps:
       - uses: actions/checkout@v5
-      - uses: Swatinem/rust-cache@v2
+      - id: built
+        uses: ./.github/actions/built-crates
+      # Runs the tests of every crate together, where cargo test takes one file of
+      # tests after another.
+      - uses: taiki-e/install-action@v2
         with:
-          # The Godot job saves different targets, including the cache e2e.yml uses.
-          shared-key: unit
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --workspace --exclude gdcompile --locked
-      # A change to gdcompile's docs alone starts no Godot job.
-      - run: cargo test -p gdcompile --test docs --locked
+          tool: nextest
+      - run: cargo test --workspace --locked --no-run
+      # The rest of gdcompile's tests need Godot. A change to its docs alone starts no
+      # Godot job.
+      - run: cargo nextest run --workspace --locked --no-fail-fast -E 'not package(gdcompile) + binary_id(gdcompile::docs)'
+      # nextest doesn't run the examples of the documentation.
+      - run: cargo test --workspace --locked --doc
+      # From main only: pull requests don't see each other's caches.
+      - name: Note what was built
+        if: github.ref == 'refs/heads/main' && steps.built.outputs.changed == 'true'
+        shell: bash
+        run: $(command -v python3 || command -v python) -B scripts/source_times.py save target/sources
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main' && steps.built.outputs.changed == 'true'
+        with:
+          path: ${{ steps.built.outputs.paths }}
+          key: ${{ steps.built.outputs.key }}
+
+  # Each commit of main that changes a crate saves about 1 GB, and the repository has
+  # 10 GB: only the newest build of each system stays.
+  old-builds:
+    needs: unit
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the builds a newer one replaces
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for system in Linux Windows; do
+            gh cache list --key "built-$system-" --ref refs/heads/main --sort created_at --order desc \
+              --limit 100 --json id --jq '.[1:][].id' | while read -r id; do
+              gh cache delete "$id"
+            done
+          done
 
   # scripts/install.sh and install.ps1, as the docs give them, against the
   # latest release: the archive's SHA-256 checked, gdsuite runs.

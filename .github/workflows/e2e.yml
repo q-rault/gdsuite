@@ -12,7 +12,7 @@ on:
         required: false
   workflow_dispatch:
 
-# The same as ci.yml: its cache key includes this.
+# Like ci.yml.
 env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
@@ -43,13 +43,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source || github.sha }}
-      # The runner's own Rust, like ci.yml's test jobs, whose cache this
-      # restores: the cache is only for the same Rust version. ci.yml keeps it
-      # fresh, except on macOS, which only this workflow tests.
+      # The runner's own Rust, like ci.yml's test jobs. Not their cache: this can
+      # test an older commit, and screenshots.yml shares this one.
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test
-          save-if: ${{ runner.os == 'macOS' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build -p gdsuite --locked
       - uses: ./.github/actions/setup-godot
         with:
