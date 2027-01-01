@@ -1,5 +1,5 @@
 //! Variant values, with Godot's equality, text and conversion rules.
-use super::{object::Obj, vm};
+use super::{object::Obj, typing, vm};
 use anyhow::{Result, bail, ensure};
 use gdanalyzer::types::{DataType, TypeKind, VariantType as T};
 use indexmap::IndexMap;
@@ -95,10 +95,6 @@ pub fn packed_ints(t: T, items: impl IntoIterator<Item = i64>) -> Value {
 }
 
 impl Arr {
-    pub fn writable(&self) -> Result<()> {
-        ensure!(!self.readonly.get(), "Array is in read-only state.");
-        Ok(())
-    }
     /// A value converted to the type of the elements.
     pub fn element(&self, packed: Option<T>, v: Value) -> Result<Value> {
         match (packed, &self.ty) {
@@ -544,7 +540,17 @@ impl Value {
             Self::Native(_) => bail!("text of an engine class is unsupported"),
             Self::Signal(o, name) => format!("{}::[signal]{name}", o.class_name()),
             Self::Callable(c) => match &**c {
-                Callable::Method(Self::Object(o), name) => format!("{}::{name}", o.class_name()),
+                Callable::Method(Self::Object(o), name) if o.freed.get() => {
+                    format!("null::{name}")
+                }
+                Callable::Method(Self::Object(o), name) => {
+                    let script = o.class.as_ref().and_then(|c| {
+                        c.global_name()
+                            .or_else(|| Some(c.file().into()).filter(|f: &String| !f.is_empty()))
+                    });
+                    let script = script.map_or_else(String::new, |s| format!("({s})"));
+                    format!("{}{script}::{name}", o.class_name())
+                }
                 Callable::Method(Self::Class(_), name) => format!("GDScript::{name}"),
                 Callable::Method(Self::Native(_), name) => {
                     format!("GDScriptNativeClass::{name}")
@@ -707,11 +713,12 @@ impl Value {
                 }
                 Self::Packed(t, target.into())
             }
-            _ => bail!(
-                "Trying to assign value of type '{}' to a variable of type '{}'.",
+            (from, _) if typing::convertible(self.kind(), from) => bail!(
+                "converting {} to {} is unsupported",
                 self.kind().name(),
                 t.name()
             ),
+            _ => bail!("{} isn't a {}", self.kind().name(), t.name()),
         })
     }
 

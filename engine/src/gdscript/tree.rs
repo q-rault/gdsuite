@@ -2,6 +2,7 @@
 //! lists, pause and deletion, in the order `node.cpp` and `scene_tree.cpp`
 //! give them.
 use super::{
+    faults::{self, failed, refused, report},
     object::{Native, Obj, WeakObj},
     space::{self, Space2, Space3, Transform2, Transform3},
     system,
@@ -315,26 +316,33 @@ impl Tree {
         {
             previous.free()?;
         }
-        ensure!(
-            !next.freed.get(),
-            "Scene instance has been freed before becoming the current scene. \
-             No current scene is set."
-        );
+        if next.freed.get() {
+            report(
+                "Scene instance has been freed before becoming the current scene. No current scene \
+                 is set.",
+                "",
+            );
+            return Ok(());
+        }
         *self.current.borrow_mut() = Some(next.clone());
         self.root.add_child(&next, false)?;
         vm::tree()?.emit("scene_changed", vec![])
     }
 
     fn change_scene_to(&self, next: Obj) -> Result<Value> {
-        ensure!(
-            !next.is_inside(),
-            "The new scene node can't already be inside scene tree."
-        );
+        if next.is_inside() {
+            return refused(
+                Value::Int(3),
+                "Condition \"node->is_inside_tree()\" is true. Returning: ERR_UNCONFIGURED",
+                "The new scene node can't already be inside scene tree.",
+            );
+        }
         if let Some(pending) = self.pending.take() {
             self.deleted.borrow_mut().push(pending);
         }
         if let Some(current) = self.take_current() {
             *self.previous.borrow_mut() = Some(current.clone());
+            // Godot goes on with the change when this is refused.
             self.root.remove_child(&current)?;
         }
         *self.pending.borrow_mut() = Some(next);
@@ -456,7 +464,18 @@ impl Tree {
                 let method = method.to_text()?;
                 group_call(group, &|node| {
                     if node.responds_to(&method) {
-                        vm::call_method(&Value::Object(node.clone()), &method, rest.to_vec())?;
+                        let receiver = Value::Object(node.clone());
+                        let result = vm::call_locked(&receiver, &method, rest.to_vec());
+                        faults::or_call_fault(result, |fault| {
+                            let callable = Callable::Method(receiver.clone(), method.clone());
+                            let why = fault.of_callable(&Value::Callable(callable.into()));
+                            let name = node.node_name();
+                            report(
+                                &format!("Error calling group method on node \"{name}\": {why}."),
+                                "",
+                            );
+                            Value::Nil
+                        })?;
                     }
                     Ok(())
                 })?
@@ -475,23 +494,36 @@ impl Tree {
                 self.queue_delete(o);
                 Value::Nil
             }
-            ("change_scene_to_file", [path]) => {
-                let scene = vm::load(&path.to_text()?)?;
-                self.change_scene_to(instance(&scene)?)?
+            ("change_scene_to_file", [path]) => self.change_scene_to_file(&path.to_text()?)?,
+            ("change_scene_to_packed" | "change_scene_to_node", [next]) if !next.truthy() => {
+                let (kind, param) = match name {
+                    "change_scene_to_node" => ("node", "p_node"),
+                    _ => ("scene", "p_scene"),
+                };
+                refused(
+                    Value::Int(31),
+                    &format!("Required object \"{param}\" is null."),
+                    &format!(
+                        "Can't change to a null {kind}. Use unload_current_scene() if you wish to \
+                         unload it."
+                    ),
+                )?
             }
             ("change_scene_to_packed", [scene]) => self.change_scene_to(instance(scene)?)?,
-            ("change_scene_to_node", [Value::Object(node)]) if node.is_native("Node") => {
+            ("change_scene_to_node", [Value::Object(node)]) => {
                 self.change_scene_to(node.clone())?
             }
             ("reload_current_scene", []) => {
-                let current = self.current.borrow().clone();
-                let path = current
-                    .context("Current scene is null.")?
-                    .data()
-                    .scene_path
-                    .borrow()
-                    .clone();
-                self.change_scene_to(instance(&vm::load(&path)?)?)?
+                let current = self.current.borrow().clone().filter(|c| !c.freed.get());
+                let Some(current) = current else {
+                    return refused(
+                        Some(Value::Int(3)),
+                        "Parameter \"current_scene\" is null.",
+                        "",
+                    );
+                };
+                let path = current.data().scene_path.borrow().clone();
+                self.change_scene_to_file(&path)?
             }
             ("unload_current_scene", []) => {
                 if let Some(scene) = self.take_current() {
@@ -501,6 +533,13 @@ impl Tree {
             }
             _ => return property_method(tree, name, args),
         }))
+    }
+
+    fn change_scene_to_file(&self, path: &str) -> Result<Value> {
+        match vm::load_or_null(path)? {
+            Value::Nil | Value::Empty(_) => Ok(Value::Int(19)),
+            scene => self.change_scene_to(instance(&scene)?),
+        }
     }
 
     fn queue_delete(&self, object: &Obj) {
@@ -597,13 +636,13 @@ impl Obj {
         *self.data().name.borrow_mut() = name.into();
     }
 
-    fn tree(&self) -> Result<Obj> {
-        ensure!(
-            self.is_inside(),
-            "the node \"{}\" is not inside the tree",
-            self.node_name()
-        );
-        vm::tree()
+    /// How errors name a node.
+    fn description(&self) -> String {
+        match &*self.node_name() {
+            _ if self.is_inside() => self.path(),
+            "" => self.native.to_string(),
+            name => name.into(),
+        }
     }
 
     fn by_addition(&self) -> Vec<Obj> {
@@ -794,10 +833,6 @@ impl Obj {
     }
 
     pub fn free(&self) -> Result<()> {
-        ensure!(
-            !self.is_native("RefCounted"),
-            "Can't free a RefCounted object."
-        );
         ensure!(!self.freed.get(), "object was already freed");
         ensure!(
             !self.dying.replace(true),
@@ -961,23 +996,31 @@ impl Obj {
 
     pub fn add_child(&self, child: &Obj, readable: bool) -> Result<()> {
         let (name, here) = (child.node_name(), self.node_name());
-        ensure!(!child.is(self), "Can't add child '{name}' to itself.");
+        if child.is(self) {
+            let why = format!("Can't add child '{name}' to itself.");
+            return failed("child == this", &why);
+        }
         if let Some(parent) = child.parent() {
-            bail!(
+            let why = format!(
                 "Can't add child '{name}' to '{here}', already has a parent '{}'.",
                 parent.node_name()
             );
+            return failed("child->data.parent", &why);
         }
-        ensure!(
-            !child.is_ancestor_of(self),
-            "Can't add child '{name}' to '{here}' as it would result in a cyclic dependency \
-             since '{name}' is already a parent of '{here}'."
-        );
-        ensure!(
-            self.data().blocked.get() == 0,
-            "Parent node is busy setting up children, `add_child()` failed. \
-             Consider using `add_child.call_deferred(child)` instead."
-        );
+        if child.is_ancestor_of(self) {
+            let why = format!(
+                "Can't add child '{name}' to '{here}' as it would result in a cyclic dependency \
+                 since '{name}' is already a parent of '{here}'."
+            );
+            return failed("child->is_ancestor_of(this)", &why);
+        }
+        if self.data().blocked.get() > 0 {
+            return failed(
+                "data.blocked > 0",
+                "Parent node is busy setting up children, `add_child()` failed. Consider using \
+                 `add_child.call_deferred(child)` instead.",
+            );
+        }
         let name = self.unique_child_name(child, readable);
         child.name_node(&name);
         self.attach(child)
@@ -1001,15 +1044,16 @@ impl Obj {
     }
 
     pub fn remove_child(&self, child: &Obj) -> Result<()> {
-        ensure!(
-            self.data().blocked.get() == 0,
-            "Parent node is busy adding/removing children, `remove_child()` can't be called at \
-             this time. Consider using `remove_child.call_deferred(child)` instead."
-        );
-        ensure!(
-            child.parent().is_some_and(|p| p.is(self)),
-            "Condition \"child->data.parent != this\" is true."
-        );
+        if self.data().blocked.get() > 0 {
+            return failed(
+                "data.blocked > 0",
+                "Parent node is busy adding/removing children, `remove_child()` can't be called at \
+                 this time. Consider using `remove_child.call_deferred(child)` instead.",
+            );
+        }
+        if child.parent().is_none_or(|p| !p.is(self)) {
+            return failed("child->data.parent != this", "");
+        }
         self.blocking(|| {
             if child.is_inside() {
                 child.set_inside(false)?;
@@ -1027,21 +1071,34 @@ impl Obj {
 
     pub fn move_child(&self, child: &Obj, index: i64) -> Result<()> {
         let data = self.data();
-        ensure!(
-            child.parent().is_some_and(|p| p.is(self)),
-            "Child is not a child of this node."
-        );
-        ensure!(
-            data.blocked.get() == 0,
-            "Parent node is busy setting up children, `move_child()` failed. \
-             Consider using `move_child.call_deferred(child, index)` instead."
-        );
+        if child.parent().is_none_or(|p| !p.is(self)) {
+            return failed(
+                "child->data.parent != this",
+                "Child is not a child of this node.",
+            );
+        }
         let count = data.children.borrow().len() as i64;
         let to = if index < 0 { index + count } else { index };
-        ensure!(
-            (0..=count).contains(&to),
-            "Invalid new child index: {index}."
-        );
+        if !(0..=count).contains(&to) {
+            return refused(
+                (),
+                &format!(
+                    "Index p_index = {to} is out of bounds ((int)data.children_cache.size() + 1 - \
+                     data.internal_children_front_count_cache - \
+                     data.internal_children_back_count_cache = {}).",
+                    count + 1
+                ),
+                &format!("Invalid new child index: {to}."),
+            );
+        }
+        if data.blocked.get() > 0 {
+            return failed(
+                "data.blocked > 0",
+                "Parent node is busy setting up children, `move_child()` failed. Consider using \
+                 `move_child.call_deferred(child, index)` instead (or `popup.call_deferred()` if \
+                 this is from a popup).",
+            );
+        }
         let to = to.min(count - 1) as usize;
         let from = child.index().context("missing child")?;
         if from == to {
@@ -1056,9 +1113,13 @@ impl Obj {
     }
 
     fn reparent(&self, parent: &Obj, keep: bool) -> Result<()> {
-        let old = self
-            .parent()
-            .context("Node needs a parent to be reparented.")?;
+        let Some(old) = self.parent() else {
+            return refused(
+                (),
+                "Parameter \"data.parent\" is null.",
+                "Node needs a parent to be reparented.",
+            );
+        };
         let global = match keep {
             true if self.data().space2.is_some() || self.data().space3.is_some() => {
                 self.native_property("global_transform")?
@@ -1066,11 +1127,10 @@ impl Obj {
             _ => None,
         };
         if !parent.is(&old) {
-            ensure!(
-                !parent.is(self),
-                "Can't reparent '{}' to itself.",
-                self.node_name()
-            );
+            if parent.is(self) {
+                let why = format!("Can't reparent '{}' to itself.", self.node_name());
+                return failed("parent == this", &why);
+            }
             let owner = self
                 .owner()
                 .filter(|o| o.is(parent) || o.is_ancestor_of(parent));
@@ -1098,18 +1158,24 @@ impl Obj {
     fn set_owner(&self, owner: Option<Obj>) -> Result<()> {
         *self.data().owner.borrow_mut() = None;
         if let Some(owner) = owner {
-            ensure!(!owner.is(self), "Condition \"p_owner == this\" is true.");
-            ensure!(
-                owner.is_ancestor_of(self),
-                "Invalid owner. Owner must be an ancestor in the tree."
-            );
+            if owner.is(self) {
+                return failed("p_owner == this", "");
+            }
+            if !owner.is_ancestor_of(self) {
+                return failed(
+                    "!owner_valid",
+                    "Invalid owner. Owner must be an ancestor in the tree.",
+                );
+            }
             self.own(&owner);
         }
         Ok(())
     }
 
     fn rename(&self, name: &str) -> Result<()> {
-        ensure!(!name.is_empty(), "Condition \"p_name.is_empty()\" is true.");
+        if name.is_empty() {
+            return failed("p_name.is_empty()", "");
+        }
         self.name_node(&name.replace(['.', ':', '@', '/', '"', '%'], "_"));
         if let Some(parent) = self.parent() {
             let name = parent.unique_child_name(self, true);
@@ -1148,10 +1214,13 @@ impl Obj {
         let mut parts = path.split('/').filter(|p| !p.is_empty());
         let mut node = self.clone();
         if path.starts_with('/') {
-            ensure!(
-                self.is_inside(),
-                "Can't use get_node() with absolute paths from outside the active scene tree."
-            );
+            if !self.is_inside() {
+                return refused(
+                    None,
+                    "Condition \"!data.tree && p_path.is_absolute()\" is true. Returning: nullptr",
+                    "Can't use get_node() with absolute paths from outside the active scene tree.",
+                );
+            }
             node = vm::tree()?.scene_tree().root.clone();
             if parts.next() != Some(&*node.node_name()) {
                 return Ok(None);
@@ -1190,15 +1259,14 @@ impl Obj {
             })
     }
 
-    fn path(&self) -> Result<String> {
-        self.tree()?;
+    fn path(&self) -> String {
         let mut path = String::new();
         let mut node = Some(self.clone());
         while let Some(n) = node {
             path = format!("/{}{path}", n.node_name());
             node = n.parent();
         }
-        Ok(path)
+        path
     }
 
     fn path_to(&self, node: &Obj) -> Result<String> {
@@ -1209,7 +1277,24 @@ impl Obj {
         let mut common = self.clone();
         while !common.is(node) && !common.is_ancestor_of(node) {
             up.push_str("../");
-            common = common.parent().context("No common parent found.")?;
+            let Some(parent) = common.parent() else {
+                let describe = |n: &Obj| {
+                    let outside = if n.is_inside() {
+                        ""
+                    } else {
+                        " (not inside tree)"
+                    };
+                    n.description() + outside
+                };
+                let why = format!(
+                    "No path can be resolved between the nodes {} and {} as they share no common \
+                     ancestor.",
+                    describe(self),
+                    describe(node)
+                );
+                return refused(String::new(), "Parameter \"common_parent\" is null.", &why);
+            };
+            common = parent;
         }
         let mut names = vec![];
         let mut n = node.clone();
@@ -1318,15 +1403,18 @@ impl Obj {
         }
         let enabled = || self.effective_mode() != MODE_DISABLED;
         let (could, was_enabled) = (self.can_process(), enabled());
-        let owner = match mode {
-            INHERIT => self
-                .parent()
-                .context("The root node can't be set to Inherit process mode.")?
-                .data()
-                .process_owner
-                .borrow()
-                .as_ref()
-                .and_then(WeakObj::upgrade),
+        let owner = match (mode, self.parent()) {
+            (INHERIT, None) => {
+                return refused(
+                    (),
+                    "Method/function failed.",
+                    "The root node can't be set to Inherit process mode.",
+                );
+            }
+            (INHERIT, Some(parent)) => {
+                let owner = parent.data().process_owner.borrow();
+                owner.as_ref().and_then(WeakObj::upgrade)
+            }
             _ => Some(self.clone()),
         };
         *data.process_owner.borrow_mut() = owner.as_ref().map(Obj::downgrade);
@@ -1418,10 +1506,13 @@ impl Obj {
     }
 
     fn global3(&self) -> Result<Transform3> {
-        ensure!(
-            self.is_inside(),
-            "Condition \"!is_inside_tree()\" is true. Returning: Transform3D()"
-        );
+        if !self.is_inside() {
+            return refused(
+                Transform3::IDENTITY,
+                "Condition \"!is_inside_tree()\" is true. Returning: Transform3D()",
+                "",
+            );
+        }
         let local = self
             .data()
             .space3
@@ -1437,7 +1528,7 @@ impl Obj {
     fn parent_global3(&self) -> Result<Option<Transform3>> {
         ensure!(
             self.is_inside(),
-            "Condition \"!is_inside_tree()\" is true. Returning: Transform3D()"
+            "the parent's transform outside of the tree is unsupported"
         );
         self.parent()
             .filter(|p| p.data().space3.is_some())
@@ -1506,11 +1597,13 @@ impl Obj {
     }
 
     fn draw_rect(&self, rect: &Value, color: &Value) -> Result<()> {
-        ensure!(
-            self.data().drawing.get(),
-            "Drawing is only allowed inside this node's `_draw()`, functions connected to its \
-             `draw` signal, or when it receives NOTIFICATION_DRAW."
-        );
+        if !self.data().drawing.get() {
+            return failed(
+                "!drawing",
+                "Drawing is only allowed inside this node's `_draw()`, functions connected to its \
+                 `draw` signal, or when it receives NOTIFICATION_DRAW.",
+            );
+        }
         let (Value::Math(T::Rect2, r), Value::Math(T::Color, c)) =
             (rect.clone().cast(T::Rect2)?, color.clone().cast(T::Color)?)
         else {
@@ -1605,17 +1698,15 @@ impl Obj {
         Ok(true)
     }
 
-    fn user_group(&self, name: &Value) -> Result<Rc<str>> {
-        let name = name.to_text()?;
-        ensure!(
-            !name.is_empty(),
-            "Cannot add node '{}' to a group with an empty name.",
-            self.node_name()
-        );
-        Ok(name)
-    }
     pub fn add_to_group(&self, name: &Value) -> Result<()> {
-        let name = self.user_group(name)?;
+        let name = name.to_text()?;
+        if name.is_empty() {
+            let why = format!(
+                "Cannot add node '{}' to a group with an empty name.",
+                self.node_name()
+            );
+            return failed("p_identifier.is_empty()", &why);
+        }
         if self.data().groups.borrow_mut().insert(name.clone()) && self.is_inside() {
             vm::tree()?.scene_tree().join(&name, self);
         }
@@ -1627,10 +1718,26 @@ impl Obj {
         let data = self.data();
         let node = |v: &Value| -> Result<Obj> {
             match v {
-                Value::Object(o) if o.is_node() && !o.freed.get() => Ok(o.clone()),
+                Value::Object(o) if o.is_node() => Ok(o.clone()),
                 _ => bail!("expected a Node"),
             }
         };
+        let needed = match name {
+            "add_child" | "remove_child" | "move_child" => "p_child",
+            "add_sibling" => "p_sibling",
+            "reparent" => "p_parent",
+            "is_ancestor_of" | "get_path_to" => "p_node",
+            _ => "",
+        };
+        if !needed.is_empty() && args.first().is_some_and(|v| !v.truthy()) {
+            let value = match name {
+                "is_ancestor_of" => Value::Bool(false),
+                "get_path_to" => Value::Path("".into()),
+                _ => Value::Nil,
+            };
+            let code = format!("Required object \"{needed}\" is null.");
+            return refused(Some(value), &code, "");
+        }
         let flag = |i: usize, default: bool| args.get(i).map_or(default, Value::truthy);
         let objects = |found: Vec<Obj>| array(found.into_iter().map(Value::Object).collect());
         Ok(Some(match (name, args) {
@@ -1644,12 +1751,27 @@ impl Obj {
             }
             ("add_sibling", [sibling, rest @ ..]) if rest.len() <= 1 => {
                 let sibling = node(sibling)?;
-                let parent = self
-                    .parent()
-                    .context("Parameter \"data.parent\" is null.")?;
+                if sibling.is(self) {
+                    let why = format!("Can't add sibling '{}' to itself.", sibling.node_name());
+                    return failed("sibling == this", &why).map(|()| Some(Value::Nil));
+                }
+                let Some(parent) = self.parent() else {
+                    return refused(Some(Value::Nil), "Parameter \"data.parent\" is null.", "");
+                };
+                if parent.data().blocked.get() > 0 {
+                    return failed(
+                        "data.parent->data.blocked > 0",
+                        "Parent node is busy setting up children, `add_sibling()` failed. Consider \
+                         using `add_sibling.call_deferred(sibling)` instead.",
+                    )
+                    .map(|()| Some(Value::Nil));
+                }
                 parent.add_child(&sibling, flag(1, false))?;
-                let index = self.index().context("missing child")?;
-                parent.move_child(&sibling, index as i64 + 1)?;
+                // It fails as adding does.
+                if sibling.parent().is_some_and(|p| p.is(&parent)) {
+                    let index = self.index().context("missing child")?;
+                    parent.move_child(&sibling, index as i64 + 1)?;
+                }
                 Value::Nil
             }
             ("remove_child", [child]) => {
@@ -1683,19 +1805,47 @@ impl Obj {
                     index
                 };
                 let child = usize::try_from(at).ok().and_then(|i| children.get(i));
-                Value::Object(child.context("child index out of range")?.clone())
+                if child.is_none() {
+                    report(
+                        &format!(
+                            "Index p_index = {at} is out of bounds \
+                             ((int)data.children_cache.size() - \
+                             data.internal_children_front_count_cache - \
+                             data.internal_children_back_count_cache = {}).",
+                            children.len()
+                        ),
+                        "",
+                    );
+                }
+                object(child)
             }
             ("get_children", []) => objects(data.children.borrow().clone()),
             ("get_node", [path]) => {
                 let path = path.to_text()?;
-                Value::Object(
-                    self.node(&path)?
-                        .with_context(|| format!("Node not found: \"{path}\""))?,
-                )
+                let found = self.node(&path)?;
+                if found.is_none() {
+                    let from = match path.starts_with('/') {
+                        true => "absolute path attempted from",
+                        false => "relative to",
+                    };
+                    report(
+                        "Method/function failed. Returning: nullptr",
+                        &format!(
+                            "Node not found: \"{path}\" ({from} \"{}\").",
+                            self.description()
+                        ),
+                    );
+                }
+                object(found.as_ref())
             }
             ("get_node_or_null", [path]) => object(self.node(&path.to_text()?)?.as_ref()),
             ("has_node", [path]) => Value::Bool(self.node(&path.to_text()?)?.is_some()),
-            ("get_path", []) => Value::Path(self.path()?.into()),
+            ("get_path", []) if !self.is_inside() => refused(
+                Value::Path("".into()),
+                "Condition \"!is_inside_tree()\" is true. Returning: NodePath()",
+                "Cannot get path of node as it is not in a scene tree.",
+            )?,
+            ("get_path", []) => Value::Path(self.path().into()),
             ("get_path_to", [other]) => Value::Path(self.path_to(&node(other)?)?.into()),
             ("find_child" | "find_children", [pattern, ..])
                 if name == "find_child" || args.len() == 1 =>
@@ -1716,7 +1866,10 @@ impl Obj {
                 data.was_ready.set(false);
                 Value::Nil
             }
-            ("get_tree", []) => Value::Object(self.tree()?),
+            ("get_tree", []) if !self.is_inside() => {
+                refused(object(None), "Parameter \"data.tree\" is null.", "")?
+            }
+            ("get_tree", []) => Value::Object(vm::tree()?),
             ("propagate_notification", [what]) => {
                 let what = what.to_int()?;
                 let mut below = vec![];
@@ -1731,7 +1884,7 @@ impl Obj {
                 Value::Nil
             }
             ("remove_from_group", [group]) => {
-                let group = self.user_group(group)?;
+                let group = group.to_text()?;
                 if data.groups.borrow_mut().shift_remove(&group) && self.is_inside() {
                     vm::tree()?.scene_tree().leave(&group, self);
                 }
@@ -1756,9 +1909,14 @@ impl Obj {
             }
             ("is_processing_input", []) => Value::Bool(data.inputs[0].get()),
             ("can_process", []) => Value::Bool(self.can_process()),
-            ("get_process_delta_time", []) => Value::Float(self.tree()?.scene_tree().delta.get()),
+            ("get_process_delta_time" | "get_physics_process_delta_time", [])
+                if !self.is_inside() =>
+            {
+                Value::Float(0.)
+            }
+            ("get_process_delta_time", []) => Value::Float(vm::tree()?.scene_tree().delta.get()),
             ("get_physics_process_delta_time", []) => {
-                Value::Float(self.tree()?.scene_tree().physics_delta.get())
+                Value::Float(vm::tree()?.scene_tree().physics_delta.get())
             }
             ("queue_redraw", []) if data.canvas => {
                 self.queue_redraw();

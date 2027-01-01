@@ -1,8 +1,13 @@
 //! Operators and constructors of the built-in types.
-use super::value::{Arr, Dict, Value, array, components, math, packed_element, text};
+use super::{
+    faults::{self, CallFaultKind, demand, fault},
+    typing::convertible,
+    value::{Arr, Dict, Value, array, components, math, packed_element, text},
+};
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
     ast::BinaryOp as Op,
+    engine::engine,
     types::{ALL_VARIANT_TYPES, DataType, TypeKind, TypeSource, VariantType as T},
 };
 use std::{cmp::Ordering, rc::Rc};
@@ -87,16 +92,33 @@ fn arithmetic(op: Op, a: f64, b: f64) -> Option<f64> {
     })
 }
 
+/// The error of an operator: one of the script when Godot has no such
+/// operator either.
+fn invalid(op: Op, a: &Value, b: &Value) -> anyhow::Error {
+    let (op, a, b) = (symbol(op), a.kind().name(), b.kind().name());
+    if engine().operator_return(op, a, b).is_some() {
+        return anyhow::anyhow!("the operator '{op}' of '{a}' and '{b}' is unsupported");
+    }
+    faults::script(format!(
+        "Invalid operands '{a}' and '{b}' in operator '{op}'."
+    ))
+}
+pub fn invalid_unary(op: &str, v: &Value) -> anyhow::Error {
+    let name = v.kind().name();
+    let known = op.trim_start_matches("unary");
+    if engine().operator_return(op, name, "").is_some()
+        || engine().operator_return(known, name, "").is_some()
+    {
+        return anyhow::anyhow!("the operator '{op}' of '{name}' is unsupported");
+    }
+    faults::script(format!(
+        "Invalid operands '{name}' and 'Nil' in operator '{op}'."
+    ))
+}
+
 pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
     use Value::*;
-    let invalid = || {
-        anyhow::anyhow!(
-            "Invalid operands '{}' and '{}' in operator '{}'.",
-            a.kind().name(),
-            b.kind().name(),
-            symbol(op)
-        )
-    };
+    let invalid = || invalid(op, a, b);
     match op {
         Op::LogicAnd => return Ok(Bool(a.truthy() && b.truthy())),
         Op::LogicOr => return Ok(Bool(a.truthy() || b.truthy())),
@@ -104,14 +126,14 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
             let number = |t| matches!(t, T::Int | T::Float);
             let text = |t| matches!(t, T::String | T::StringName | T::NodePath);
             let (x, y) = (a.kind(), b.kind());
-            ensure!(
-                x == y
-                    || x == T::Nil
-                    || y == T::Nil
-                    || (number(x) && number(y))
-                    || (text(x) && text(y)),
-                invalid()
-            );
+            let comparable = x == y
+                || x == T::Nil
+                || y == T::Nil
+                || (number(x) && number(y))
+                || (text(x) && text(y));
+            if !comparable {
+                return Err(invalid());
+            }
             return Ok(Bool(a.same(b) == (op == Op::CompEqual)));
         }
         Op::CompLess | Op::CompLessEqual | Op::CompGreater | Op::CompGreaterEqual => {
@@ -123,7 +145,16 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
                 _ => o.is_ge(),
             })));
         }
-        Op::ContentTest => return contains(b, a).map(Bool),
+        Op::ContentTest => {
+            if matches!(b, Object(o) if o.freed.get()) || matches!(b, Empty(T::Object)) {
+                return faults::refused(
+                    Bool(false),
+                    "Parameter \"b\" is null.",
+                    "Invalid base object for 'in'.",
+                );
+            }
+            return contains(b, a)?.map(Bool).ok_or_else(invalid);
+        }
         _ => {}
     }
     if let (Str(f) | Name(f), Op::Modulo) = (a, op) {
@@ -131,7 +162,12 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
             Array(a) => a.items.borrow().clone(),
             _ => vec![b.clone()],
         };
-        return format(f, &args).map(text);
+        return format(f, &args)
+            .map(text)
+            .map_err(|e| match e.downcast_ref::<faults::Fault>() {
+                Some(why) => faults::script(format!("{why} in operator '%'.")),
+                None => e,
+            });
     }
     Ok(match (a, b) {
         (Int(x), Int(y)) => Int(match op {
@@ -139,16 +175,7 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
             Op::Subtraction => x.wrapping_sub(*y),
             Op::Multiplication => x.wrapping_mul(*y),
             Op::Division | Op::Modulo => {
-                ensure!(
-                    *y != 0,
-                    "{} by zero error in operator '{}'.",
-                    if op == Op::Division {
-                        "Division"
-                    } else {
-                        "Modulo"
-                    },
-                    symbol(op)
-                );
+                by_zero(op, *y as f64)?;
                 if op == Op::Division {
                     x.wrapping_div(*y)
                 } else {
@@ -157,11 +184,12 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
             }
             Op::Power => (*x as f64).powf(*y as f64) as i64,
             Op::BitLeftShift | Op::BitRightShift => {
-                ensure!((0..64).contains(y), "Invalid operands for bit shifting.");
+                // Godot only refuses these when the operator saw other types
+                // before. Otherwise it does what the processor does.
                 if op == Op::BitLeftShift {
-                    x << y
+                    x.wrapping_shl(*y as u32)
                 } else {
-                    x >> y
+                    x.wrapping_shr(*y as u32)
                 }
             }
             Op::BitAnd => x & y,
@@ -227,11 +255,7 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
                 for (x, y) in x.iter().zip(y.iter()) {
                     parts.push(match op {
                         Op::Division | Op::Modulo if integers => {
-                            ensure!(
-                                *y != 0.,
-                                "Division by zero error in operator '{}'.",
-                                symbol(op)
-                            );
+                            by_zero(op, *y)?;
                             if op == Op::Division {
                                 (x / y).trunc()
                             } else {
@@ -251,11 +275,7 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
             let y = b.to_float()?;
             let integers = components(*t).is_some_and(|c| c.1) && matches!(b, Int(_));
             if integers && op != Op::Multiplication {
-                ensure!(
-                    y != 0.,
-                    "Division by zero error in operator '{}'.",
-                    symbol(op)
-                );
+                by_zero(op, y)?;
                 return Ok(math(
                     *t,
                     x.iter().map(|x| {
@@ -267,7 +287,9 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
                     }),
                 ));
             }
-            ensure!(op != Op::Modulo, invalid());
+            if op == Op::Modulo {
+                return Err(invalid());
+            }
             let t = if integers { *t } else { real(*t) };
             // Godot first rounds the scalar to the vector's precision.
             let y = if integers { y } else { y as f32 as f64 };
@@ -282,6 +304,20 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
         }
         _ => return Err(invalid()),
     })
+}
+
+fn by_zero(op: Op, by: f64) -> Result<()> {
+    let name = if op == Op::Division {
+        "Division"
+    } else {
+        "Modulo"
+    };
+    demand!(
+        by != 0.,
+        "{name} by zero error in operator '{}'.",
+        symbol(op)
+    );
+    Ok(())
 }
 
 /// Products of transforms, and of a transform and a vector.
@@ -331,24 +367,29 @@ pub fn negate(v: &Value) -> Result<Value> {
         Value::Math(t, c) if vector(*t) || matches!(t, T::Quaternion | T::Plane) => {
             math(*t, c.iter().map(|c| -c))
         }
-        _ => bail!(
-            "Invalid operand of type '{}' for unary operator '-'.",
-            v.kind().name()
-        ),
+        _ => return Err(invalid_unary("unary-", v)),
     })
 }
 
-fn contains(container: &Value, item: &Value) -> Result<bool> {
-    Ok(match container {
+/// The `in` operator, where there is one.
+fn contains(container: &Value, item: &Value) -> Result<Option<bool>> {
+    Ok(Some(match container {
         Value::Array(a) | Value::Packed(_, a) => a.items.borrow().iter().any(|v| v.found(item)),
         Value::Dict(d) => d.map.borrow().contains_key(&item.key()),
-        Value::Str(s) | Value::Name(s) => s.contains(&*item.to_text()?),
-        Value::Object(_) => super::vm::get_member(container, &item.to_text()?).is_ok(),
-        _ => bail!(
-            "operator 'in' is unsupported for {}",
-            container.kind().name()
-        ),
-    })
+        Value::Str(s) | Value::Name(s) => match item {
+            Value::Str(item) | Value::Name(item) => s.contains(&**item),
+            _ => return Ok(None),
+        },
+        Value::Object(_) => match item {
+            Value::Str(item) | Value::Name(item) => match super::vm::get_member(container, item) {
+                Ok(_) => true,
+                Err(e) if e.is::<faults::Fault>() => false,
+                Err(e) => return Err(e),
+            },
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    }))
 }
 
 /// `<` and its relatives. `None` when the types have no order.
@@ -489,37 +530,47 @@ pub fn get_part(t: T, c: &[f64], name: &str) -> Option<Value> {
     })
 }
 
-pub fn set_part(t: T, c: &[f64], name: &str, value: Value) -> Result<Value> {
-    let (at, len, sub) =
-        member(t, name).with_context(|| format!("setting {}.{name} is unsupported", t.name()))?;
+/// Writes a member. `None` when there is none, or for a value of another type.
+pub fn set_part(t: T, c: &[f64], name: &str, value: Value) -> Result<Option<Value>> {
+    let Some((at, len, sub)) = member(t, name) else {
+        let known = engine().builtins.get(t.name());
+        ensure!(
+            known.is_none_or(|b| !b.members.contains_key(name)),
+            "setting {}.{name} is unsupported",
+            t.name()
+        );
+        return Ok(None);
+    };
     let mut parts = c.to_vec();
-    match value.cast(if len == 1 { T::Float } else { sub })? {
-        Value::Math(_, new) => parts[at..at + len].copy_from_slice(&new),
-        v => parts[at] = v.to_float()?,
+    match value {
+        Value::Math(given, new) if len > 1 && given == sub => {
+            parts[at..at + len].copy_from_slice(&new);
+        }
+        Value::Int(_) | Value::Float(_) if len == 1 => parts[at] = value.to_float()?,
+        _ => return Ok(None),
     }
-    Ok(math(t, parts))
+    Ok(Some(math(t, parts)))
 }
 
-fn position(index: &Value, len: usize) -> Result<usize> {
+/// Where a number points in a list, if it isn't out of bounds.
+pub fn position(index: &Value, len: usize) -> Option<usize> {
     let i = match index {
-        Value::Int(_) | Value::Float(_) => index.to_int()?,
-        _ => bail!("Invalid index of type '{}'", index.kind().name()),
+        Value::Int(i) => *i,
+        Value::Float(f) => *f as i64,
+        _ => return None,
     };
     let at = if i < 0 { i + len as i64 } else { i };
-    usize::try_from(at)
-        .ok()
-        .filter(|at| *at < len)
-        .with_context(|| format!("Out of bounds get index '{i}'"))
+    usize::try_from(at).ok().filter(|at| *at < len)
 }
 
 /// The name an index on a vector or transform stands for.
-fn part_name(t: T, index: &Value) -> Result<String> {
+fn part_name(t: T, index: &Value) -> Option<String> {
     if let Some(s) = index.as_text() {
-        return Ok(s.to_string());
+        return Some(s.to_string());
     }
     let names: &str = match t {
         T::Color => "rgba",
-        T::Transform2D => return Ok(["x", "y", "origin"][position(index, 3)?].into()),
+        T::Transform2D => return Some(["x", "y", "origin"][position(index, 3)?].into()),
         _ => "xyzw",
     };
     let size = match t {
@@ -528,57 +579,144 @@ fn part_name(t: T, index: &Value) -> Result<String> {
         _ if vector(t) => components(t).map_or(0, |c| c.0),
         _ => 0,
     };
-    Ok(names[position(index, size)?..][..1].into())
+    Some(names[position(index, size)?..][..1].into())
+}
+/// Whether a number can index this.
+fn has_indexes(base: &Value) -> bool {
+    match base {
+        Value::Array(_) | Value::Packed(..) | Value::Str(_) => true,
+        Value::Math(t, _) => {
+            vector(*t)
+                || matches!(
+                    t,
+                    T::Color | T::Quaternion | T::Transform2D | T::Basis | T::Projection
+                )
+        }
+        _ => false,
+    }
+}
+/// An index or a key as errors quote it.
+fn quoted(index: &Value) -> Result<String> {
+    let s = index.show()?;
+    Ok(if s.is_empty() {
+        format!("of type '{}'", index.described())
+    } else {
+        format!("'{s}'")
+    })
+}
+fn number(index: &Value) -> bool {
+    matches!(index, Value::Int(_) | Value::Float(_))
 }
 
-pub fn index(base: &Value, index: &Value) -> Result<Value> {
-    match base {
+/// Reads an element. `direct` when the analyzer knows that the base has
+/// indexes and that this is one: Godot then has another error.
+pub fn index(base: &Value, index: &Value, direct: bool) -> Result<Value> {
+    let found = match base {
         Value::Array(a) | Value::Packed(_, a) => {
             let items = a.items.borrow();
-            if items.is_empty() || !matches!(index, Value::Int(_) | Value::Float(_)) {
-                bail!("Invalid access to property or key on a base object of type 'Array'.");
-            }
-            Ok(items[position(index, items.len())?].clone())
+            position(index, items.len()).map(|at| items[at].clone())
         }
-        Value::Dict(d) => d.get(index).with_context(|| {
-            format!(
-                "Invalid access to property or key '{}' on a base object of type 'Dictionary'.",
-                index.show().unwrap_or_default()
-            )
-        }),
-        Value::Str(s) | Value::Name(s) => {
+        Value::Dict(d) => d.get(index),
+        Value::Str(s) => {
             let chars: Vec<char> = s.chars().collect();
-            Ok(text(chars[position(index, chars.len())?].to_string()))
+            position(index, chars.len()).map(|at| text(chars[at].to_string()))
         }
-        Value::Math(t, c) => get_part(*t, c, &part_name(*t, index)?).context("invalid index"),
-        Value::Object(_) | Value::Class(_) | Value::Native(_) => {
-            super::vm::get_member(base, &index.to_text()?)
+        Value::Math(t, c) => part_name(*t, index).and_then(|name| get_part(*t, c, &name)),
+        Value::Object(_) | Value::Class(_) | Value::Native(_)
+            if let Some(name) = index.as_text() =>
+        {
+            return super::vm::get_member(base, &name);
         }
-        _ => bail!("indexing {} is unsupported", base.kind().name()),
+        _ => None,
+    };
+    if let Some(found) = found {
+        return Ok(found);
     }
+    let (at, on) = (quoted(index)?, base.described());
+    demand!(
+        !has_indexes(base) || !number(index) || !direct,
+        "Out of bounds get index {at} (on base: '{on}')"
+    );
+    demand!(
+        !has_indexes(base) || !number(index),
+        "Invalid access of index {at} on a base object of type: '{on}'."
+    );
+    fault!("Invalid access to property or key {at} on a base object of type '{on}'.")
 }
 
 /// Writes an element. Gives back the new base when it is not shared.
-pub fn set_index(base: &Value, index: &Value, value: Value) -> Result<Option<Value>> {
-    match base {
+pub fn set_index(base: &Value, index: &Value, value: Value, direct: bool) -> Result<Option<Value>> {
+    let given = value.described();
+    let mut out_of_bounds = false;
+    let written = match base {
         Value::Array(a) | Value::Packed(_, a) => {
-            a.writable()?;
-            let packed = matches!(base, Value::Packed(..)).then(|| base.kind());
-            let value = a.element(packed, value)?;
-            let len = a.items.borrow().len();
-            let at = position(index, len)?;
-            let old = std::mem::replace(&mut a.items.borrow_mut()[at], value);
-            drop(old);
-            Ok(None)
+            demand!(
+                !a.readonly.get(),
+                "Invalid assignment on read-only value (on base: '{}').",
+                base.described()
+            );
+            let at = position(index, a.items.borrow().len());
+            out_of_bounds = at.is_none() && number(index);
+            let value = match base {
+                _ if at.is_none() => None,
+                Value::Packed(t, _) => {
+                    let element = packed_element(*t).0;
+                    let fits = match element {
+                        T::Int | T::Float => number(&value),
+                        _ => value.kind() == element,
+                    };
+                    fits.then(|| a.element(Some(*t), value)).transpose()?
+                }
+                // The error of an element of another type isn't the script's.
+                _ => match a.validated(value, "set")? {
+                    None => return Ok(None),
+                    value => value,
+                },
+            };
+            match (at, value) {
+                (Some(at), Some(value)) => {
+                    let old = std::mem::replace(&mut a.items.borrow_mut()[at], value);
+                    drop(old);
+                    true
+                }
+                _ => false,
+            }
         }
-        Value::Dict(d) => d.set(index.clone(), value).map(|()| None),
-        Value::Math(t, c) => set_part(*t, c, &part_name(*t, index)?, value).map(Some),
-        Value::Object(_) | Value::Class(_) => super::vm::set_member(base, &index.to_text()?, value),
-        _ => bail!(
-            "writing to an index of {} is unsupported",
-            base.kind().name()
-        ),
+        Value::Dict(d) => d.put_from_script(index.clone(), value)?,
+        Value::Math(t, c) => {
+            let name = part_name(*t, index);
+            out_of_bounds = name.is_none() && number(index) && has_indexes(base);
+            let new = match name {
+                Some(name) => set_part(*t, c, &name, value)?,
+                None => None,
+            };
+            if new.is_some() {
+                return Ok(new);
+            }
+            false
+        }
+        Value::Object(_) | Value::Class(_) if let Some(name) = index.as_text() => {
+            return super::vm::set_member(base, &name, value);
+        }
+        Value::Str(_) if number(index) => bail!("writing a character of a String is unsupported"),
+        _ => false,
+    };
+    if written {
+        return Ok(None);
     }
+    let (at, on) = (quoted(index)?, base.described());
+    demand!(
+        !out_of_bounds || !direct,
+        "Out of bounds set index {at} (on base: '{on}')"
+    );
+    demand!(
+        !out_of_bounds,
+        "Invalid assignment of index {at} (on base: '{on}') with value of type '{given}'."
+    );
+    fault!(
+        "Invalid assignment of property or key {at} with value of type '{given}' on a base object \
+         of type '{on}'."
+    )
 }
 
 pub fn constant(t: T, name: &str) -> Option<Value> {
@@ -667,6 +805,23 @@ fn element(kind: &Value, class: &Value, script: &Value) -> Result<DataType> {
         T::Object => DataType::native(&class.to_text()?, source),
         kind => DataType::builtin(*kind, source),
     })
+}
+
+/// Whether Godot has a constructor for these arguments.
+pub fn constructible(t: T, args: &[Value]) -> Result<()> {
+    let known = engine().builtins.get(t.name()).is_some_and(|b| {
+        b.constructors.iter().any(|types| {
+            types.len() == args.len()
+                && types
+                    .iter()
+                    .zip(args)
+                    .all(|(ty, v)| convertible(v.kind(), T::from_name(ty).unwrap_or(T::Nil)))
+        })
+    });
+    if !known {
+        return Err(faults::call(CallFaultKind::NoMethod, args.len()));
+    }
+    Ok(())
 }
 
 pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
@@ -795,10 +950,12 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
         let (mut left, mut zeros, mut plus, mut unsigned) = (false, false, false, false);
         let (mut width, mut decimals, mut dot) = (0usize, 6usize, false);
         loop {
-            let c = chars.next().context("incomplete format")?;
+            let c = chars
+                .next()
+                .ok_or_else(|| faults::script("incomplete format"))?;
             let mut next = || {
                 args.next()
-                    .context("not enough arguments for format string")
+                    .ok_or_else(|| faults::script("not enough arguments for format string"))
             };
             let pad = |s: String, sign: &str, zeros: bool| {
                 let fill = width.saturating_sub(s.chars().count() + sign.len());
@@ -836,7 +993,9 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                     continue;
                 }
                 '*' => {
-                    let n = next()?.to_int()?.try_into()?;
+                    let n = next()?;
+                    demand!(number(n), "* wants number or vector");
+                    let n = n.to_int()?.try_into()?;
                     if dot {
                         decimals = n;
                     } else {
@@ -858,10 +1017,7 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                 }
                 'd' | 'o' | 'x' | 'X' => {
                     let v = next()?;
-                    ensure!(
-                        matches!(v, Value::Int(_) | Value::Float(_)),
-                        "a number is required"
-                    );
+                    demand!(number(v), "a number is required");
                     let n = v.to_int()?;
                     ensure!(!unsigned, "unsigned formats are unsupported");
                     let m = n.unsigned_abs();
@@ -875,10 +1031,7 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                 }
                 'f' => {
                     let v = next()?;
-                    ensure!(
-                        matches!(v, Value::Int(_) | Value::Float(_)),
-                        "a number is required"
-                    );
+                    demand!(number(v), "a number is required");
                     let n = v.to_float()?;
                     let digits = if n.is_finite() {
                         super::value::fixed(n.abs(), decimals.min(32))
@@ -889,9 +1042,9 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                 }
                 'v' => {
                     let Value::Math(t, parts) = next()? else {
-                        bail!("%v requires a vector type (Vector2/3/4/2i/3i/4i)")
+                        fault!("%v requires a vector type (Vector2/3/4/2i/3i/4i)")
                     };
-                    ensure!(
+                    demand!(
                         vector(*t),
                         "%v requires a vector type (Vector2/3/4/2i/3i/4i)"
                     );
@@ -910,20 +1063,21 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                         Value::Int(i) => char::from_u32((*i).try_into()?)
                             .context("invalid character")?
                             .to_string(),
-                        v => v.to_text()?.to_string(),
+                        Value::Str(s) => s.to_string(),
+                        _ => String::new(),
                     };
-                    ensure!(
+                    demand!(
                         s.chars().count() == 1,
                         "%c requires number or single-character string"
                     );
                     out += &pad(s, "", false);
                 }
-                _ => bail!("unsupported format character"),
+                _ => fault!("unsupported format character"),
             }
             break;
         }
     }
-    ensure!(
+    demand!(
         args.next().is_none(),
         "not all arguments converted during string formatting"
     );

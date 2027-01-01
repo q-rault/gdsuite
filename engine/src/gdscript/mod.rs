@@ -4,6 +4,7 @@
 mod builtins;
 mod canvas;
 mod colors;
+mod faults;
 mod main_loop;
 mod object;
 mod ops;
@@ -12,6 +13,7 @@ mod resource;
 mod space;
 mod system;
 mod tree;
+mod typing;
 mod value;
 mod vm;
 

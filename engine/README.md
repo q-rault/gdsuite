@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v10](#conformance-contract-v10)
+`--replay` and `--gdscript-test` all use it. [Contract v11](#conformance-contract-v11)
 describes what projects can do today.
 
 ## Run the project
@@ -185,7 +185,8 @@ in upstream.json separately from the project cases.
 
 ## Conformance contract v9
 
-The [GDScript runner](conformance/gdscript.py) runs every `features` case of
+The [GDScript runner](conformance/gdscript.py) runs every `features` case, and
+since [v11](#conformance-contract-v11) every `runtime/errors` case, of
 Godot's own GDScript tests, from the commit of the pinned build. As Godot's
 runner does, it checks the analyzer's report, then calls `test()`. A case passes
 when the whole output is the one Godot keeps for it.
@@ -202,7 +203,7 @@ write the list again. The report with the reason of each failure is in
 
 | Area | Evidence | Gaps |
 | --- | --- | --- |
-| Language | Inner and outer classes, inheritance, static data, accessors, lambdas, `match`, iterators, typed containers, enums, `super` | `runtime/errors`: an error stops the script, where Godot returns from the function and goes on |
+| Language | Inner and outer classes, inheritance, static data, accessors, lambdas, `match`, iterators, typed containers, enums, `super` | See v11 for runtime errors |
 | Coroutines | `await` of signals and calls, each on a stack of its own, freed with the object that waits | Awaiting frames and timers in this mode: it has no main loop |
 | Built-in types | The constructors, operators, methods and text the cases use, seeded random numbers compared with Godot | Methods that no case uses, `hash()` |
 | Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, property and method lists, engine defaults not listed in the source |
@@ -234,13 +235,48 @@ same number of physics steps each time.
 | Settings | Application name and main scene, autoloads, viewport and window size, editor and warning settings | Input actions, physics, rendering and every other setting |
 | Nodes | Node, Node2D, Node3D, AudioStreamPlayer2D, with the members the interpreter lists in [tree.rs](src/gdscript/tree.rs) | Other classes and members |
 | Files | Text scenes and resources, scripts, `.gdshader`, short WAV files | Binary scenes and resources, other imported files |
-| Language | As in v9 | A runtime error stops the project, where Godot leaves the function and goes on |
+| Language | As in v9 | See v11 for runtime errors |
 
 Two differences are known. Godot keeps the temporary values of an expression
 until its statement ends, and here they are freed as soon as nothing uses them.
 Godot warns about unused scene UIDs on stderr, and the engine ignores them.
 A number halfway between two others is rounded as Godot does on the same
 platform: away from zero on Windows, to the even one on Linux.
+
+## Conformance contract v11
+
+A script error no longer stops the project. As in Godot, the engine reports it on
+stderr, leaves the function with the default value of its return type, and the
+caller goes on. This holds for the callbacks of nodes, signal handlers, deferred
+calls, lambdas and coroutines, whose `await` then gives the default value. An error
+of the engine's own functions, such as `change_scene_to_file()` while the tree
+adds the scene, is reported and doesn't leave the function.
+
+What the engine doesn't support is not a script error: it still stops the project
+with a message, and never gives a guessed value. Godot's API tables decide between
+the two. A method that no class of Godot has is an error of the script. A method
+that Godot has and the engine lacks stops the project.
+
+| Evidence | What is compared |
+| --- | --- |
+| Godot's `runtime/errors` suite | The exact output of 21 of its 24 cases. One needs property lists, and Godot itself disabled the other two |
+| [Our error scripts](conformance/gdscript/errors) | Every line and every error, with its text, function and line: calls, callables, operators, conversions, members, indexes, containers, recursion |
+| [Errors](conformance/errors) | The nineteenth project case: stdout, then each error on stderr, over the startup, frames, signals, deferred calls, coroutines and scene changes |
+
+Known differences:
+
+- Errors have no backtrace, and those of the engine's own functions don't say
+  where its source made them.
+- After a stack overflow, Godot prints a "Stack underflow" error for each call it
+  leaves. The engine reports the overflow only.
+- A coroutine has room for about 1,200 nested calls in a release build, where Godot
+  allows 2,048 everywhere. One that needs more stops the project.
+- Calling or iterating a freed object through an untyped variable reads freed
+  memory in Godot when no debugger is attached, and can crash it. The engine
+  reports what Godot does with a debugger.
+- An operator that Godot compiled for other types, in the same place, refuses
+  negative shifts. The engine never does.
+- A script that doesn't compile stops the project when it is loaded.
 
 ## Reproduce the comparison
 
@@ -262,7 +298,8 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-or a 15-second process timeout. It ignores the Windows sandbox's certificate
+(the `errors` case must have a set number of them, the same in both) or a
+15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 
 Find stdout and stderr for each run in `engine/target/conformance/`.

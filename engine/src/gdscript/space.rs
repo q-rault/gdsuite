@@ -1,7 +1,10 @@
 //! Transforms of Node2D and Node3D, in the single precision Godot uses.
 //! The steps follow `transform_2d.cpp`, `basis.cpp`, `node_2d.cpp` and
 //! `node_3d.cpp`, so that rounding is the same.
-use super::value::{Value, math};
+use super::{
+    faults,
+    value::{Value, math},
+};
 use anyhow::{Result, bail, ensure};
 use gdanalyzer::types::VariantType as T;
 use std::f32::consts::PI;
@@ -101,7 +104,10 @@ impl Transform2 {
     }
     pub fn inverse(&self) -> Result<Self> {
         let determinant = self.determinant();
-        ensure!(determinant != 0., "Condition \"det == 0\" is true.");
+        if determinant == 0. {
+            // Godot leaves it as it was.
+            return faults::refused(*self, "Condition \"det == 0\" is true.", "");
+        }
         let i = 1. / determinant;
         let [[a, b], [c, d], [x, y]] = self.0;
         let mut inverse = Self([[d * i, b * -i], [c * -i, a * i], [0.; 2]]);
@@ -327,7 +333,10 @@ impl Basis {
         let f = |a, b, c, d| self.cofactor(a, b, c, d);
         let first = [f(1, 1, 2, 2), f(1, 2, 2, 0), f(1, 0, 2, 1)];
         let determinant = dot(self.0[0], first);
-        ensure!(determinant != 0., "Condition \"det == 0\" is true.");
+        if determinant == 0. {
+            // Godot leaves it as it was.
+            return faults::refused(*self, "Condition \"det == 0\" is true.", "");
+        }
         let s = 1. / determinant;
         Ok(Self([
             [first[0] * s, f(0, 2, 2, 1) * s, f(0, 1, 1, 2) * s],
@@ -400,6 +409,11 @@ pub struct Transform3 {
 }
 
 impl Transform3 {
+    pub const IDENTITY: Self = Self {
+        basis: Basis::IDENTITY,
+        origin: [0.; 3],
+    };
+
     pub fn apply(&self, v: V3) -> V3 {
         let p = self.basis.apply(v);
         [0, 1, 2].map(|i| p[i] + self.origin[i])

@@ -1,8 +1,9 @@
 //! Classes, calls, statements and expressions.
 use super::{
     builtins,
+    faults::{self, CallFaultKind, Fault, demand, fault, report},
     object::{Obj, WeakObj},
-    ops, resource, system,
+    ops, resource, system, typing,
     value::{Callable, Dict, Value, array, text, typed},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -15,7 +16,7 @@ use gdanalyzer::{
         AssignOp, Assignable, BinaryOp, Kind, Member, MemberKind, NodeId, PatternKind,
         PropertyStyle, UnaryOp,
     },
-    engine::{NativeClass, engine},
+    engine::{Method, NativeClass, engine},
     project::{Project, resolve_path},
     script::ParsedScript,
     types::{DataType, TypeKind, VariantType as T},
@@ -36,6 +37,8 @@ type Names = Rc<(Vec<&'static str>, bool)>;
 
 const MAIN_STACK: usize = 256 << 20;
 const TASK_STACK: usize = 8 << 20;
+/// How many functions of scripts can call each other.
+const MAX_DEPTH: usize = 2048;
 /// What a call may still need below the point where it is checked.
 const STACK_RESERVE: usize = 512 << 10;
 
@@ -51,6 +54,8 @@ struct Runtime {
     error: RefCell<Option<anyhow::Error>>,
     yielders: RefCell<Vec<*const Yielder<Value, Value>>>,
     stack_limit: Cell<usize>,
+    /// How many functions of scripts are running.
+    depth: Cell<usize>,
     tree: RefCell<Option<Obj>>,
     autoloads: RefCell<HashMap<String, Obj>>,
     /// Loaded files, while something uses them.
@@ -101,7 +106,11 @@ pub fn defer(callable: Value, args: Vec<Value>) {
 pub fn flush() -> Result<()> {
     while let Some((callable, args)) = RT.with(|rt| rt.deferred.borrow_mut().pop_front()) {
         if callable.is_alive() {
-            call_value(&callable, args)?;
+            faults::or_call_fault(call_value(&callable, args), |fault| {
+                let why = fault.of_callable(&callable);
+                report(&format!("Error calling deferred method: {why}."), "");
+                Value::Nil
+            })?;
         }
         take_error()?;
     }
@@ -192,9 +201,10 @@ impl Class {
         self.find(name)
             .is_some_and(|(_, m)| m.kind == MemberKind::Signal)
     }
-    pub fn has_variable(self: &Rc<Self>, name: &str) -> bool {
-        self.find(name)
-            .is_some_and(|(_, m)| m.kind == MemberKind::Variable)
+    /// The type of a variable, or nothing when there is none of this name.
+    pub fn variable_type(self: &Rc<Self>, name: &str) -> Option<&'static DataType> {
+        let (class, m) = self.find(name)?;
+        (m.kind == MemberKind::Variable).then(|| &class.script.tree[m.node].datatype)
     }
     pub fn is_exported(self: &Rc<Self>, name: &str) -> bool {
         self.find(name).is_some_and(|(c, m)| {
@@ -225,6 +235,22 @@ impl Class {
             .identifier
             .map_or_else(String::new, |i| self.script.tree.name_of(i))
     }
+    /// The name `class_name` gives it, if any.
+    pub fn global_name(&self) -> Option<String> {
+        Some(self.name()).filter(|name| self.outer.is_none() && !name.is_empty())
+    }
+    pub fn is_inner(&self) -> bool {
+        self.outer.is_some()
+    }
+    /// The function a script can call on the class itself.
+    fn static_function(self: &Rc<Self>, name: &str) -> Option<(Rc<Class>, NodeId, bool)> {
+        let (class, m) = self.find(name)?;
+        let is_static = match &class.script.tree[m.node].kind {
+            Kind::Function(f) => f.is_static,
+            _ => return None,
+        };
+        Some((class, m.node, is_static))
+    }
 
     fn frame(self: &Rc<Self>, this: Option<Obj>) -> Frame {
         Frame {
@@ -234,6 +260,8 @@ impl Class {
             locals: vec![],
             function: "",
             raw: None,
+            returns: None,
+            line: self.script.tree[self.node].start_line,
         }
     }
 
@@ -323,12 +351,15 @@ impl Class {
             let value = initial(&tree[m.node].datatype);
             self.statics.borrow_mut().insert(&m.name, value);
         }
-        for (m, a) in &variables {
+        frame.function = "@static_initializer";
+        let result = variables.iter().try_for_each(|(m, a)| {
             if let Some(init) = a.initializer {
-                let value = frame.eval(init)?.convert(&tree[m.node].datatype)?;
+                let value = frame.initializer(init, &tree[m.node].datatype)?;
                 self.statics.borrow_mut().insert(&m.name, value);
             }
-        }
+            Ok(())
+        });
+        frame.ended(result)?;
         if let Some(f) = self.own_function("_static_init") {
             call_function(self, f, None, vec![], &[])?;
         }
@@ -341,16 +372,16 @@ impl Class {
     }
 }
 
+fn returns_nothing(ty: &DataType) -> bool {
+    ty.is_hard_type() && ty.kind == TypeKind::Builtin && ty.builtin_type == T::Nil
+}
+
 /// What a variable holds before it is assigned.
 fn initial(ty: &DataType) -> Value {
-    match ty.kind {
-        _ if !ty.is_hard_type() || ty.is_meta_type => Value::Nil,
-        TypeKind::Builtin => {
-            let value = ops::default(ty.builtin_type);
-            value.clone().convert(ty).unwrap_or(value)
-        }
-        TypeKind::Enum => Value::Int(0),
-        _ => Value::Nil,
+    if ty.is_meta_type {
+        Value::Nil
+    } else {
+        typing::empty(ty)
     }
 }
 
@@ -450,13 +481,7 @@ pub fn compile(source: &str) -> Result<Rc<Class>> {
 /// `Object.set`, which ignores a value of the wrong type.
 pub fn try_set_member(obj: &Obj, name: &str, value: Value) -> Result<()> {
     if let Some((class, m)) = obj.class.as_ref().and_then(|c| c.find(name)) {
-        let ty = &class.script.tree[m.node].datatype;
-        if m.kind != MemberKind::Variable
-            || (ty.is_hard_type() && value.clone().convert(ty).is_err())
-        {
-            return Ok(());
-        }
-        return write_variable(&class, m, Some(obj), false, value);
+        return write_variable(&class, m, Some(obj), false, value).map(|_| ());
     }
     obj.set_native_property(name, value).map(|_| ())
 }
@@ -474,6 +499,32 @@ pub fn load(path: &str) -> Result<Value> {
     let known = resource.downgrade();
     RT.with(|rt| rt.resources.borrow_mut().insert(path.into(), known));
     Ok(Value::Object(resource))
+}
+
+/// `ResourceLoader.load`, which gives null for a file that isn't there.
+pub fn load_or_null(path: &str) -> Result<Value> {
+    let missing = path.starts_with("res://") && !system::file_exists(path)?;
+    if !missing || RT.with(|rt| rt.scripts.borrow().contains_key(path)) {
+        return load(path);
+    }
+    let condition = "Condition \"err != OK\" is true. Returning: Ref<Resource>()";
+    if path.ends_with(".tscn") || path.ends_with(".tres") {
+        report(condition, &format!("Cannot open file '{path}'."));
+    } else if path.ends_with(".gd") {
+        let why = "resulted in error 'File not found'.";
+        report(condition, &format!("Attempt to open script '{path}' {why}"));
+    } else {
+        report(
+            "Condition \"!file_check\" is true. Returning: Ref<Resource>()",
+            &format!("Resource file not found: {path} (expected type: unknown)"),
+        );
+        return Ok(Value::Empty(T::Object));
+    }
+    report(
+        "Method/function failed. Returning: Ref<Resource>()",
+        &format!("Failed loading resource: {path}."),
+    );
+    Ok(Value::Empty(T::Object))
 }
 
 fn preload(path: &str) -> Result<Value> {
@@ -517,11 +568,10 @@ pub fn instantiate_as(native: &str, class: &Rc<Class>, args: Vec<Value>) -> Resu
         "Script inherits from native type '{}', so it can't be assigned to an object of type: '{native}'",
         class.native()
     );
-    ensure!(
-        !class.data().is_abstract,
-        "Cannot construct abstract class \"{}\".",
-        class.name()
-    );
+    if class.data().is_abstract {
+        let why = "Can't instantiate an abstract class.";
+        return Err(faults::explained(CallFaultKind::NoMethod, args.len(), why));
+    }
     let obj = Obj::new(native, Some(class.clone()));
     let mut chain = class.chain();
     chain.reverse();
@@ -547,10 +597,8 @@ fn construct(class: &Rc<Class>, obj: &Obj, args: Vec<Value>) -> Result<()> {
     let Some(f) = class.own_function("_init") else {
         return match base {
             Some(base) => construct(base, obj, args),
-            None => {
-                ensure!(args.is_empty(), "too many arguments for the constructor");
-                Ok(())
-            }
+            // Godot doesn't look at the arguments then.
+            None => Ok(()),
         };
     };
     if let Some(base) = base
@@ -581,16 +629,23 @@ impl Class {
     fn initialize_fields(self: &Rc<Self>, obj: &Obj, on_ready: bool) -> Result<()> {
         let tree = &self.script.tree;
         let mut frame = self.frame(Some(obj.clone()));
-        for (m, a) in self.fields() {
+        frame.function = if on_ready {
+            "@implicit_ready"
+        } else {
+            "@implicit_new"
+        };
+        let result = self.fields().try_for_each(|(m, a)| {
             let late = matches!(tree[m.node].kind, Kind::Variable { onready: true, .. });
             if let Some(init) = a.initializer
                 && late == on_ready
             {
-                let value = frame.eval(init)?.convert(&tree[m.node].datatype)?;
+                let value = frame.initializer(init, &tree[m.node].datatype)?;
                 obj.fields.borrow_mut().insert(&m.name, value);
             }
-        }
-        Ok(())
+            Ok(())
+        });
+        // The variables after one that failed keep their defaults.
+        frame.ended(result)
     }
 
     fn calls_super(&self, f: NodeId) -> bool {
@@ -628,6 +683,13 @@ pub struct Lambda {
 impl Lambda {
     pub fn is_alive(&self) -> bool {
         self.this.as_ref().is_none_or(|this| !this.freed.get())
+    }
+    /// What errors say the lambda is called on.
+    pub fn owner(&self) -> Value {
+        match &self.this {
+            Some(this) => Value::Object(this.clone()),
+            None => Value::Class(self.class.clone()),
+        }
     }
     pub fn name(&self) -> String {
         let tree = &self.class.script.tree;
@@ -701,23 +763,60 @@ fn enter_stack(size: usize) {
     });
 }
 
+/// A function of a script that runs, until this is dropped.
+struct Depth;
+impl Depth {
+    fn enter() -> Self {
+        RT.with(|rt| rt.depth.set(rt.depth.get() + 1));
+        Self
+    }
+}
+impl Drop for Depth {
+    fn drop(&mut self) {
+        RT.with(|rt| rt.depth.set(rt.depth.get() - 1));
+    }
+}
+
 pub fn call_function(
     class: &Rc<Class>,
     function: NodeId,
     this: Option<Obj>,
-    args: Vec<Value>,
+    mut args: Vec<Value>,
     captures: &[(&'static str, Value)],
 ) -> Result<Value> {
-    ensure!(
-        stack_position() > RT.with(|rt| rt.stack_limit.get()),
-        "Stack overflow. Check for infinite recursion in your script."
-    );
-    let f = class.script.tree.function(function);
+    let tree = &class.script.tree;
+    let f = tree.function(function);
+    let most = f.parameters.len();
+    if args.len() > most && f.rest_parameter.is_none() {
+        return Err(faults::call(CallFaultKind::TooMany(most), args.len()));
+    }
+    let least = f
+        .parameters
+        .iter()
+        .filter(|p| !matches!(&tree[**p].kind, Kind::Parameter(a) if a.initializer.is_some()))
+        .count();
+    if args.len() < least {
+        return Err(faults::call(CallFaultKind::TooFew(least), args.len()));
+    }
+    let types = f.parameters.iter().map(|p| &tree[*p].datatype);
+    typing::parameters(types, &mut args)?;
     let mut frame = class.frame(this);
     frame.locals = captures.to_vec();
-    frame.function = f.identifier.map_or("", |id| {
-        class.script.tree[id].identifier_name().unwrap_or_default()
+    frame.line = tree[function].start_line;
+    frame.function = f.identifier.map_or("<anonymous lambda>", |id| {
+        tree[id].identifier_name().unwrap_or_default()
     });
+    if RT.with(|rt| rt.depth.get()) >= MAX_DEPTH {
+        frame.tell("Stack overflow. Check for infinite recursion in your script.");
+        return Ok(typing::empty(&tree[function].datatype));
+    }
+    // A coroutine has less room than the calls Godot allows.
+    ensure!(
+        stack_position() > RT.with(|rt| rt.stack_limit.get()),
+        "{} calls too many functions: the stack of a coroutine is full",
+        frame.function
+    );
+    let _depth = Depth::enter();
     if !f.is_coroutine {
         return frame.run(function, args);
     }
@@ -747,6 +846,7 @@ pub fn call_function(
 
 /// Runs a coroutine until it returns (`Some`) or awaits again.
 fn resume(task: &Rc<Task>, mut routine: Routine, input: Value) -> Result<Option<Value>> {
+    let _depth = Depth::enter();
     let result = with_stack_limit(task.limit, || routine.resume(input));
     match result {
         CoroutineResult::Return(value) => value.map(Some),
@@ -783,12 +883,25 @@ fn wait(signal: Value) -> Result<Value> {
 
 pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
     let Value::Callable(c) = callable else {
-        bail!("Attempt to call a null or invalid Callable.")
+        return Err(faults::call(CallFaultKind::NoInstance, args.len()));
     };
     match &**c {
-        Callable::Method(receiver, name) => call_method(receiver, name, args),
+        Callable::Method(receiver, name) => call_locked(receiver, name, args),
         Callable::Lambda(l) => {
-            call_function(&l.class, l.function, l.this.clone(), args, &l.captures)
+            if !l.is_alive() {
+                return Err(faults::call(CallFaultKind::NoInstance, args.len()));
+            }
+            let mut captures = l.captures.clone();
+            for (i, (_, value)) in captures.iter_mut().enumerate() {
+                if matches!(value, Value::Object(o) if o.freed.get()) {
+                    faults::report(
+                        &format!("Lambda capture at index {i} was freed. Passed \"null\" instead."),
+                        "",
+                    );
+                    *value = Value::Nil;
+                }
+            }
+            call_function(&l.class, l.function, l.this.clone(), args, &captures)
         }
         Callable::Utility(name) => builtins::utility(name, args),
         Callable::Bind(inner, bound) => {
@@ -796,7 +909,9 @@ pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
             call_value(inner, args)
         }
         Callable::Unbind(inner, n) => {
-            ensure!(args.len() >= *n, "too few arguments to unbind");
+            if args.len() < *n {
+                return Err(faults::call(CallFaultKind::Unbound(*n), args.len()));
+            }
             args.truncate(args.len() - n);
             call_value(inner, args)
         }
@@ -819,13 +934,44 @@ pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
     }
 }
 
+/// What a call that could not start gives: the function of a script still
+/// returns the default value of its type.
+pub fn fallback(callable: &Value) -> Value {
+    let Value::Callable(c) = callable else {
+        return Value::Nil;
+    };
+    let (class, function) = match &**c {
+        Callable::Method(Value::Object(o), name) => {
+            let class = o.class.as_ref().filter(|_| !o.freed.get());
+            match class.and_then(|c| c.find(name)) {
+                Some((class, m)) if m.kind == MemberKind::Function => (class, m.node),
+                _ => return Value::Nil,
+            }
+        }
+        Callable::Lambda(l) => (l.class.clone(), l.function),
+        Callable::Bind(inner, _) | Callable::Unbind(inner, _) => return fallback(inner),
+        _ => return Value::Nil,
+    };
+    typing::empty(&class.script.tree[function].datatype)
+}
+
+/// A call from a script, during which the object can't be freed.
+pub fn call_locked(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
+    let _lock = match receiver {
+        Value::Object(obj) => Some(obj.lock()),
+        _ => None,
+    };
+    call_method(receiver, name, args)
+}
+
+/// A call from the engine. One that can't start is a `Fault::Call`.
 pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
+    let missing = || faults::call(CallFaultKind::NoMethod, args.len());
     match receiver {
         Value::Object(obj) => {
-            ensure!(
-                !obj.freed.get(),
-                "Attempt to call function '{name}' on a previously freed instance."
-            );
+            if obj.freed.get() {
+                return Err(faults::call(CallFaultKind::NoInstance, args.len()));
+            }
             if let Some((class, m)) = obj.class.as_ref().and_then(|c| c.find(name))
                 && m.kind == MemberKind::Function
             {
@@ -834,18 +980,16 @@ pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Val
                 }
                 return call_function(&class, m.node, Some(obj.clone()), args, &[]);
             }
-            obj.call_native(name, &args)?
-                .with_context(|| format!("Nonexistent function '{name}' in base '{}'.", obj.native))
+            obj.call_native(name, &args)?.ok_or_else(missing)
         }
         Value::Class(class) => match (name, args.as_slice()) {
             ("new", _) => instantiate(class, args),
-            _ if class.has_function(name) => {
-                let (class, m) = class.find(name).context("missing function")?;
-                ensure!(
-                    class.script.tree.function(m.node).is_static,
-                    "Cannot call non-static function \"{name}()\" on a class."
-                );
-                call_function(&class, m.node, None, args, &[])
+            _ if let Some((class, f, is_static)) = class.static_function(name) => {
+                if !is_static {
+                    let why = format!("Can't call non-static function '{name}' in script.");
+                    return Err(faults::explained(CallFaultKind::NoMethod, args.len(), &why));
+                }
+                call_function(&class, f, None, args, &[])
             }
             ("get_class", []) => Ok(text("GDScript")),
             ("get_path", []) => Ok(text(class.path())),
@@ -854,10 +998,20 @@ pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Val
                 Base::Script(base) => Value::Class(base.clone()),
                 Base::Native(_) => Value::Nil,
             }),
+            ("can_instantiate", []) => Ok(Value::Bool(!class.data().is_abstract)),
             ("get_instance_base_type", []) => Ok(Value::Name(class.native())),
             ("call", [name, rest @ ..]) => call_method(receiver, &name.to_text()?, rest.to_vec()),
             ("is_class", [name]) => Ok(Value::Bool(inherits("GDScript", &name.to_text()?))),
-            _ => builtins::static_method(&class.native(), name, args),
+            _ if let Some(method) = native_method("GDScript", name) => {
+                typing::check_arguments(method, &args)?;
+                bail!("GDScript.{name}() is unsupported")
+            }
+            _ => match native_method(&class.native(), name) {
+                Some(method) if method.is_static => {
+                    static_call(&class.native(), method, name, args)
+                }
+                _ => Err(missing()),
+            },
         },
         Value::Native(class) => {
             if name == "new" {
@@ -865,16 +1019,53 @@ pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Val
                     .classes
                     .get(&**class)
                     .with_context(|| format!("unknown class {class}"))?;
-                ensure!(
-                    native.instantiable && args.is_empty(),
-                    "can't create a {class}"
-                );
+                ensure!(native.instantiable, "can't create a {class}");
+                if !args.is_empty() {
+                    return Err(faults::call(CallFaultKind::TooMany(0), args.len()));
+                }
                 return Ok(Value::Object(Obj::new(class, None)));
             }
-            builtins::static_method(class, name, args)
+            let builtin = engine().builtins.get(&**class);
+            let method = match builtin {
+                Some(builtin) => builtin.methods.get(name),
+                None => native_method(class, name),
+            };
+            match method {
+                Some(method) if method.is_static || engine().singletons.contains(&**class) => {
+                    static_call(class, method, name, args)
+                }
+                _ => Err(missing()),
+            }
         }
         _ => builtins::method(receiver, name, args),
     }
+}
+
+pub fn native_method(class: &str, name: &str) -> Option<&'static Method> {
+    let mut found = class;
+    while let Some(c) = engine().classes.get(found) {
+        if c.has_method(name) {
+            return c.method_info(name);
+        }
+        found = &c.inherits;
+    }
+    None
+}
+fn static_call(class: &str, method: &Method, name: &str, args: Vec<Value>) -> Result<Value> {
+    typing::check_arguments(method, &args)?;
+    let result = builtins::static_method(class, name, args)?;
+    typing::engine_result(method, result)
+}
+
+/// Gives a call that can't start the words of a script's error.
+fn sited<V>(result: Result<V>, place: impl FnOnce() -> String) -> Result<V> {
+    result.map_err(|e| match e.downcast_ref::<Fault>() {
+        Some(Fault::Call(fault)) => faults::script(fault.in_script(&place())),
+        _ => e,
+    })
+}
+fn on(base: &Value, name: &str) -> String {
+    format!("function '{name}' in base '{}'", base.described())
 }
 
 // ---- Members ----
@@ -911,13 +1102,14 @@ fn read_variable(
     value.with_context(|| format!("freed variable {}", m.name))
 }
 
+/// Writes a variable from outside, or tells it doesn't take the value.
 fn write_variable(
     class: &Rc<Class>,
     m: &'static Member,
     this: Option<&Obj>,
     raw: bool,
     value: Value,
-) -> Result<()> {
+) -> Result<bool> {
     let node = &class.script.tree[m.node];
     let Kind::Variable {
         property,
@@ -926,16 +1118,14 @@ fn write_variable(
         ..
     } = &node.kind
     else {
-        bail!("Cannot assign a new value to \"{}\".", m.name)
+        return Ok(false);
     };
-    let value = if node.datatype.is_hard_type() {
-        value.convert(&node.datatype)?
-    } else {
-        value
+    let Some(value) = value.member(&node.datatype)? else {
+        return Ok(false);
     };
     if !raw && let Some(setter) = setter {
-        accessor(class, *property, *setter, this, vec![value])?;
-        return Ok(());
+        let set = accessor(class, *property, *setter, this, vec![value]).map(|_| true);
+        return faults::or_call_fault(set, |_| false);
     }
     // The old value may run a script when it goes: release the field first.
     let old = if *is_static {
@@ -945,7 +1135,7 @@ fn write_variable(
         obj.fields.borrow_mut().insert(&m.name, value)
     };
     drop(old);
-    Ok(())
+    Ok(true)
 }
 
 fn accessor(
@@ -992,10 +1182,10 @@ fn read_member(
 
 pub fn get_member(base: &Value, name: &str) -> Result<Value> {
     let missing = || {
-        anyhow!(
+        faults::script(format!(
             "Invalid access to property or key '{name}' on a base object of type '{}'.",
-            base.kind().name()
-        )
+            base.described()
+        ))
     };
     match base {
         Value::Math(t, c) if let Some(v) = ops::get_part(*t, c, name) => return Ok(v),
@@ -1005,10 +1195,9 @@ pub fn get_member(base: &Value, name: &str) -> Result<Value> {
             }
         }
         Value::Object(obj) => {
-            ensure!(
-                !obj.freed.get(),
-                "Invalid access to property or key '{name}' on a previously freed instance."
-            );
+            if obj.freed.get() {
+                return Err(missing());
+            }
             if let Some((class, m)) = obj.class.as_ref().and_then(|c| c.find(name)) {
                 return read_member(&class, m, Some(obj), false);
             }
@@ -1037,7 +1226,9 @@ pub fn get_member(base: &Value, name: &str) -> Result<Value> {
             if let Some(v) = native_constant(&class.native(), name) {
                 return Ok(v);
             }
-            ensure!(name == "new", missing());
+            if name != "new" && native_method("GDScript", name).is_none() {
+                return Err(missing());
+            }
             return Ok(Value::Callable(
                 Callable::Method(base.clone(), name.into()).into(),
             ));
@@ -1057,20 +1248,24 @@ pub fn get_member(base: &Value, name: &str) -> Result<Value> {
                 .get(&**class)
                 .is_some_and(|b| b.methods.contains_key(name))
                 || native_member(class, |c| c.has_method(name).then_some(())).is_some();
-            ensure!(name == "new" || is_method, missing());
+            if name != "new" && !is_method {
+                return Err(missing());
+            }
             return Ok(Value::Callable(
                 Callable::Method(base.clone(), name.into()).into(),
             ));
         }
         _ => {}
     }
+    let builtin = engine().builtins.get(base.kind().name());
     ensure!(
-        engine()
-            .builtins
-            .get(base.kind().name())
-            .is_some_and(|b| b.methods.contains_key(name)),
-        missing()
+        builtin.is_none_or(|b| !b.members.contains_key(name)),
+        "reading {}.{name} is unsupported",
+        base.kind().name()
     );
+    if builtin.is_none_or(|b| !b.methods.contains_key(name)) {
+        return Err(missing());
+    }
     Ok(Value::Callable(
         Callable::Method(base.clone(), name.into()).into(),
     ))
@@ -1108,31 +1303,49 @@ fn enumeration(values: &[(String, i64)]) -> Value {
 
 /// Writes a member. Gives back the new base when it is not shared.
 pub fn set_member(base: &Value, name: &str, value: Value) -> Result<Option<Value>> {
-    match base {
-        Value::Math(t, c) => return ops::set_part(*t, c, name, value).map(Some),
-        Value::Dict(d) => d.set(text(name), value)?,
-        Value::Object(obj) => {
-            ensure!(!obj.freed.get(), "the object was freed");
+    let given = value.described();
+    let written = match base {
+        Value::Math(t, c) => match ops::set_part(*t, c, name, value)? {
+            Some(new) => return Ok(Some(new)),
+            None => false,
+        },
+        Value::Dict(d) => d.put_from_script(text(name), value)?,
+        Value::Object(obj) if !obj.freed.get() => {
             match obj.class.as_ref().and_then(|c| c.find(name)) {
                 Some((class, m)) => write_variable(&class, m, Some(obj), false, value)?,
-                None => ensure!(
-                    obj.set_native_property(name, value)?,
-                    "Invalid assignment of property or key '{name}' on a base object of type '{}'.",
-                    obj.native
-                ),
+                None => {
+                    demand!(
+                        !obj.is_readonly(name),
+                        "Cannot set value into property \"{name}\" (on base \"{}\") because it is \
+                         read-only.",
+                        base.described()
+                    );
+                    obj.set_native_property(name, value)?
+                }
             }
         }
-        Value::Class(class) => {
-            let (class, m) = class
-                .find(name)
-                .with_context(|| format!("no static variable {name}"))?;
-            write_variable(&class, m, None, false, value)?;
-        }
-        _ => bail!(
-            "can't write {name} on a base of type '{}'",
-            base.kind().name()
-        ),
-    }
+        Value::Class(class) => match class.find(name) {
+            Some((class, m))
+                if matches!(
+                    class.script.tree[m.node].kind,
+                    Kind::Variable {
+                        is_static: true,
+                        ..
+                    }
+                ) =>
+            {
+                write_variable(&class, m, None, false, value)?
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+    demand!(
+        written,
+        "Invalid assignment of property or key '{name}' with value of type '{given}' on a base \
+         object of type '{}'.",
+        base.described()
+    );
     Ok(None)
 }
 
@@ -1154,6 +1367,18 @@ struct Frame {
     function: &'static str,
     /// The variable whose accessor is running: it reads and writes it directly.
     raw: Option<&'static str>,
+    /// What the running function returns.
+    returns: Option<&'static DataType>,
+    /// The line errors name.
+    line: i32,
+}
+
+/// What becomes of the result of a call.
+#[derive(Clone, Copy, PartialEq)]
+enum Use {
+    Value,
+    Nothing,
+    Await,
 }
 
 /// Where an assignment writes.
@@ -1162,7 +1387,8 @@ enum Place {
     Variable(Rc<Class>, &'static Member),
     Native(&'static str),
     Member(Value, String, Option<Box<Place>>),
-    Index(Value, Value, Option<Box<Place>>),
+    /// Whether reading and writing it know that the base has indexes.
+    Index(Value, Value, [bool; 2], Option<Box<Place>>),
 }
 
 impl Frame {
@@ -1178,8 +1404,70 @@ impl Frame {
             .context("expected a name")
     }
 
+    /// Reports an error at the line that runs.
+    fn tell(&self, text: &str) {
+        let (class, path) = (self.class.name(), &self.script.script_path);
+        let dot = if class.is_empty() { "" } else { "." };
+        let function = format!("{class}{dot}{}", self.function);
+        faults::report_script(text, path, self.line, &function);
+    }
+    /// The end of a function: an error of the script is told, and no more.
+    fn ended<V: Default>(&self, result: Result<V>) -> Result<V> {
+        match result {
+            Err(e) => match e.downcast_ref::<Fault>() {
+                Some(Fault::Script(text)) => {
+                    self.tell(text);
+                    Ok(V::default())
+                }
+                _ => Err(self.located(e, self.line)),
+            },
+            ok => ok,
+        }
+    }
+    /// Says where the engine stopped.
+    fn located(&self, e: anyhow::Error, line: i32) -> anyhow::Error {
+        if e.is::<Located>() || matches!(e.downcast_ref(), Some(Fault::Script(_))) {
+            return e;
+        }
+        let message = format!("{}:{line}: {e:#}", self.script.script_path);
+        // Without its cause, which a caller could take for its own.
+        Located(message).into()
+    }
+    /// The value a variable of a class starts with.
+    fn initializer(&mut self, init: NodeId, ty: &DataType) -> Result<Value> {
+        self.line = self.script.tree[init].start_line;
+        let checked = !self.proven(init);
+        self.eval(init)?.assigned(ty, checked)
+    }
+    /// Whether the analyzer knows the type of an expression.
+    fn proven(&self, id: NodeId) -> bool {
+        let ty = self.datatype(id);
+        ty.is_hard_type() && !ty.is_variant()
+    }
+
+    /// Whether the static type of an expression is a list.
+    fn has_indexes(&self, id: NodeId) -> bool {
+        let ty = self.datatype(id);
+        self.proven(id)
+            && ty.kind == TypeKind::Builtin
+            && !matches!(ty.builtin_type, T::Dictionary | T::Nil)
+    }
+    fn is_int(&self, id: NodeId) -> bool {
+        let ty = self.datatype(id);
+        self.proven(id) && ty.kind == TypeKind::Builtin && ty.builtin_type == T::Int
+    }
+
     fn run(mut self, function: NodeId, args: Vec<Value>) -> Result<Value> {
+        let result = self.body(function, args).map(Some);
+        Ok(match self.ended(result)? {
+            Some(value) => value,
+            None => typing::empty(self.datatype(function)),
+        })
+    }
+
+    fn body(&mut self, function: NodeId, args: Vec<Value>) -> Result<Value> {
         let f = self.script.tree.function(function);
+        self.returns = Some(self.datatype(function));
         if self.function.starts_with('@') {
             self.raw = self
                 .function
@@ -1189,7 +1477,6 @@ impl Frame {
         } else {
             self.raw = self.class.accessed_by(self.function);
         }
-        let given = args.len();
         let mut args = args.into_iter();
         for p in &f.parameters {
             let Kind::Parameter(a) = self.kind(*p) else {
@@ -1200,46 +1487,29 @@ impl Frame {
             };
             let value = match (args.next(), a.initializer) {
                 (Some(v), _) => v,
-                (None, Some(default)) => self.eval(default)?,
-                (None, None) => bail!(
-                    "Invalid call to function '{}'. Expected {} arguments, found {given}.",
-                    self.function,
-                    f.parameters.len()
-                ),
+                (None, Some(default)) => {
+                    let checked = !self.proven(default);
+                    self.eval(default)?.assigned(self.datatype(*p), checked)?
+                }
+                (None, None) => bail!("missing argument"),
             };
-            let value = value.convert(self.datatype(*p))?;
             self.locals.push((self.name(a.identifier)?, value));
         }
-        let rest: Vec<_> = args.collect();
         if let Some(p) = f.rest_parameter {
             let Kind::Parameter(a) = self.kind(p) else {
                 bail!("expected a rest parameter")
             };
-            self.locals.push((self.name(a.identifier)?, array(rest)));
-        } else {
-            ensure!(
-                rest.is_empty(),
-                "Invalid call to function '{}'. Expected {} arguments, found {given}.",
-                self.function,
-                f.parameters.len()
-            );
+            let rest = array(args.collect());
+            self.locals.push((self.name(a.identifier)?, rest));
         }
         let body = f
             .body
             .with_context(|| format!("abstract function {}", self.function))?;
-        let value = match self.suite(body)? {
+        Ok(match self.suite(body)? {
             Flow::Return(value) => value,
+            // Every path of a function with a type returns.
             _ => Value::Nil,
-        };
-        let ty = self.datatype(function);
-        if !ty.is_hard_type() {
-            return Ok(value);
-        }
-        if ty.kind == TypeKind::Builtin && ty.builtin_type == T::Nil {
-            // `return f()` in a void function only calls it.
-            return Ok(Value::Nil);
-        }
-        value.convert(ty)
+        })
     }
 
     fn suite(&mut self, id: NodeId) -> Result<Flow> {
@@ -1249,15 +1519,9 @@ impl Frame {
         let scope = self.locals.len();
         let mut flow = Flow::Next;
         for stmt in &suite.statements {
-            flow = self.statement(*stmt).map_err(|e| {
-                if e.is::<Located>() {
-                    return e;
-                }
-                let line = self.script.tree[*stmt].start_line;
-                let at = format!("{}:{line}", self.script.script_path);
-                let message = format!("{at}: {e:#}");
-                e.context(Located(message))
-            })?;
+            let line = self.script.tree[*stmt].start_line;
+            self.line = line;
+            flow = self.statement(*stmt).map_err(|e| self.located(e, line))?;
             if let Some(e) = RT.with(|rt| rt.error.borrow_mut().take()) {
                 return Err(e);
             }
@@ -1284,7 +1548,10 @@ impl Frame {
             Kind::Variable { a, .. } => {
                 let ty = self.datatype(id);
                 let value = match a.initializer {
-                    Some(init) => self.eval(init)?.convert(ty)?,
+                    Some(init) => {
+                        let checked = !self.proven(init);
+                        self.eval(init)?.assigned(ty, checked)?
+                    }
                     None => initial(ty),
                 };
                 self.locals.push((self.name(a.identifier)?, value));
@@ -1331,9 +1598,11 @@ impl Frame {
                 let variable = variable.context("missing loop variable")?;
                 let name = self.name(variable)?;
                 let ty = datatype_specifier.map(|_| self.datatype(variable));
-                let list = self.eval(list.context("missing list")?)?;
+                let list = list.context("missing list")?;
+                let proven = self.proven(list);
+                let list = self.eval(list)?;
                 let body = loop_body.context("missing loop body")?;
-                return self.iterate(name, ty, &list, body);
+                return self.iterate(name, ty, (&list, proven), body);
             }
             Kind::Match { test, branches } => {
                 let value = self.eval(test.context("missing value")?)?;
@@ -1348,6 +1617,7 @@ impl Frame {
                     else {
                         bail!("expected a match branch")
                     };
+                    self.line = self.script.tree[*branch].start_line;
                     let mut matched = false;
                     for pattern in patterns {
                         self.locals.truncate(scope);
@@ -1373,9 +1643,20 @@ impl Frame {
                     self.locals.truncate(scope);
                 }
             }
-            Kind::Return { value, .. } => {
+            Kind::Return { value, void_return } => {
                 let value = match value {
-                    Some(v) => self.eval(*v)?,
+                    Some(v) if *void_return || self.returns.is_some_and(returns_nothing) => {
+                        // `return f()` in a void function only calls it.
+                        self.discard(*v)?;
+                        Value::Nil
+                    }
+                    Some(v) => {
+                        let value = self.eval(*v)?;
+                        match self.returns {
+                            Some(ty) => value.returned(ty, !self.proven(*v))?,
+                            None => value,
+                        }
+                    }
                     None => Value::Nil,
                 };
                 return Ok(Flow::Return(value));
@@ -1389,27 +1670,35 @@ impl Frame {
                         Some(m) => self.eval(*m)?.show()?,
                         None => String::new(),
                     };
-                    bail!("Assertion failed. {message}");
+                    demand!(!message.is_empty(), "Assertion failed.");
+                    fault!("Assertion failed: {message}");
                 }
             }
-            _ => {
-                self.eval(id)?;
-            }
+            _ => self.discard(id)?,
         }
         Ok(Flow::Next)
+    }
+
+    /// An expression nothing reads the value of.
+    fn discard(&mut self, id: NodeId) -> Result<()> {
+        match self.kind(id) {
+            Kind::Call { .. } => self.call(id, Use::Nothing)?,
+            _ => self.eval(id)?,
+        };
+        Ok(())
     }
 
     fn iterate(
         &mut self,
         name: &'static str,
         ty: Option<&DataType>,
-        list: &Value,
+        (list, proven): (&Value, bool),
         body: NodeId,
     ) -> Result<Flow> {
         let scope = self.locals.len();
         let step = |frame: &mut Self, value: Value| -> Result<Option<Flow>> {
             let value = match ty {
-                Some(ty) => value.convert(ty)?,
+                Some(ty) => value.assigned(ty, true)?,
                 None => value,
             };
             frame.locals.push((name, value));
@@ -1490,19 +1779,46 @@ impl Frame {
                     i += 1;
                 }
             }
-            Value::Object(_) => {
-                let state = array(vec![Value::Nil]);
-                let mut more = call_method(list, "_iter_init", vec![state.clone()])?;
+            Value::Object(o) => {
+                demand!(
+                    !o.freed.get(),
+                    "{}",
+                    if proven {
+                        "Trying to iterate on a previously freed object."
+                    } else {
+                        "Unable to iterate on object of type 'Object'."
+                    }
+                );
+                let state = Rc::new(super::value::Arr {
+                    items: vec![Value::Nil].into(),
+                    ..Default::default()
+                });
+                // Godot names the object in these errors.
+                let call = |name: &str, arg: Value, told: &str| -> Result<Value> {
+                    let result = call_locked(list, name, vec![arg]);
+                    let result = faults::or_call_fault(result.map(Some), |_| None)?;
+                    match result {
+                        Some(v) if name == "_iter_get" || state.items.borrow().len() == 1 => Ok(v),
+                        _ => fault!(
+                            "There was an error calling \"{told}\" on iterator object of type \
+                             \"{}\".",
+                            list.show()?
+                        ),
+                    }
+                };
+                let all = || Value::Array(state.clone());
+                let mut more = call("_iter_init", all(), "_iter_next")?;
                 while more.truthy() {
-                    let current = ops::index(&state, &Value::Int(0))?;
-                    let value = call_method(list, "_iter_get", vec![current])?;
+                    let current = state.items.borrow()[0].clone();
+                    let value = call("_iter_get", current, "_iter_get")?;
                     if let Some(flow) = step(self, value)? {
                         return Ok(flow);
                     }
-                    more = call_method(list, "_iter_next", vec![state.clone()])?;
+                    more = call("_iter_next", all(), "_iter_next")?;
                 }
             }
-            _ => bail!(
+            Value::Empty(T::Object) => fault!("Trying to iterate on a null value."),
+            _ => fault!(
                 "Unable to iterate on object of type '{}'.",
                 list.kind().name()
             ),
@@ -1600,34 +1916,8 @@ impl Frame {
             Kind::SelfNode { .. } => {
                 Value::Object(self.this.clone().context("self in a static function")?)
             }
-            Kind::Array { elements } => {
-                let items = elements
-                    .iter()
-                    .map(|e| self.eval(*e))
-                    .collect::<Result<_>>()?;
-                self.literal_type(id, array(items))?
-            }
-            Kind::Dictionary {
-                elements,
-                lua_style,
-            } => {
-                let dict = Dict::default();
-                for (key, value) in elements {
-                    let key = key.context("missing key")?;
-                    let key = match self.kind(key) {
-                        Kind::Identifier { name, .. } if *lua_style => {
-                            Value::Name(name.as_str().into())
-                        }
-                        Kind::Literal { value } if *lua_style => match literal(value) {
-                            Value::Str(name) => Value::Name(name),
-                            key => key,
-                        },
-                        _ => self.eval(key)?,
-                    };
-                    let value = self.eval(value.context("missing value")?)?;
-                    dict.set(key, value)?;
-                }
-                self.literal_type(id, Value::Dict(dict.into()))?
+            Kind::Array { .. } | Kind::Dictionary { .. } => {
+                self.container(id, self.literal_type(id))?
             }
             Kind::UnaryOp { operation, operand } => {
                 let v = self.eval(operand.context("missing operand")?)?;
@@ -1636,7 +1926,7 @@ impl Frame {
                     UnaryOp::Negative => ops::negate(&v)?,
                     UnaryOp::Complement => match v {
                         Value::Int(i) => Value::Int(!i),
-                        _ => bail!("Invalid operand for unary operator '~'."),
+                        _ => return Err(ops::invalid_unary("~", &v)),
                     },
                     UnaryOp::LogicNot => Value::Bool(!v.truthy()),
                 }
@@ -1653,7 +1943,7 @@ impl Frame {
                     _ => {}
                 }
                 let b = self.eval(right.context("missing operand")?)?;
-                ops::binary(*operation, &a, &b)?
+                self.operate(*operation, (*left, *right), &a, &b)?
             }
             Kind::TernaryOp {
                 condition,
@@ -1678,8 +1968,8 @@ impl Frame {
                 if *is_attribute {
                     // Constants are read from the type: the object can be null.
                     let ty = self.datatype(base_id);
-                    if matches!(base, Value::Nil | Value::Empty(T::Object))
-                        && ty.kind == TypeKind::Class
+                    if ty.kind == TypeKind::Class
+                        && ty.is_hard_type()
                         && let Some((class, m)) = class_of(ty)?.find(self.name(index)?)
                         && let Some(value) = class.constant(m)?
                     {
@@ -1687,11 +1977,12 @@ impl Frame {
                     }
                     get_member(&base, self.name(index)?)?
                 } else {
+                    let direct = self.has_indexes(base_id) && self.is_int(index);
                     let index = self.eval(index)?;
-                    ops::index(&base, &index)?
+                    ops::index(&base, &index, direct)?
                 }
             }
-            Kind::Call { .. } => self.call(id)?,
+            Kind::Call { .. } => self.call(id, Use::Value)?,
             Kind::Assignment {
                 operation,
                 assignee,
@@ -1701,6 +1992,7 @@ impl Frame {
                 let assignee = assignee.context("missing target")?;
                 let value = assigned_value.context("missing value")?;
                 let ty = self.datatype(assignee);
+                let checked = *operation != AssignOp::None || !self.proven(value);
                 let mut place;
                 let value = if *operation == AssignOp::None {
                     let value = self.eval(value)?;
@@ -1714,12 +2006,13 @@ impl Frame {
                     if matches!(place, Place::Local(_)) {
                         place = self.place(assignee)?;
                     }
-                    ops::binary(compound(*operation), &old, &value)?
+                    let operands = (Some(assignee), *assigned_value);
+                    self.operate(compound(*operation), operands, &old, &value)?
                 };
-                let value = if ty.is_hard_type() {
-                    value.convert(ty)?
-                } else {
-                    value
+                // The value of a member is the base's business.
+                let value = match self.kind(assignee) {
+                    Kind::Identifier { .. } => value.assigned(ty, checked)?,
+                    _ => value,
                 };
                 self.write(place, value)?;
                 Value::Nil
@@ -1728,25 +2021,19 @@ impl Frame {
                 let v = self.eval(operand.context("missing operand")?)?;
                 let ty = self.datatype(id);
                 ensure!(!ty.unknown && ty.is_set(), "cast to an unresolved type");
-                match ty.kind {
-                    TypeKind::Builtin if !v.is(ty)? => match ty.builtin_type {
-                        T::Array | T::Dictionary => v.convert(ty)?,
-                        t => ops::construct(t, vec![v])?,
-                    },
-                    TypeKind::Enum => v.cast(T::Int)?,
-                    TypeKind::Native | TypeKind::Script | TypeKind::Class => {
-                        if v.is(ty)? {
-                            v
-                        } else {
-                            Value::Nil
-                        }
-                    }
-                    _ => v,
-                }
+                v.cast_as(ty)?
             }
             Kind::TypeTest { operand, test_type } => {
                 let v = self.eval(operand.context("missing operand")?)?;
                 let ty = self.datatype(test_type.context("missing type")?);
+                demand!(
+                    !matches!(&v, Value::Object(o) if o.freed.get())
+                        || !matches!(
+                            ty.kind,
+                            TypeKind::Native | TypeKind::Script | TypeKind::Class
+                        ),
+                    "Left operand of 'is' is a previously freed instance."
+                );
                 Value::Bool(v.is(ty)?)
             }
             Kind::Lambda { function, .. } => {
@@ -1776,13 +2063,19 @@ impl Frame {
             }
             Kind::GetNode { full_path, .. } => {
                 let this = self.this.as_ref().context("no node here")?;
-                this.node(full_path)?
-                    .map(Value::Object)
-                    .with_context(|| format!("Node not found: \"{full_path}\""))?
+                this.call_native("get_node", &[Value::Path(full_path.as_str().into())])?
+                    .context("no node here")?
             }
             Kind::Await { to_await } => {
-                let v = self.eval(to_await.context("missing operand")?)?;
+                let operand = to_await.context("missing operand")?;
+                let v = match self.kind(operand) {
+                    Kind::Call { .. } => self.call(operand, Use::Await)?,
+                    _ => self.eval(operand)?,
+                };
                 let signal = match &v {
+                    Value::Object(o) if o.freed.get() => {
+                        fault!("Trying to await on a freed object.")
+                    }
                     Value::Signal(..) => v,
                     Value::Object(o) if o.task.borrow().strong_count() > 0 => {
                         Value::Signal(o.clone(), "completed".into())
@@ -1804,14 +2097,55 @@ impl Frame {
         })
     }
 
-    /// An array or dictionary literal takes the type the analyzer gave it.
-    fn literal_type(&self, id: NodeId, value: Value) -> Result<Value> {
-        let ty = self.datatype(id);
-        if ty.container_element_types.iter().any(typed) {
-            value.convert(ty)
-        } else {
-            Ok(value)
-        }
+    /// An array or dictionary literal, and the type of its elements.
+    fn container(&mut self, id: NodeId, ty: Option<&DataType>) -> Result<Value> {
+        Ok(match self.kind(id) {
+            Kind::Array { elements } => {
+                let items = elements
+                    .iter()
+                    .map(|e| self.eval(*e))
+                    .collect::<Result<_>>()?;
+                match ty {
+                    Some(ty) => typing::typed_array(ty, items)?,
+                    None => array(items),
+                }
+            }
+            Kind::Dictionary {
+                elements,
+                lua_style,
+            } => {
+                let dict = Dict {
+                    ty: ty.map(|ty| {
+                        [0, 1]
+                            .map(|i| ty.get_container_element_type_or_variant(i))
+                            .into()
+                    }),
+                    ..Default::default()
+                };
+                for (key, value) in elements {
+                    let key = key.context("missing key")?;
+                    let key = match self.kind(key) {
+                        Kind::Identifier { name, .. } if *lua_style => {
+                            Value::Name(name.as_str().into())
+                        }
+                        Kind::Literal { value } if *lua_style => match literal(value) {
+                            Value::Str(name) => Value::Name(name),
+                            key => key,
+                        },
+                        _ => self.eval(key)?,
+                    };
+                    let value = self.eval(value.context("missing value")?)?;
+                    dict.put(key, value)?;
+                }
+                Value::Dict(dict.into())
+            }
+            _ => self.eval(id)?,
+        })
+    }
+
+    /// The type the analyzer gave an array or dictionary literal.
+    fn literal_type(&self, id: NodeId) -> Option<&'static DataType> {
+        Some(self.datatype(id)).filter(|ty| ty.container_element_types.iter().any(typed))
     }
 
     /// The names a lambda may take from the scopes around it.
@@ -1962,7 +2296,7 @@ impl Frame {
         }))
     }
 
-    fn call(&mut self, id: NodeId) -> Result<Value> {
+    fn call(&mut self, id: NodeId, used: Use) -> Result<Value> {
         let Kind::Call {
             callee,
             arguments,
@@ -1973,7 +2307,16 @@ impl Frame {
         else {
             bail!("expected a call")
         };
-        // `a.b()` reads `a` first, then the arguments.
+        let wanted = self.literal_types(*callee, arguments, function_name, *is_super)?;
+        let args = arguments
+            .iter()
+            .enumerate()
+            .map(|(i, a)| match wanted.get(i) {
+                Some(Some(ty)) => self.container(*a, Some(ty)),
+                _ => self.eval(*a),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        // `a.b()` reads `a` after the arguments.
         let receiver = match callee.map(|c| self.kind(c)) {
             Some(Kind::Subscript {
                 base: Some(base),
@@ -1983,45 +2326,223 @@ impl Frame {
             Some(Kind::Identifier { .. }) | None => None,
             Some(other) => bail!("calling {} is unsupported", node_name(other)),
         };
-        let args = arguments
-            .iter()
-            .map(|a| self.eval(*a))
-            .collect::<Result<Vec<_>>>()?;
         let name = function_name.as_str();
         if *is_super {
-            return self.call_super(name, args);
+            return sited(self.call_super(name, args), || format!("function '{name}'"));
         }
         if let Some(receiver) = receiver {
-            return call_method(&receiver, name, args);
+            let bound = match callee.map(|c| self.kind(c)) {
+                Some(Kind::Subscript {
+                    base: Some(base), ..
+                }) if used != Use::Await => self.is_bound(*base, name)?,
+                _ => false,
+            };
+            return self.call_on(&receiver, name, args, used, bound);
         }
         if let Some((class, m)) = self.class.find(name)
             && m.kind == MemberKind::Function
         {
-            return match &self.this {
-                Some(this) => call_method(&Value::Object(this.clone()), name, args),
-                None => call_function(&class, m.node, None, args, &[]),
+            let receiver = match &self.this {
+                Some(this) => Value::Object(this.clone()),
+                None => Value::Class(class),
             };
+            return self.call_on(&receiver, name, args, used, false);
         }
         if let Some(t) = T::from_name(name) {
-            return ops::construct(t, args);
+            let made = ops::constructible(t, &args).and_then(|()| ops::construct(t, args));
+            return sited(made, || format!("'{}' constructor", t.name()));
         }
-        if builtins::is_gdscript_utility(name) || engine().utility_functions.contains_key(name) {
-            return builtins::utility_from(&self.script.script_path, name, args);
+        let is_gdscript = builtins::is_gdscript_utility(name);
+        if is_gdscript || engine().utility_functions.contains_key(name) {
+            let result = builtins::utility_from(&self.script.script_path, name, args);
+            return result.map_err(|e| match e.downcast_ref::<Fault>() {
+                Some(Fault::Call(fault)) => {
+                    let kind = if is_gdscript { "GDScript " } else { "" };
+                    faults::script(fault.in_utility(kind, name))
+                }
+                _ => e,
+            });
         }
         if let Some(this) = &self.this
-            && let Some(v) = this.call_native(name, &args)?
+            && (name == "free" || native_method(&this.native, name).is_some())
         {
-            return Ok(v);
+            let receiver = Value::Object(this.clone());
+            return self.call_on(&receiver, name, args, used, name != "free");
         }
-        if name == "new" {
-            return instantiate(&self.class, args);
+        if name == "new" || native_method(&self.class.native(), name).is_some() {
+            return self.call_on(&Value::Class(self.class.clone()), name, args, used, false);
         }
         for class in self.class.scopes() {
             if class.own_function(name).is_some() {
-                return call_method(&Value::Class(class), name, args);
+                return self.call_on(&Value::Class(class), name, args, used, false);
             }
         }
         bail!("Function \"{name}()\" not found in base self.")
+    }
+
+    /// The types of the parameters of a call with literals among its
+    /// arguments: these take the type of the elements the function wants.
+    fn literal_types(
+        &self,
+        callee: Option<NodeId>,
+        arguments: &[NodeId],
+        name: &str,
+        is_super: bool,
+    ) -> Result<Vec<Option<&'static DataType>>> {
+        let is_literal =
+            |id: &NodeId| matches!(self.kind(*id), Kind::Array { .. } | Kind::Dictionary { .. });
+        if !arguments.iter().any(is_literal) {
+            return Ok(vec![]);
+        }
+        let class = match callee.map(|c| self.kind(c)) {
+            Some(Kind::Subscript {
+                base: Some(base), ..
+            }) => {
+                let ty = self.datatype(*base);
+                match ty.kind {
+                    TypeKind::Class | TypeKind::Script if ty.is_hard_type() => Some(class_of(ty)?),
+                    _ => None,
+                }
+            }
+            _ => match &self.class.base {
+                Base::Script(base) if is_super => Some(base.clone()),
+                _ => Some(self.class.clone()),
+            },
+        };
+        let name = if name == "new" { "_init" } else { name };
+        let found = class.and_then(|c| c.scopes().into_iter().find_map(|c| c.find(name)));
+        let Some((class, m)) = found.filter(|(_, m)| m.kind == MemberKind::Function) else {
+            return Ok(vec![]);
+        };
+        let tree = &class.script.tree;
+        let parameters = tree.function(m.node).parameters.iter().zip(arguments);
+        Ok(parameters
+            .map(|(p, a)| {
+                let ty = &tree[*p].datatype;
+                let typed = ty.container_element_types.iter().any(typed);
+                (typed && is_literal(a)).then_some(ty)
+            })
+            .collect())
+    }
+
+    /// Whether the call is compiled to a method of the engine, which the
+    /// static type of the base has.
+    fn is_bound(&self, base: NodeId, name: &str) -> Result<bool> {
+        let ty = self.datatype(base);
+        if !ty.is_hard_type() || ty.is_meta_type {
+            return Ok(false);
+        }
+        let class: Rc<str> = match ty.kind {
+            TypeKind::Native => ty.native_type.as_str().into(),
+            TypeKind::Script | TypeKind::Class => native_of(ty)?,
+            _ => return Ok(false),
+        };
+        Ok(native_method(&class, name).is_some())
+    }
+
+    fn call_on(
+        &self,
+        base: &Value,
+        name: &str,
+        args: Vec<Value>,
+        used: Use,
+        bound: bool,
+    ) -> Result<Value> {
+        if bound {
+            match base {
+                Value::Nil | Value::Empty(T::Object) => {
+                    fault!("Cannot call method '{name}' on a null value.")
+                }
+                Value::Object(o) if o.freed.get() => {
+                    fault!("Cannot call method '{name}' on a previously freed instance.")
+                }
+                _ => {}
+            }
+        }
+        let first = args.first().filter(|_| name == "call").cloned();
+        // Godot looks at this before it looks whether the call failed.
+        let void = || {
+            let method = match base {
+                Value::Object(_) if name == "free" => return used == Use::Value && !bound,
+                Value::Object(o) if o.freed.get() => None,
+                Value::Object(o) => native_method(&o.native, name),
+                _ => engine()
+                    .builtins
+                    .get(base.kind().name())
+                    .and_then(|b| b.methods.get(name)),
+            };
+            used == Use::Value && !bound && method.is_some_and(|m| m.ret == "void")
+        };
+        const VOID: &str = "Trying to get a return value of a method that returns \"void\"";
+        let value = match call_locked(base, name, args).map_err(|e| e.downcast::<Fault>()) {
+            Ok(value) => value,
+            Err(Ok(Fault::Call(_))) if name != "free" && void() => fault!("{VOID}"),
+            Err(Ok(Fault::Call(mut fault))) => {
+                let place = match (base, &first) {
+                    _ if name == "call" && base.kind() == T::Callable => {
+                        format!("function '{} (Callable)'", base.show()?)
+                    }
+                    (_, Some(first)) => {
+                        if let CallFaultKind::Argument { at, .. } = &mut fault.kind {
+                            *at += 1;
+                        }
+                        on(base, &format!("{} (via call)", first.show()?))
+                    }
+                    (Value::Object(o), _)
+                        if name == "free" && matches!(fault.kind, CallFaultKind::NoMethod) =>
+                    {
+                        demand!(
+                            !o.is_native("RefCounted"),
+                            "Attempted to free a RefCounted object."
+                        );
+                        fault!("Attempted to free a locked object (calling or emitting).")
+                    }
+                    (Value::Native(class), _) if T::from_name(class).is_some() => {
+                        format!("static function '{name}' in type '{class}'")
+                    }
+                    _ => on(base, name),
+                };
+                fault!("{}", fault.in_script(&place))
+            }
+            Err(Ok(fault)) => return Err(fault.into()),
+            Err(Err(e)) => return Err(e),
+        };
+        if used == Use::Value && !bound {
+            demand!(!matches!(value, Value::Nil) || !void(), "{VOID}");
+            demand!(
+                !matches!(&value, Value::Object(o) if &*o.native == "GDScriptFunctionState"),
+                "Trying to call an async function without \"await\"."
+            );
+        }
+        Ok(value)
+    }
+
+    /// An operator between two expressions. Godot doesn't leave the function
+    /// for a wrong format when it compiled `%` for the types of both sides.
+    fn operate(
+        &self,
+        op: BinaryOp,
+        (left, right): (Option<NodeId>, Option<NodeId>),
+        a: &Value,
+        b: &Value,
+    ) -> Result<Value> {
+        let result = ops::binary(op, a, b);
+        let proven = |id: Option<NodeId>| {
+            id.is_some_and(|id| self.proven(id) && self.datatype(id).kind == TypeKind::Builtin)
+        };
+        match (result, a) {
+            (Err(e), Value::Str(_) | Value::Name(_))
+                if op == BinaryOp::Modulo && proven(left) && proven(right) =>
+            {
+                let Some(Fault::Script(why)) = e.downcast_ref() else {
+                    return Err(e);
+                };
+                let why = why.strip_suffix(" in operator '%'.").unwrap_or(why);
+                let why = format!("String formatting error: {why}.");
+                faults::refused(text(a.to_text()?), "Method/function failed.", &why)
+            }
+            (result, _) => result,
+        }
     }
 
     fn call_super(&mut self, name: &str, args: Vec<Value>) -> Result<Value> {
@@ -2040,9 +2561,10 @@ impl Frame {
         if name == "_init" {
             return Ok(Value::Nil);
         }
+        let count = args.len();
         this.context("no instance")?
             .call_native(name, &args)?
-            .with_context(|| format!("Function \"{name}()\" not found in the base class."))
+            .ok_or_else(|| faults::call(CallFaultKind::NoMethod, count))
     }
 
     // ---- Assignment ----
@@ -2085,7 +2607,10 @@ impl Frame {
                 if *is_attribute {
                     Place::Member(base, self.name(index)?.into(), back)
                 } else {
-                    Place::Index(base, self.eval(index)?, back)
+                    let direct = self.has_indexes(base_id) && self.is_int(index);
+                    // Elements of any type are checked again when written.
+                    let packed = direct && matches!(base, Value::Packed(..));
+                    Place::Index(base, self.eval(index)?, [direct, packed], back)
                 }
             }
             other => bail!("can't assign to {}", node_name(other)),
@@ -2125,7 +2650,7 @@ impl Frame {
             ),
             Place::Native(name) => self.lookup(name),
             Place::Member(base, name, _) => get_member(base, name),
-            Place::Index(base, index, _) => ops::index(base, index),
+            Place::Index(base, index, direct, _) => ops::index(base, index, direct[0]),
         }
     }
 
@@ -2138,18 +2663,28 @@ impl Frame {
             }
             Place::Variable(class, m) => {
                 let raw = self.raw == Some(m.name.as_str());
-                return write_variable(&class, m, self.this.as_ref(), raw, value);
+                let given = value.described();
+                let written = write_variable(&class, m, self.this.as_ref(), raw, value)?;
+                demand!(
+                    written,
+                    "Error setting property '{}' with value of type {given}.",
+                    m.name
+                );
+                return Ok(());
             }
             Place::Native(name) => {
                 let this = self.this.as_ref().context("no instance")?;
-                ensure!(
+                let given = value.described();
+                demand!(
                     this.set_native_property(name, value)?,
-                    "can't assign to {name}"
+                    "Error setting property '{name}' with value of type {given}."
                 );
                 return Ok(());
             }
             Place::Member(base, name, back) => (set_member(&base, &name, value)?, back),
-            Place::Index(base, index, back) => (ops::set_index(&base, &index, value)?, back),
+            Place::Index(base, index, direct, back) => {
+                (ops::set_index(&base, &index, value, direct[1])?, back)
+            }
         };
         match (changed, back) {
             (Some(new), Some(back)) => self.write(*back, new),
@@ -2249,7 +2784,9 @@ pub fn start(main: impl FnOnce() -> Result<i32> + Send + 'static) -> Result<()> 
         .spawn(move || {
             enter_stack(MAIN_STACK);
             let code = main().unwrap_or_else(|e| {
-                // A script error already says everything.
+                // Nothing a script printed may be lost.
+                print!("{}", faults::transcript().0);
+                // A located error already says everything.
                 if e.is::<Located>() {
                     eprintln!("{e}");
                 } else {
@@ -2271,7 +2808,7 @@ pub fn set_project(project: Project) -> &'static Project {
 }
 
 /// Runs `test()` of a script as Godot's GDScript test runner does: what the
-/// analyzer reports, then what the script prints.
+/// analyzer reports, then what the script prints and the errors it makes.
 pub fn test(root: &Path, path: &str) -> Result<()> {
     let (root, path) = (root.to_owned(), path.to_owned());
     start(move || {
@@ -2279,14 +2816,20 @@ pub fn test(root: &Path, path: &str) -> Result<()> {
         let report = set_project(Project::open(&root))
             .check_like_godot_tests(&path)
             .with_context(|| format!("can't read {path}"))?;
-        print!("{report}");
-        ensure!(report.starts_with("GDTEST_OK"), "the analysis failed");
+        let Some(warnings) = report.strip_prefix("GDTEST_OK") else {
+            print!("{report}");
+            bail!("the analysis failed")
+        };
+        faults::transcribe();
         let Value::Class(class) = load(&path)? else {
             bail!("expected a script")
         };
         let object = instantiate(&class, vec![])?;
         call_method(&object, "test", vec![])?;
         flush()?;
+        let (printed, failed) = faults::transcript();
+        let status = if failed { "RUNTIME_ERROR" } else { "OK" };
+        print!("GDTEST_{status}{warnings}{printed}");
         Ok(0)
     })
 }

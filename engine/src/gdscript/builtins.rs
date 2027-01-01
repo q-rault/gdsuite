@@ -1,6 +1,7 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
-    ops, random, system,
+    faults::{self, CallFaultKind, print, print_error, refused, report, warn},
+    ops, random, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
     vm,
 };
@@ -58,15 +59,201 @@ pub fn bytes(v: &Value) -> Result<Vec<u8>> {
 pub fn utility_from(script: &str, name: &str, args: Vec<Value>) -> Result<Value> {
     if name == "load"
         && let [path] = args.as_slice()
+        && path.as_text().is_some()
     {
         let path = path.to_text()?;
-        return vm::load(&gdanalyzer::project::resolve_path(script, &path));
+        return vm::load_or_null(&gdanalyzer::project::resolve_path(script, &path));
     }
     utility(name, args)
 }
 
+/// An argument a global function refuses, in its own words if it has some.
+fn refuse(args: &[Value], at: usize, expected: T, why: &str) -> Result<()> {
+    Err(faults::argument(at, expected, args, why))
+}
+
+/// What Godot refuses before it runs a global function.
+fn check_utility(name: &str, args: &[Value]) -> Result<()> {
+    let number = |v: &Value| matches!(v, Value::Int(_) | Value::Float(_));
+    if is_gdscript_utility(name) {
+        let (least, most, types): (usize, usize, &[T]) = match name {
+            "convert" => (2, 2, &[T::Nil, T::Int]),
+            "type_exists" => (1, 1, &[T::StringName]),
+            "char" => (1, 1, &[T::Int]),
+            "ord" | "load" => (1, 1, &[T::String]),
+            "range" => (1, 3, &[T::Int; 3]),
+            "Color8" => (3, 4, &[T::Int; 4]),
+            "inst_to_dict" => (1, 1, &[T::Object]),
+            "dict_to_inst" => (1, 1, &[T::Dictionary]),
+            "len" => (1, 1, &[]),
+            "is_instance_of" => (2, 2, &[]),
+            "print_stack" | "get_stack" => (0, 0, &[]),
+            _ => (0, usize::MAX, &[]),
+        };
+        if args.len() < least {
+            return Err(faults::call(CallFaultKind::TooFew(least), args.len()));
+        }
+        if args.len() > most {
+            return Err(faults::call(CallFaultKind::TooMany(most), args.len()));
+        }
+        let wrong = types
+            .iter()
+            .zip(args)
+            .position(|(ty, v)| !typing::convertible(v.kind(), *ty));
+        if let Some(at) = wrong {
+            return refuse(args, at, types[at], "");
+        }
+        return match (name, args) {
+            ("ord", [s]) if s.to_text()?.chars().count() != 1 => refuse(
+                args,
+                0,
+                T::String,
+                "Expected a string of length 1 (a character).",
+            ),
+            ("range", [_, _, step]) if step.to_int()? == 0 => {
+                refuse(args, 2, T::Int, "Step argument is 0!")
+            }
+            ("len", [v])
+                if !matches!(
+                    v,
+                    Value::Str(_)
+                        | Value::Name(_)
+                        | Value::Array(_)
+                        | Value::Packed(..)
+                        | Value::Dict(_)
+                ) =>
+            {
+                let why = format!(
+                    "Value of type '{}' can't provide a length.",
+                    v.kind().name()
+                );
+                refuse(args, 0, T::Nil, &why)
+            }
+            ("is_instance_of", [Value::Object(o), Value::Class(_) | Value::Native(_)])
+                if o.freed.get() =>
+            {
+                refuse(
+                    args,
+                    0,
+                    T::Nil,
+                    "Value argument is a previously freed instance.",
+                )
+            }
+            _ => Ok(()),
+        };
+    }
+    let method = engine()
+        .utility_functions
+        .get(name)
+        .with_context(|| format!("unknown function {name}"))?;
+    if !method.is_vararg {
+        typing::check_arguments(method, args)?;
+    }
+    let simple = matches!(
+        args.first().map(Value::kind),
+        Some(
+            T::Int
+                | T::Float
+                | T::Vector2
+                | T::Vector2i
+                | T::Vector3
+                | T::Vector3i
+                | T::Vector4
+                | T::Vector4i
+        )
+    );
+    match (name, args) {
+        ("floor" | "ceil" | "round" | "abs" | "sign" | "snapped", _) if !simple => refuse(
+            args,
+            0,
+            T::Nil,
+            "Argument \"x\" must be \"int\", \"float\", \"Vector2\", \"Vector2i\", \"Vector3\", \
+             \"Vector3i\", \"Vector4\", or \"Vector4i\".",
+        ),
+        ("snapped", [x, step]) if number(x) && !number(step) => refuse(
+            args,
+            1,
+            T::Nil,
+            "Argument \"step\" must be \"int\" or \"float\".",
+        ),
+        ("snapped", [x, step]) if !number(x) && x.kind() != step.kind() => {
+            refuse(args, 1, x.kind(), "")
+        }
+        ("lerp", [from, to, _]) => match from.kind() {
+            T::Int
+            | T::Float
+            | T::Vector2
+            | T::Vector3
+            | T::Vector4
+            | T::Quaternion
+            | T::Basis
+            | T::Color
+            | T::Transform2D
+            | T::Transform3D => {
+                if from.kind() == to.kind() || (number(from) && number(to)) {
+                    Ok(())
+                } else {
+                    refuse(args, 1, from.kind(), "")
+                }
+            }
+            _ => refuse(
+                args,
+                0,
+                T::Nil,
+                "Argument \"from\" must be \"int\", \"float\", \"Vector2\", \"Vector3\", \
+                 \"Vector4\", \"Color\", \"Quaternion\", \"Basis\", \"Transform2D\", or \
+                 \"Transform3D\".",
+            ),
+        },
+        ("wrap", [x, ..]) => match args.iter().position(|v| !number(v)) {
+            Some(0) => refuse(args, 0, T::Float, ""),
+            Some(at) => refuse(args, at, x.kind(), ""),
+            None => Ok(()),
+        },
+        ("min" | "max", _) if args.len() < 2 => {
+            Err(faults::call(CallFaultKind::TooFew(2), args.len()))
+        }
+        ("min" | "max", _) => match args.iter().position(|v| !number(v)) {
+            Some(at) => refuse(args, at, T::Float, ""),
+            None => Ok(()),
+        },
+        ("str", []) => Err(faults::call(CallFaultKind::TooFew(1), 0)),
+        ("clamp", [v, ..]) => {
+            let orders = |bound: &Value| match ops::binary(Op::CompLess, v, bound) {
+                Ok(_) => Ok(true),
+                Err(e) if e.is::<faults::Fault>() => Ok(false),
+                Err(e) => Err(e),
+            };
+            for at in [1, 2] {
+                if !orders(&args[at])? {
+                    return refuse(args, at, v.kind(), "");
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The smallest or the largest of some numbers.
+fn extreme(name: &str, items: &[Value]) -> Result<Value> {
+    let mut best = items.first().cloned().unwrap_or_default();
+    for v in items.iter().skip(1) {
+        let (a, b) = if name == "min" {
+            (v, &best)
+        } else {
+            (&best, v)
+        };
+        if ops::binary(Op::CompLess, a, b)?.truthy() {
+            best = v.clone();
+        }
+    }
+    Ok(best)
+}
+
 pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
     use Value::*;
+    check_utility(name, &args)?;
     let float = |i: usize| -> Result<f64> { args.get(i).context("missing argument")?.to_float() };
     let int = |i: usize| -> Result<i64> { args.get(i).context("missing argument")?.to_int() };
     let wrap = |n: i64, low: i64, high: i64| {
@@ -140,23 +327,31 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         },
         ("weakref", [Object(o)]) => Object(o.weakref()),
         ("print", args) => {
-            println!("{}", show_all(args, "")?);
+            print(&(show_all(args, "")? + "\n"));
             Nil
         }
         ("prints", args) => {
-            println!("{}", show_all(args, " ")?);
+            print(&(show_all(args, " ")? + "\n"));
             Nil
         }
         ("printt", args) => {
-            println!("{}", show_all(args, "\t")?);
+            print(&(show_all(args, "\t")? + "\n"));
             Nil
         }
         ("printraw", args) => {
-            print!("{}", show_all(args, "")?);
+            print(&show_all(args, "")?);
             Nil
         }
-        ("printerr" | "push_error" | "push_warning", args) => {
-            eprintln!("{}", show_all(args, "")?);
+        ("printerr", args) => {
+            print_error(&(show_all(args, "")? + "\n"));
+            Nil
+        }
+        ("push_error", args) => {
+            report(&show_all(args, "")?, "");
+            Nil
+        }
+        ("push_warning", args) => {
+            warn(&show_all(args, "")?);
             Nil
         }
         ("str", args) => text(show_all(args, "")?),
@@ -176,7 +371,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
                 3 => (int(0)?, int(1)?, int(2)?),
                 _ => bail!("range() takes one to three arguments"),
             };
-            ensure!(step != 0, "Step argument is zero!");
+
             let mut items = vec![];
             let mut i = from;
             while if step > 0 { i < to } else { i > to } {
@@ -225,7 +420,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
                 .collect::<Result<Vec<_>>>()?;
             math(T::Color, parts.into_iter().chain([1.]).take(4))
         }
-        ("load", [path]) => vm::load(&path.to_text()?)?,
+        ("load", [path]) => vm::load_or_null(&path.to_text()?)?,
         ("is_instance_of", [v, Class(class)]) => match v {
             Object(o) => Bool(
                 o.class
@@ -284,20 +479,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         ("floori", [_]) => Int(float(0)?.floor() as i64),
         ("ceili", [_]) => Int(float(0)?.ceil() as i64),
         ("roundi", [_]) => Int(float(0)?.round() as i64),
-        ("min" | "max", [first, rest @ ..]) => {
-            let mut best = first.clone();
-            for v in rest {
-                let (a, b) = if name == "min" {
-                    (v, &best)
-                } else {
-                    (&best, v)
-                };
-                if ops::binary(Op::CompLess, a, b)?.truthy() {
-                    best = v.clone();
-                }
-            }
-            best
-        }
+        ("min" | "max", items) => extreme(name, items)?,
         ("mini", [_, _]) => Int(int(0)?.min(int(1)?)),
         ("maxi", [_, _]) => Int(int(0)?.max(int(1)?)),
         ("minf", [_, _]) => Float(float(0)?.min(float(1)?)),
@@ -329,7 +511,13 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         }
         ("posmod", [_, _]) => {
             let (x, y) = (int(0)?, int(1)?);
-            ensure!(y != 0, "Division by zero in posmod is undefined.");
+            if y == 0 {
+                return refused(
+                    Int(0),
+                    "Condition \"p_y == 0\" is true. Returning: 0",
+                    "Division by zero in posmod is undefined. Returning 0 as fallback.",
+                );
+            }
             let m = x.wrapping_rem(y);
             Int(if (m < 0 && y > 0) || (m > 0 && y < 0) {
                 m + y
@@ -423,7 +611,7 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
             &class.to_text()?,
             &base.to_text()?,
         ))),
-        ("ResourceLoader", "load", [path]) => vm::load(&path.to_text()?),
+        ("ResourceLoader", "load", [path]) => vm::load_or_null(&path.to_text()?),
         ("ResourceLoader", "exists", [path]) => {
             system::file_exists(&path.to_text()?).map(Value::Bool)
         }
@@ -645,6 +833,19 @@ pub fn duplicate(v: &Value, deep: bool) -> Result<Value> {
 }
 
 pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
+    if matches!(v, Value::Empty(T::Object)) {
+        return Err(faults::call(CallFaultKind::NoInstance, args.len()));
+    }
+    let known = engine()
+        .builtins
+        .get(v.kind().name())
+        .and_then(|b| b.methods.get(name));
+    let Some(known) = known else {
+        return Err(faults::call(CallFaultKind::NoMethod, args.len()));
+    };
+    typing::bound(known, &args, |args| run_method(v, name, args.to_vec()))
+}
+fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     let found = match v {
         Value::Str(s) | Value::Name(s) | Value::Path(s) => string(s, name, &args)?,
         Value::Array(a) | Value::Packed(_, a) => list(v, a, name, &args)?,
@@ -671,12 +872,11 @@ pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
         Value::Empty(_) => match (name, args.as_slice()) {
             ("is_valid", []) => Some(Value::Bool(false)),
             ("is_null", []) => Some(Value::Bool(true)),
+            ("call", args) if v.kind() == T::Callable => Some(vm::call_value(v, args.to_vec())?),
+            ("callv", [_]) if v.kind() == T::Callable => Some(Value::Nil),
             _ => None,
         },
         Value::Math(t, c) => vector(*t, c, name, &args)?,
-        Value::Nil => {
-            bail!("Attempt to call function '{name}' in base 'null instance' on a null instance.")
-        }
         _ => None,
     };
     found.with_context(|| {
@@ -924,6 +1124,21 @@ fn string(s: &str, name: &str, args: &[Value]) -> Result<Option<Value>> {
     }))
 }
 
+/// Calls what a method of an array was given. `None` when the call failed,
+/// which is then reported.
+fn callback(f: &Value, method: &str, returning: &str, args: Vec<Value>) -> Result<Option<Value>> {
+    faults::or_call_fault(vm::call_value(f, args).map(Some), |fault| {
+        report(
+            &format!("Method/function failed. Returning: {returning}"),
+            &format!(
+                "Error calling method from '{method}': {}.",
+                fault.of_callable(f)
+            ),
+        );
+        None
+    })
+}
+
 fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>> {
     let packed = matches!(v, Value::Packed(..)).then(|| v.kind());
     let len = a.items.borrow().len();
@@ -961,22 +1176,54 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             | "sort"
             | "sort_custom"
     );
-    if writes {
-        a.writable()?;
+    if writes && a.readonly.get() {
+        let (value, returning) = match name {
+            "resize" | "insert" => (Value::Int(23), " Returning: ERR_LOCKED"),
+            "pop_at" | "pop_back" | "pop_front" => (Value::Nil, " Returning: Variant()"),
+            _ => (Value::Nil, ""),
+        };
+        return refused(
+            Some(value),
+            &format!("Condition \"_p->read_only\" is true.{returning}"),
+            "Array is in read-only state.",
+        );
     }
     let at = |i: &Value| -> Result<usize> {
+        ops::position(i, len)
+            .with_context(|| format!("{name}() of an index out of range is unsupported"))
+    };
+    // What the array keeps of a value, or what the method gives without one.
+    let element = |item: &Value, doing: &str| -> Result<Option<Value>> {
+        match packed {
+            Some(_) => a.element(packed, item.clone()).map(Some),
+            None => a.validated(item.clone(), doing),
+        }
+    };
+    let nothing = || Ok(Some(Value::Nil));
+    let untouched = |i: &Value,
+                     size: &str,
+                     limit: usize,
+                     returning: &str,
+                     and: &str|
+     -> Result<()> {
         let i = i.to_int()?;
-        let at = if i < 0 { i + len as i64 } else { i };
-        usize::try_from(at)
-            .ok()
-            .filter(|at| *at < len)
-            .with_context(|| format!("index {i} out of range (size {len})"))
+        let p = if i < 0 { i + len as i64 } else { i };
+        report(
+            &format!("Index p_pos = {p} is out of bounds ({size} = {limit}).{returning}"),
+            &format!(
+                "The calculated index {p} is out of bounds (the array has {len} elements). Leaving \
+                 the array untouched{and}."
+            ),
+        );
+        Ok(())
     };
     Ok(Some(match (name, args) {
         ("size", []) => Value::Int(len as i64),
         ("is_empty", []) => Value::Bool(len == 0),
         ("push_back" | "append", [item]) => {
-            let item = a.element(packed, item.clone())?;
+            let Some(item) = element(item, "push_back")? else {
+                return nothing();
+            };
             a.items.borrow_mut().push(item);
             if packed.is_some() {
                 Value::Bool(false)
@@ -985,15 +1232,21 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             }
         }
         ("push_front", [item]) => {
-            let item = a.element(packed, item.clone())?;
+            let Some(item) = element(item, "push_front")? else {
+                return nothing();
+            };
             a.items.borrow_mut().insert(0, item);
             Value::Nil
         }
         ("append_array", [other]) => {
+            let mut items = vec![];
             for item in other.items().context("expected an array")? {
-                let item = a.element(packed, item)?;
-                a.items.borrow_mut().push(item);
+                let Some(item) = element(&item, "append_array")? else {
+                    return nothing();
+                };
+                items.push(item);
             }
+            a.items.borrow_mut().extend(items);
             Value::Nil
         }
         ("assign", [other]) => {
@@ -1007,10 +1260,20 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             Value::Nil
         }
         ("insert", [index, item]) => {
-            let item = a.element(packed, item.clone())?;
-            a.items
-                .borrow_mut()
-                .insert(place(index.to_int()?, len), item);
+            let Some(item) = element(item, "insert")? else {
+                return Ok(Some(Value::Int(31)));
+            };
+            let i = index.to_int()?;
+            let i = if i < 0 { i + len as i64 } else { i };
+            let Some(i) = usize::try_from(i).ok().filter(|i| *i <= len) else {
+                ensure!(
+                    packed.is_none(),
+                    "insert() of an index out of range is unsupported"
+                );
+                untouched(index, "_p->array.size() + 1", len + 1, "", "")?;
+                return Ok(Some(Value::Int(31)));
+            };
+            a.items.borrow_mut().insert(i, item);
             Value::Int(0)
         }
         ("clear", []) => {
@@ -1031,14 +1294,63 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             Value::Int(0)
         }
         ("fill", [item]) => {
-            let item = a.element(packed, item.clone())?;
+            let Some(item) = element(item, "fill")? else {
+                return nothing();
+            };
             drop(a.items.replace(vec![item; len]));
+            Value::Nil
+        }
+        ("remove_at", [i]) if packed.is_none() && ops::position(i, len).is_none() => {
+            untouched(i, "_p->array.size()", len, "", "")?;
+            Value::Nil
+        }
+        ("pop_at", [i]) if packed.is_none() && ops::position(i, len).is_none() => {
+            // An empty array has nothing to pop.
+            if len > 0 {
+                let returning = " Returning: Variant()";
+                untouched(
+                    i,
+                    "_p->array.size()",
+                    len,
+                    returning,
+                    " and returning `null`",
+                )?;
+            }
             Value::Nil
         }
         ("remove_at", [i]) => {
             let at = at(i)?;
             let gone = a.items.borrow_mut().remove(at);
             drop(gone);
+            Value::Nil
+        }
+        ("erase" | "has" | "find" | "rfind" | "count", [item])
+            if packed.is_none() && a.ty.is_some() =>
+        {
+            let doing = if name == "has" {
+                "use 'has' with"
+            } else {
+                name
+            };
+            let Some(item) = element(item, doing)? else {
+                return Ok(Some(match name {
+                    "erase" => Value::Nil,
+                    "has" => Value::Bool(false),
+                    "count" => Value::Int(0),
+                    _ => Value::Int(-1),
+                }));
+            };
+            let untyped = Arr {
+                items: a.items.borrow().clone().into(),
+                ..Default::default()
+            };
+            if name != "erase" {
+                return list(v, &untyped, name, &[item]);
+            }
+            if let Some(at) = find(&item) {
+                let gone = a.items.borrow_mut().remove(at);
+                drop(gone);
+            }
             Value::Nil
         }
         ("erase", [item]) => {
@@ -1055,11 +1367,30 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             let at = at(i)?;
             a.items.borrow_mut().remove(at)
         }
+        ("get" | "set", [i, ..]) if !(0..len as i64).contains(&i.to_int()?) => {
+            let i = i.to_int()?;
+            let value = match (packed, name) {
+                (Some(t), "get") => ops::default(super::value::packed_element(t).0),
+                _ => Value::Nil,
+            };
+            let why = format!("Index p_index = {i} is out of bounds (p_instance->size() = {len}).");
+            refused(value, &why, "")?
+        }
         ("get", [i]) => a.items.borrow()[at(i)?].clone(),
         ("set", [i, item]) => {
-            ops::set_index(v, i, item.clone())?;
+            let Some(item) = element(item, "set")? else {
+                return nothing();
+            };
+            let at = at(i)?;
+            let old = std::mem::replace(&mut a.items.borrow_mut()[at], item);
+            drop(old);
             Value::Nil
         }
+        ("front" | "back" | "pick_random", []) if len == 0 && packed.is_none() => refused(
+            Value::Nil,
+            "Condition \"_p->array.is_empty()\" is true. Returning: Variant()",
+            "Can't take value from empty array.",
+        )?,
         ("front", []) => a.items.borrow().first().cloned().unwrap_or(Value::Nil),
         ("back", []) => a.items.borrow().last().cloned().unwrap_or(Value::Nil),
         ("has", [item]) => Value::Bool(find(item).is_some()),
@@ -1094,7 +1425,9 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
         ("sort_custom", [f]) => {
             let mut items = a.items.borrow().clone();
             ops::sort(&mut items, |a, b| {
-                Ok(vm::call_value(f, vec![a.clone(), b.clone()])?.truthy())
+                // How many times Godot reports it depends on its algorithm.
+                faults::or_unsupported(vm::call_value(f, vec![a.clone(), b.clone()]), name)
+                    .map(|v| v.truthy())
             })?;
             a.items.replace(items);
             Value::Nil
@@ -1102,21 +1435,31 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
         ("slice", [from, rest @ ..]) if rest.len() <= 1 => {
             let to = rest.first().map_or(Ok(i64::MAX), Value::to_int)?;
             let (from, to) = (place(from.to_int()?, len), place(to, len));
+            if from > to && packed.is_none() && len > 0 {
+                report(
+                    "Condition \"p_step > 0 && begin > end\" is true. Returning: result",
+                    "Slice step is positive, but bounds are decreasing.",
+                );
+            }
             with(a.items.borrow()[from.min(to)..to].to_vec())
         }
-        ("map", [f]) => array(
-            a.items
-                .borrow()
-                .clone()
-                .into_iter()
-                .map(|v| vm::call_value(f, vec![v]))
-                .collect::<Result<_>>()?,
-        ),
+        ("map", [f]) => {
+            let mut items = vec![];
+            for item in a.items.borrow().clone() {
+                match callback(f, name, "Array()", vec![item])? {
+                    Some(item) => items.push(item),
+                    None => return Ok(Some(array(vec![]))),
+                }
+            }
+            array(items)
+        }
         ("filter", [f]) => {
             let mut kept = vec![];
             for item in a.items.borrow().clone() {
-                if vm::call_value(f, vec![item.clone()])?.truthy() {
-                    kept.push(item);
+                match callback(f, name, "Array()", vec![item.clone()])? {
+                    Some(keep) if keep.truthy() => kept.push(item),
+                    Some(_) => {}
+                    None => return Ok(Some(array(vec![]))),
                 }
             }
             with(kept)
@@ -1128,26 +1471,27 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
                 _ => items.next().unwrap_or(Value::Nil),
             };
             for item in items {
-                total = vm::call_value(f, vec![total, item])?;
+                match callback(f, name, "Variant()", vec![total, item])? {
+                    Some(v) => total = v,
+                    None => return nothing(),
+                }
             }
             total
         }
         ("any" | "all", [f]) => {
             let any = name == "any";
             for item in a.items.borrow().clone() {
-                if vm::call_value(f, vec![item])?.truthy() == any {
-                    return Ok(Some(Value::Bool(any)));
+                match callback(f, name, "false", vec![item])? {
+                    Some(v) if v.truthy() == any => return Ok(Some(Value::Bool(any))),
+                    Some(_) => {}
+                    None => return Ok(Some(Value::Bool(false))),
                 }
             }
             Value::Bool(!any)
         }
         ("min" | "max", []) => {
             let items = a.items.borrow().clone();
-            if items.is_empty() {
-                Value::Nil
-            } else {
-                utility(name, items)?
-            }
+            extreme(name, &items)?
         }
         ("is_read_only", []) => Value::Bool(a.readonly.get()),
         ("make_read_only", []) => {
@@ -1193,8 +1537,40 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
             return element_type(d.ty.as_ref().map(|ty| &ty[i]), what).map(Some);
         }
     }
-    if matches!(name, "clear" | "erase" | "merge" | "sort" | "assign") {
-        ensure!(!d.readonly.get(), "Dictionary is in read-only state.");
+    let keyed = matches!(
+        name,
+        "erase" | "get" | "get_or_add" | "has" | "set" | "find_key"
+    );
+    // A typed dictionary looks for its own type of keys.
+    let mut args = args.to_vec();
+    if keyed && d.ty.is_some() && name != "set" {
+        let side = usize::from(name == "find_key");
+        let doing = match name {
+            "has" => "use 'has'",
+            "find_key" => "find_key",
+            _ => name,
+        };
+        match d.validated(side, args[0].clone(), doing)? {
+            Some(key) => args[0] = key,
+            None => {
+                return Ok(Some(match name {
+                    "has" | "erase" => Value::Bool(false),
+                    _ => args.get(1).cloned().unwrap_or_default(),
+                }));
+            }
+        }
+    }
+    let args = args.as_slice();
+    if d.readonly.get() && matches!(name, "clear" | "erase" | "merge" | "sort" | "assign") {
+        let (value, returning) = match name {
+            "erase" => (Value::Bool(false), " Returning: false"),
+            _ => (Value::Nil, ""),
+        };
+        return refused(
+            Some(value),
+            &format!("Condition \"_p->read_only\" is true.{returning}"),
+            "Dictionary is in read-only state.",
+        );
     }
     Ok(Some(match (name, args) {
         ("size", []) => Value::Int(d.map.borrow().len() as i64),
@@ -1227,14 +1603,18 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
         ("get_or_add", [key, default]) => match d.get(key) {
             Some(v) => v,
             None => {
+                ensure!(
+                    !d.readonly.get(),
+                    "get_or_add() of a read-only Dictionary is unsupported"
+                );
+                let Some(default) = d.validated(1, default.clone(), "add")? else {
+                    return Ok(Some(default.clone()));
+                };
                 d.set(key.clone(), default.clone())?;
-                default.clone()
+                default
             }
         },
-        ("set", [key, value]) => {
-            d.set(key.clone(), value.clone())?;
-            Value::Bool(true)
-        }
+        ("set", [key, value]) => Value::Bool(d.put(key.clone(), value.clone())?),
         ("erase", [key]) => {
             let gone = d.map.borrow_mut().shift_remove(&key.key());
             Value::Bool(gone.is_some())
@@ -1253,6 +1633,12 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
             let overwrite = rest.first().is_some_and(Value::truthy);
             let others: Vec<_> = other.map.borrow().values().cloned().collect();
             for (k, v) in others {
+                let Some(k) = d.validated(0, k, name)? else {
+                    return Ok(Some(Value::Nil));
+                };
+                let Some(v) = d.validated(1, v, name)? else {
+                    return Ok(Some(Value::Nil));
+                };
                 if overwrite || d.get(&k).is_none() {
                     d.set(k, v)?;
                 }
@@ -1312,7 +1698,14 @@ fn inner_arity(v: &Value) -> Result<i64> {
 fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Option<Value>> {
     Ok(Some(match (name, args) {
         ("call", args) => vm::call_value(v, args.to_vec())?,
-        ("callv", [args]) => vm::call_value(v, args.items().context("expected an Array")?)?,
+        ("callv", [args]) => {
+            // It doesn't tell when the call fails.
+            let args = args.items().context("expected an Array")?;
+            faults::or_call_fault(vm::call_value(v, args), |fault| match fault.kind {
+                CallFaultKind::Unbound(_) => Value::Nil,
+                _ => vm::fallback(v),
+            })?
+        }
         ("call_deferred", args) => {
             vm::defer(v.clone(), args.to_vec());
             Value::Nil
@@ -1323,9 +1716,15 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
             Value::Callable(Callable::Bind(v.clone(), args).into())
         }
         ("unbind", [n]) => {
-            let n = usize::try_from(n.to_int()?)?;
-            ensure!(n > 0, "Amount of unbind() arguments must be 1 or greater.");
-            Value::Callable(Callable::Unbind(v.clone(), n).into())
+            let n = n.to_int()?;
+            if n <= 0 {
+                return refused(
+                    Some(v.clone()),
+                    "Condition \"p_argcount <= 0\" is true. Returning: Callable(*this)",
+                    "Amount of unbind() arguments must be 1 or greater.",
+                );
+            }
+            Value::Callable(Callable::Unbind(v.clone(), n as usize).into())
         }
         ("is_null", []) => Value::Bool(false),
         ("is_valid", []) => Value::Bool(match c {
