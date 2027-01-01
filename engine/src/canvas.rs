@@ -101,14 +101,20 @@ fn load(root: &Path) -> Result<(String, Vec<u8>)> {
                 .all(|p| matches!(p.key().as_str(), "stream" | "script")),
         "expected AudioStreamPlayer2D"
     );
-    let source = |key: &str| -> Result<String> {
+    let path = |key: &str| -> Result<&String> {
         let id = node
             .property(key)
             .and_then(|v| v.ext_resource_id())
             .context("missing external resource")?;
-        read(&root, resources.get(&id).context("unknown resource")?)
+        resources.get(&id).context("unknown resource")
     };
-    Ok((source("script")?, wave(&source("stream")?)?))
+    let stream = path("stream")?;
+    let audio = if stream.ends_with(".wav") {
+        crate::wav::import(&crate::project::read_bytes(&root, stream)?)?
+    } else {
+        wave(&read(&root, stream)?)?
+    };
+    Ok((read(&root, path("script")?)?, audio))
 }
 
 struct Canvas<'a> {

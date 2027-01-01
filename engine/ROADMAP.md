@@ -52,7 +52,9 @@ across runs of the same project.
 
 [Lantern Relay](README.md#conformance-contract-v4) runs a scripted grid game
 with a Windows desktop host and headless replay. Physics servers, general
-UI, imported assets and cross-runtime audiovisual comparison remain open.
+UI and cross-runtime audiovisual comparison remain open. The
+[v5 import case](README.md#conformance-contract-v5) exercises a WAV source
+and rectangle collision queries.
 
 ## 4. Broaden project and platform support
 

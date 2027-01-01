@@ -102,6 +102,16 @@ directory. Replay writes frame.ppm there too. Window and speaker behavior
 still need manual verification. Godot runs for 30 frames capped at 60 FPS
 in the replay check so that playback finishes before shutdown.
 
+## Conformance contract v5
+
+The eighth case replays a temporary copy with a source WAV in place of
+the text stream. Godot imports it headlessly and the Rust loader reads the
+RIFF source directly. Both runs use the same scene and script. The checks
+compare actions and save bytes. They do not compare the decoded sound
+with Godot's imported sample data. The supported source format is unsigned
+8-bit mono PCM at 8 kHz, up to one second. Both game cases now use integer
+Rect2.has_point collision queries, with right and bottom edges excluded.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
