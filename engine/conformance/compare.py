@@ -4,6 +4,7 @@ import difflib
 import json
 import os
 import platform
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v10"
+CONTRACT = "v11"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -26,6 +27,7 @@ CASES = {
     "pack-scenes": "PCK with instanced scenes", "frames": "main loop, pause and timers",
     "changing": "changes of the current scene",
     "transforms": "rotated, scaled and skewed transforms", "changes": "notifications and live tree changes",
+    "errors": "runtime errors, which don't stop the project",
 }
 # How long the cases that need frames run. A fixed frame rate makes the
 # number of physics steps the same each time.
@@ -35,9 +37,13 @@ FRAMES = {
     "changing": ["--quit-after", "12", "--fixed-fps", "60"],
     "transforms": ["--quit-after", "3", "--fixed-fps", "60"],
     "changes": ["--quit-after", "3", "--fixed-fps", "60"],
+    "errors": ["--quit-after", "8", "--fixed-fps", "60"],
 }
+# The cases that must report errors, and how many.
+ERRORS = {"errors": 41}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
+CERTIFICATES = "ERROR: Failed to read the root certificate store."
 passed = {}
 elapsed = {}
 
@@ -54,7 +60,23 @@ def report(status):
     (LOGS / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 
-def run(label, command, env, code=0):
+def reported(diagnostics):
+    """The errors and warnings on stderr, with the place of those of scripts.
+
+    The engine doesn't have the other lines: where Godot's own code made the
+    error, and the calls that led to it.
+    """
+    lines = diagnostics.splitlines()
+    found = []
+    for line, after in zip(lines, lines[1:] + [""]):
+        if re.match(r"(ERROR|WARNING): ", line):
+            found.append(line)
+        elif line.startswith("SCRIPT ERROR: "):
+            found.append(f"{line} {after.strip()}")
+    return found
+
+
+def run(label, command, env, code=0, errors=0):
     stdout = LOGS / f"{label}.stdout.log"
     stderr = LOGS / f"{label}.stderr.log"
     print(f"{label}: {command}", flush=True)
@@ -67,9 +89,10 @@ def run(label, command, env, code=0):
     if os.name == "nt" and label.startswith("godot"):
         diagnostics = "".join(
             line for line in diagnostics.splitlines(keepends=True)
-            if line != "ERROR: Failed to read the root certificate store.\n"
+            if line != CERTIFICATES + "\n"
         )
-    if result.returncode != code or "ERROR:" in diagnostics:
+    wrong = len(reported(diagnostics)) != errors if errors else "ERROR:" in diagnostics
+    if result.returncode != code or wrong:
         raise SystemExit(f"{label}: exit code {result.returncode}\n{diagnostics}")
     return stdout.read_text(encoding="utf-8")
 
@@ -77,17 +100,26 @@ def run(label, command, env, code=0):
 def compare(label, project, value, env):
     frames = FRAMES.get(label, [])
     code = EXIT_CODES.get(label, 0)
+    errors = ERRORS.get(label, 0)
     args = ["--path", project, *frames, "--", value]
     quit = [] if frames else ["--quit"]
-    expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", *quit, *args], env, code)
-    actual = run(f"engine-{label}", [ENGINE, *args], env, code)
+    expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", *quit, *args], env, code, errors)
+    actual = run(f"engine-{label}", [ENGINE, *args], env, code, errors)
     if not expected.strip():
         raise SystemExit(f"{label}: empty oracle trace")
     if actual != expected:
         diff = difflib.unified_diff(expected.splitlines(True), actual.splitlines(True),
                                     fromfile="Godot", tofile="GDSuite Engine")
         raise SystemExit(f"{label}: trace mismatch\n{''.join(diff)}")
-    print(f"{label}: matched {len(expected.splitlines())} lines")
+    if errors:
+        theirs, ours = (reported((LOGS / f"{runtime}-{label}.stderr.log").read_text(encoding="utf-8"))
+                        for runtime in ("godot", "engine"))
+        if os.name == "nt":
+            theirs = [line for line in theirs if line != CERTIFICATES]
+        if ours != theirs:
+            diff = difflib.unified_diff(theirs, ours, fromfile="Godot", tofile="GDSuite Engine", lineterm="")
+            raise SystemExit(f"{label}: error mismatch\n" + "\n".join(diff))
+    print(f"{label}: matched {len(expected.splitlines())} lines and {errors} errors")
     passed[label] = len(expected.splitlines())
     return expected
 

@@ -1,17 +1,21 @@
 //! Objects: script instances and the few engine members the runtime has.
 use super::{
+    faults::{self, CallFaultKind, Fault, failed, refused, report},
+    ops,
     resource::Scene,
     system,
     tree::{self, NodeData, PREDELETE, Timer, Tree},
+    typing,
     value::{Callable, Value, packed_ints, text},
     vm::{self, Class, Task},
 };
 use crate::{navigation::Graph, udp::Peer};
 use anyhow::{Context, Result, bail, ensure};
-use gdanalyzer::types::VariantType as T;
+use gdanalyzer::{engine::Method, types::VariantType as T};
 use indexmap::IndexMap;
 use std::{
     cell::{Cell, RefCell},
+    collections::HashSet,
     ops::Deref,
     rc::{Rc, Weak},
 };
@@ -49,6 +53,8 @@ pub struct Object {
     pub dying: Cell<bool>,
     pub queued: Cell<bool>,
     pub ready: Cell<bool>,
+    /// How many calls and signals of this object are running.
+    locks: Cell<usize>,
     connections: RefCell<Vec<(Rc<str>, Value, i64)>>,
     pub native_data: Native,
     /// The calls of this object's functions that wait for a signal.
@@ -67,6 +73,18 @@ pub struct Obj(Rc<Object>);
 
 /// A reference that does not keep its object alive.
 pub struct WeakObj(Weak<Object>);
+
+/// Keeps an object from being freed by `free()`.
+pub struct Lock(Weak<Object>);
+impl Drop for Lock {
+    fn drop(&mut self) {
+        // Looks at the object without a reference, which would drop.
+        if self.0.strong_count() > 0 {
+            let object = unsafe { &*self.0.as_ptr() };
+            object.locks.set(object.locks.get() - 1);
+        }
+    }
+}
 
 impl WeakObj {
     pub fn upgrade(&self) -> Option<Obj> {
@@ -125,6 +143,7 @@ impl Obj {
             dying: Cell::new(false),
             queued: Cell::new(false),
             ready: Cell::new(false),
+            locks: Default::default(),
             connections: Default::default(),
             native_data: data,
             waiting: Default::default(),
@@ -142,6 +161,11 @@ impl Obj {
         let reference = Self::new("WeakRef", None);
         *reference.target.borrow_mut() = Rc::downgrade(&self.0);
         reference
+    }
+
+    pub fn lock(&self) -> Lock {
+        self.locks.set(self.locks.get() + 1);
+        Lock(Rc::downgrade(&self.0))
     }
 
     pub fn is(&self, other: &Self) -> bool {
@@ -271,23 +295,47 @@ impl Obj {
             },
             "source_code" => text(""),
             "resource_local_to_scene" => Value::Bool(false),
+            _ if matches!(
+                &*self.native,
+                "PhysicsDirectBodyState2DExtension" | "PhysicsDirectBodyState3DExtension"
+            ) =>
+            {
+                thread_local! {
+                    static TOLD: RefCell<HashSet<String>> = RefCell::default();
+                }
+                // Godot says it once for each method.
+                let method = format!("{}::_get_{name}", self.native);
+                if TOLD.with(|told| told.borrow_mut().insert(method.clone())) {
+                    let why = format!(
+                        "Required virtual method {method} must be overridden before calling."
+                    );
+                    report(&why, "");
+                }
+                ops::default(typing::engine_type(&ty).0)
+            }
             _ => bail!("default of {}.{name} is unsupported", self.native),
         }))
     }
 
+    pub fn is_readonly(&self, name: &str) -> bool {
+        vm::native_member(&self.native, |c| c.property(name).map(|p| p.1)).unwrap_or(false)
+    }
+
+    /// Writes an engine property. Tells whether there is one that takes the
+    /// value.
     pub fn set_native_property(&self, name: &str, value: Value) -> Result<bool> {
         let Some((ty, readonly)) = vm::native_member(&self.native, |c| c.property(name).cloned())
         else {
             return Ok(false);
         };
-        ensure!(!readonly, "{}.{name} is read-only", self.native);
-        let value = match T::from_name(&ty) {
-            Some(t) => value.cast(t)?,
-            None if ty.starts_with("enum::") || ty.starts_with("bitfield::") => {
-                value.cast(T::Int)?
-            }
-            None => value,
-        };
+        if readonly {
+            return Ok(false);
+        }
+        if !typing::fits_engine(&ty, &value) {
+            let forced = typing::forced_to_engine(&ty, &value)?;
+            return self.set_native_property(name, forced).map(|_| false);
+        }
+        let value = value.cast(typing::engine_type(&ty).0)?;
         let handled = match &self.native_data {
             Native::Node(_) => self.set_node_property(name, &value)?,
             Native::Tree(_) => self.set_tree_property(name, &value)?,
@@ -313,17 +361,38 @@ impl Obj {
     }
 
     pub fn connect(&self, signal: &str, callable: Value, flags: i64) -> Result<Value> {
-        ensure!(self.has_signal(signal), "nonexistent signal \"{signal}\"");
-        let key = callable.key();
-        ensure!(
-            flags & REFERENCE_COUNTED != 0
-                || !self
-                    .connections
-                    .borrow()
-                    .iter()
-                    .any(|(name, c, _)| &**name == signal && c.key() == key),
-            "Signal '{signal}' is already connected to given callable"
-        );
+        let refuse = |condition: &str, why: &str| {
+            let code =
+                format!("Condition \"{condition}\" is true. Returning: ERR_INVALID_PARAMETER");
+            refused(Value::Int(31), &code, why)
+        };
+        if !self.has_signal(signal) {
+            return refuse(
+                "!signal_is_valid",
+                &format!(
+                    "In Object of type '{}': Attempt to connect nonexistent signal '{signal}' to \
+                     callable '{}'.",
+                    self.described(),
+                    callable.target()
+                ),
+            );
+        }
+        if matches!(callable, Value::Empty(_)) {
+            return refuse(
+                "p_callable.is_null()",
+                &format!("Cannot connect to '{signal}': the provided callable is null."),
+            );
+        }
+        if flags & REFERENCE_COUNTED == 0 && self.is_connected(signal, &callable) {
+            return refused(
+                Value::Int(31),
+                &format!(
+                    "Signal '{signal}' is already connected to given callable '{}' in that object.",
+                    callable.target()
+                ),
+                "",
+            );
+        }
         self.connections
             .borrow_mut()
             .push((signal.into(), callable, flags));
@@ -335,8 +404,19 @@ impl Obj {
         let mut connections = self.connections.borrow_mut();
         let at = connections
             .iter()
-            .position(|(name, c, _)| &**name == signal && c.key() == key)
-            .context("Attempt to disconnect a nonexistent connection")?;
+            .position(|(name, c, _)| &**name == signal && c.key() == key);
+        let Some(at) = at else {
+            drop(connections);
+            return failed(
+                "!s->slot_map.has(*p_callable.get_base_comparator())",
+                &format!(
+                    "Attempt to disconnect a nonexistent connection from '{}'. Signal: '{signal}', \
+                     callable: '{}'.",
+                    self.show()?,
+                    callable.target()
+                ),
+            );
+        };
         let gone = connections.remove(at);
         drop(connections);
         drop(gone);
@@ -355,7 +435,7 @@ impl Obj {
     }
 
     pub fn emit(&self, signal: &str, args: Vec<Value>) -> Result<()> {
-        ensure!(self.has_signal(signal), "nonexistent signal \"{signal}\"");
+        let _lock = self.lock();
         let snapshot: Vec<_> = self
             .connections
             .borrow()
@@ -374,15 +454,31 @@ impl Obj {
             if flags & DEFERRED != 0 {
                 vm::defer(callable, args.clone());
             } else {
-                vm::call_value(&callable, args.clone())?;
+                let result = vm::call_value(&callable, args.clone());
+                faults::or_call_fault(result, |fault| {
+                    let why = fault.of_callable(&callable);
+                    report(
+                        &format!("Error calling from signal '{signal}' to callable: {why}."),
+                        "",
+                    );
+                    Value::Nil
+                })?;
             }
         }
         Ok(())
     }
 
+    /// The type of this object, as errors write it.
+    pub fn described(&self) -> String {
+        match &self.class {
+            _ if self.freed.get() => "previously freed".into(),
+            Some(class) => format!("{} ({})", self.native, class.short_name()),
+            None => self.native.to_string(),
+        }
+    }
+
     /// An engine method. `None` when the class has no such method.
     pub fn call_native(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
-        let this = || Value::Object(self.clone());
         if self.task.borrow().strong_count() > 0 && name == "is_valid" {
             return Ok(Some(Value::Bool(true)));
         }
@@ -391,9 +487,39 @@ impl Obj {
         if !known {
             return Ok(None);
         }
+        if name == "free" && !args.is_empty() {
+            return Err(faults::call(CallFaultKind::TooMany(0), args.len()));
+        }
+        let method = vm::native_method(&self.native, name);
+        match method {
+            Some(known) => typing::bound(known, args, |args| self.run_native(name, method, args)),
+            None => self.run_native(name, method, args),
+        }
+    }
+    fn run_native(
+        &self,
+        name: &str,
+        method: Option<&Method>,
+        args: &[Value],
+    ) -> Result<Option<Value>> {
+        let this = || Value::Object(self.clone());
         let is_resource = self.is_native("Resource");
-        Ok(Some(match (name, args) {
+        let value = match (name, args) {
             ("free", []) => {
+                if self.is_refcounted() {
+                    report(
+                        "Method/function failed. Returning: Variant()",
+                        "Can't free a RefCounted object.",
+                    );
+                    return Err(faults::call(CallFaultKind::NoMethod, 0));
+                }
+                if self.locks.get() > 1 {
+                    report(
+                        "Method/function failed. Returning: Variant()",
+                        "Object is locked and can't be freed.",
+                    );
+                    return Err(faults::call(CallFaultKind::NoMethod, 0));
+                }
                 self.free()?;
                 Value::Nil
             }
@@ -422,7 +548,10 @@ impl Obj {
                 .class
                 .as_ref()
                 .map_or(Value::Nil, |c| Value::Class(c.clone())),
-            ("get", [name]) => vm::get_member(&this(), &name.to_text()?).unwrap_or(Value::Nil),
+            ("get", [name]) => match vm::get_member(&this(), &name.to_text()?) {
+                Err(e) if e.is::<Fault>() => Value::Nil,
+                value => value?,
+            },
             ("set", [name, value]) => {
                 vm::try_set_member(self, &name.to_text()?, value.clone())?;
                 Value::Nil
@@ -430,11 +559,19 @@ impl Obj {
             ("call", [name, rest @ ..]) => {
                 vm::call_method(&this(), &name.to_text()?, rest.to_vec())?
             }
-            ("callv", [name, list]) => vm::call_method(
-                &this(),
-                &name.to_text()?,
-                list.items().context("expected an Array")?,
-            )?,
+            ("callv", [name, list]) => {
+                let name = name.to_text()?;
+                let items = list.items().context("expected an Array")?;
+                faults::or_call_fault(vm::call_method(&this(), &name, items), |fault| {
+                    let callable = Value::Callable(Callable::Method(this(), name.clone()).into());
+                    let why = fault.of_callable(&callable);
+                    report(
+                        "Method/function failed. Returning: Variant()",
+                        &format!("Error calling method from 'callv': {why}."),
+                    );
+                    Value::Nil
+                })?
+            }
             ("call_deferred", [name, rest @ ..]) => {
                 let method = Callable::Method(this(), name.to_text()?);
                 vm::defer(Value::Callable(method.into()), rest.to_vec());
@@ -463,8 +600,17 @@ impl Obj {
                 Value::Bool(self.is_connected(&signal.to_text()?, callable))
             }
             ("emit_signal", [signal, rest @ ..]) => {
-                self.emit(&signal.to_text()?, rest.to_vec())?;
-                Value::Int(0)
+                let signal = signal.to_text()?;
+                if self.has_signal(&signal) {
+                    self.emit(&signal, rest.to_vec())?;
+                    Value::Int(0)
+                } else {
+                    Value::Int(2)
+                }
+            }
+            ("notify_property_list_changed", []) => {
+                self.emit("property_list_changed", vec![])?;
+                Value::Nil
             }
             ("to_string", []) => text(self.show()?),
             ("set_meta", [name, value]) => {
@@ -475,9 +621,17 @@ impl Obj {
             }
             ("get_meta", [name, rest @ ..]) => {
                 let found = self.meta.borrow().get(&*name.to_text()?).cloned();
-                found
-                    .or(rest.first().cloned())
-                    .context("unknown metadata")?
+                match found.or(rest.first().cloned()) {
+                    Some(v) => v,
+                    None => refused(
+                        Value::Nil,
+                        "Method/function failed. Returning: Variant()",
+                        &format!(
+                            "The object does not have any 'meta' values with the key '{}'.",
+                            name.to_text()?
+                        ),
+                    )?,
+                }
             }
             ("has_meta", [name]) => Value::Bool(self.meta.borrow().contains_key(&*name.to_text()?)),
             ("remove_meta", [name]) => {
@@ -500,7 +654,11 @@ impl Obj {
                 Some(value) => value,
                 None => bail!("{}.{name}() is unsupported", self.native),
             },
-        }))
+        };
+        match method {
+            Some(method) => typing::engine_result(method, value).map(Some),
+            None => Ok(Some(value)),
+        }
     }
 
     /// The methods of the classes that keep something of their own.

@@ -349,10 +349,17 @@ fn assign(object: &Obj, key: &str, value: Value) -> Result<()> {
         Value::Array(_) | Value::Dict(_) => super::builtins::duplicate(&value, false)?,
         value => value,
     };
-    if object.class.as_ref().is_some_and(|c| c.has_variable(key)) {
-        vm::set_member(&Value::Object(object.clone()), key, value)
-            .with_context(|| format!("property {key}"))?;
-        return Ok(());
+    if let Some(ty) = object.class.as_ref().and_then(|c| c.variable_type(key)) {
+        // A file can leave out the type of the elements. A value of another
+        // type is ignored.
+        let value = match &value {
+            Value::Array(a) if a.ty.is_none() => value.convert(ty),
+            Value::Dict(d) if d.ty.is_none() => value.convert(ty),
+            _ => Ok(value),
+        };
+        return value
+            .and_then(|value| vm::try_set_member(object, key, value))
+            .with_context(|| format!("property {key}"));
     }
     object
         .set_native_property(key, value)

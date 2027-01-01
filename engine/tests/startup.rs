@@ -80,6 +80,12 @@ fn failure(name: &str, settings: &str, scene: &str) -> String {
         format!("[gd_scene format=3]\n{scene}"),
     )
     .unwrap();
+    std::fs::write(
+        folder.join("world.gd"),
+        "extends Node\nfunc _ready():\n\tshow()\n\tprinterr(\"went on\")\n\
+         func show():\n\tprint_orphan_nodes()\n",
+    )
+    .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_gdsuite-engine"))
         .arg("--path")
         .arg(&folder)
@@ -100,8 +106,23 @@ fn what_is_unsupported_stops_with_an_error() {
     );
     let error = failure("class", "", "[node name=\"World\" type=\"Label\"]\n");
     assert!(error.contains("Label"), "{error}");
-    let error = failure("property", "", &format!("{world}editor_description = 3\n"));
+    let error = failure(
+        "property",
+        "",
+        &format!("{world}editor_description = \"text\"\n"),
+    );
     assert!(error.contains("editor_description"), "{error}");
+    // Inside a function too, where an error of the script would go on.
+    let script = "[ext_resource type=\"Script\" path=\"res://world.gd\" id=\"1\"]\n";
+    let error = failure(
+        "method",
+        "",
+        &format!("{script}{world}script = ExtResource(\"1\")\n"),
+    );
+    assert!(
+        error.contains("print_orphan_nodes() is unsupported") && !error.contains("went on"),
+        "{error}"
+    );
 }
 
 #[test]

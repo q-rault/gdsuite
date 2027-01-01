@@ -44,9 +44,9 @@ Partial coverage is listed in [v3](README.md#conformance-contract-v3).
 Two upstream scripts and a standalone Windows extension probe exercise
 specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
 `features` suites on an interpreter of gdanalyzer's typed tree, and since
-[v10](README.md#conformance-contract-v10) projects run on it too. Next are
-runtime errors that leave a function and let its caller go on, then property,
-method and constant lists. ClassDB, binary resources and extension integration
+[v10](README.md#conformance-contract-v10) projects run on it too. Since
+[v11](README.md#conformance-contract-v11) a runtime error leaves its function and
+lets the caller go on. Next are property, method and constant lists. ClassDB, binary resources and extension integration
 remain open.
 
 ## 3. Run a playable 2D project
