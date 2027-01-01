@@ -21,6 +21,9 @@ appliquer, puis les annuler ensemble.
 | `rename` | `node`, `name` |
 | `reparent` | `node`, `parent` |
 | `set_property` | `node`, `property`, `value` |
+| `transform` | `node`, puis au moins un de `position`, `rotation` et `scale` |
+| `duplicate` | `nodes`, puis `as` au choix |
+| `delete` | `nodes` |
 
 - **Les cibles sont toujours dites.** Rien ne dépend de la sélection, du panneau actif ni de la vue.
 - Un chemin part de la racine, qui s’écrit `.`. Il désigne la scène **telle que les actions d’avant la laissent** :
@@ -29,8 +32,49 @@ appliquer, puis les annuler ensemble.
   `@phare/Ampoule` désigne son enfant. Godot interdit `@` dans un nom : une étiquette ne cache jamais un nœud.
 - `value` a la forme que l’inspecteur envoie déjà : un nombre, un texte, `[x, y, z]`, `[r, v, b, a]`,
   `{"node": "@phare"}` pour un nœud. `material›albedo_color` entre dans une ressource de la scène.
+- `nodes` est une liste, même pour un seul nœud. Un nœud et son enfant comptent pour un : l’enfant suit. Le même
+  nœud dit deux fois est une erreur.
 - Un argument inconnu ou oublié est une erreur. Un nom déjà pris reçoit un numéro, comme dans Godot, et la
   réponse donne le vrai chemin.
+
+## Placer, dupliquer, supprimer
+
+```json
+[
+  {"action": "create", "class": "OmniLight3D", "parent": "Jardin", "name": "Phare", "as": "phare"},
+  {"action": "transform", "node": "@phare", "position": [1, 2.5, -3], "rotation": [0, 90, 0]},
+  {"action": "duplicate", "nodes": ["@phare"], "as": ["copie"]},
+  {"action": "transform", "node": "@copie", "position": [4, 2.5, -3]},
+  {"action": "delete", "nodes": ["@phare"]}
+]
+```
+
+**`transform`** prend les valeurs que l’inspecteur montre. Le repère est celui du **parent**, jamais celui du monde. Une partie qui
+n’est pas dite ne change pas.
+
+| | 3D | 2D |
+| --- | --- | --- |
+| `position` | `[x, y, z]` | `[x, y]`, en pixels |
+| `rotation` | `[x, y, z]`, en **degrés** | un nombre, en **degrés** |
+| `scale` | `[x, y, z]`, non nuls et de même signe | `[x, y]` |
+
+- C’est une action à part, et non `set_property`, parce que l’inspecteur ne fait pas la même chose dans les deux cas. Une scène ne
+  garde pas la `position` d’un nœud 3D : Godot écrit `transform`, une matrice, et Workbench garde la forme que le fichier a déjà.
+  `set_property` refuse donc la pose d’un nœud 3D. En 2D, il accepte encore `position`, `scale` et `rotation`, mais l’angle y est en
+  **radians**, comme toute propriété brute.
+- La position d’un `Control` s’écrit dans ses marges (`offset_left`…), et ses ancres ne changent pas. Un `Control` dans un conteneur est
+  refusé : le conteneur le place lui-même.
+- Les champs de l’inspecteur 3D passent par cette action. Une poignée garde son chemin, parce qu’elle montre la pose pendant le
+  glisser : ce qu’elle écrit passe par la même fonction du document, et un test compare les deux textes.
+
+**`duplicate`** donne aux copies le nom et la place de Godot : un numéro après le nom, et toutes les copies d’un même parent après le
+dernier nœud copié. `as` a une étiquette par nœud, dans l’ordre de `nodes`.
+
+**`delete`** emporte les enfants, les connexions, et vide les chemins qui désignaient ces nœuds, comme la touche **Suppr**. Une
+référence que l’on ne peut pas suivre avec certitude fait refuser l’action. Aucune confirmation n’est demandée : c’est à l’interface de
+le faire. Un nœud supprimé, son enfant ou son étiquette ne peuvent plus être la cible d’une action d’après.
+
+La racine et les nœuds d’une instance ne se copient pas et ne se suppriment pas.
 
 ## Calculer, puis appliquer
 
@@ -51,7 +95,7 @@ milieu ne laisse rien derrière lui.
 
 ### Pourquoi Godot participe au calcul
 
-Seul Godot sait ce qu’une propriété garde d’une valeur, quelle ligne la scène écrit, et quelle transformation garde un nœud en place
+Seul Godot sait ce qu’une propriété garde d’une valeur, quelle ligne la scène écrit, et quelle transformation place un nœud ou le garde en place
 sous un autre parent. Le calcul a donc trois temps :
 
 1. **Résoudre**, sans Godot : les étiquettes deviennent des chemins, les noms sont choisis, et les cibles vérifiées sur une
@@ -64,7 +108,7 @@ Le même enchaînement sur la même scène donne donc le même fichier : aucun n
 
 ## Un seul chemin
 
-Le dialogue de création, le champ du nom, le glisser dans l’arbre et l’inspecteur construisent une action, puis appellent
+Le dialogue de création, le champ du nom, le glisser dans l’arbre, l’inspecteur, **Dupliquer** et **Supprimer** construisent une action, puis appellent
 `compute` et `apply`. Une action seule garde son libellé, son message et sa sélection. Un enchaînement garde la sélection de la
 personne, qui suit les nœuds renommés ou déplacés.
 
@@ -79,4 +123,4 @@ Les scripts et les autres scènes suivent un nœud renommé ou déplacé. Un enc
 
 ## Ce qui n’est pas encore une action
 
-Dupliquer, supprimer et modifier la pose viendront ensuite, sur le même modèle. Voir aussi [les limites](limites.md).
+Créer une ressource dans une propriété, copier et coller, changer l’ordre ou le type, et le reste viendront sur le même modèle. Voir aussi [les limites](limites.md).

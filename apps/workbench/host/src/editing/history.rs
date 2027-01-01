@@ -343,7 +343,7 @@ impl Workbench {
             return false;
         }
         let imports = self.imports.unapplied();
-        if !self.any_dirty() && imports == 0 && self.number_input.is_none() && self.pending_edit.is_none() {
+        if !self.any_dirty() && imports == 0 && self.number_input.is_none() && !self.actions.waiting() {
             self.recovery.close();
             return true;
         }

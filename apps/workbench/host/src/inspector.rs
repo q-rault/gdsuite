@@ -1,7 +1,8 @@
+use crate::actions::Action;
 use crate::optics::{Optics, Property, PropertyValue, color_swatch};
 use crate::fit::Fit;
 use crate::transform::{Axes, Component};
-use crate::{PendingEdit, SceneNode, Workbench, layout::Panel, panels::node_color, theme};
+use crate::{SceneNode, Workbench, layout::Panel, panels::node_color, theme};
 use gpui::{App, ClipboardItem, Context, Div, MouseButton, canvas, div, prelude::*, px, rgb};
 
 /// Below this width, the sections of the Inspector leave less room around their texts.
@@ -149,16 +150,9 @@ impl Workbench {
         if before.axes(component) == Some(value) {
             return;
         }
-        let command = format!(
-            "edit {}",
-            serde_json::json!({"path": self.selection, "component": component.key(), "value": value})
-        );
-        if self.send_pose(&command) {
-            self.pending_edit = Some(PendingEdit {
-                path: self.selection.clone(),
-                component,
-                before,
-            });
+        let [position, rotation, scale] = Component::ALL.map(|one| (one == component).then(|| serde_json::json!(value)));
+        if let Err(error) = self.act(Action::Transform { node: self.selection.clone(), position, rotation, scale }) {
+            self.status = error;
         }
     }
 

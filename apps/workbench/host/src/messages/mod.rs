@@ -341,7 +341,7 @@ impl Workbench {
                     }
                     Message::CameraView(message) => self.on_camera_view(message, cx),
                     Message::Selection(message) => self.on_selection(message, cx),
-                    Message::Pose(message) => self.on_pose(message, cx),
+                    Message::Pose(message) => self.on_pose(message),
                     Message::GizmoStart(message) => self.on_gizmo_start(message),
                     Message::GizmoPreview(message) => self.on_gizmo_preview(message),
                     Message::DaylightNodes { text } => self.on_daylight_nodes(&text, cx),

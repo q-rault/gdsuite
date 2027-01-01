@@ -103,6 +103,16 @@ class Workbench:
             self.do("press", f"prop:{step.words[1]}")
             self.do("type", step.words[2])
             self.do("key", "enter")
+        elif verb == "place":
+            component, value = step.pose()
+            label = {"position": "Position", "rotation": "Rotation", "scale": "Échelle"}[component]
+            named = lambda text: self.do("elements", text)["elements"]
+            for axis, number in enumerate(value):
+                spatial = f"axis:{label}:{axis}"
+                # A 2D node has its pose among its other properties.
+                self.do("press", spatial if spatial in named("axis:") else f"prop:{component}" + (f":{axis}" if len(value) > 1 else ""))
+                self.do("type", f"{number:g}")
+                self.do("key", "enter")
         elif verb == "select":
             self.do("select", *step.nodes)
         elif verb == "menu":
@@ -131,7 +141,7 @@ def without_ids(text):
 
 def ways(test):
     """The other ways that some action of the test has. A step that is itself a click has one only."""
-    ours = [step.action for step in test.steps if step.action and step.words[0] not in ("menu", "drag", "set") and step.action.asks != "file"]
+    ours = [step.action for step in test.steps if step.action and step.words[0] not in ("menu", "drag", "set", "place") and step.action.asks != "file"]
     found = [way for way in WAYS if any(getattr(action, SYSTEM) if way == "key" else way in action.by for action in ours)]
     return found + ["action"] * any(step.action.action for step in test.steps if step.action)
 

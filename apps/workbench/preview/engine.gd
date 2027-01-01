@@ -201,7 +201,7 @@ func _is_inherited(node: Node) -> bool:
 var answered_request := -1
 const TRACK_KINDS := ["value", "position", "rotation", "scale", "blend_shape", "method", "bezier", "audio", "animation"]
 ## Commands that change the scene or depend on its real pose end the animation preview first.
-const ENDS_ANIMATION_PREVIEW := ["select", "edit", "restore", "restore_group", "reload_scene", "place_node", "pointer_down", "canvas_down", "cells_down"]
+const ENDS_ANIMATION_PREVIEW := ["select", "restore", "restore_group", "reload_scene", "place_node", "pointer_down", "canvas_down", "cells_down"]
 
 ## The cameras as the host knows them, and when to tell it again.
 var told_view := ""
@@ -986,8 +986,8 @@ func _process(delta: float) -> void:
 					ResourceUID.add_id(uid, entry.path)
 			"moved_files":
 				_follow_moved_files(JSON.parse_string(tail))
-			"edit", "restore":
-				_edit(kind, JSON.parse_string(tail))
+			"restore":
+				_restore(JSON.parse_string(tail))
 			"tool":
 				gizmo_mode = part[0]
 				gizmo_enabled = part[1] == "1"
@@ -1695,42 +1695,26 @@ func _transform_from_pose(payload: Dictionary) -> Transform3D:
 	var basis := Basis(Vector3(b[0], b[3], b[6]), Vector3(b[1], b[4], b[7]), Vector3(b[2], b[5], b[8]))
 	return Transform3D(basis, _vector(payload.position))
 
-func _edit(kind: String, payload: Variant) -> void:
+## Puts a node in a pose. Its angles and its scale come back too: Godot would find them
+## again from the basis, and not always to the last digit.
+func _set_pose(node: Node3D, transform: Transform3D, rotation: Variant, scale: Variant) -> void:
+	if rotation is Array and scale is Array:
+		node.position = transform.origin
+		node.rotation = _vector(rotation)
+		node.scale = _vector(scale)
+	if node.transform != transform:
+		node.transform = transform
+
+func _restore(payload: Variant) -> void:
 	if not world or not payload is Dictionary:
 		return
 	var target := world.get_node_or_null(NodePath(payload.path)) as Node3D
 	if not target or not _properties_editable(target):
 		_error("Ce nœud ne peut pas être modifié dans la scène ouverte.")
 		return
-	var before := target.transform
-	if kind == "restore":
-		target.transform = _transform_from_pose(payload)
-	else:
-		var value := _vector(payload.value)
-		if not value.is_finite():
-			_error("La transformation dépasse les limites numériques de Godot.")
-			return
-		var component: String = payload.component
-		if component != "position" and not _orthogonal_basis(before.basis):
-			_error("Rotation et échelle indisponibles pour une base cisaillée ou singulière.")
-			return
-		match component:
-			"position":
-				target.position = value
-			"rotation":
-				target.rotation_degrees = value
-			"scale":
-				if not _valid_scale(value):
-					_error("Les trois axes de l’échelle doivent être non nuls et de même signe.")
-					return
-				target.scale = value
-	if not target.transform.is_finite() or (kind == "edit" and payload.component != "position" and not _orthogonal_basis(target.basis)):
-		target.transform = before
-		_error("Cette transformation ne peut pas être représentée par Godot.")
-		return
+	_set_pose(target, _transform_from_pose(payload), payload.get("rotation"), payload.get("scale"))
 	_select(target, false)
-	_report({"kind": "pose", "path": str(world.get_path_to(target)), "pose": _pose(target),
-		"override_delta": _inherited_transform(target, before) if kind == "edit" else null})
+	_report({"kind": "pose", "path": str(world.get_path_to(target)), "pose": _pose(target)})
 
 ## The transform line of a node whose scene only stores what differs from its
 ## base: an inherited node, or a child of an editable instance.

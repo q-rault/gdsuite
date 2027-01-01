@@ -27,26 +27,9 @@ impl Workbench {
         Flow::Continue(())
     }
 
-    pub(crate) fn on_pose(&mut self, message: payload::Pose, cx: &mut Context<Self>) -> Flow {
-        let payload::Pose { path, pose, override_delta } = message;
+    pub(crate) fn on_pose(&mut self, message: payload::Pose) -> Flow {
+        let payload::Pose { path, pose } = message;
         self.pending_pose = false;
-        if let Some(edit) = self.pending_edit.take() {
-            let result = if path != edit.path {
-                Err("Godot a renvoyé un autre nœud que celui demandé.".into())
-            } else {
-                self.apply_single_transform(&edit, pose, override_delta)
-            };
-            if let Err(error) = result {
-                assert!(
-                    self.verify.is_none(),
-                    "test could not apply the transform: {error}"
-                );
-                self.restore_pose(&edit.path, edit.before);
-                self.status = error;
-                cx.notify();
-                return Flow::Break(None);
-            }
-        }
         self.set_selection(vec![path], Some(pose));
         self.test.selection_ack = true;
         Flow::Continue(())

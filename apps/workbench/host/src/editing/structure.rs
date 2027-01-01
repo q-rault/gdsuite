@@ -177,11 +177,7 @@ impl Workbench {
         }
         self.number_input = None;
         self.rename_input = None;
-        let result = self
-            .document
-            .duplicate(&self.selected_paths, &self.live_paths())
-            .and_then(|change| self.stage_edit(change));
-        if let Err(error) = result {
+        if let Err(error) = self.act(Action::Duplicate { nodes: self.selected_paths.to_vec(), labels: None }) {
             self.status = error;
         }
     }
@@ -360,11 +356,7 @@ impl Workbench {
         }
         self.number_input = None;
         self.rename_input = None;
-        if let Err(error) = self
-            .document
-            .delete(&self.selected_paths, &self.live_paths())
-            .and_then(|change| self.stage_edit(change))
-        {
+        if let Err(error) = self.act(Action::Delete { nodes: self.selected_paths.to_vec() }) {
             self.status = error;
         }
     }

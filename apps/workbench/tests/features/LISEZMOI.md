@@ -48,6 +48,7 @@ Pour chaque test, le lanceur contrôle aussi, sans que le test ait à le dire :
 | `create CLASSE`, `change_type CLASSE` | ouvre le dialogue, tape la classe et valide |
 | `rename NOM` | renomme le nœud choisi |
 | `set PROPRIÉTÉ VALEUR` | tape un nombre dans l’inspecteur du nœud choisi |
+| `place position 1,2,3` | tape une `position`, une `rotation` en degrés ou une `scale`, axe par axe, dans l’inspecteur |
 | `save_branch FICHIER` | enregistre la branche. Le dialogue du système n’est pas ouvert |
 
 ## Le registre
