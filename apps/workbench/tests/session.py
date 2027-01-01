@@ -79,6 +79,53 @@ def reach(session):
     print("SESSION PRESS PASS reached a row, and refused it under a dialog")
 
 
+def dialogs(session):
+    """`state` names the dialog that waits for an answer, and `run` fails when it takes the command."""
+    assert session.do("select", "ExtraFloor1")["dialog"] is None
+    session.do("run", "Duplicate")
+    assert session.do("run", "CreateNode")["dialog"] == "create"
+    assert session.do("state")["dialog"] == "create"
+    error = session.refused("run", "Undo")
+    assert "dialog create" in error, error
+    state = session.do("key", "escape")
+    assert state["dialog"] is None and len(state["undo"]) == 1, state
+    assert session.do("run", "Undo")["undo"] == []
+
+    session.do("run", "Rename")
+    error = session.refused("run", "Duplicate")
+    assert "field" in error, error
+    session.do("key", "escape")
+
+    scene = session.folder / "project/stage/stage.tscn"
+    text = scene.read_bytes()
+    scene.write_bytes(text + b"\n")
+    assert session.do("return")["dialog"] == "newer-files"
+    error = session.refused("run", "Duplicate")
+    assert "dialog newer-files" in error, error
+    scene.write_bytes(text)
+    assert session.do("key", "enter")["dialog"] is None
+    print("SESSION DIALOG PASS named, and the commands that it takes fail")
+
+
+def refusals(session):
+    """What is refused is an error, not only a status. What is done without a change of the scene is not."""
+    before = session.do("text")["text"]
+    session.do("select", ".")
+    assert "racine" in session.refused("run", "Duplicate")
+    assert "Undo changed nothing" in session.refused("run", "Undo")
+    session.do("select", "ExtraFloor1")
+    for quiet in ("CopyNodes", "CopyNodePath", "ShowGrid", "ShowGrid", "BottomPanel", "BottomPanel"):
+        session.do("run", quiet)
+    # Godot refuses this scene, which has the open one.
+    assert "boucle" in session.refused("drag", "file:game.tscn", "row:GridMap")
+    # Then a file of the wrong kind: the editor stopped there.
+    status, answer = session.answer("drag", "file:icon.webp", "prop:mesh")
+    assert status == 1 and "ne convient pas" in answer["error"] and "ended" not in answer, answer
+    state = session.do("state")
+    assert state["undo"] == [] and session.do("text")["text"] == before, state
+    print("SESSION REFUSED PASS reported, and the session goes on")
+
+
 def godot_error(session):
     """A scene that Godot refuses: the answer says so, and the session goes on."""
     scene = session.folder / "project/stage/stage.tscn"
@@ -173,6 +220,8 @@ def main():
         print(f"SESSION OPEN in {time.time() - began:.1f}s")
         edit(session)
         reach(session)
+        dialogs(session)
+        refusals(session)
         godot_error(session)
         shot = session.folder / "shot.png"
         session.do("shot", str(shot))

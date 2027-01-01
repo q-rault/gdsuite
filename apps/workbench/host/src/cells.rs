@@ -503,9 +503,8 @@ impl Workbench {
             match result {
                 Ok(()) => self.status = "Cellules modifiées.".into(),
                 Err(error) => {
-                    assert!(self.verify.is_none(), "cells failed: {error}");
                     self.send("cells_refused");
-                    self.status = error;
+                    self.refuse_edit("cells failed", error);
                 }
             }
         }

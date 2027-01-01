@@ -997,7 +997,7 @@ impl Workbench {
                         cx.listener(move |this, _, _, cx| {
                             this.properties.choosing = None;
                             if let Err(error) = this.new_resource(&name, &class) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),
@@ -1025,7 +1025,7 @@ impl Workbench {
                         if Some(value) != current
                             && let Err(error) = this.edit_property(&name, serde_json::json!(value))
                         {
-                            this.status = error;
+                            this.refuse(error);
                         }
                         cx.notify();
                     }),
@@ -1044,7 +1044,7 @@ impl Workbench {
             widget.drag_over::<crate::files::SceneFileDrag>(|style, _, _, _| style.bg(rgb(theme::get().selected)).rounded(crate::theme::small())).on_drop(cx.listener(
                 move |this, drag: &crate::files::SceneFileDrag, _, cx| {
                     if let Err(error) = this.set_resource_file(&name, Some(format!("res://{}", drag.0.slashed()))) {
-                        this.status = error;
+                        this.refuse(error);
                     }
                     cx.notify();
                 },
@@ -1054,7 +1054,7 @@ impl Workbench {
             .drag_over::<crate::files::ProjectFileDrag>(|style, _, _, _| style.bg(rgb(theme::get().selected)).rounded(crate::theme::small()))
             .on_drop(cx.listener(move |this, drag: &crate::files::ProjectFileDrag, _, cx| {
                 if let Err(error) = this.set_resource_file(&name, Some(drag.resource_path())) {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             }))
@@ -1078,7 +1078,7 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             if let Err(error) = this.make_unique(&name, &id) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),
@@ -1158,7 +1158,7 @@ impl Workbench {
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
                         if let Err(error) = this.set_resource_file(&name, None) {
-                            this.status = error;
+                            this.refuse(error);
                         }
                         cx.notify();
                     }),
@@ -1179,7 +1179,7 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             if let Err(error) = this.edit_property(&name, serde_json::json!({ action: true })) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),
@@ -1209,7 +1209,7 @@ impl Workbench {
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 if let Err(error) = this.edit_property(&name, serde_json::json!(!on)) {
-                                    this.status = error;
+                                    this.refuse(error);
                                 }
                                 cx.notify();
                             }),
@@ -1313,7 +1313,7 @@ impl Workbench {
                         .drag_over::<crate::SceneRowDrag>(|style, _, _, _| style.border_color(rgb(theme::get().accent)).bg(rgb(theme::get().selected)))
                         .on_drop(cx.listener(move |this, drag: &crate::SceneRowDrag, _, cx| {
                             if let Err(error) = this.edit_property(&name, serde_json::json!({ "node": drag.0 })) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             this.release_row();
                             cx.notify();

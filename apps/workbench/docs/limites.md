@@ -34,7 +34,8 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 ## Tests et session sans fenêtre
 
 - Sans fenêtre, macOS ne prend pas part au test : ni son clavier et ses méthodes de saisie, ni la barre de menus, ni le glisser depuis le Finder, ni l’ordre des calques de la vue 3D et de ses découpes. `./check.sh e2e --window` reste la référence avant une release. *(sans fenêtre)*
-- Une session ne répond pas aux fenêtres de choix de fichier de macOS, comme **Enregistrer sous** : la demande reste sans réponse, et la session continue. *(sans fenêtre)*
+- Une session ne répond pas aux fenêtres de choix de fichier de macOS, comme **Enregistrer sous** : la demande reste sans réponse, et la session continue. `dialog` ne les nomme pas. *(sans fenêtre)*
+- Une session signale comme erreur un refus de modifier la scène, ou de l’enregistrer. Un refus dans les fichiers, les bus audio, les réglages du projet, l’import, l’export, les SpriteFrames ou les modifications en lot n’est encore écrit que dans `status`. Un raccourci qu’un dialogue garde pour lui n’est pas une erreur non plus : seul `run` le dit. *(session)*
 - Une session n’ouvre ni un autre projet, ni la fenêtre des projets, ni le Finder : l’éditeur le dit dans sa barre d’état. *(sans fenêtre)*
 - `press` et `elements` ne connaissent que les contrôles qui portent un nom pour les tests. Les autres se pilotent par une commande ou une touche. *(sans fenêtre)*
 - `press` fait un clic simple. Le double clic, le glisser et la molette restent aux modes de bout en bout. *(sans fenêtre)*
