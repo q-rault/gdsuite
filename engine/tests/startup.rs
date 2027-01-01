@@ -68,13 +68,73 @@ fn all_nodes_enter_before_any_ready_and_siblings_keep_scene_order() {
     );
 }
 
-#[test]
-fn rejects_out_of_range_input_before_execution() {
+/// Runs a project with one scene, `world.tscn`, and returns what it reports.
+fn failure(name: &str, settings: &str, scene: &str) -> String {
+    let folder = std::env::temp_dir().join(format!("gdsuite-engine-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let settings =
+        format!("config_version=5\n[application]\nrun/main_scene=\"res://world.tscn\"\n{settings}");
+    std::fs::write(folder.join("project.godot"), settings).unwrap();
+    std::fs::write(
+        folder.join("world.tscn"),
+        format!("[gd_scene format=3]\n{scene}"),
+    )
+    .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_gdsuite-engine"))
-        .args(["--path", "conformance/node2d", "--", "100000"])
+        .arg("--path")
+        .arg(&folder)
         .output()
         .unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("coordinate outside supported range"));
+    String::from_utf8(output.stderr).unwrap()
+}
+
+#[test]
+fn what_is_unsupported_stops_with_an_error() {
+    let world = "[node name=\"World\" type=\"Node\"]\n";
+    let error = failure("setting", "[physics]\n2d/default_gravity=5\n", world);
+    assert!(
+        error.contains("unsupported project setting physics/2d/default_gravity"),
+        "{error}"
+    );
+    let error = failure("class", "", "[node name=\"World\" type=\"Label\"]\n");
+    assert!(error.contains("Label"), "{error}");
+    let error = failure("property", "", &format!("{world}editor_description = 3\n"));
+    assert!(error.contains("editor_description"), "{error}");
+}
+
+#[test]
+fn replay_draws_the_last_frame() {
+    let save = std::env::temp_dir().join(format!("gdsuite-engine-replay-{}", std::process::id()));
+    let replay = |actions: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_gdsuite-engine"))
+            .args(["--replay", "conformance/relay"])
+            .arg(&save)
+            .args(actions)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output.stderr);
+        let frame = std::fs::read(save.join("frame.ppm")).unwrap();
+        let pixels = frame[frame.len() - 320 * 180 * 3..].to_vec();
+        move |x: usize, y: usize| {
+            let at = (y * 320 + x) * 3;
+            u32::from_be_bytes([0, pixels[at], pixels[at + 1], pixels[at + 2]])
+        }
+    };
+    let start = replay(&[]);
+    assert_eq!(start(40, 90), 0x64ebcb);
+    let mut actions = vec!["ui_right"; 6];
+    actions.extend(["ui_up"; 2]);
+    actions.extend(["ui_right"; 6]);
+    actions.extend(["ui_down"; 2]);
+    let end = replay(&actions);
+    assert_eq!(end(260, 90), 0x64ebcb);
+    assert_eq!(end(60, 90), 0xffdb75);
+    assert_eq!(end(11, 8), 0xffdb75);
+    assert_eq!(
+        std::fs::read_to_string(save.join("relay.txt")).unwrap(),
+        "260,90,1"
+    );
+    std::fs::remove_dir_all(&save).unwrap();
 }

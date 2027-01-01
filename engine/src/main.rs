@@ -58,18 +58,14 @@ fn main() -> Result<()> {
             },
         });
     }
-    let [flag, path, rest @ ..] = args.as_slice() else {
-        bail!(USAGE);
-    };
-    ensure!(flag == "--path", USAGE);
     let mut options = Options {
-        project: path.into(),
+        project: "".into(),
         args: vec![],
         frames: 1,
         fixed_fps: None,
         output: Output::Headless,
     };
-    let mut rest = rest;
+    let mut rest = args.as_slice();
     while let [flag, after @ ..] = rest {
         if flag == "--" {
             options.args = strings(after);
@@ -78,16 +74,18 @@ fn main() -> Result<()> {
         let [value, after @ ..] = after else {
             bail!(USAGE);
         };
-        let number: u32 = value
-            .to_str()
-            .and_then(|v| v.parse().ok())
-            .with_context(|| format!("expected a number after {}", flag.to_string_lossy()))?;
+        let number = || -> Result<u32> {
+            let value = value.to_str().and_then(|v| v.parse().ok());
+            value.with_context(|| format!("expected a number after {}", flag.to_string_lossy()))
+        };
         match flag.to_str() {
-            Some("--quit-after") => options.frames = number.into(),
-            Some("--fixed-fps") if number > 0 => options.fixed_fps = Some(number),
+            Some("--path") => options.project = value.into(),
+            Some("--quit-after") => options.frames = number()?.into(),
+            Some("--fixed-fps") => options.fixed_fps = Some(number()?.max(1)),
             _ => bail!(USAGE),
         }
         rest = after;
     }
+    ensure!(!options.project.as_os_str().is_empty(), USAGE);
     gdscript::run(options)
 }

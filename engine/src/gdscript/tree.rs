@@ -20,6 +20,7 @@ use std::{
 pub const PREDELETE: i64 = 1;
 const PREDELETE_CLEANUP: i64 = 3;
 const ENTER_TREE: i64 = 10;
+const TRANSFORM_CHANGED: i64 = 2000;
 const EXIT_TREE: i64 = 11;
 const READY: i64 = 13;
 const PAUSED: i64 = 14;
@@ -57,8 +58,9 @@ const INPUTS: [&str; 4] = [
 ];
 
 /// The node classes whose behavior exists here. Any other one in a scene is
-/// an error instead of a node that does nothing.
-const CLASSES: [&str; 5] = ["Node", "Node2D", "Node3D", "AudioStreamPlayer2D", "Window"];
+/// an error instead of a node that does nothing. The root is a Window, but
+/// other windows are unsupported.
+const CLASSES: [&str; 4] = ["Node", "Node2D", "Node3D", "AudioStreamPlayer2D"];
 
 pub struct Rect {
     pub at: [i64; 2],
@@ -96,6 +98,8 @@ pub struct NodeData {
     hidden: Cell<bool>,
     parent_visible: Cell<bool>,
     redraw: Cell<bool>,
+    /// Whether it is in the list of nodes that moved.
+    moved: Cell<bool>,
     drawing: Cell<bool>,
     pub drawn: RefCell<Vec<Rect>>,
     pub stream: RefCell<Value>,
@@ -127,6 +131,8 @@ pub struct Tree {
     calling: Cell<u32>,
     deleted: RefCell<Vec<Obj>>,
     timers: RefCell<Vec<Obj>>,
+    /// Nodes that will hear that their transform changed, the last first.
+    moved: RefCell<Vec<Obj>>,
     paused: Cell<bool>,
     pub quit: Cell<Option<i32>>,
     pub frame: Cell<i64>,
@@ -167,6 +173,7 @@ impl Tree {
             calling: Cell::new(0),
             deleted: Default::default(),
             timers: Default::default(),
+            moved: Default::default(),
             paused: Cell::new(false),
             quit: Cell::new(None),
             frame: Cell::new(0),
@@ -279,10 +286,24 @@ impl Tree {
     fn end_step(&self, delta: f64, physics: bool) -> Result<()> {
         vm::flush()?;
         if !physics {
+            self.flush_moved()?;
+        }
+        if !physics {
             self.change_scene()?;
         }
         self.run_timers(delta, physics)?;
+        self.flush_moved()?;
         self.flush_deleted()
+    }
+
+    fn flush_moved(&self) -> Result<()> {
+        // One that moves again meanwhile waits for the next time.
+        for node in self.moved.take().iter().rev() {
+            if node.data().moved.replace(false) {
+                node.notification(TRANSFORM_CHANGED)?;
+            }
+        }
+        Ok(())
     }
 
     fn change_scene(&self) -> Result<()> {
@@ -323,28 +344,35 @@ impl Tree {
         self.current.take().filter(|scene| !scene.freed.get())
     }
 
-    pub fn physics_step(&self, tree: &Obj, delta: f64) -> Result<()> {
+    /// Returns whether to quit. As in Godot, a `quit()` from the flush that
+    /// follows a step only counts after the next one.
+    pub fn physics_step(&self, tree: &Obj, delta: f64) -> Result<bool> {
         self.in_physics.set(true);
         self.physics_frames.set(self.physics_frames.get() + 1);
         self.frame.set(self.frame.get() + 1);
+        self.flush_moved()?;
         self.physics_delta.set(delta);
         tree.emit("physics_frame", vec![])?;
         self.call_list(true)?;
         self.end_step(delta, true)?;
-        if self.quit.get().is_none() {
+        let quit = self.quit.get().is_some();
+        if !quit {
             vm::flush()?;
         }
         self.in_physics.set(false);
-        Ok(())
+        Ok(quit)
     }
 
-    pub fn process_step(&self, tree: &Obj, delta: f64) -> Result<()> {
+    pub fn process_step(&self, tree: &Obj, delta: f64) -> Result<bool> {
         self.delta.set(delta);
         tree.emit("process_frame", vec![])?;
         vm::flush()?;
+        self.flush_moved()?;
         self.call_list(false)?;
         self.end_step(delta, false)?;
-        vm::flush()
+        let quit = self.quit.get().is_some();
+        vm::flush()?;
+        Ok(quit)
     }
 
     /// Sends an event to the nodes that want it, the last in the tree first.
@@ -694,6 +722,9 @@ impl Obj {
                     if self.is_visible_in_tree() {
                         self.notification(VISIBILITY_CHANGED)?;
                     }
+                    data.moved.set(true);
+                    let tree = vm::tree()?;
+                    tree.scene_tree().moved.borrow_mut().push(self.clone());
                 }
                 if data.space3.is_some() {
                     self.notification(ENTER_WORLD)?;
@@ -704,6 +735,11 @@ impl Obj {
                     self.notification_reversed(EXIT_WORLD)?;
                 }
                 if data.canvas {
+                    data.moved.set(false);
+                    let tree = vm::tree()?;
+                    let mut moved = tree.scene_tree().moved.borrow_mut();
+                    moved.retain(|n| !n.is(self));
+                    drop(moved);
                     self.notification_reversed(EXIT_CANVAS)?;
                     data.global.set(None);
                     data.parent_visible.set(false);
@@ -799,7 +835,7 @@ impl Obj {
     fn propagate_enter(&self) -> Result<()> {
         let data = self.data();
         ensure!(
-            CLASSES.contains(&&*self.native),
+            CLASSES.contains(&&*self.native) || self.parent().is_none(),
             "the node class {} is unsupported",
             self.native
         );

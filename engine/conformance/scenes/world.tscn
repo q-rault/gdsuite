@@ -1,0 +1,38 @@
+[gd_scene load_steps=5 format=3 uid="uid://cworld0000001"]
+
+[ext_resource type="Script" path="res://world.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cunit00000001" path="res://unit.tscn" id="2"]
+[ext_resource type="Resource" uid="uid://cstrong0000001" path="res://strong.tres" id="3"]
+
+[node name="World" type="Node"]
+script = ExtResource("1")
+spawn = ExtResource("2")
+basis = Basis(1, 2, 3, 4, 5, 6, 7, 8, 9)
+frame = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 10, 20, 30)
+bytes = PackedByteArray(1, 2, 255)
+points = PackedVector2Array(1, 2, 3.5, -4)
+colors = Dictionary[String, Color]({
+"sky": Color(0, 0.5, 1, 1)
+})
+
+[node name="Left" parent="." node_paths=PackedStringArray("target", "others") groups=["left"] instance=ExtResource("2")]
+position = Vector2(10, 20)
+stats = ExtResource("3")
+label = "first"
+target = NodePath("../Right")
+others = [NodePath("../Right"), NodePath("Tip")]
+path = NodePath("../Right")
+
+[node name="Right" parent="." groups=["right"] instance=ExtResource("2")]
+stats = ExtResource("3")
+side = 1
+
+[node name="Mark" parent="Right/Tip" index="0"]
+position = Vector2(7, 7)
+
+[node name="Early" type="Node2D" parent="." index="0"]
+
+[connection signal="hit" from="Left" to="." method="_on_hit" binds= ["left", 2]]
+[connection signal="hit" from="Right" to="." method="_on_right_hit" unbinds=1]
+
+[editable path="Right"]

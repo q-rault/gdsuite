@@ -16,20 +16,35 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
+CONTRACT = "v10"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
     "core": "values and resources", "relay": "input and persistence",
     "relay-wav": "WAV import and replay", "pack": "PCK", "spatial": "3D and navigation",
-    "loopback": "UDP",
+    "loopback": "UDP", "scenes": "instanced scenes, autoloads and exported resources",
+    "pack-scenes": "PCK with instanced scenes", "frames": "main loop, pause and timers",
+    "changing": "changes of the current scene",
+    "transforms": "rotated, scaled and skewed transforms", "changes": "notifications and live tree changes",
 }
+# How long the cases that need frames run. A fixed frame rate makes the
+# number of physics steps the same each time.
+FRAMES = {
+    "scenes": ["--quit-after", "3", "--fixed-fps", "60"],
+    "frames": ["--quit-after", "60", "--fixed-fps", "40"],
+    "changing": ["--quit-after", "12", "--fixed-fps", "60"],
+    "transforms": ["--quit-after", "3", "--fixed-fps", "60"],
+    "changes": ["--quit-after", "3", "--fixed-fps", "60"],
+}
+# What frames/world.gd gives to quit().
+EXIT_CODES = {"frames": 3}
 passed = {}
 elapsed = {}
 
 
 def report(status):
     results = {
-        "contract": "v8", "oracle": BUILD, "system": platform.system(),
+        "contract": CONTRACT, "oracle": BUILD, "system": platform.system(),
         "architecture": platform.machine(), "status": status,
         "revision": os.getenv("GITHUB_SHA"), "passed": len(passed), "total": len(CASES),
         "cases": [{"id": name, "feature": feature, "matched_lines": passed.get(name)}
@@ -39,13 +54,13 @@ def report(status):
     (LOGS / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 
-def run(label, command, env):
+def run(label, command, env, code=0):
     stdout = LOGS / f"{label}.stdout.log"
     stderr = LOGS / f"{label}.stderr.log"
     print(f"{label}: {command}", flush=True)
     with stdout.open("wb") as out, stderr.open("wb") as err:
         start = perf_counter_ns()
-        subprocess.run(command, env=env, stdout=out, stderr=err, timeout=15, check=True)
+        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=15)
         elapsed[label] = perf_counter_ns() - start
     diagnostics = stderr.read_text(encoding="utf-8")
     # Windows sandboxes can deny access to the system certificate store.
@@ -54,15 +69,18 @@ def run(label, command, env):
             line for line in diagnostics.splitlines(keepends=True)
             if line != "ERROR: Failed to read the root certificate store.\n"
         )
-    if "ERROR:" in diagnostics:
-        raise SystemExit(f"{label}: {diagnostics}")
+    if result.returncode != code or "ERROR:" in diagnostics:
+        raise SystemExit(f"{label}: exit code {result.returncode}\n{diagnostics}")
     return stdout.read_text(encoding="utf-8")
 
 
 def compare(label, project, value, env):
-    args = ["--path", project, "--", value]
-    expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", "--quit", *args], env)
-    actual = run(f"engine-{label}", [ENGINE, *args], env)
+    frames = FRAMES.get(label, [])
+    code = EXIT_CODES.get(label, 0)
+    args = ["--path", project, *frames, "--", value]
+    quit = [] if frames else ["--quit"]
+    expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", *quit, *args], env, code)
+    actual = run(f"engine-{label}", [ENGINE, *args], env, code)
     if not expected.strip():
         raise SystemExit(f"{label}: empty oracle trace")
     if actual != expected:
@@ -150,15 +168,18 @@ def main():
         compare("core", HERE / "core", "0", env)
         replay(tmp, env, HERE / "relay", "relay")
         imported_replay(Path(tmp) / "import", env)
-        pack = Path(tmp) / "world.pck"
-        run("engine-export", [ENGINE, "--export-pack", project, pack], env)
-        packed = run("godot-pack", [env["GODOT_EXE"], "--headless", "--no-header",
-                     "--quit", "--main-pack", pack, "--", "3"], env)
-        actual = run("engine-pack", [ENGINE, "--path", pack, "--", "3"], env)
-        if packed != positive or actual != packed:
-            raise SystemExit("packed trace differs from source project")
-        print("pack: matched source and packed traces")
-        passed["pack"] = len(packed.splitlines())
+        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES}
+        for label, folder, source in (("pack", project, positive), ("pack-scenes", HERE / "scenes", traces["scenes"])):
+            pack = Path(tmp) / f"{label}.pck"
+            run(f"engine-export-{label}", [ENGINE, "--export-pack", folder, pack], env)
+            frames = FRAMES.get(folder.name, [])
+            packed = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", *(frames or ["--quit"]),
+                         "--main-pack", pack, "--", "3"], env)
+            actual = run(f"engine-{label}", [ENGINE, "--path", pack, *frames, "--", "3"], env)
+            if packed != source or actual != packed:
+                raise SystemExit(f"{label}: packed trace differs from source project")
+            print(f"{label}: matched source and packed traces")
+            passed[label] = len(packed.splitlines())
         compare("spatial", HERE / "spatial", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
         if passed.keys() != CASES.keys():

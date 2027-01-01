@@ -56,3 +56,31 @@ pub fn render(nodes: &[Obj]) -> Result<Vec<u32>> {
     }
     Ok(pixels)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gdscript::value::packed_ints;
+    use gdanalyzer::types::VariantType;
+
+    #[test]
+    fn a_sound_becomes_a_complete_wav_file() {
+        let text = include_str!("../../conformance/relay/click.tres");
+        let (_, data) = text.split_once("PackedByteArray(").unwrap();
+        let samples: Vec<i64> = data
+            .trim_end()
+            .trim_end_matches(')')
+            .split(',')
+            .map(|n| n.trim().parse().unwrap())
+            .collect();
+        let data = packed_ints(VariantType::PackedByteArray, samples);
+        let click = wave(&[("mix_rate".into(), Value::Int(8000)), ("data".into(), data)]).unwrap();
+        let field = |i| u32::from_le_bytes(click[i..i + 4].try_into().unwrap()) as usize;
+        assert_eq!(field(4) + 8, click.len());
+        assert_eq!(&click[36..40], b"data");
+        assert_eq!(field(40) + 44, click.len());
+        assert_eq!(field(40) * 1000 / field(28), 50);
+        assert!(click[44..].iter().any(|&sample| sample != 128));
+        assert_eq!(click.last(), Some(&128));
+    }
+}

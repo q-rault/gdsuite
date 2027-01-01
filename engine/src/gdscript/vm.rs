@@ -31,7 +31,8 @@ use std::{
 /// A loaded script lives until the process ends, so that functions and
 /// closures can refer to its tree.
 type Script = &'static ParsedScript;
-type Names = Rc<[&'static str]>;
+/// The names in a lambda, and whether it needs the object around it.
+type Names = Rc<(Vec<&'static str>, bool)>;
 
 const MAIN_STACK: usize = 256 << 20;
 const TASK_STACK: usize = 8 << 20;
@@ -70,10 +71,11 @@ pub fn next_id() -> u64 {
         rt.ids.get()
     })
 }
+/// The number of a generated node name. Godot's first is 2.
 pub fn next_name() -> u64 {
     RT.with(|rt| {
         rt.names.set(rt.names.get() + 1);
-        rt.names.get()
+        rt.names.get() + 1
     })
 }
 pub fn set_tree(tree: Obj) {
@@ -1750,12 +1752,13 @@ impl Frame {
             Kind::Lambda { function, .. } => {
                 let names = self.captures(*function);
                 let captures = names
+                    .0
                     .iter()
                     .filter_map(|n| Some((*n, self.locals.iter().rfind(|l| l.0 == *n)?.1.clone())))
                     .collect();
                 Value::Callable(Rc::new(Callable::Lambda(Lambda {
                     class: self.class.clone(),
-                    this: self.this.clone(),
+                    this: self.this.clone().filter(|_| names.1),
                     function: *function,
                     captures,
                 })))
@@ -1817,20 +1820,69 @@ impl Frame {
         if let Some(names) = RT.with(|rt| rt.captures.borrow().get(&key).cloned()) {
             return names;
         }
-        let span = self.script.tree[function].span;
-        let mut names: Vec<_> = self
-            .script
-            .tree
-            .nodes
-            .iter()
-            .filter(|n| span.contains_range(n.span))
-            .filter_map(|n| n.identifier_name())
-            .collect();
+        let tree = &self.script.tree;
+        let span = tree[function].span;
+        let inside = || tree.nodes.iter().filter(|n| span.contains_range(n.span));
+        let mut names: Vec<_> = inside().filter_map(|n| n.identifier_name()).collect();
         names.sort_unstable();
         names.dedup();
-        let names: Names = names.into();
+        // What isn't a name of its own: declarations and attributes.
+        let mut declared = vec![];
+        let mut attributes = vec![];
+        for node in inside() {
+            match &node.kind {
+                Kind::Variable { a, .. } | Kind::Parameter(a) | Kind::Constant(a) => {
+                    declared.push(tree.name_of(a.identifier).to_string());
+                }
+                Kind::For { variable, .. } => {
+                    declared.extend(variable.map(|id| tree.name_of(id).to_string()));
+                }
+                Kind::Pattern { binds, .. } => {
+                    declared.extend(binds.iter().map(|(name, _)| name.clone()));
+                }
+                Kind::Subscript {
+                    index: Some(index),
+                    is_attribute: true,
+                    ..
+                } => attributes.push(index.0 as usize),
+                _ => {}
+            }
+        }
+        let uses_self = tree.nodes.iter().enumerate().any(|(i, node)| {
+            span.contains_range(node.span)
+                && match &node.kind {
+                    Kind::SelfNode { .. }
+                    | Kind::GetNode { .. }
+                    | Kind::Call { is_super: true, .. } => true,
+                    Kind::Identifier { name, .. } => {
+                        !attributes.contains(&i)
+                            && !declared.contains(name)
+                            && !self.locals.iter().any(|l| l.0 == name)
+                            && self.belongs_to_object(name)
+                    }
+                    _ => false,
+                }
+        });
+        let names: Names = (names, uses_self).into();
         RT.with(|rt| rt.captures.borrow_mut().insert(key, names.clone()));
         names
+    }
+
+    /// Whether a member of this name needs an instance.
+    fn belongs_to_object(&self, name: &str) -> bool {
+        if let Some((class, m)) = self.class.find(name) {
+            return match &class.script.tree[m.node].kind {
+                Kind::Variable { is_static, .. } => !is_static,
+                Kind::Function(f) => !f.is_static,
+                Kind::Signal { .. } => true,
+                _ => false,
+            };
+        }
+        native_member(&self.class.native(), |c| {
+            (c.property(name).is_some() || c.has_signal(name) || c.method_info(name).is_some())
+                .then_some(())
+        })
+        .is_some()
     }
 
     fn lookup(&mut self, name: &'static str) -> Result<Value> {

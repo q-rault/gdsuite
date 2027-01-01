@@ -50,6 +50,8 @@ struct Frames {
 
 impl Options {
     fn run(self) -> Result<i32> {
+        // Godot's first frame counts the time it took to load.
+        let last = system::ticks_usec();
         system::open(&self.project, self.args)?;
         let settings = system::with_source(Settings::read)?;
         vm::set_project(system::with_source(|s| settings.project(s))?);
@@ -65,7 +67,7 @@ impl Options {
         load(&tree, &settings)?;
         let mut frames = Frames {
             clock: Clock::new(self.fixed_fps),
-            last: system::ticks_usec(),
+            last,
             tree,
         };
         let tree = frames.tree.clone();
@@ -157,14 +159,13 @@ impl Frames {
         }
         let tree = self.tree.scene_tree();
         for _ in 0..steps {
-            tree.physics_step(&self.tree, physics_delta)?;
-            if tree.quit.get().is_some() {
+            if tree.physics_step(&self.tree, physics_delta)? {
                 break;
             }
         }
-        tree.process_step(&self.tree, delta)?;
+        let quit = tree.process_step(&self.tree, delta)?;
         tree.process_frames.set(tree.process_frames.get() + 1);
-        Ok(tree.quit.get().is_none())
+        Ok(!quit)
     }
 }
 
@@ -194,8 +195,8 @@ impl Clock {
     fn average(&self) -> (usize, f64, f64) {
         let mut low = self.typical[0] as f64;
         let mut high = low + 1.;
-        for i in 1..CONTROL_STEPS {
-            let typical = self.typical[i] as f64;
+        for (i, &typical) in self.typical.iter().enumerate().skip(1) {
+            let typical = typical as f64;
             let least = typical / (i + 1) as f64;
             if least > high {
                 return (i, low, high);

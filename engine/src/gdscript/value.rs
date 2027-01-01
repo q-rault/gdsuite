@@ -193,6 +193,19 @@ pub fn math(t: T, parts: impl IntoIterator<Item = f64>) -> Value {
     )
 }
 
+/// C's `"%.*f"`. Godot's Windows build rounds a number halfway between two
+/// others away from zero, where Linux takes the even one, as Rust does.
+pub fn fixed(n: f64, places: usize) -> String {
+    let halves = n * 2f64.powi(places as i32 + 1);
+    let tie = halves.trunc() == halves && format!("{n:.*}", places + 1).ends_with('5');
+    let n = match tie && cfg!(windows) {
+        true if n > 0. => n.next_up(),
+        true => n.next_down(),
+        false => n,
+    };
+    format!("{n:.places$}")
+}
+
 /// `String::num`.
 pub fn num(n: f64, decimals: i32) -> String {
     if n.is_nan() {
@@ -203,7 +216,7 @@ pub fn num(n: f64, decimals: i32) -> String {
     }
     // A negative precision falls back to the six decimals of "%lf".
     let places = if decimals < 0 { 6 } else { decimals.min(32) };
-    let mut s = format!("{n:.*}", places as usize);
+    let mut s = fixed(n, places as usize);
     if s.contains('.') {
         s.truncate(s.trim_end_matches('0').len());
         if s.ends_with('.') {

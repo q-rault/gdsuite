@@ -370,19 +370,6 @@ mod windows {
         use super::*;
 
         #[test]
-        fn click_has_a_complete_pcm_payload() {
-            let click =
-                crate::canvas::wave(include_str!("../conformance/relay/click.tres")).unwrap();
-            let field = |i| u32::from_le_bytes(click[i..i + 4].try_into().unwrap()) as usize;
-            assert_eq!(field(4) + 8, click.len());
-            assert_eq!(&click[36..40], b"data");
-            assert_eq!(field(40) + 44, click.len());
-            assert_eq!(field(40) * 1000 / field(28), 50);
-            assert!(click[44..].iter().any(|&sample| sample != 128));
-            assert_eq!(click.last(), Some(&128));
-        }
-
-        #[test]
         fn arrow_keys_use_godot_actions() {
             assert_eq!(
                 [0x25, 0x26, 0x27, 0x28].map(action),
@@ -399,9 +386,9 @@ mod windows {
         #[test]
         fn malformed_start_frame_fails_before_opening_a_window() {
             let mut calls = Vec::new();
-            let result = play(&[], |name| {
+            let result = play(|name| {
                 calls.push(name.to_owned());
-                Ok((vec![], false))
+                Ok(Some((vec![], None)))
             });
             assert!(result.is_err());
             assert_eq!(calls, ["start"]);
