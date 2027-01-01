@@ -100,6 +100,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Cellules | Peindre une `GridMap` : meshes de la bibliothèque, rotations, étages | ✅ | [cells](#tilemap-et-gridmap) | `cells` |
 | Vue 2D | Redimensionner un sprite ou un `Control` par ses huit poignées, avec **⇧** et **⌥**, ou changer la région d’un sprite | ✅ | [resize](#redimensionner-en-2d) | `resize` |
 | Comparaison | Comparer la scène ouverte avec un commit Git, dans une liste, dans l’arbre et dans la vue 2D ou 3D | ✅ | [compare](#comparer-avec-git) | `compare` + tests unitaires |
+| Agent | Laisser un agent local lire la scène, la modifier ou proposer un changement, que l’on voit avant de l’accepter ou de le refuser | ✅ | [agent](agent.md) | `agent` + tests unitaires, `tests/agent_window.py` |
 | Projet | Chercher des nœuds dans toutes les scènes, voir l’effet d’une nouvelle valeur, l’écrire partout et tout annuler d’un seul ⌘Z | ✅ | [batch](#nœuds-du-projet) | `batch` + tests unitaires |
 | Instances | Instancier une scène en la glissant depuis Fichiers dans la vue 3D ou sur un parent dans l’arbre | ✅ | [instances](#instances) | `instances` + tests unitaires |
 | Instances | Déplacer la racine d’une instance et surcharger ses propriétés | ✅ | [instances](#instances) | `instances` + tests unitaires |

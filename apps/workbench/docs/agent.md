@@ -6,7 +6,7 @@ Une personne et un agent changent la même scène, chacun son tour, dans un Work
 ## Autoriser un agent
 
 La connexion est éteinte à chaque lancement, et ce choix n’est pas gardé. La commande **Autoriser un agent local**
-(menu Éditeur, ou recherche de commandes) l’allume. Un bouton **Agent** reste alors visible dans la barre du haut : un clic l’éteint.
+(menu **Workbench**, ou recherche de commandes) l’allume. Un bouton **Agent** reste alors visible dans la barre du haut : un clic l’éteint.
 
 - Elle passe par un fichier socket local, dans le dossier de réglages de la personne, un par éditeur ouvert. Il n’y a aucun port réseau.
   Sur macOS et Linux, seul son compte peut ouvrir ce dossier (`0700`). Sur Windows, le dossier a les droits du
@@ -17,8 +17,8 @@ La connexion est éteinte à chaque lancement, et ce choix n’est pas gardé. L
 
 ## La ligne de commande
 
-`agent.sh` appelle `gdsuite-workbench --agent`, dans la version que tout le monde utilise. Il trouve seul l’éditeur ouvert.
-`--project DOSSIER` en choisit un parmi plusieurs.
+Le client est l’éditeur lui-même : `gdsuite-workbench agent state`, depuis n’importe quel terminal, PowerShell compris. `agent.sh` est un
+raccourci vers la version que fait `open.sh`. Le client trouve seul l’éditeur ouvert. `--project DOSSIER` en choisit un parmi plusieurs.
 
 | Commande | Réponse |
 | --- | --- |
@@ -30,10 +30,19 @@ La connexion est éteinte à chaque lancement, et ce choix n’est pas gardé. L
 | `decision [NUMÉRO] [--wait SECONDES]` | `waiting`, `accepted`, `refused`, `stale` ou `withdrawn`, avec la raison |
 | `withdraw` | l’agent reprend sa proposition |
 
-`-` à la place du JSON le lit sur l’entrée. `--if VERSION` refuse si la scène n’est plus celle que l’agent a lue.
+`-` à la place du JSON le lit sur l’entrée, et `--file FICHIER` dans un fichier : PowerShell 5.1 enlève les guillemets d’un argument. `--if VERSION` refuse si la scène n’est plus celle que l’agent a lue.
 
-Codes de sortie : `0` fait ou acceptée, `1` refus (ou proposition refusée, périmée, retirée), `2` commande mal écrite,
-`3` aucun éditeur joignable, `4` pas maintenant : la personne est occupée, ou n’a pas encore décidé.
+Chaque réponse est une ligne de JSON, sauf l’aide. Le code de sortie dit quoi faire ensuite :
+
+| Code | Sens |
+| --- | --- |
+| `0` | fait, ou proposition acceptée |
+| `1` | refusé, ou proposition refusée ou retirée : la réponse dit pourquoi |
+| `2` | commande mal écrite |
+| `3` | aucun éditeur joignable, ou accès fermé |
+| `4` | la personne est occupée : rien n’a changé, réessayez |
+| `5` | la proposition attend encore sa réponse |
+| `6` | la proposition est périmée : relisez la scène, puis proposez de nouveau |
 
 ## La forme de l’aperçu
 
@@ -57,7 +66,7 @@ choisir : on ne sélectionne jamais un nœud que l’on ne voit pas. Un geste au
 ## La proposition
 
 Une carte, dans le coin de la vue, montre la phrase de l’agent, la liste `plan.changes`, la bascule, **Accepter** et **Refuser**. Elle ne
-prend pas le focus et ne change ni la taille ni le cadrage de la vue. Une seule proposition attend à la fois.
+prend pas le focus et ne change ni la taille ni le cadrage de la vue. Une seule proposition attend à la fois. Une nouvelle remplace celle qui est périmée.
 
 - **Accepter** n’est possible qu’une fois que Godot a montré ce résultat précis. Il appelle `Workbench::apply` avec le `Plan` montré : une étape d’annulation.
 - **Refuser** oublie le plan. Il n’y a rien à défaire.
@@ -72,6 +81,12 @@ prend pas le focus et ne change ni la taille ni le cadrage de la vue. Une seule 
 - L’agent utilise `Focus::Keep` : la sélection suit ses nœuds. Le focus, le cadrage et les panneaux ne changent pas.
 - L’historique reste commun, et Ctrl+Z annule la dernière étape, quel qu’en soit l’auteur. Une étape de l’agent commence par « Agent · ».
   L’agent ne peut rien annuler.
+
+## Ce qui le prouve
+
+`./check.sh e2e agent` joue la personne avec une session, et l’agent avec le vrai client : un test par règle de cette page.
+`python tests/agent_window.py` raconte toute une histoire dans l’éditeur ordinaire, avec sa vraie fenêtre, sur un bureau Windows que l’écran
+ne montre pas. Il faut Pillow et `./check.sh build`. Ses images vont dans `.build/check/agent-window/`.
 
 ## Ce que cette forme permettra
 
