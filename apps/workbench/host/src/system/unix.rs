@@ -18,6 +18,11 @@ pub(crate) fn changed(data: &std::fs::Metadata) -> (i64, i64, i64) {
     (data.mtime(), data.mtime_nsec(), data.ctime())
 }
 
+/// Lets nobody else in this folder. It fails for a folder of someone else.
+pub(crate) fn only_me(folder: &Path) -> std::io::Result<()> {
+    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
+}
+
 pub(crate) fn executable(info: &std::fs::Metadata) -> bool {
     info.permissions().mode() & 0o111 != 0
 }

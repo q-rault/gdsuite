@@ -9,8 +9,8 @@ La connexion est éteinte à chaque lancement, et ce choix n’est pas gardé. L
 (menu **Workbench**, ou recherche de commandes) l’allume. Un bouton **Agent** reste alors visible dans la barre du haut : un clic l’éteint.
 
 - Elle passe par un fichier socket local, dans le dossier de réglages de la personne, un par éditeur ouvert. Il n’y a aucun port réseau.
-  Sur macOS et Linux, seul son compte peut ouvrir ce dossier (`0700`). Sur Windows, le dossier a les droits du
-  profil : le compte, le système et les administrateurs.
+  Seul son compte peut ouvrir ce dossier : droits `0700` sur macOS et Linux, et sur Windows une liste d’accès à lui, qui ne reprend
+  pas celle du profil et ne contient que ce compte et le système.
 - Un message est une ligne de JSON d’un mégaoctet au plus. Il ne peut demander que ce que dit la table ci-dessous :
   ni commande de l’éditeur, ni script, ni enregistrement, ni annulation.
 - Éteindre la connexion supprime le fichier et retire la proposition en attente.

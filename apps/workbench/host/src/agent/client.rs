@@ -62,7 +62,7 @@ fn sort(words: impl Iterator<Item = String>) -> Result<Words, String> {
 /// The text of a file, as the editors and the shells of Windows write it too.
 fn decode(bytes: &[u8]) -> Result<String, String> {
     let text = match bytes {
-        [0xFF, 0xFE, rest @ ..] => String::from_utf16(&rest.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect::<Vec<_>>()).ok(),
+        [0xFF, 0xFE, rest @ ..] => String::from_utf16(&rest.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect::<Vec<_>>()).ok(),
         [0xEF, 0xBB, 0xBF, rest @ ..] | rest => String::from_utf8(rest.to_vec()).ok(),
     };
     text.ok_or("Le JSON doit être écrit en UTF-8.".into())

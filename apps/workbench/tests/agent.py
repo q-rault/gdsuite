@@ -304,7 +304,7 @@ def main():
                 try:
                     test(editor)
                     print(f"PASS {test.__name__} in {time.time() - began:.1f}s", flush=True)
-                except (AssertionError, Refused) as error:
+                except (AssertionError, KeyError, Refused) as error:
                     failed += 1
                     print(f"FAIL {test.__name__}: {error!r:.1500}", flush=True)
                     for words in (("key", "escape"), ("run", "Undo")):

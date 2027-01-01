@@ -520,7 +520,7 @@ Voir [l’alternance entre une personne et un agent](agent.md).
 - L’aperçu d’une scène 2D passe par le même chemin, mais aucun test ne regarde son image. *(agent)*
 - Une fenêtre du système, comme **Enregistrer sous**, ne fait pas attendre l’agent. *(agent)*
 - Sur macOS, la vue ne s’ouvre qu’à un endroit à la fois : un menu ouvert au-dessus d’elle et la fiche ne se voient pas ensemble. *(agent)*
-- Sur Windows, un administrateur de l’ordinateur peut atteindre la connexion, comme tous les fichiers du profil. *(agent)*
+- Un administrateur de l’ordinateur peut reprendre les droits du dossier de la connexion, comme de tout autre fichier. *(agent)*
 - Tout programme lancé par le même compte peut utiliser la connexion quand elle est allumée : Workbench ne sait pas lequel est l’agent. *(agent)*
 
 ## Comparer deux versions d’une scène

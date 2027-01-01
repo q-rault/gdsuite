@@ -38,12 +38,7 @@ pub(super) fn sockets(folder: &Path) -> Vec<PathBuf> {
 impl Link {
     pub(super) fn open(folder: &Path) -> std::io::Result<(Self, mpsc::UnboundedReceiver<Request>)> {
         std::fs::create_dir_all(folder)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            // It fails for a folder of someone else.
-            std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))?;
-        }
+        crate::system::only_me(folder)?;
         let alive = sockets(folder);
         for entry in std::fs::read_dir(folder)?.flatten() {
             if !alive.contains(&entry.path()) {
@@ -126,6 +121,14 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(std::fs::metadata(&folder).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        #[cfg(windows)]
+        for place in [&folder, &link.path] {
+            // One line for this account, one for the system. Neither the group of the administrators, nor what the folder above gives.
+            let told = std::process::Command::new("icacls").arg(place).output().unwrap();
+            let told = String::from_utf8_lossy(&told.stdout).into_owned();
+            assert_eq!(told.matches("(F)").count(), 2, "{told}");
+            assert_eq!(told.matches(":(").count(), 2, "{told}");
         }
         assert_eq!(sockets(&folder), [folder.join(std::process::id().to_string())]);
         assert!(!folder.join("1").exists());
