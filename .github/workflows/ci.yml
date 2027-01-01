@@ -128,10 +128,14 @@ jobs:
       # Only restores. Nothing may save target/ after packaging, which points its
       # build tracking at the packaged sources: gdsuite is built before it too.
       - uses: ./.github/actions/built-crates
-      - run: cargo build --workspace --bin gdsuite --locked
+      # The test makes Cargo pick the features of the unit job's build, which is restored.
+      - run: cargo build --workspace --bin gdsuite --test godot --locked
       # The packaged contents do not depend on the OS. Before the addon step,
       # which writes the addon's files.sha256 record into editor/.
       - name: Packaged workspace crates build
+        env:
+          # Every crate is built once, from its package: nothing to reuse next time.
+          CARGO_INCREMENTAL: 0
         run: cargo package --workspace --locked
       # The editor addon is GDScript: gdsuite checks it like any project's.
       # Compile-checking needs Godot, so it runs locally (see editor/).
@@ -169,10 +173,11 @@ jobs:
         with:
           version: ${{ matrix.godot }}
       # gdcompile also promises to work on deprecated Godot versions.
-      - run: cargo test -p gdcompile --locked
+      # With --workspace, and a test (tests/godot.rs) among what is built, Cargo picks the same features
+      # for the dependencies as the unit job. With -p, it would build many of them again.
+      - run: cargo test --workspace --test godot --locked
       - if: ${{ !matrix.deprecated }}
-        # With --workspace, the same build as the unit job's, which is restored.
-        run: cargo build --workspace --bin gdtest --locked
+        run: cargo build --workspace --bin gdtest --test godot --locked
       - name: GDScript self-tests and migration corpus
         if: ${{ !matrix.deprecated }}
         working-directory: crates/gdtest
@@ -207,9 +212,8 @@ jobs:
         with:
           tool: nextest
       - run: cargo test --workspace --locked --no-run
-      # The rest of gdcompile's tests need Godot. A change to its docs alone starts no
-      # Godot job.
-      - run: cargo nextest run --workspace --locked --no-fail-fast -E 'not package(gdcompile) + binary_id(gdcompile::docs)'
+      # The test job runs those of gdcompile that need Godot.
+      - run: cargo nextest run --workspace --locked --no-fail-fast -E 'not binary_id(gdcompile::godot)'
       # nextest doesn't run the examples of the documentation.
       - run: cargo test --workspace --locked --doc
       # From main only: pull requests don't see each other's caches.
