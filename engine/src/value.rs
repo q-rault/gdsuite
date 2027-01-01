@@ -133,6 +133,14 @@ impl Expression {
                     .map(|arg| arg.eval(locals))
                     .collect::<Result<Vec<_>>>()?;
                 match (name.as_str(), args.as_slice()) {
+                    ("maxi", [Int(a), Int(b)]) => Int(*a.max(b)),
+                    ("mini", [Int(a), Int(b)]) => Int(*a.min(b)),
+                    ("str", args) => Text(
+                        args.iter()
+                            .map(Value::display)
+                            .collect::<Result<Vec<_>>>()?
+                            .concat(),
+                    ),
                     ("ClassDB.class_exists", [Text(class)]) => Bool(Class::lookup(class).is_ok()),
                     ("ClassDB.is_parent_class", [Text(class), Text(base)]) => {
                         Bool(Class::lookup(class)?.inherits(Class::lookup(base)?))
@@ -176,12 +184,23 @@ impl Expression {
                 (Int(a), "-", Int(b)) => Int(a.wrapping_sub(b)),
                 (Int(a), "*", Int(b)) => Int(a.wrapping_mul(b)),
                 (Int(a), "==", Int(b)) => Bool(a == b),
+                (Int(a), ">", Int(b)) => Bool(a > b),
+                (Int(a), "<", Int(b)) => Bool(a < b),
+                (Text(a), "==", Text(b)) => Bool(a == b),
                 (Text(a), "+", Text(b)) => Text(a + &b),
                 (Object(a), "==", Object(b)) => Bool(Rc::ptr_eq(&a, &b)),
                 _ => bail!("unsupported operands for {op}"),
             },
             Self::Method(receiver, name, args) => {
-                let Object(obj) = receiver.eval(locals)? else {
+                let receiver = receiver.eval(locals)?;
+                if let Text(action) = &receiver
+                    && name == "is_action_pressed"
+                    && let [arg] = args.as_slice()
+                    && let Text(key) = arg.eval(locals)?
+                {
+                    return Ok(Bool(*action == key));
+                }
+                let Object(obj) = receiver else {
                     bail!("expected object")
                 };
                 ensure!(!obj.freed.get(), "object was freed");

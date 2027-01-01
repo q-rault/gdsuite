@@ -1,3 +1,5 @@
+mod canvas;
+mod desktop;
 mod project;
 mod script;
 mod tree;
@@ -44,6 +46,19 @@ struct Node {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if let [mode, path, save, actions @ ..] = args.as_slice()
+        && (mode == "--play" || mode == "--replay")
+    {
+        return canvas::run(
+            Path::new(path),
+            Path::new(save),
+            mode == "--play",
+            actions
+                .iter()
+                .map(|s| s.to_string_lossy().into_owned())
+                .collect(),
+        );
+    }
     let [flag, path, separator, input] = args.as_slice() else {
         bail!("usage: gdsuite-engine --path PROJECT -- INTEGER");
     };
