@@ -77,3 +77,8 @@ trusted probe. Normal runtime extension discovery is still outstanding.
 Gate releases on the project corpus, upstream tests and differential edge
 cases. Publish results and known gaps by version, platform and feature.
 Track performance regressions alongside behavior for each comparable workload.
+
+The [v8 gate](README.md#conformance-contract-v8) retains per-target results,
+upstream checks and a known starter mismatch. Full corpus and upstream
+coverage, audiovisual parity, independent extension validation and release
+enforcement remain outstanding. Keep unverified targets separate from passes.

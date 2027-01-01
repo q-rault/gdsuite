@@ -7,7 +7,7 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | Workflow | Checks | Runs when |
 | --- | --- | --- |
 | `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always, but only [the jobs the change can affect](#skipping-safely) |
-| `engine` | GDSuite Engine workspace checks and headless trace comparison against pinned Godot 4.8 on Linux | Engine, gdsyntax, root manifest, Godot setup action or workflow changes |
+| `engine` | Engine and extension checks, Godot 4.8 headless traces, PCK interchange and known corpus differences on Linux and Windows | Engine, starter project, gdsyntax, root manifest, Godot setup action or workflow changes |
 | `workbench` | GDSuite Workbench on Linux: end-to-end tests without a window, unit tests and Clippy | `apps/workbench/` or the code of a crate it uses changes. A pull request on the crates alone skips the end-to-end tests. On main, only what no pull request tested |
 | `workbench macos` | Workbench's build, unit tests and Clippy on macOS | Code that only macOS compiles changes; also [once a day](#macos) |
 | `workbench package` | The macOS app of Workbench opens a project without Rust; keeps the app for 7 days | What makes the app changes, or by hand on any branch |
