@@ -12,7 +12,7 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | `workbench macos` | Workbench's build, unit tests and Clippy on macOS | Code that only macOS compiles changes; also [once a day](#macos) |
 | `workbench package` | The macOS app of Workbench opens a project without Rust; keeps the app for 7 days | What makes the app changes, or by hand on any branch |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
-| `docs` | Builds the GDSuite docs and Playground | On relevant pull requests. Deploys on dispatch to `main` from `Publish release` or by hand |
+| `docs` | Builds the GDSuite docs and Playground, and the Engine docs | On pull requests, only the site that the change can affect. Deploys on dispatch to `main` from `Publish release` or by hand |
 | `Publish Workbench release` | Builds the standalone docs | On Workbench docs pull requests |
 | `vscode`, `zed` | The editor extensions | The extension changes; for `vscode`, also the LSP and, on main, gdanalyzer or gdsyntax |
 | `action e2e` | The GitHub Action, as a project uses it | `action.yml` or `action/` changes |
@@ -92,10 +92,11 @@ saves the build caches.
 
 ## Skipping safely
 
-`scripts/ci_plan.py` decides what `ci`, `workbench` and `workbench macos` skip, and
+`scripts/ci_plan.py` decides what `ci`, `workbench`, `docs` and `workbench macos` skip, and
 `scripts/test_ci_plan.py` tests it. For `ci`, its `AREAS` table gives the jobs that a
 change to each folder can affect: a page of the docs only runs the tests on Linux,
-gdtidy starts no Godot, and a file that the table doesn't know runs everything.
+gdtidy starts no Godot, Engine and Workbench start nothing as they have their own
+workflows, and a file that the table doesn't know runs everything.
 Update it when a test starts to read files of another folder. On main, `ci` compares with the last commit
 it passed on, not with the previous one: `Nightly` and `Cut release` trust a
 green `ci`, so a skipped run must never hide an untested commit.
