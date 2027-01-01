@@ -22,8 +22,8 @@ env:
 
 jobs:
   # Which jobs the changes can affect: scripts/ci_plan.py says, with an output named
-  # after each job. A change to GDSuite Workbench alone (apps/) affects none: it has
-  # its own Cargo workspace and workflow. The run still ends green, as Nightly and
+  # after each job. A change to GDSuite Workbench (apps/) or Engine (engine/) alone
+  # affects none: each has its own Cargo workspace and workflows. The run still ends green, as Nightly and
   # Cut release ask for one on main's last commit.
   plan:
     runs-on: ubuntu-latest

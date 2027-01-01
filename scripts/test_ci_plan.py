@@ -82,6 +82,8 @@ class Plan(unittest.TestCase):
         for names, lint, unit, godot, install in [
             (["apps/workbench/open.sh", "AGENTS.md", ".github/workflows/docs.yml", "docs/app/page.tsx"], False, [], False, False),
             (["docs/content/docs/index.mdx"], False, [linux], False, False),
+            (["engine/src/main.rs", "docs/content/engine/index.mdx", ".github/workflows/engine.yml"], False, [], False, False),
+            (["engine/src/main.rs", "crates/gdsyntax/src/lib.rs"], True, [linux, windows], True, False),
             (["crates/gdcompile/docs/cli-reference.mdx", "crates/gdtidy/README.md"], False, [linux], False, False),
             (["src/main.rs"], True, [linux, windows], False, False),
             (["crates/gdtidy/src/lib.rs"], True, [linux, windows], False, False),
@@ -112,6 +114,18 @@ class Plan(unittest.TestCase):
         ]:
             with self.subTest(names):
                 self.assertEqual(self.in_pull_request(ci_plan.workbench, *names), {"run": True, "modes": modes})
+
+    def test_each_docs_site_is_built_for_its_own_changes(self):
+        for names, gdsuite, engine in [
+            (["docs/content/engine/index.mdx", "docs/components/engine-coverage.tsx", "engine/conformance/coverage.json"], False, True),
+            (["docs/content/docs/index.mdx", "crates/gdtidy/src/lib.rs", "docs/playground/Cargo.toml"], True, False),
+            (["docs/content/engine/index.mdx", "crates/gdtidy/docs/rules.mdx"], True, True),
+            (["docs/components/mdx.tsx"], True, True),
+            ([".github/workflows/docs.yml"], True, True),
+        ]:
+            with self.subTest(names):
+                self.assertEqual(self.in_pull_request(ci_plan.docs, *names), {"gdsuite": gdsuite, "engine": engine})
+        self.assertEqual(ci_plan.docs()[0], {"gdsuite": True, "engine": True})
 
     def test_macos_runs_once_for_what_changed(self):
         def needed(event="schedule"):
