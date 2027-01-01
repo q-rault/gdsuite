@@ -11,6 +11,7 @@
 
 // The editor.
 mod actions;
+mod agent;
 mod editing;
 mod messages;
 mod panels;
@@ -358,6 +359,7 @@ struct Workbench {
     pending_instance: Option<(u64, PathBuf, String)>,
     pending_tree_instance: Option<(u64, PathBuf, String, String)>,
     actions: actions::Actions,
+    agent: agent::Agent,
     tree_dragging: bool,
     group_editable: bool,
     structural_editable: bool,
@@ -624,6 +626,7 @@ fn main() {
     // Without a scene, `open.sh` asks for one of these.
     match std::env::args().nth(1).as_deref() {
         Some("--start") => return start::run(args.nth(1)),
+        Some("agent") => agent::client::run(std::env::args().skip(2)),
         Some("--scene") => return start::print_scene(args.nth(1)),
         #[cfg(feature = "testing")]
         Some("--do") => return session::ask(std::env::args().skip(2)),

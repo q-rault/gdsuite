@@ -12,6 +12,7 @@ use crate::workspaces::header_hint;
 use crate::{Workbench, icons, theme};
 pub(crate) use diff::Kind;
 use diff::NodeDiff;
+pub(crate) use diff::diff as between;
 use git::{History, Version};
 use gpui::{Context, Div, MouseButton, UniformListScrollHandle, div, prelude::*, px, rgb, uniform_list};
 use std::collections::{HashMap, HashSet};
@@ -116,6 +117,16 @@ fn load(root: &Path, scene: &str, chosen: Option<&str>) -> Result<Found, String>
 pub(crate) fn short(value: &str) -> String {
     let value = value.replace('\n', " ");
     if value.chars().count() <= SHOWN { value } else { value.chars().take(SHOWN - 1).chain(['…']).collect() }
+}
+
+/// The nodes for Godot to mark in the view.
+pub(crate) fn marked(nodes: &[NodeDiff]) -> Vec<serde_json::Value> {
+    let kind = |kind| match kind {
+        Kind::Added => "added",
+        Kind::Removed => "removed",
+        Kind::Changed => "changed",
+    };
+    nodes.iter().map(|node| serde_json::json!({ "old": node.old, "new": node.new, "kind": kind(node.kind) })).collect()
 }
 
 fn count(nodes: &[NodeDiff]) -> String {
@@ -294,12 +305,7 @@ impl Workbench {
             }
             return;
         };
-        let nodes: Vec<_> = self
-            .compare
-            .nodes
-            .iter()
-            .map(|node| serde_json::json!({ "old": node.old, "new": node.new, "kind": match node.kind { Kind::Added => "added", Kind::Removed => "removed", Kind::Changed => "changed" } }))
-            .collect();
+        let nodes = marked(&self.compare.nodes);
         let exists = |path: &str| path.strip_prefix("res://").is_some_and(|path| self.preview.join(path).exists());
         let text = scene::openable(&older.text, self.document.text(), if self.canvas_scene() { "Node2D" } else { "Node3D" }, exists);
         let version = format!("{}:{}", older.version.commit, older.version.path);

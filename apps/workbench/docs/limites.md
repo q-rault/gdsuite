@@ -517,6 +517,21 @@ Voir [les actions](actions.md).
 - Restent en texte : **Tests**, **Diagnostics**, **Unique**, **Enregistrer…**, la gestion des animations et les modes d’une piste. *(icônes)*
 - Les GIF des démos, sauf ceux des interfaces et de la page [Différences](differences.md), montrent encore les anciens boutons. *(icônes)*
 
+## Travailler avec un agent
+
+Voir [l’alternance entre une personne et un agent](agent.md).
+
+- Une proposition s’accepte ou se refuse en entier. *(agent)*
+- L’agent ne fait que les actions de [la liste](actions.md). Il ne peut ni annuler, ni enregistrer, ni ouvrir une autre scène. *(agent)*
+- Le fichier d’une ressource que la proposition modifie ne se voit changé que là où la scène l’utilise directement : pas dans une scène instanciée, ni dans une autre ressource. Le résultat accepté est juste. *(agent)*
+- Dans « Après », les noms des vues multiples ne s’affichent pas, et une vue à travers une caméra de la scène garde les réglages de la caméra actuelle. *(agent)*
+- L’aperçu d’une scène 2D passe par le même chemin, mais aucun test ne regarde son image. *(agent)*
+- Une fenêtre du système, comme **Enregistrer sous**, ne fait pas attendre l’agent. *(agent)*
+- Sur macOS, la vue ne s’ouvre qu’à un endroit à la fois : un menu ouvert au-dessus d’elle et la fiche ne se voient pas ensemble. *(agent)*
+- Dans la plus petite fenêtre, le bouton **Agent** couvre la fin du mot **Jeu** dans la barre du haut. *(agent)*
+- Un administrateur de l’ordinateur peut reprendre les droits du dossier de la connexion, comme de tout autre fichier. *(agent)*
+- Tout programme lancé par le même compte peut utiliser la connexion quand elle est allumée : Workbench ne sait pas lequel est l’agent. *(agent)*
+
 ## Comparer deux versions d’une scène
 
 - La comparaison se lit seulement : elle ne remet pas une ancienne valeur dans la scène. *(comparaison)*

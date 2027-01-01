@@ -67,6 +67,7 @@ pub enum Command {
     FrameOrigin,
     /// Ends the preview's Godot and starts it again.
     RestartPreview,
+    AgentAccess,
     TogglePanel(Panel),
     ResetLayout,
     Colors(ColorsId),
@@ -511,6 +512,7 @@ impl Command {
         Some(Self::DaylightSettings),
         None,
         Some(Self::RestartPreview),
+        Some(Self::AgentAccess),
         Some(Self::TogglePanel(Panel::Scene)),
         Some(Self::TogglePanel(Panel::Files)),
         Some(Self::TogglePanel(Panel::Viewport)),
@@ -672,6 +674,7 @@ impl Command {
             Self::PlaceNode => "Placer un cube, une lumière…".into(),
             Self::Frame => "Cadrer la sélection".into(),
             Self::RestartPreview => "Relancer l’aperçu".into(),
+            Self::AgentAccess => "Autoriser un agent local".into(),
             Self::Views(1) => "1 vue".into(),
             Self::Views(count) => format!("{count} vues"),
             Self::View(axis) => axis.label().into(),
@@ -730,7 +733,7 @@ impl Command {
     pub fn extra(self) -> bool {
         matches!(
             self,
-            Self::TogglePanel(Panel::Compare | Panel::Nodes) | Self::RunTests | Self::RestartPreview | Self::PlaceNode | Self::Modal(_) | Self::FormatScript | Self::NextSpace | Self::OpenAsText
+            Self::TogglePanel(Panel::Compare | Panel::Nodes) | Self::RunTests | Self::RestartPreview | Self::AgentAccess | Self::PlaceNode | Self::Modal(_) | Self::FormatScript | Self::NextSpace | Self::OpenAsText
         )
     }
 
@@ -817,7 +820,7 @@ impl Command {
             | Self::Modal(_) => {
                 MenuName::Edit
             }
-            Self::Frame | Self::FrameOrigin | Self::Views(_) | Self::View(_) | Self::RestartPreview | Self::Tool(_) => MenuName::View,
+            Self::Frame | Self::FrameOrigin | Self::Views(_) | Self::View(_) | Self::RestartPreview | Self::AgentAccess | Self::Tool(_) => MenuName::View,
             Self::OpenAsText => MenuName::Files,
             Self::NextSpace | Self::TogglePanel(_) | Self::ResetLayout => MenuName::Window,
             Self::Profile(_) | Self::Arrange(_) | Self::Style(_) | Self::Colors(_) | Self::Mode(_) | Self::TextSize(_) | Self::Density(_) | Self::Keymap(_) => MenuName::Look,
@@ -931,6 +934,7 @@ impl Command {
             | Self::ExportProject
             | Self::DebugPause
             | Self::RestartPreview
+            | Self::AgentAccess
             | Self::OpenProject | Self::NewProject => &[],
             Self::NextSpace => &["cmd-e"],
             Self::OpenScript => &["cmd-enter"],
@@ -1165,6 +1169,7 @@ impl Workbench {
                 | Command::TextSize(_)
                 | Command::Density(_)
                 | Command::RestartPreview
+                | Command::AgentAccess
                 | Command::CloseScene
                 | Command::ReopenScene
                 | Command::OpenScene
@@ -1309,6 +1314,7 @@ impl Workbench {
             Command::CreateNode => self.open_create_dialog(window, cx),
             Command::NewScene => self.new_scene(),
             Command::RestartPreview => self.restart_preview(cx),
+            Command::AgentAccess => self.toggle_agent(cx),
             Command::Frame => self.frame_view(),
             Command::Views(count) => self.set_view_count(count, window.scale_factor()),
             Command::View(axis) => self.set_view_axis(axis),
@@ -1506,6 +1512,7 @@ impl Workbench {
             keymap: self.keymap(),
             guides: self.layout.guides(),
             daylight: (self.layout.daylight().sun, self.layout.daylight().environment),
+            agent: self.agent_allowed(),
             snap: self.layout.snapping().on,
             canvas: self.canvas_scene().then(|| self.layout.canvas_snapping()).map(|snapping| (snapping.smart, snapping.grid, snapping.grid_visible())),
             view: self.view_axis(),
@@ -1548,6 +1555,7 @@ pub struct MenuState {
     guides: (bool, bool),
     /// The preview sun, then the preview environment.
     daylight: (bool, bool),
+    agent: bool,
     snap: bool,
     /// In a 2D scene: the smart snap, the one of the grid, and whether the grid shows.
     canvas: Option<(bool, bool, bool)>,
@@ -1572,6 +1580,7 @@ impl MenuState {
             Command::ShowGrid => self.canvas.map_or(self.guides.1, |canvas| canvas.2),
             Command::SmartSnap => self.canvas.is_some_and(|canvas| canvas.0),
             Command::GridSnap => self.canvas.is_some_and(|canvas| canvas.1),
+            Command::AgentAccess => self.agent,
             Command::PreviewSun => self.daylight.0,
             Command::PreviewEnvironment => self.daylight.1,
             Command::Snap => self.snap,
@@ -1629,6 +1638,7 @@ mod tests {
             keymap: KeymapId::Godot,
             guides: (true, false),
             daylight: (true, true),
+            agent: false,
             snap: false,
             canvas: None,
             view: ViewAxis::Top,

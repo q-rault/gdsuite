@@ -127,6 +127,7 @@ impl Command {
                     | Self::PreviewSun
                     | Self::PreviewEnvironment
                     | Self::DaylightSettings
+                    | Self::AgentAccess
             )
     }
 
@@ -295,6 +296,7 @@ impl Workbench {
             if from.window_handle() != window {
                 return;
             }
+            let _ = entity.update(cx, |this, _| this.agent.key = Some(Instant::now()));
             // In a field, what AltGr types comes before the shortcuts. The code editor does it by itself.
             if cfg!(windows)
                 && entity.read_with(cx, |this, cx| this.typing() && !this.project.capturing() && !this.script_component_focused(from, cx)).unwrap_or(false)
@@ -322,12 +324,19 @@ impl Workbench {
             move |_, (), window, _| {
                 let press = entity.clone();
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-                    if phase.capture() && press.update(cx, |this, cx| this.take_press(event, window, cx)).unwrap_or(false) {
+                    if phase.capture() && press.update(cx, |this, cx| {
+                        this.agent.held = true;
+                        this.take_press(event, window, cx)
+                    }).unwrap_or(false) {
                         cx.stop_propagation();
                     }
                 });
                 let take = move |input: PlatformInput, phase: gpui::DispatchPhase, cx: &mut App| {
-                    if phase.capture() && entity.update(cx, |this, _| this.take_mouse(input)).unwrap_or(false) {
+                    if phase.capture() && entity.update(cx, |this, _| {
+                        // A release outside the window is only seen by the next move.
+                        this.agent.held &= !matches!(&input, PlatformInput::MouseUp(_) | PlatformInput::MouseMove(MouseMoveEvent { pressed_button: None, .. }));
+                        this.take_mouse(input)
+                    }).unwrap_or(false) {
                         cx.stop_propagation();
                     }
                 };

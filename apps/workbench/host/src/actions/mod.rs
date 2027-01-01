@@ -3,9 +3,6 @@
 //! leave, without changing anything, then [`crate::Workbench::apply`] does them as one edit.
 //! See docs/actions.md. `actions.toml` says which function of the editor each one is.
 
-// Without the sessions, nobody sends a list yet: an agent of the editor will.
-#![cfg_attr(not(feature = "testing"), allow(dead_code))]
-
 mod resolve;
 mod run;
 mod write;
@@ -15,7 +12,7 @@ use crate::transform::Pose;
 use crate::SceneChange;
 use serde::{Deserialize, Serialize};
 pub(crate) use resolve::Class;
-pub(crate) use run::{Actions, Answer, Focus};
+pub(crate) use run::{Actions, Answer, Focus, Then};
 
 /// One edit. Each target is said: neither the selection nor the active panel counts. A node
 /// is a path from the root, `.`, in the scene that the actions before leave, or `@name`, the
@@ -125,7 +122,7 @@ pub(crate) struct Plan {
     /// The nodes that take another path, one after the other, each with the scene it leaves.
     moves: Vec<Move>,
     /// What the history says of several actions. One alone keeps its own words.
-    label: Option<String>,
+    pub(crate) label: Option<String>,
     /// Where the only node that moves must still be.
     pub(crate) world: Option<Pose>,
     /// The only 3D node that a gesture places: Godot shows it without loading the scene again.
@@ -150,13 +147,18 @@ impl Plan {
         &self.change.text
     }
 
+    /// The resource file that results, when the actions change one.
+    pub(crate) fn file(&self) -> Option<&FileText> {
+        self.change.file.as_ref()
+    }
+
     /// Whether the actions leave everything as it is.
     pub(crate) fn is_empty(&self) -> bool {
         !self.changes.iter().any(|change| change.changes)
     }
 
     /// Whether the scene is still the one it was computed on.
-    fn check(&self, scene: &str, document: &Document) -> Result<(), String> {
+    pub(crate) fn check(&self, scene: &str, document: &Document) -> Result<(), String> {
         if self.scene != scene || self.base != document.text() || self.files != document.files() {
             return Err("La scène a changé depuis le calcul de ces actions : calculez-les à nouveau.".into());
         }

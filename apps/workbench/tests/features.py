@@ -388,4 +388,5 @@ def main():
     print("MODE PASSED")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -123,6 +123,11 @@ pub(crate) enum Message {
         #[serde(default)]
         marks: Vec<crate::compare::Mark>,
     },
+    /// An image has shown the scene that an agent proposes.
+    Proposed {
+        version: u64,
+        error: String,
+    },
     NodeResourceSave(payload::NodeResourceSave),
     AnimationProperties(payload::AnimationProperties),
     AnimationKey(payload::AnimationKey),
@@ -164,7 +169,7 @@ impl Workbench {
         if matches!(&update, Update::Message(message) if matches!(**message, Message::Pong)) {
             let asked = self.revival.ping;
             self.find_lost_answer(asked, cx);
-            if self.revival.answered() && !self.tells_dropped() {
+            if self.revival.answered(&self.status) && !self.tells_dropped() {
                 self.status = "L’aperçu répond de nouveau.".into();
                 cx.notify();
             }
@@ -310,6 +315,11 @@ impl Workbench {
                     }
                     Message::Compared { error, marks } => {
                         self.on_compared(error, marks);
+                        cx.notify();
+                        Flow::Break(None)
+                    }
+                    Message::Proposed { version, error } => {
+                        self.on_proposed(version, &error);
                         cx.notify();
                         Flow::Break(None)
                     }

@@ -61,11 +61,11 @@ impl crate::Workbench {
 
     /// Whether something floats over the panels in this frame.
     fn floating(&self) -> bool {
-        self.asking() || self.workspace_controls.floats() || self.menu_open()
+        self.asking() || self.workspace_controls.floats() || self.menu_open() || self.agent.proposal.is_some()
     }
 
     /// Whether a menu is open under the pointer: it may leave its panel.
-    fn menu_open(&self) -> bool {
+    pub(crate) fn menu_open(&self) -> bool {
         self.files.menu.is_some() || self.context_menu.is_some() || self.audio.menu_open() || self.script.menu_open()
     }
 

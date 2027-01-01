@@ -65,7 +65,7 @@ mkdir -p "$logs"
 
 # Every mode platformer.sh knows, read from its usage line, plus the default.
 all_modes() {
-  printf 'inspector session features '
+  printf 'inspector session features agent '
   sed -n 2p "$editor/tests/platformer.sh" | sed 's/.*\[\(.*\)\]/\1/' | tr '|' ' '
 }
 
@@ -154,11 +154,12 @@ lint_build() {
 # One end-to-end mode, in its own process group and home directory.
 # Writes <mode>.log and <mode>.result.
 run_mode() {
-  local mode=$1 home="$logs/home-$1" limit=120 began dock times pictures
+  local mode=$1 home="$logs/home-$1" limit=120 began dock times pictures script
   dock="$(cd "$logs" && pwd)/$mode.dock"
   # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
   times="$(cd "$logs" && pwd)/$mode.times"
-  if [ "$mode" = session ] || [ "$mode" = features ]; then
+  case "$mode" in session|features|agent) script=1 ;; *) script= ;; esac
+  if [ -n "$script" ]; then
     set -- python3 -B "$editor/tests/$mode.py"
   else
     set -- "$editor/tests/platformer.sh" "$platformer" "$mode"
@@ -248,7 +249,7 @@ e2e() {
     build test || return 1
   else
     # A session never has a window.
-    set -- $(printf '%s\n' "$@" | grep -vx 'session\|features')
+    set -- $(printf '%s\n' "$@" | grep -vx 'session\|features\|agent')
     [ "$#" -gt 0 ] || { echo "e2e: no mode to run in a window"; return 0; }
     build || return 1
     case " $* " in *" profiles "*) build test || return 1 ;; esac

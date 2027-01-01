@@ -62,6 +62,38 @@ pub(crate) fn changed(data: &std::fs::Metadata) -> (i64, i64, i64) {
     (seconds(written), (written % 10_000_000 * 100) as i64, seconds(data.creation_time().max(written)))
 }
 
+/// Lets nobody else in this folder, but the system. The folder of the user may give rights to
+/// other accounts, which a new folder takes.
+pub(crate) fn only_me(folder: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
+    use windows_sys::Win32::Security::{DACL_SECURITY_INFORMATION, GetTokenInformation, PROTECTED_DACL_SECURITY_INFORMATION, SetFileSecurityW, TOKEN_QUERY, TOKEN_USER, TokenUser};
+    use windows_sys::Win32::System::Threading::OpenProcessToken;
+    let checked = |done: i32| if done == 0 { Err(io::Error::last_os_error()) } else { Ok(()) };
+    let wide = |text: &std::ffi::OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
+    // SAFETY: each pointer is to a local that outlives its call, and what Windows gives is freed once.
+    unsafe {
+        let mut token = std::ptr::null_mut();
+        checked(OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token))?;
+        // Aligned for TOKEN_USER, and longer than the longest account.
+        let (mut user, mut length) = ([0u64; 32], 0);
+        let read = checked(GetTokenInformation(token, TokenUser, user.as_mut_ptr().cast(), size_of_val(&user) as u32, &mut length));
+        CloseHandle(token);
+        read?;
+        let mut account = std::ptr::null_mut();
+        checked(ConvertSidToStringSidW((*user.as_ptr().cast::<TOKEN_USER>()).User.Sid, &mut account))?;
+        let name = String::from_utf16_lossy(std::slice::from_raw_parts(account, (0..).take_while(|&at| *account.add(at) != 0).count()));
+        LocalFree(account.cast());
+        let rights = wide(format!("D:P(A;OICI;FA;;;{name})(A;OICI;FA;;;SY)").as_ref());
+        let mut descriptor = std::ptr::null_mut();
+        checked(ConvertStringSecurityDescriptorToSecurityDescriptorW(rights.as_ptr(), SDDL_REVISION_1, &mut descriptor, std::ptr::null_mut()))?;
+        let set = checked(SetFileSecurityW(wide(folder.as_os_str()).as_ptr(), DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, descriptor));
+        LocalFree(descriptor);
+        set
+    }
+}
+
 pub(crate) fn executable(_: &std::fs::Metadata) -> bool {
     true
 }

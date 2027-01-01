@@ -697,6 +697,7 @@ impl Workbench {
             audio: Default::default(),
             find_files: Default::default(),
             compare: Default::default(),
+            agent: Default::default(),
             batch: Default::default(),
             viewport_drag: None,
             point_mode: Default::default(),
