@@ -29,8 +29,9 @@ mod delete;
 mod library;
 pub use library::ClipEdit;
 mod duplicate;
+mod names;
 mod clipboard;
-pub use clipboard::Clip;
+pub use clipboard::{Clip, Place};
 mod order;
 mod follow;
 mod groups;
@@ -1281,8 +1282,8 @@ impl Document {
     }
 
     /// `scene` is this one's `res://` path.
-    pub fn paste(&self, clip: &Clip, scene: &str, parent: &str, selection: &[String], live_paths: &[String]) -> Result<SceneChange, String> {
-        clip.paste(&self.text, scene, parent, selection, live_paths)
+    pub fn paste(&self, clip: &Clip, scene: &str, place: Place<'_>, selection: &[String], live_paths: &[String]) -> Result<SceneChange, String> {
+        clip.paste(&self.text, scene, place, selection, live_paths)
     }
 
     pub fn reorder(&self, selection: &[String], up: bool) -> Result<Option<SceneChange>, String> {

@@ -1,3 +1,4 @@
+use super::names::free_name;
 use super::{SceneChange, SceneOperation, scene_node_path, serialize_number, span};
 use crate::transform::Axes;
 use gdsyntax::resource;
@@ -176,10 +177,10 @@ pub(super) fn plan(
         .iter()
         .filter_map(|path| {
             let (owner, name) = super::duplicate::split_path(path);
-            (owner == parent).then(|| name.to_owned())
+            (owner == parent).then_some(name)
         })
-        .collect();
-    let name = available_name(kind.base_name(), &sibling_names);
+        .collect::<HashSet<_>>();
+    let name = free_name(kind.base_name(), |name| sibling_names.contains(name));
     let path = super::duplicate::join_path(parent, &name);
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let mut primitive = None;
@@ -203,7 +204,7 @@ pub(super) fn plan(
             }
         }
         if primitive.is_none() {
-            let id = available_name(&format!("{base_id}_"), &occupied);
+            let id = free_name(&format!("{base_id}_"), |id| occupied.contains(id));
             mesh_section = Some(format!(
                 "[sub_resource type=\"{mesh_class}\" id=\"{id}\"]{newline}{newline}"
             ));
@@ -340,16 +341,6 @@ fn canvas_fields(
         .into_iter()
         .map(|field| format!("{newline}{field}"))
         .collect())
-}
-
-pub(super) fn available_name(base: &str, occupied: &HashSet<String>) -> String {
-    if !occupied.contains(base) {
-        return base.to_owned();
-    }
-    (2..)
-        .map(|index| format!("{base}{index}"))
-        .find(|name| !occupied.contains(name))
-        .unwrap()
 }
 
 #[cfg(test)]

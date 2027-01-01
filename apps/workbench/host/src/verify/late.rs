@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 
 const FIRST: &str = "ExtraFloor1";
 const SECOND: &str = "ExtraFloor2";
+/// The copy of either of them. Its place tells which one: right after it.
+const COPY: &str = "ExtraFloor3";
 
 /// Another node of both scenes.
 const THIRD: &str = "Label3D";
@@ -223,7 +225,7 @@ impl Test<'_> {
             }
             Case::Pressed => self.check(there == [true, false], "a pressed row was not selected"),
             Case::Undone => {
-                let clean = self.with(|this| !this.document.dirty() && !this.document.text().contains("ExtraFloor1Copy"));
+                let clean = self.with(|this| !this.document.dirty() && !this.document.text().contains(COPY));
                 self.check(clean, "Undo was lost while Duplicate loaded");
             }
             Case::Saved => {
@@ -314,6 +316,12 @@ impl Test<'_> {
         assert_eq!(self.copied(name), [there; 2], "{name}: {}", self.with(|this| this.status.clone()));
     }
 
+    fn first_is_copied(&mut self) {
+        self.scene_has(COPY, true);
+        let next = self.with(|this| this.nodes.iter().skip_while(|node| node.path != FIRST).nth(1).map(|node| node.path.clone()));
+        assert_eq!(next.as_deref(), Some(COPY), "another node was copied");
+    }
+
     fn hidden(&mut self, path: &str) -> bool {
         self.with(|this| this.nodes.iter().find(|node| node.path == path).unwrap().visible == Some(false))
     }
@@ -333,13 +341,12 @@ impl Test<'_> {
                 self.with(|this| assert!(this.busy(), "Duplicate did nothing: {}", this.status));
             }
             2 => {
-                self.scene_has("ExtraFloor1Copy", true);
-                self.scene_has("ExtraFloor2Copy", false);
+                self.first_is_copied();
                 println!("LATE DUPLICATE PASS the node just clicked");
                 self.run_now(Command::Undo);
             }
             3 => {
-                self.scene_has("ExtraFloor1Copy", false);
+                self.scene_has(COPY, false);
                 self.click_row(SECOND);
             }
             4 => {
@@ -401,8 +408,7 @@ impl Test<'_> {
                 self.with(|this| assert!(this.busy() && !settled(this), "only Godot knows what the click hits"));
             }
             15 => {
-                self.scene_has("ExtraFloor1Copy", true);
-                self.scene_has("ExtraFloor2Copy", false);
+                self.first_is_copied();
                 self.run_now(Command::Undo);
             }
             16 => self.click_row(SECOND),
@@ -429,13 +435,13 @@ impl Test<'_> {
                 self.run_now(Command::Delete);
             }
             21 => {
-                self.scene_has("ExtraFloor1Copy", true);
+                self.first_is_copied();
                 self.scene_has(SECOND, false);
                 self.run_now(Command::Undo);
             }
             22 => self.run_now(Command::Undo),
             23 => {
-                self.scene_has("ExtraFloor1Copy", false);
+                self.scene_has(COPY, false);
                 self.scene_has(SECOND, true);
                 println!("LATE RELOAD PASS a click during a reload");
                 self.click_row(FIRST);
@@ -445,8 +451,7 @@ impl Test<'_> {
             }
             24 => {
                 self.scene_has(FIRST, false);
-                self.scene_has("ExtraFloor1Copy", false);
-                self.scene_has("ExtraFloor2Copy", false);
+                self.scene_has(COPY, false);
                 self.with(|this| assert!(this.status.contains("n’est plus dans la scène"), "{}", this.status));
                 println!("LATE DELETED PASS an action on a node that went away does nothing");
                 self.run_now(Command::Undo);
@@ -491,7 +496,7 @@ impl Test<'_> {
                 self.run_now(Command::Duplicate);
             }
             31 => {
-                self.scene_has("ExtraFloor1Copy", true);
+                self.first_is_copied();
                 println!("LATE RESTART PASS the selection survives, and the next one is answered");
                 self.run_now(Command::Undo);
             }
@@ -542,14 +547,14 @@ impl Test<'_> {
             }
             39 => {
                 self.test_limit(false);
-                self.scene_has("ExtraFloor1Copy", true);
+                self.first_is_copied();
                 self.scene_has(SECOND, true);
                 self.with(|this| assert!(this.status.starts_with("Nœud dupliqué. ") && this.status.contains("annulées"), "the lost Delete was not told: {}", this.status));
                 self.with(|this| this.send("late_reload 0"));
                 self.run_now(Command::Undo);
             }
             40 => {
-                self.scene_has("ExtraFloor1Copy", false);
+                self.scene_has(COPY, false);
                 println!("LATE DROPPED PASS what waited too long is dropped, and the user knows");
             }
             _ => unreachable!(),

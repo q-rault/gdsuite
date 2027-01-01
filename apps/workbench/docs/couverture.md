@@ -39,7 +39,7 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 
 | Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Arbre de scène | 43 | 18 | 3 | 10 | 4 | 8 |
+| Arbre de scène | 43 | 21 | 0 | 10 | 4 | 8 |
 
 ### Arbre de scène, fonction par fonction
 
@@ -52,7 +52,10 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ✅ | Cut | commande, raccourci | Couper et coller |
 | ✅ | Copy | commande, raccourci | Copier et coller |
 | ✅ | Paste as child | commande, raccourci | Copier et coller |
+| ✅ | Paste as sibling | commande, raccourci | Coller à côté |
+| ✅ | Duplicate | commande, raccourci, clic droit | Dupliquer un nœud |
 | ✅ | Delete | commande, raccourci, clic droit | Supprimer un nœud, ses enfants et leurs connexions |
+| ✅ | Rename | commande, raccourci, clic droit, bouton | Renommer un nœud |
 | ✅ | Access as unique name | commande, clic droit | Donner un nom unique |
 | ✅ | Move up | commande, raccourci | Monter un nœud |
 | ✅ | Move down | commande, raccourci | Descendre un nœud |
@@ -65,9 +68,6 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ✅ | Unlock | commande, raccourci, clic droit | Déverrouiller un nœud |
 | ✅ | Group the children | commande, raccourci, clic droit | Regrouper les enfants d’un nœud |
 | ✅ | Ungroup the children | commande, raccourci, clic droit | Dégrouper les enfants d’un nœud |
-| ↔️ | Paste as sibling | commande, raccourci | Coller à côté : le nœud collé va à la fin, et non juste après le nœud choisi |
-| ↔️ | Duplicate | commande, raccourci, clic droit | Dupliquer un nœud : la copie s’appelle « LampeCopy », et non « Lampe2 » |
-| ↔️ | Rename | commande, raccourci, clic droit, bouton | Renommer avec un nom déjà pris : Godot accepte, et numérote le nom : « Arbre2 » |
 | ☑️ | Choose the root of a new scene |  | `new-scene` |
 | ☑️ | Show favorite nodes |  | `new-scene` |
 | ☑️ | Batch rename |  | `tree` |

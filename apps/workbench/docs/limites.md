@@ -650,7 +650,9 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - Les tests lisibles de `tests/features/` ne couvrent que l’arbre de scène. Ils comparent la scène, pas ce qui est dessiné, ni les messages. *(tests lisibles)*
 - Le compte par fonctions n’existe que pour l’arbre de scène. Les autres domaines comptent encore des éléments, et leurs lignes du registre ne nomment que l’élément principal de chaque commande. *(registre des actions)*
 - Dans le rejeu, Godot reçoit les actions de son panneau, pas de vrais clics. *(tests lisibles)*
-- Une copie s’appelle « LampeCopy » et non « Lampe2 », **Coller à côté** met le nœud à la fin, et un nom déjà pris est refusé au lieu d’être numéroté, contrairement à Godot. *(tests lisibles)*
+- ~~Une copie s’appelle « LampeCopy » et non « Lampe2 », **Coller à côté** met le nœud à la fin, et un nom déjà pris est refusé au lieu d’être numéroté, contrairement à Godot. *(tests lisibles)*~~ Levée : les noms et les places sont ceux de Godot.
+- Un nom déjà pris est numéroté sans séparateur, comme « Arbre2 ». Le réglage `editor/naming/node_name_num_separator` du projet, qui peut donner « Arbre 2 » ou « Arbre_2 », n’est pas suivi. *(noms et places comme Godot)*
+- **Coller** et **Coller à côté** demandent un seul nœud choisi. Avec plusieurs, Godot prend le dernier. *(noms et places comme Godot)*
 
 ## Dépôt et distribution
 

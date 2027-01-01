@@ -9,7 +9,7 @@ use gpui::{App, WeakEntity, Window};
 use std::path::Path;
 use std::time::Instant;
 
-const COPY: &str = "ExtraFloor1Copy";
+const COPY: &str = "ExtraFloor3";
 const STAGE: &str = "stage/stage.tscn";
 
 impl Test<'_> {
@@ -53,7 +53,7 @@ impl Test<'_> {
             1 => self.with(|this| this.select("Circle", false)),
             2 => self.menu(Command::Duplicate),
             3 => {
-                assert_eq!(self.copied("CircleCopy"), [true; 2]);
+                assert_eq!(self.copied("Circle2"), [true; 2]);
                 self.with(|this| this.open_tab(Path::new("game.tscn")).unwrap());
                 self.entity
                     .update(self.cx, |this, cx| {
@@ -138,7 +138,7 @@ impl Test<'_> {
             16 => self.banner("external-reload"),
             17 => {
                 assert_eq!(self.copied("Dehors"), [true; 2]);
-                assert_eq!(self.copied("ExtraFloor2Copy"), [false; 2]);
+                assert_eq!(self.copied("ExtraFloor4"), [false; 2]);
                 self.with(|this| {
                     assert!(!this.document.dirty() && !this.document.can_undo(), "{}", this.status);
                     assert!(this.script.open.as_ref().unwrap().buffer.text().ends_with("# Ici\n# Encore\n") && !this.script_dirty());
@@ -146,7 +146,7 @@ impl Test<'_> {
                 });
             }
             18 => {
-                assert_eq!(self.copied("CircleCopy"), [true; 2]);
+                assert_eq!(self.copied("Circle2"), [true; 2]);
                 self.with(|this| assert!(this.document.dirty() && this.document.can_undo(), "the file nobody else changed keeps its edits"));
                 self.with(|this| this.switch_tab(2).unwrap());
             }
