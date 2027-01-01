@@ -6,22 +6,32 @@ What each workflow is for, and when it runs. Each file's comments say more.
 
 | Workflow | Checks | Runs when |
 | --- | --- | --- |
-| `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always. A change to `apps/` alone only runs `plan` and `check` |
-| `workbench` | GDSuite Workbench: end-to-end tests without a window, unit tests and Clippy on Linux; build, unit tests and Clippy on macOS | `apps/workbench/` or a crate it uses changes. On main, only what no pull request tested |
+| `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always, but only [the jobs the change can affect](#skipping-safely) |
+| `workbench` | GDSuite Workbench on Linux: end-to-end tests without a window, unit tests and Clippy | `apps/workbench/` or the code of a crate it uses changes. A pull request on the crates alone skips the end-to-end tests. On main, only what no pull request tested |
+| `workbench macos` | Workbench's build, unit tests and Clippy on macOS | Code that only macOS compiles changes; also [once a day](#macos) |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
 | `docs` | Builds the GDSuite docs and Playground | On relevant pull requests; deploys after a successful GDSuite release |
 | `Publish Workbench release` | Builds the standalone docs | On Workbench docs pull requests |
-| `vscode`, `zed` | The editor extensions | The extension changes; for `vscode`, also the LSP, gdanalyzer or gdsyntax |
+| `vscode`, `zed` | The editor extensions | The extension changes; for `vscode`, also the LSP and, on main, gdanalyzer or gdsyntax |
 | `action e2e` | The GitHub Action, as a project uses it | `action.yml` or `action/` changes |
 | `setup-godot` | The action that installs Godot in the other workflows | That action or `godot-versions.json` changes |
-| `audit` | Dependencies against RustSec; also on Mondays | A `Cargo.toml` or `Cargo.lock` changes |
+| `audit` | Dependencies against RustSec; also on Mondays | `Cargo.lock` changes |
 | `godot-sync` | gdsyntax's copies of Godot's tests and tables; also on Mondays | Those copies change |
 | `upstream-api-coverage` | How much of GUT and gdUnit4 migrates; also on Mondays | The migration changes (pull requests only) |
 | `upstream-migration-e2e` | Real GUT and gdUnit4 suites, migrated and run; also monthly | The migration or gdtest's runner changes (pull requests only) |
 
-Pull requests don't wait for macOS, except for Workbench, whose users have it.
-GitHub cancels a job that finds no runner within 15 minutes, and this mostly
-happens on macOS. Workbench's macOS job starts once its Linux build passed.
+## macOS
+
+GitHub has few macOS runners, and cancels a job that finds none within 15 minutes.
+So macOS is tested where a problem would otherwise reach a user, not on each change:
+
+- GDSuite: Clippy checks its macOS code from Linux on each change. `e2e` runs all its
+  tests on macOS before each nightly and each release, and `build-artifacts` builds it.
+- Workbench: `workbench macos` runs each night if Workbench changed since it last
+  passed, and on pull requests that change `engine/`, `shared/`, `launcher/`,
+  `host/src/system/`, `host/src/keys.rs` or the dependencies. Start it by hand on
+  a branch for anything else. Its release tests it in real windows.
+- The GitHub Action and `setup-godot`: one job on main when they change.
 
 ## Workbench's end-to-end tests
 
@@ -31,8 +41,7 @@ logs, and the last picture of each failed mode, are in the `modes-N` artifacts.
 No mode is run again by itself. A `modes N of 9` job stays green when a mode fails:
 only `modes` turns red, once.
 
-A new push doesn't cancel the Linux jobs of the one before, only its macOS job.
-Push a fix as soon as it is ready.
+A new push doesn't cancel the jobs of the one before: push a fix as soon as it is ready.
 
 The runners have no graphics card, so Mesa draws with the processor and the
 tests get longer time limits. A mode that cannot pass there is listed with its
@@ -73,12 +82,15 @@ saves the build caches.
 
 ## After another workflow
 
-- `rerun no runner`: on pull requests, reruns a `ci` or `workbench` run that only
-  failed for want of a runner, up to its third attempt.
+- `rerun no runner`: on pull requests, reruns a `ci`, `workbench` or `workbench macos`
+  run that only failed for want of a runner, up to its third attempt.
 
 ## Skipping safely
 
-`scripts/ci_plan.py` decides what `ci` and `workbench` skip, and
-`scripts/test_ci_plan.py` tests it. On main, `ci` compares with the last commit
+`scripts/ci_plan.py` decides what `ci`, `workbench` and `workbench macos` skip, and
+`scripts/test_ci_plan.py` tests it. For `ci`, its `AREAS` table gives the jobs that a
+change to each folder can affect: a page of the docs only runs the tests on Linux,
+gdtidy starts no Godot, and a file that the table doesn't know runs everything.
+Update it when a test starts to read files of another folder. On main, `ci` compares with the last commit
 it passed on, not with the previous one: `Nightly` and `Cut release` trust a
 green `ci`, so a skipped run must never hide an untested commit.

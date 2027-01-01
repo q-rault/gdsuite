@@ -463,6 +463,8 @@ pub(crate) struct State {
     pub(crate) pixels_after: usize,
     /// What Godot refused, until `session` reports it.
     pub(crate) errors: Vec<String>,
+    /// The last edit refused, by Godot or by the editor, until `session` reports it.
+    pub(crate) refused: Option<String>,
     /// Godot acknowledged the test node's selection in this message.
     pub(crate) selection_ack: bool,
     pub(crate) scene_row: Option<Point<Pixels>>,
@@ -537,6 +539,21 @@ impl State {
 }
 
 impl Workbench {
+    /// Says why an edit was not done.
+    pub(crate) fn refuse(&mut self, error: String) {
+        if self.modes.session {
+            self.test.refused = Some(error.clone());
+        }
+        self.status = error;
+    }
+
+    /// The same for an edit that no end-to-end test expects to be refused: it fails there.
+    /// A session goes on, as the editor does.
+    pub(crate) fn refuse_edit(&mut self, what: &str, error: String) {
+        assert!(self.verify.is_none() || self.modes.session, "{what}: {error}");
+        self.refuse(error);
+    }
+
     /// Asks Godot to say when it is done with all that was asked before, and with what that
     /// left for the end of its frame, as an image to draw. Gives the number that
     /// `test.turned` then reaches.

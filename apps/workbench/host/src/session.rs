@@ -30,6 +30,9 @@ const REST: Duration = Duration::from_millis(100);
 
 type Request = (UnixStream, Vec<String>);
 
+/// Nothing in the window took the last command: a dialog or a field was open.
+static ABSORBED: AtomicBool = AtomicBool::new(false);
+
 /// Why the editor stopped: the last panic, for the answer to the command that caused it.
 static PANIC: Mutex<String> = Mutex::new(String::new());
 
@@ -40,6 +43,8 @@ pub(crate) fn run(mut host: Host<Workbench>, path: &str) -> ! {
         hook(info);
     }));
     host.cx.update(|cx| cx.set_prompt_builder(gpui::fallback_prompt_renderer));
+    // Only what the window lets through comes here.
+    host.cx.update(|cx| _ = cx.on_action(|_: &RunCommand, _| ABSORBED.store(true, Ordering::Relaxed)));
     let requests = listen(path);
     // The first start of Godot compiles its shaders.
     let started = Instant::now();
@@ -200,8 +205,7 @@ impl Host<Workbench> {
                 if !self.with(|this, _, _| this.can_run(command)) {
                     return Err(format!("{name} is not available now"));
                 }
-                let focus = self.with(|this, _, _| this.focus.clone());
-                self.act(|window, cx| focus.dispatch_action(&RunCommand(command), window, cx));
+                return self.run_command(name, command);
             }
             "select" => {
                 word(1)?;
@@ -313,6 +317,50 @@ impl Host<Workbench> {
         Ok(answer)
     }
 
+    /// Runs a command, and fails if it did nothing that it should have done.
+    fn run_command(&mut self, name: &str, command: Command) -> Result<Value, String> {
+        self.settle();
+        // What the command says must not be taken for what the last one said.
+        self.with(|this, _, _| this.status.clear());
+        let before = self.scene_state();
+        // These panels have the same commands for what is theirs.
+        let elsewhere = self.with(|this, _, _| this.painting() || this.audio_active() || this.sprites.active || this.tile_sets.active);
+        ABSORBED.store(false, Ordering::Relaxed);
+        let focus = self.with(|this, _, _| this.focus.clone());
+        self.act(|window, cx| focus.dispatch_action(&RunCommand(command), window, cx));
+        if ABSORBED.load(Ordering::Relaxed) {
+            return Err(match self.with(|this, window, _| (this.dialog(window), this.typing())) {
+                (Some(dialog), _) => format!("{name} did nothing: the dialog {dialog} is open"),
+                (None, true) => format!("{name} did nothing: a field is being edited"),
+                (None, false) => format!("{name} did nothing here"),
+            });
+        }
+        let settled = self.settle();
+        if !self.open() {
+            return Ok(json!({ "ended": true }));
+        }
+        let mut state = self.state(settled);
+        if state["error"].is_null() && state["errors"].is_null() && !elsewhere && must_act(command) && self.scene_state() == before {
+            // The other histories, as that of the project settings, only say what they did.
+            let status = state["status"].as_str().unwrap_or_default();
+            if status.is_empty() || !matches!(command, Command::Undo | Command::Redo) {
+                state["error"] = json!(format!("{name} changed nothing. {status}").trim_end());
+            }
+        }
+        Ok(state)
+    }
+
+    /// The scene, and what a command can open, without what the editor says of it.
+    fn scene_state(&mut self) -> (String, Value) {
+        let text = self.with(|this, _, _| this.document.text().to_owned());
+        let errors = self.with(|this, _, _| (std::mem::take(&mut this.test.errors), this.test.refused.take()));
+        let mut state = self.state(true);
+        self.with(|this, _, _| (this.test.errors, this.test.refused) = errors);
+        state["status"].take();
+        state["palette"] = json!(self.with(|this, _, _| this.add_palette));
+        (text, state)
+    }
+
     fn state(&mut self, settled: bool) -> Value {
         self.with(|this, window, _| {
             let (steps, done) = this.document.steps();
@@ -326,10 +374,14 @@ impl Host<Workbench> {
                 "panels": Panel::ALL.into_iter().filter(|panel| this.panel_shown(*panel)).map(|panel| format!("{panel:?}")).collect::<Vec<_>>(),
                 "window": numbers(Bounds::new(Default::default(), window.viewport_size())),
                 "typing": this.number_input.is_some() || this.rename_input.is_some(),
+                "dialog": this.dialog(window),
             });
             let errors = std::mem::take(&mut this.test.errors);
             if !errors.is_empty() {
                 state["errors"] = json!(errors);
+            }
+            if let Some(refused) = this.test.refused.take() {
+                state["error"] = json!(refused);
             }
             if !settled {
                 state["error"] = json!("Godot did not finish in time");
@@ -339,7 +391,29 @@ impl Host<Workbench> {
     }
 }
 
+/// Whether actions.toml says that the command changes the scene: all those of the scene
+/// tree, but the `quiet` ones. A history has to have something to give back.
+fn must_act(command: Command) -> bool {
+    let domains: toml::Table = toml::from_str(include_str!("actions.toml")).expect("actions.toml");
+    let name = format!("{command:?}");
+    let listed = |action: &toml::Value| action.get("command").and_then(toml::Value::as_str) == Some(&name) && action.get("quiet").is_none();
+    matches!(command, Command::Undo | Command::Redo) || domains["Scene tree"].as_array().is_some_and(|actions| actions.iter().any(listed))
+}
+
 impl Workbench {
+    /// The dialog that waits for an answer. Most have this name among the `elements`, after `floating:`.
+    fn dialog(&self, window: &Window) -> Option<&'static str> {
+        let open = [
+            (window.has_active_prompt(), "quit"),
+            (self.external.asked.is_some(), "newer-files"),
+            (self.node_classes.dialog.is_some(), "create"),
+            (self.tree_tools.renaming.is_some(), "rename"),
+            (self.sprites.cutter.is_some(), "cutter"),
+            (self.command_search.is_some(), "search"),
+        ];
+        open.into_iter().find_map(|(open, name)| open.then_some(name))
+    }
+
     /// Whether the scene is there, or Godot refused it.
     fn loaded(&self) -> bool {
         !self.nodes.is_empty() || !self.test.errors.is_empty() || self.document.is_empty()

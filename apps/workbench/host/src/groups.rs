@@ -186,7 +186,7 @@ impl Workbench {
         self.number_input = None;
         let change = self.document.set_mark(paths, mark, on, &self.selected_paths);
         if let Err(error) = self.stage_nodes(change) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -262,7 +262,7 @@ impl Workbench {
                 cx.stop_propagation();
                 window.focus(&this.focus, cx);
                 if let Err(error) = act(this) {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             }))
@@ -301,7 +301,7 @@ impl Workbench {
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                     this.number_input = None;
                     if let Err(error) = this.toggle_group(&toggled) {
-                        this.status = error;
+                        this.refuse(error);
                     }
                     cx.notify();
                 })),

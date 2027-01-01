@@ -128,7 +128,7 @@ impl Workbench {
 
     fn try_particles(&mut self, act: impl FnOnce(&mut Self) -> Result<(), String>) {
         if let Err(error) = act(self) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
