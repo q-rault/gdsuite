@@ -417,7 +417,8 @@ func _release_materials(scene: Node) -> void:
 		geometry.material_override = null
 		geometry.material_overlay = null
 		var mesh := geometry as MeshInstance3D
-		if mesh:
+		# Without its mesh, the node still counts surfaces that the renderer has no more.
+		if mesh and mesh.mesh:
 			for surface in mesh.get_surface_override_material_count():
 				mesh.set_surface_override_material(surface, null)
 

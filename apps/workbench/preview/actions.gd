@@ -271,7 +271,7 @@ func _duplicate(paths: Array, names: Array) -> void:
 		for from: Node in copies:
 			for meta in from.get_meta_list():
 				copies[from].set_meta(meta, _in_copy(from.get_meta(meta), copies))
-			if engine.painted.has(from):
+			if from is MeshInstance3D and engine.painted.has(from):
 				copies[from].material_overlay = engine.painted[from]
 		parent.add_child(copy)
 		copy.name = names[index]
@@ -331,7 +331,7 @@ func _keep_resource(edited: Dictionary) -> Variant:
 			object.set_meta(meta[0], meta[1])
 	elif edited.script:
 		_keep_edit(edited)
-	elif edited.name == "material_overlay" and engine.painted.has(object):
+	elif edited.name == "material_overlay" and object is MeshInstance3D and engine.painted.has(object):
 		# The selection is drawn with it: see `_scene_value`.
 		undo.append(_paint.bind(object, engine.painted[object]))
 		_paint(object, edited.value)

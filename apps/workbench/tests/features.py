@@ -85,6 +85,15 @@ class Workbench:
     def text(self):
         return self.do("text")["text"]
 
+    def close(self):
+        """Ends the session. What Godot printed as an error fails the tests, even if the scene is right."""
+        check("close", self.name)
+        lines = (EDITOR / ".build/check" / f"session-{self.name}.log").read_text(encoding="utf-8", errors="replace").splitlines()
+        errors = [index for index, line in enumerate(lines) if "ERROR:" in line]
+        if errors:
+            print(f"FAIL Godot printed {len(errors)} errors. The first one:\n" + "\n".join(lines[errors[0]:errors[0] + 8]), flush=True)
+        return not errors
+
     def run(self, action, way=None):
         label = self.labels[action.command]
         if way == "key" and getattr(action, SYSTEM):
@@ -342,8 +351,7 @@ def main():
         finally:
             if replaying.poll() is None:
                 replaying.kill()
-            if editor:
-                check("close", editor.name)
+            quiet = editor.close() if editor else False
         answers = json.loads((work / "rejeu.json.done").read_text(encoding="utf-8"))
         scenes = [SCENE, *(f"essai{index}.tscn" for index in range(len(tests))), *files]
         again = [f"again:res://{scene}" for scene in exact]
@@ -382,7 +390,7 @@ def main():
             print("    " + problem.replace("\n", "\n      "))
     print(f"REPORT {report(results)}")
     print(f"FEATURES {len(tests) + len(together) - failed}/{len(tests) + len(together)} in {time.time() - began:.1f}s")
-    if failed:
+    if failed or not quiet:
         sys.exit(1)
     # As platformer.sh does, for check.sh.
     print("MODE PASSED")

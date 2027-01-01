@@ -37,7 +37,7 @@ PLATFORM = [{"action": "create", "class": "StaticBody3D", "parent": ".", "name":
             {"action": "create", "class": "CollisionShape3D", "parent": "@sol", "name": "Collision", "as": "collision"},
             {"action": "set_property", "node": "@collision", "property": "shape", "value": {"new": "BoxShape3D"}},
             {"action": "set_property", "node": "@collision", "property": "shape›size", "value": [6, 1, 6]},
-            {"action": "transform", "node": "@sol", "position": [0, 1, 4]}]
+            {"action": "transform", "node": "@sol", "position": [5, 1, -1]}]
 LAMP = [{"action": "create", "class": "OmniLight3D", "parent": "Jardin", "name": "Phare"}]
 
 
@@ -397,7 +397,7 @@ def main():
                         except Refused:
                             pass
         finally:
-            sessions.check("close", editor.name)
+            failed += not editor.close()
     if failed:
         sys.exit(1)
     # As platformer.sh does, for check.sh.
