@@ -83,10 +83,12 @@ impl crate::Workbench {
         }
     }
 
-    /// Lets what fills its parent show over the 3D view.
+    /// Lets its parent show over the 3D view, with the border that each of them has.
     pub(crate) fn cover(&self, cover: Cover, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement + use<> {
         use gpui::Styled;
         let entity = cx.entity();
+        // An absolute child is placed inside the border.
+        let border = gpui::px(if cover == Cover::Drop { 2. } else { 1. });
         gpui::canvas(
             move |bounds, _, cx| {
                 entity.update(cx, |this, _| {
@@ -101,7 +103,7 @@ impl crate::Workbench {
             |_, _, _, _| {},
         )
         .absolute()
-        .inset_0()
+        .inset(-border)
     }
 }
 

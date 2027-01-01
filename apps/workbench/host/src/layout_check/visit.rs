@@ -530,7 +530,14 @@ impl Host<Workbench> {
             let look = self.look();
             let buttons: Vec<_> = look.controls.iter().filter(|(name, _)| ["agent:before", "agent:after", "agent:refuse", "agent:accept"].contains(&name.as_str())).collect();
             let card = look.controls.get("agent:card").map(|card| card.bounds).unwrap_or_default();
-            let problems = apart(&buttons, card);
+            let mut problems = apart(&buttons, card);
+            // macOS draws the view over the window, but for this hole. The border is around what has the name.
+            let whole = card.dilate(px(1.));
+            let hole = self.with(|this, _, _| this.covered).map(|(hole, _)| hole).unwrap_or_default();
+            if hole.intersect(&whole) != whole {
+                let detail = format!("the view leaves {hole:?} to it");
+                problems.push(Problem { control: "agent:card".into(), kind: Kind::BehindView, serious: true, detail, bounds: whole });
+            }
             let screen = format!("the card of an agent, text {text:?}");
             let names: Vec<_> = buttons.iter().map(|(name, _)| (*name).clone()).collect();
             report.visit(&format!("{profile:?}, {screen}"), &size_name(room), names.len() == 4, names);
