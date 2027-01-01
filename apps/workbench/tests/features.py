@@ -1,6 +1,7 @@
 """Proves the actions that the tables of tests/features/*.md describe, on a real editor without a window.
 
-check.sh e2e runs it as the `features` mode, after the test build. For each test:
+check.sh e2e runs it after the test build, as several modes that share the tests: `parts` in
+tools/features.py. `check.sh e2e features` runs them all. For each test:
 
 - Workbench does the steps, and each action changes the scene;
 - one undo after the other gives back the first scene to the byte, and redo the last one;
@@ -10,9 +11,9 @@ check.sh e2e runs it as the `features` mode, after the test build. For each test
 - the real editor of Godot does the same steps, and saves the same scene, or the gap of the test;
 - Godot saves our scene line for line when the test makes or chooses a resource.
 
-Then tests/chains.py proves that several actions are done together, or not at all.
+One of the modes, features-chains, proves with tests/chains.py that several actions are done together, or not at all.
 
-What each action changed is in features-report.md, next to the log: read it for a new test.
+What each action changed is in <mode>-report.md, next to the log: read it for a new test.
 """
 import difflib
 import json
@@ -163,8 +164,9 @@ class Workbench:
                 self.do("key", "enter")
 
     def undo_all(self):
-        while self.do("state")["undo"]:
-            self.do("run", "Undo")
+        left = self.do("state")["undo"]
+        while left:
+            left = self.do("run", "Undo")["undo"]
 
 
 def without_ids(text):
@@ -310,21 +312,33 @@ def lines_of(read, index, extra):
     return found + [f"[{file}] {line}" for file in extra for line in read[f"res://{file}"] or ["illisible"]]
 
 
-def report(results):
+def report(results, mode):
     """What each action did, for the person who reads a new test."""
-    lines = ["# Ce que les actions ont changé", "", "Page écrite par `./check.sh e2e features`, à partir des scènes que Godot relit."]
+    lines = ["# Ce que les actions ont changé", "", f"Page écrite par `./check.sh e2e {mode}`, à partir des scènes que Godot relit."]
     for test, change, gap in results:
         lines += ["", f"## {test.name}", "", " ".join(f"`{step}`" for step in test.steps), "", "```diff", change or "(rien)", "```"]
         if gap:
             lines += ["", f"Écart avec Godot (- Godot, + Workbench) : {test.differs or 'non déclaré'}", "", "```diff", gap, "```"]
-    path = Path(os.environ.get("WORKBENCH_LOG") or CACHE / "check/features").with_name("features-report.md")
+    path = Path(os.environ.get("WORKBENCH_LOG") or CACHE / "check/features").with_name(f"{mode}-report.md")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
-def main():
-    tests = [*features.all_features(), WITNESS]
-    began = time.time()
+def main(mode):
+    parts = features.parts()
+    if mode not in parts:
+        sys.exit(f"Usage: features.py {' | '.join(parts)}")
+    tests = [*parts[mode], WITNESS]
+    proofs = chains.PROOFS if mode == features.CHAINS else {}
+    began, count, turn = time.time(), len(tests) + len(proofs), iter(range(1, 1000))
+
+    def doing(what):
+        """Written at once: a run stopped at its time limit says where it was."""
+        print(f"[{time.time() - began:.0f} s] {what}", flush=True)
+
+    def starts(name):
+        doing(f"{next(turn)}/{count} {name}")
+
     with tempfile.TemporaryDirectory(prefix="features-", ignore_cleanup_errors=True) as folder:
         work = Path(folder).resolve()
         godot_project, replaying = replay(work, tests)
@@ -335,24 +349,27 @@ def main():
             start = editor.text()
             problems = []
             for index, test in enumerate(tests):
+                starts(test.name)
                 scene, found = prove(editor, test, start)
                 (ours / f"essai{index}.tscn").write_text(scene, encoding="utf-8", newline="\n")
                 problems.append(found)
             # The scenes that Godot must save as they are.
             exact = {f"essai{index}.tscn": (test.name, problems[index]) for index, test in enumerate(tests)
                      if {"new", "choose", "clear"} & {step.words[0] for step in test.steps}}
-            together = chains.prove(editor, start, ours, exact)
+            together = chains.prove(editor, start, ours, exact, proofs, starts)
             exact = {scene: (*proof, (ours / scene).read_text(encoding="utf-8")) for scene, proof in exact.items()}
             written = [[step.answer for step in test.steps if step.action and step.action.asks == "file"] for test in tests]
             files = sorted({file for one in written for file in one})
             for file in files:
                 shutil.copy(editor.folder / "project" / file, ours / file)
+            doing("le rejeu dans Godot")
             finish(replaying, work / "profil-rejeu", "le rejeu dans Godot")
         finally:
             if replaying.poll() is None:
                 replaying.kill()
             quiet = editor.close() if editor else False
         answers = json.loads((work / "rejeu.json.done").read_text(encoding="utf-8"))
+        doing("la lecture des scènes par Godot")
         scenes = [SCENE, *(f"essai{index}.tscn" for index in range(len(tests))), *files]
         again = [f"again:res://{scene}" for scene in exact]
         reading = [(name, *read(work, name, project, scenes, more)) for name, project, more in (("workbench", ours, again), ("godot", godot_project, []))]
@@ -388,7 +405,7 @@ def main():
         print(f"{'FAIL' if found else 'PASS'} {name}")
         for problem in found:
             print("    " + problem.replace("\n", "\n      "))
-    print(f"REPORT {report(results)}")
+    print(f"REPORT {report(results, mode)}")
     print(f"FEATURES {len(tests) + len(together) - failed}/{len(tests) + len(together)} in {time.time() - began:.1f}s")
     if failed or not quiet:
         sys.exit(1)
@@ -397,4 +414,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "")

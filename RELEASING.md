@@ -21,7 +21,7 @@ counts, even a docs change, a version bump or a revert, except those that
 only change `apps/`: GDSuite Workbench is not part of these releases. A missing or
 unsuccessful CI result defers the scheduled build until the next check.
 
-Set `PAUSE_NIGHTLY=true` to suspend the schedule. Manual runs on main
+Set `PAUSE_NIGHTLY=true` to suspend the schedule, and Workbench's nightlies too. Manual runs on main
 default to a dry run. Clear **dry_run** to publish without waiting for the
 interval or another commit. Before building and again before publishing,
 the workflow rejects stale versions and retries from older runs.
@@ -59,6 +59,24 @@ The tag and the squash commit therefore have different SHAs. The archives
 are rebuilt with the stable version. Leave promotion unchecked for an
 independent release, including alpha, beta and RC builds.
 
+## Release notes
+
+`scripts/release_notes.py` writes the notes of both products. It takes GitHub's list
+of pull requests and keeps those whose files concern the product:
+
+- **GDSuite:** all except those that only change Workbench, CI, tests, the release
+  scripts or the agents' instructions. A folder the script doesn't know is listed.
+- **Workbench:** those that change `apps/workbench/`, its docs, or the code of a crate
+  it uses. A pull request can be in both.
+
+A stable release lists everything since the previous stable one, whatever the nightlies
+in between. A Workbench release starts from the previous Workbench release. A nightly
+starts from the last nightly or release of its product, and links to the changes since
+the last release. Only the list is filtered: GitHub's comparison links show every commit.
+
+To see the notes without releasing, run `python scripts/release_notes.py gdsuite v<version>`
+with a `GH_TOKEN` that can write contents. Update the patterns at its top when a folder moves.
+
 ## Releasing
 
 **Actions → Cut release → Run workflow**, on `main`:
@@ -77,9 +95,9 @@ which `doctor` shows) and `Cargo.lock`, bumps the
 [workspace crates](#workspace-crates) that changed, runs the tests (only `cargo check` when main's CI already passed on that commit), merges
 `release: v<version>` into `main` through a pull request it opens and merges
 itself (`main` takes no direct push), pushes the tag and starts Publish release.
-The run summary shows the version it picked. The docs workflow starts after
-Publish release succeeds. A pushed tag or a release still waiting for a runner
-cannot publish docs.
+The run summary shows the version it picked. After creating the GitHub
+release, Publish release dispatches the docs workflow on `main` in a separate
+job. Follow the docs run for the deployment result.
 
 A stable release also moves the major tag (`v0`, later `v1`) to itself:
 projects run the GitHub Action (`action.yml`) with
@@ -139,6 +157,11 @@ Uploading it to the Godot Asset Store is a manual step: see
 
 ## When a release fails
 
+- **The GitHub release exists and the docs are stale**: if the **Start the
+  docs deployment** job failed, use **Re-run failed jobs** in Publish release
+  to retry the dispatch. To start a fresh deployment by hand, open
+  **Actions → docs → Run workflow** and select `main`, or run
+  `gh workflow run docs.yml --repo q-rault/gdsuite --ref main`.
 - **Publish release failed on a transient error** (runner or network): open
   the run and use **Re-run failed jobs**.
 - **It needs a fix, and crates.io does not have the version yet**: delete the
@@ -227,3 +250,17 @@ deployment can retry from the same release asset.
 After the first successful Pages deployment, set `WORKBENCH_DOCS_LIVE=true`
 as a GDSuite repository variable. The next GDSuite release built from source
 with the switch will link to the live Workbench site.
+
+### Workbench nightlies
+
+**Workbench nightly** runs after each `workbench macos` run on main, so once a day. It
+takes the commit macOS passed on, and publishes it when Workbench changed since its last
+nightly or release and `workbench` passed on Linux with the same files. Otherwise the
+next day tries again. The tag is `workbench-v<version>-nightly.<date>.<run>.<attempt>`,
+with the version of `apps/workbench/host/Cargo.toml.in`, or the patch after it once that
+version is released.
+
+It is a source prerelease, like the others. It has no `workbench-docs.tar.gz`: the public
+site would publish its docs instead of the release's. It did not run in real macOS
+windows, which only **Publish Workbench release** does. To run it by hand, start it on
+`main`: **dry run** is on by default.

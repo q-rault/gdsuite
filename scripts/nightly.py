@@ -21,7 +21,8 @@ NIGHTLY = re.compile(r"v(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.(\d+)\.(\d+)")
 GAP = timedelta(hours=12)
 # GDSuite Workbench has its own releases: nothing here ships in a nightly.
 NOT_SHIPPED = ("apps", ".github/actions/workbench-linux", *(f".github/workflows/{name}.yml" for name in (
-    "workbench", "workbench-godot-tools", "workbench-macos", "workbench-release")))
+    "workbench", "workbench-godot-tools", "workbench-macos", "workbench-nightly", "workbench-package",
+    "workbench-release")))
 # Only fetch release metadata, including older pages after retries.
 QUERY = """
 query($owner: String!, $name: String!, $endCursor: String) {

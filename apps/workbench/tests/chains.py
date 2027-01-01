@@ -394,25 +394,29 @@ def refused_targets(editor, start, say):
                 say(f"{actions[place]} est refusée, mais l’éditeur a changé")
 
 
-def prove(editor, start, folder, exact):
-    """`exact` takes the scenes that Godot must save as they are, written in `folder`."""
+PROOFS = {
+    "Enchaîner huit actions, annuler en une fois, rétablir": one_undo,
+    "Une action refusée au milieu : rien ne change": nothing_when_one_fails,
+    "Le même enchaînement deux fois donne le même fichier": twice_the_same,
+    "Calculer sans appliquer ne change rien": computing_changes_nothing,
+    "Créer, placer, dupliquer, déplacer la copie, supprimer l’original": whole_life,
+    "Une copie encore à l’essai dans Godot est comme l’original": copies_like_the_originals,
+    "Ce que Godot essaie pour un calcul est défait": godot_takes_back_its_tries,
+    "Monter une plateforme complète, annuler en une fois, deux fois le même fichier": whole_platform,
+    "Une copie partage ses ressources, puis prend la sienne": copies_share,
+    "Une ressource dans une ressource, un emplacement rempli puis vidé": resources_in_resources,
+    "Régler un fichier de ressource dans un enchaînement": one_resource_file,
+    "Essayer un autre maillage rend les matériaux de ses surfaces": surfaces_come_back,
+    "Une ressource qui ne va pas est refusée, avec son rang": refused_resources,
+    "Une cible supprimée, la racine et un nœud d’une instance sont refusés": refused_targets,
+}
+
+
+def prove(editor, start, folder, exact, proofs, starts):
+    """`exact` takes the scenes that Godot must save as they are, written in `folder`. `starts` hears the name of each."""
     found = []
-    for name, proof in {
-        "Enchaîner huit actions, annuler en une fois, rétablir": one_undo,
-        "Une action refusée au milieu : rien ne change": nothing_when_one_fails,
-        "Le même enchaînement deux fois donne le même fichier": twice_the_same,
-        "Calculer sans appliquer ne change rien": computing_changes_nothing,
-        "Créer, placer, dupliquer, déplacer la copie, supprimer l’original": whole_life,
-        "Une copie encore à l’essai dans Godot est comme l’original": copies_like_the_originals,
-        "Ce que Godot essaie pour un calcul est défait": godot_takes_back_its_tries,
-        "Monter une plateforme complète, annuler en une fois, deux fois le même fichier": whole_platform,
-        "Une copie partage ses ressources, puis prend la sienne": copies_share,
-        "Une ressource dans une ressource, un emplacement rempli puis vidé": resources_in_resources,
-        "Régler un fichier de ressource dans un enchaînement": one_resource_file,
-        "Essayer un autre maillage rend les matériaux de ses surfaces": surfaces_come_back,
-        "Une ressource qui ne va pas est refusée, avec son rang": refused_resources,
-        "Une cible supprimée, la racine et un nœud d’une instance sont refusés": refused_targets,
-    }.items():
+    for name, proof in proofs.items():
+        starts(name)
         problems = []
         editor.undo_all()
         editor.do("select", "Maison/Lampe")

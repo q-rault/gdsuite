@@ -96,6 +96,10 @@ class Feature:
     def actions(self):
         return [step.action for step in self.steps if step.action]
 
+    def gestures(self):
+        """How long it takes: a person types `1,2,3` in three fields."""
+        return sum(step.words[2].count(",") + 1 if step.words[0] in ("set", "place") else 1 for step in self.steps)
+
 
 def read_step(text, known):
     """A step, or why it is none."""
@@ -155,9 +159,32 @@ def read(path, known=None):
     return found
 
 
-def all_features():
+def files():
+    """The tests of each file, by its name."""
     known = actions()
-    return [feature for path in sorted(FOLDER.glob("*.md")) if path.name != "LISEZMOI.md" for feature in read(path, known)]
+    return {path.stem: read(path, known) for path in sorted(FOLDER.glob("*.md")) if path.name != "LISEZMOI.md"}
+
+
+def all_features():
+    return [feature for tests in files().values() for feature in tests]
+
+
+# A mode of check.sh has a time limit: a file whose tests have more gestures than this gives one more mode.
+MOST = 30
+# The mode of tests/chains.py, which has proofs of its own.
+CHAINS = "features-chains"
+
+
+def parts(found=None):
+    """The modes that share the tests → their tests. The longest go first, each to the
+    mode of its file that has the fewest gestures."""
+    shared = {}
+    for name, tests in (files() if found is None else found).items():
+        modes = [[] for _ in range(-(-sum(map(Feature.gestures, tests)) // MOST))]
+        for test in sorted(tests, key=Feature.gestures, reverse=True):
+            min(modes, key=lambda mode: sum(map(Feature.gestures, mode))).append(test)
+        shared |= {f"features-{name}-{number}": mode for number, mode in enumerate(modes, 1)}
+    return shared | {CHAINS: []}
 
 
 # What a test says of the scenes, once Workbench and Godot are done.
@@ -194,3 +221,8 @@ def proofs(tests):
             for action in test.actions():
                 found.setdefault(action, (test.name, ""))
     return found
+
+
+if __name__ == "__main__":
+    # For check.sh.
+    print(*parts())

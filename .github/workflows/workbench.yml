@@ -25,7 +25,7 @@ on:
       - .github/actions/setup-godot/**
       - apps/workbench/**
       - '!apps/workbench/**/*.md'
-      # These pages are tests: the features mode runs their tables.
+      # These pages are tests: the features modes run their tables.
       - apps/workbench/tests/features/*.md
       # workbench-godot-tools.yml checks these.
       - '!apps/workbench/godot/**'
@@ -195,7 +195,7 @@ jobs:
           path: |
             apps/workbench/.build/check/*.result
             apps/workbench/.build/check/*.log
-            apps/workbench/.build/check/features-report.md
+            apps/workbench/.build/check/features-*-report.md
             apps/workbench/.build/check/*-pictures/
           retention-days: 7
           overwrite: true

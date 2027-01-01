@@ -7,7 +7,8 @@
 #   lint               Clippy on the host, for the build that users run and for the
 #                      test build, counting warnings in our code
 #   e2e [-j N] [mode…] end-to-end tests, N at a time (all modes). Without -j,
-#                      three for four cores
+#                      three for four cores. `features`: the modes that share the
+#                      tests of tests/features/
 #   e2e --failed       only the modes that did not pass on their last run
 #   e2e --changed      only the modes named after a file this branch changed
 #   e2e --part N/OF    one part of all modes, for several computers
@@ -63,9 +64,11 @@ esac
 export WORKBENCH_PATIENCE
 mkdir -p "$logs"
 
-# Every mode platformer.sh knows, read from its usage line, plus the default.
+# Every mode platformer.sh knows, read from its usage line, plus the default, and those of the scripts.
 all_modes() {
-  printf 'inspector session features agent '
+  printf 'inspector session agent '
+  python3 -B "$editor/tools/features.py" | tr -d '\r\n'
+  printf ' '
   sed -n 2p "$editor/tests/platformer.sh" | sed 's/.*\[\(.*\)\]/\1/' | tr '|' ' '
 }
 
@@ -158,16 +161,14 @@ run_mode() {
   dock="$(cd "$logs" && pwd)/$mode.dock"
   # Each part of the mode leaves a file here when it ends: see tools/e2e_times.py.
   times="$(cd "$logs" && pwd)/$mode.times"
-  case "$mode" in session|features|agent) script=1 ;; *) script= ;; esac
+  case "$mode" in session|agent) script=$mode ;; features-*) script=features ;; *) script= ;; esac
   if [ -n "$script" ]; then
-    set -- python3 -B "$editor/tests/$mode.py"
+    set -- python3 -B "$editor/tests/$script.py" "$mode"
   else
     set -- "$editor/tests/platformer.sh" "$platformer" "$mode"
   fi
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
-  # This one does each test several times, in step with a real Godot.
-  [ "$mode" = features ] && limit=300
   limit=$((limit * WORKBENCH_PATIENCE))
   rm -rf "$home" && mkdir -p "$home"
   [ -n "${WORKBENCH_ISOLATED:-}" ] || python3 -B "$editor/tools/kept_shaders.py" give "$cache/shaders-tests" "$home" || true
@@ -245,11 +246,13 @@ e2e() {
     -*) echo "e2e: unknown option $1" >&2; return 2 ;;
   esac
   [ "$#" -gt 0 ] || set -- $(all_modes)
+  # One word for the modes that share the readable tests.
+  case " $* " in *" features "*) set -- $(printf '%s\n' "$@" | grep -vx features) $(python3 -B "$editor/tools/features.py" | tr -d '\r') ;; esac
   if [ -n "$WORKBENCH_HEADLESS" ]; then
     build test || return 1
   else
     # A session never has a window.
-    set -- $(printf '%s\n' "$@" | grep -vx 'session\|features\|agent')
+    set -- $(printf '%s\n' "$@" | grep -vx 'session\|features-.*\|agent')
     [ "$#" -gt 0 ] || { echo "e2e: no mode to run in a window"; return 0; }
     build || return 1
     case " $* " in *" profiles "*) build test || return 1 ;; esac

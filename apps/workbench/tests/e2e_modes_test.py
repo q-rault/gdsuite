@@ -7,6 +7,7 @@ import unittest
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import e2e_modes
+import features
 
 MODES = ["inspector", "canvas", "canvas-edit", "tileset", "tree", "sprites", "godot-tree", "godot-sprites"]
 
@@ -71,6 +72,17 @@ class Part(unittest.TestCase):
         for wrong in ("4/3", "0/3", "-1/3", "1/999", "3", "/3", "a/3", ""):
             with self.subTest(wrong), self.assertRaises(SystemExit):
                 e2e_modes.part(wrong, MODES)
+
+    def test_the_readable_tests_are_shared_whole(self):
+        shared = features.parts()
+        self.assertEqual(sorted(test.name for tests in shared.values() for test in tests), sorted(test.name for test in features.all_features()))
+        # One gesture more than a mode takes: a second mode, and both have about as many.
+        tests = [features.Feature(str(number), "", [features.Step(["select", "."], ["."])] * gestures) for number, gestures in enumerate([features.MOST // 2, 1, *[1] * (features.MOST // 2)])]
+        grown = features.parts({"un": tests, "deux": tests[:1]})
+        self.assertEqual(list(grown), ["features-un-1", "features-un-2", "features-deux-1", features.CHAINS])
+        one, two = (sum(test.gestures() for test in grown[f"features-un-{number}"]) for number in (1, 2))
+        self.assertEqual((one + two, abs(one - two)), (features.MOST + 1, 1))
+        self.assertEqual(e2e_modes.changed(["tests/features.py"], list(shared)), (list(shared), []))
 
 
 if __name__ == "__main__":

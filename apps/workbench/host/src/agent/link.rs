@@ -191,7 +191,7 @@ mod tests {
                 Ok(folder) => {
                     assert!(!folder.starts_with(&settings) && folder.as_os_str().len() + NAME <= PATH, "{folder:?}");
                     let (link, _requests) = Link::open(&folder).unwrap();
-                    assert_eq!(sockets(&super::folder(&settings).unwrap()), [link.path.clone()]);
+                    assert_eq!(sockets(&super::folder(&settings).unwrap()), std::slice::from_ref(&link.path));
                     drop(link);
                     std::fs::remove_dir(&folder).unwrap();
                 }
@@ -223,7 +223,7 @@ mod tests {
         assert!(chosen.starts_with(base.path()));
         assert_ne!(chosen, place(&settings.join("b"), Some(base.path().into())).unwrap());
         let (link, _requests) = Link::open(&chosen).unwrap();
-        assert_eq!(sockets(&place(&settings, Some(base.path().into())).unwrap()), [link.path.clone()]);
+        assert_eq!(sockets(&place(&settings, Some(base.path().into())).unwrap()), std::slice::from_ref(&link.path));
         drop(link);
         std::fs::remove_dir(&chosen).unwrap();
         // Another account left something there.

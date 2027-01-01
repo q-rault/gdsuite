@@ -66,6 +66,16 @@ jobs:
           python3 scripts/nightly.py verify
           cp scripts/install.sh scripts/install.ps1 dist/
           echo "Verified $TAG from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Nightly from $GITHUB_SHA. Use \`gdsuite update --channel stable\` to switch back."
+            echo
+            python3 -B scripts/release_notes.py gdsuite "$TAG" "$GITHUB_SHA"
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish the version before updating the channel
         if: github.event_name == 'schedule' || !inputs.dry_run
         env:
@@ -75,7 +85,7 @@ jobs:
           python3 scripts/nightly.py check-main FETCH_HEAD
           python3 scripts/nightly.py check-order
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "GDSuite $TAG" --notes "Nightly from $GITHUB_SHA. Use gdsuite update --channel stable to switch back."
+            --title "GDSuite $TAG" --notes-file "$RUNNER_TEMP/notes.md"
           if gh release view nightly >/dev/null 2>&1; then
             gh release upload nightly dist/download.cfg --clobber
           else

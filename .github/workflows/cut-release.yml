@@ -3,9 +3,10 @@
 # bumps the version (scripts/release.py bump) and Cargo.lock, runs the
 # tests, merges `release: v<version>` into main through a PR, pushes the tag, then starts
 # Publish release (release.yml) on that tag (crates.io, archives, GitHub
-# release). Docs deploy after Publish release succeeds. A tag pushed with the default token starts no
-# workflow, hence the explicit `gh workflow run`. See RELEASING.md for how
-# the version is picked.
+# release). Publish release dispatches the docs workflow after creating the
+# GitHub release. A tag pushed with the default token starts no workflow,
+# hence the explicit `gh workflow run`. See RELEASING.md for how the version
+# is picked.
 name: Cut release
 
 on:

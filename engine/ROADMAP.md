@@ -1,0 +1,52 @@
+# GDSuite Engine roadmap
+
+The goal is observable runtime compatibility for unmodified Godot standard
+projects, including native extensions on targets in the contract. C# and the
+stock Godot editor are outside the goal. Each milestone expands a versioned
+matrix of builds, platforms, features and tests. A claim of 100% compatibility
+must name the exact contract it covers.
+
+Use upstream tests, a corpus of real projects and differential runs against
+pinned Godot builds. Preserve failures as regression cases. Establish
+conformance before optimizing each subsystem. Compare repeatable performance
+baselines only when both implementations perform equivalent observable work.
+
+## 0. Establish the contract and launch the first project
+
+Ship the [v1 coverage matrix](README.md#conformance-contract-v1), exact
+4.8-stable oracle check, bounded differential runner and retained CI logs
+alongside a working executable. Exercise lifecycle order and input-dependent
+local and inherited translations in an unchanged project. This first slice
+also starts milestone 1.
+
+## 1. Expand headless Node2D execution
+
+Run a broader Node2D project unchanged. Extend lifecycle and ordering tests to
+tree mutations, reparenting, signals, deferred calls and `queue_free`. Check
+transform propagation across those operations. Measure native Godot 4.8
+reads, writes and cache behavior to establish a comparison baseline.
+
+## 2. Build the core runtime
+
+Implement Variant semantics, Object and RefCounted lifetimes, ClassDB,
+resources and relevant binary formats. Expand GDScript compilation and
+execution and run upstream language and runtime tests. Trial a minimal
+GDExtension early, before committing to the native interface.
+
+## 3. Run a playable 2D project
+
+Exercise real input, rendering, UI, audio, physics, persistence and imported
+assets together. Replay inputs and compare state, output and saved data
+across runs of the same project.
+
+## 4. Broaden project and platform support
+
+Cover 3D, shaders, navigation, networking, file formats and PCK loading.
+Validate the GDExtension ABI with unmodified native extensions on supported
+targets. Add platform backends and export support.
+
+## 5. Close remaining discrepancies
+
+Gate releases on the project corpus, upstream tests and differential edge
+cases. Publish results and known gaps by version, platform and feature.
+Track performance regressions alongside behavior for each comparable workload.
