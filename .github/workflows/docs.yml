@@ -45,9 +45,10 @@ jobs:
       gdsuite: ${{ steps.sites.outputs.gdsuite }}
       engine: ${{ steps.sites.outputs.engine }}
     steps:
+      # Deploying lists the tags; a pull request is only compared with its base.
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       # A pull request only builds the sites it can affect.
       - id: sites
         run: python3 -B scripts/ci_plan.py docs
@@ -161,18 +162,38 @@ jobs:
           node-version: 20
       # The Playground page runs gdanalyzer and gdtidy as WebAssembly.
       # Older tags have no playground.
-      - uses: dtolnay/rust-toolchain@stable
-        if: hashFiles('gdsuite/docs/playground/Cargo.toml') != ''
-        with:
-          targets: wasm32-unknown-unknown
-      - name: Test the playground against the local crates
-        if: hashFiles('gdsuite/crates/gdsyntax/Cargo.toml') != ''
-        run: cargo test --manifest-path gdsuite/docs/playground/Cargo.toml
-      - name: Build the playground
-        if: hashFiles('gdsuite/docs/playground/Cargo.toml') != ''
-        run: scripts/build-playground.sh
+      # With the runner's own Rust: installing the latest takes 10 s more.
+      # Side by side: the tests, the WebAssembly build and npm use different folders.
+      - name: Test and build the playground, install npm packages
         working-directory: gdsuite/docs
-      - run: npm ci && npm run build
+        env:
+          PLAYGROUND: ${{ hashFiles('gdsuite/docs/playground/Cargo.toml') != '' }}
+          LOCAL_CRATES: ${{ hashFiles('gdsuite/crates/gdsyntax/Cargo.toml') != '' }}
+        run: |
+          start() {
+            name=$1; shift
+            "$@" > "$RUNNER_TEMP/$name.log" 2>&1 &
+            pids[$name]=$!
+          }
+          declare -A pids
+          start npm npm ci
+          if [ "$PLAYGROUND" = true ]; then
+            rustup target add wasm32-unknown-unknown
+            start build scripts/build-playground.sh
+          fi
+          if [ "$LOCAL_CRATES" = true ]; then
+            start test cargo test --manifest-path playground/Cargo.toml
+          fi
+          failed=()
+          for name in "${!pids[@]}"; do
+            wait "${pids[$name]}" || failed+=("$name")
+            echo "::group::$name"; cat "$RUNNER_TEMP/$name.log"; echo "::endgroup::"
+          done
+          if [ ${#failed[@]} != 0 ]; then
+            echo "::error::Failed: ${failed[*]}"
+            exit 1
+          fi
+      - run: npm run build
         working-directory: gdsuite/docs
         env:
           DOCS_VERSION_PATH: ${{ matrix.path }}
