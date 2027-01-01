@@ -36,9 +36,11 @@ jobs:
       matrix: ${{ steps.versions.outputs.matrix }}
       latest: ${{ steps.versions.outputs.latest }}
     steps:
+      # A pull request is compared with its base, the merge's first parent. main
+      # is compared with the last commit ci passed on, however old.
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,7 +51,15 @@ jobs:
           # Linux covers each series. e2e.yml tests macOS, before each nightly and release.
           latest-on: '["windows-latest"]'
           deprecated: 'true'
-      # A few seconds: not worth a job.
+
+  # Out of plan, which every other job waits for.
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The base, for the last step.
+          fetch-depth: 2
       - name: Test the CI and release scripts
         run: |
           python3 -B scripts/test_ci_plan.py
@@ -264,7 +274,7 @@ jobs:
   # One status for branch protection, including failures in the plan.
   check:
     if: always()
-    needs: [plan, lint, package, test, unit, install-scripts]
+    needs: [plan, scripts, lint, package, test, unit, install-scripts]
     runs-on: ubuntu-latest
     steps:
       # alert-on-failure.yml knows this step by its name.

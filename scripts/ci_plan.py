@@ -63,7 +63,7 @@ AREAS = [(re.compile(pattern), jobs) for pattern, jobs in [
     (r"(\.github|apps|action|editors|examples|store|rfcs|crates/[^/]+/rfcs)/", set()),
     (r"(action\.yml|AGENTS\.md|MONOREPO\.md|RELEASING\.md)$", set()),
     (r"scripts/install\.(sh|ps1)$", {"install"}),
-    # plan runs the scripts' own tests.
+    # The scripts job always runs the scripts' own tests.
     (r"scripts/(addon_zip|publish_workspace|release)\.py$", {"lint"}),
     (r"scripts/[^/]+\.py$", set()),
     # Tests compare these pages with the code.
