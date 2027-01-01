@@ -27,8 +27,9 @@ transform propagation across those operations. Measure native Godot 4.8
 reads, writes and cache behavior to establish a comparison baseline.
 
 The [v2 matrix](README.md#conformance-contract-v2) records the startup
-mutation cases and their limits. Dynamic node creation and general frame
-processing remain open.
+mutation cases and their limits. [v10](README.md#conformance-contract-v10) adds
+dynamic node creation, notifications, rotated and scaled transforms, scene
+changes and a main loop with frames, timers and pause.
 The [native baseline](bench) covers six workloads at three depths on a
 Godot 4.8 source build. No cross-runtime speedup has been established.
 
@@ -42,9 +43,11 @@ GDExtension early, before committing to the native interface.
 Partial coverage is listed in [v3](README.md#conformance-contract-v3).
 Two upstream scripts and a standalone Windows extension probe exercise
 specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
-`features` suites on a second interpreter, which reads gdanalyzer's typed tree.
-Running projects on it, runtime errors, ClassDB, binary resources and
-extension integration remain open.
+`features` suites on an interpreter of gdanalyzer's typed tree, and since
+[v10](README.md#conformance-contract-v10) projects run on it too. Next are
+runtime errors that leave a function and let its caller go on, then property,
+method and constant lists. ClassDB, binary resources and extension integration
+remain open.
 
 ## 3. Run a playable 2D project
 
@@ -85,8 +88,7 @@ upstream checks and a known starter mismatch. Full corpus and upstream
 coverage, audiovisual parity, independent extension validation and release
 enforcement remain outstanding. Keep unverified targets separate from passes.
 Seven [upstream cases](conformance/upstream) now include signed literal
-and null-comparison regressions. Default type tags used for null checks
-do not establish full Variant behavior.
+and null-comparison regressions.
 The [startup sampler](README.md#track-cli-startup-performance) retains
 release CLI timings with output validation. It supports explicit
 same-workload baselines. Frame-time and subsystem tracking remain open.

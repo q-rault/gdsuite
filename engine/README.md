@@ -6,13 +6,11 @@ and the milestones beyond this first headless project.
 
 This directory is its own Cargo workspace, with its own lockfile, build output
 and CI. It has no release integration with the CLI or Workbench. The binary
-uses the repository's gdsyntax parser for project settings, scenes and GDScript.
-It lowers supported statements to instructions and runs them
-without Godot. Projects run on this small interpreter.
-
-A [second interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its
-types and engine API database. It covers far more of GDScript, but so far only
-`--gdscript-test` uses it: see [contract v9](#conformance-contract-v9).
+uses the repository's gdsyntax parser for project settings, scenes and resources.
+An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
+and engine API database, without Godot. Projects, PCK files, `--play`,
+`--replay` and `--gdscript-test` all use it. [Contract v10](#conformance-contract-v10)
+describes what projects can do today.
 
 ## Run the project
 
@@ -27,8 +25,11 @@ On Windows use the executable with the `.exe` suffix. The signed integer after
 `--` is the project's first user argument. Each node moves by that many units
 along X and one along Y on entry. The script prints the inherited translation,
 then prints local and global coordinates on readiness and resets its position.
-The runtime drains startup deferred calls and queued deletions before shutdown.
-This startup mode has no frame loop.
+
+Without other options the project runs for one frame, as with Godot's `--quit`.
+`--quit-after FRAMES` runs more of them, and `--quit-after 0` goes on until the
+project calls `quit()`, whose exit code the engine returns. `--fixed-fps FPS`
+gives every frame the same length, which makes a run repeatable.
 
 ## Conformance contract v1
 
@@ -62,7 +63,6 @@ The same build and targets apply. The runner also compares the unchanged
 | Translation | Ancestor changes, subtree reads during entry and exit, global restoration after entry | Rotation, scale, fractional coordinates |
 | Dispatch | Zero-argument local signals with ordered synchronous handlers, FIFO call_deferred, queue_free and deletion status | Signal arguments, external targets, work scheduled during shutdown, frame processing |
 
-Callbacks have a 32-level signal nesting limit and a 100,000-dispatch budget.
 These cases measure specific observations. They provide no estimate of the
 fraction of all Godot projects that can run.
 
@@ -78,7 +78,7 @@ Six named headless cases use the v1 oracle and targets. The sixth runs
 | Resources | Shared preloads of a format 3 text Resource with resource_name | Other properties, binary resources, import remaps |
 | Language | Initialized locals, selected calls, unary minus and binary expressions | General typing, closures and exceptions |
 
-Two [upstream cases](conformance/upstream) run separately in Cargo tests.
+Two [upstream cases](conformance/upstream) run separately.
 The [Windows extension experiment](extension) compares a single DLL in a
 standalone host. Neither contributes to the six project comparisons.
 
@@ -161,7 +161,7 @@ extension compatibility claim.
 
 ## Conformance contract v8
 
-The [case inventory](conformance/compare.py) has twelve named headless
+The [case inventory](conformance/compare.py) had twelve named headless
 comparisons on Windows and Linux x86-64. The additional edited tree case
 reverses signal connection order and queues the same node twice.
 Report a passing count only with the contract, oracle build, target and
@@ -172,7 +172,7 @@ The [gate](conformance/gate.py) writes gate.json and results.json under
 engine/target/conformance. A failed or interrupted run has no complete
 passing report. The repository's [starter](../examples/starter) deliberately
 uses a missing static method. Godot reports that error during import, while
-the engine rejects config/description first. The ordinary gate checks
+the engine rejects the input/move_left setting first. The ordinary gate checks
 that these diagnostics remain reproducible. The stricter
 `--require-corpus` option blocks on this known difference. A passing
 ordinary gate does not imply the starter runs or that the full Godot
@@ -180,10 +180,8 @@ test suite passes.
 
 The upstream inventory includes signed literals, a shift into the sign
 bit, array indexing, object construction and null equality and inequality
-in both operand orders. Several built-ins only have a default type tag for
-null comparison. Non-default construction, formatting and general operations
-on these types remain unsupported. The gate records the upstream names
-in upstream.json separately from the twelve project cases.
+in both operand orders. The gate records the upstream names
+in upstream.json separately from the project cases.
 
 ## Conformance contract v9
 
@@ -205,13 +203,44 @@ write the list again. The report with the reason of each failure is in
 | Area | Evidence | Gaps |
 | --- | --- | --- |
 | Language | Inner and outer classes, inheritance, static data, accessors, lambdas, `match`, iterators, typed containers, enums, `super` | `runtime/errors`: an error stops the script, where Godot returns from the function and goes on |
-| Coroutines | `await` of signals and calls, each on a stack of its own, freed with the object that waits | Awaiting frames and timers: there is no main loop in this mode |
+| Coroutines | `await` of signals and calls, each on a stack of its own, freed with the object that waits | Awaiting frames and timers in this mode: it has no main loop |
 | Built-in types | The constructors, operators, methods and text the cases use, seeded random numbers compared with Godot | Methods that no case uses, `hash()` |
 | Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, property and method lists, engine defaults not listed in the source |
 
 What is missing stops the script with an error instead of giving a guessed
-value. These counts are about this mode only: projects don't run on this
-interpreter yet, so they are not in coverage.json.
+value.
+
+## Conformance contract v10
+
+Projects run on the interpreter of v9, in a scene tree with a main loop. It
+replaces the one of v1 to v8, which only knew the statements of their cases.
+Their tables say what each case first observed. Where a limit of theirs differs
+from the table below, this one is right.
+
+There are eighteen cases: the twelve of v8, which pass unchanged, and six new
+ones, as the first project below also runs from a PCK. They run for several frames with `--fixed-fps`, so that Godot takes the
+same number of physics steps each time.
+
+| Project | Observations |
+| --- | --- |
+| [Scenes](conformance/scenes) | Autoloads, instanced scenes with overrides and editable children, exported resources, nodes and typed collections, groups, unique names, metadata, connections with `binds` and `unbinds`, the same project from a PCK |
+| [Frames](conformance/frames) | `_process` and `_physics_process` order and delta, awaiting frames, timers and calls, deferred calls, pause, process modes and priorities, `quit()` and its exit code |
+| [Changes](conformance/changes) | The notifications, callbacks and signals of nodes that are added, moved, renamed, reparented, hidden, removed and freed, generated names, owners, shutdown |
+| [Transforms](conformance/transforms) | Rotated, scaled and skewed Node2D and Node3D, local and global, in single precision |
+| [Changing](conformance/changing) | `change_scene_to_file`, `change_scene_to_packed` and `reload_current_scene`, when the old scene goes and the new one enters |
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Settings | Application name and main scene, autoloads, viewport and window size, editor and warning settings | Input actions, physics, rendering and every other setting |
+| Nodes | Node, Node2D, Node3D, AudioStreamPlayer2D, with the members the interpreter lists in [tree.rs](src/gdscript/tree.rs) | Other classes and members |
+| Files | Text scenes and resources, scripts, `.gdshader`, short WAV files | Binary scenes and resources, other imported files |
+| Language | As in v9 | A runtime error stops the project, where Godot leaves the function and goes on |
+
+Two differences are known. Godot keeps the temporary values of an expression
+until its statement ends, and here they are freed as soon as nothing uses them.
+Godot warns about unused scene UIDs on stderr, and the engine ignores them.
+A number halfway between two others is rounded as Godot does on the same
+platform: away from zero on Windows, to the even one on Linux.
 
 ## Reproduce the comparison
 
@@ -227,11 +256,12 @@ python -B engine/conformance/gate.py
 ```
 
 The [runner](conformance/compare.py) checks the build ID and launches both
-binaries on the same files with inputs `3` and `-5`. A third case changes a
-node name, initial translation, print label and reset vector in a temporary
-copy. Godot runs with `--headless --no-header --quit`. The runner compares all
+binaries on the same files. The first two cases use the inputs `3` and `-5`, and
+the third changes a node name, initial translation, print label and reset vector
+in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
+or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
-a difference, unchanged input behavior, a nonzero exit, an error diagnostic
+a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
 or a 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

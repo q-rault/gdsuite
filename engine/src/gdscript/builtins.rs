@@ -1,7 +1,7 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
-    ops, random,
-    value::{Arr, Callable, Dict, Value, array, escape, math, num, text},
+    ops, random, system,
+    value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
     vm,
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -44,6 +44,15 @@ fn show_all(args: &[Value], separator: &str) -> Result<String> {
         .map(Value::show)
         .collect::<Result<Vec<_>>>()?
         .join(separator))
+}
+
+/// The bytes of a PackedByteArray.
+pub fn bytes(v: &Value) -> Result<Vec<u8>> {
+    let items = match v {
+        Value::Packed(T::PackedByteArray, a) => a.items.borrow(),
+        _ => bail!("expected a PackedByteArray"),
+    };
+    items.iter().map(|b| Ok(b.to_int()? as u8)).collect()
 }
 
 pub fn utility_from(script: &str, name: &str, args: Vec<Value>) -> Result<Value> {
@@ -113,6 +122,22 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         return Ok(v);
     }
     Ok(match (name, args.as_slice()) {
+        ("var_to_bytes", [Int(n)]) => {
+            let mut bytes = vec![];
+            if let Ok(small) = i32::try_from(*n) {
+                bytes.extend(2u32.to_le_bytes());
+                bytes.extend(small.to_le_bytes());
+            } else {
+                bytes.extend(0x10002u32.to_le_bytes());
+                bytes.extend(n.to_le_bytes());
+            }
+            packed_ints(T::PackedByteArray, bytes.into_iter().map(i64::from))
+        }
+        ("bytes_to_var", [Packed(T::PackedByteArray, _)]) => match bytes(&args[0])?.as_slice() {
+            [2, 0, 0, 0, tail @ ..] => Int(i32::from_le_bytes(tail.try_into()?).into()),
+            [2, 0, 1, 0, tail @ ..] => Int(i64::from_le_bytes(tail.try_into()?)),
+            _ => bail!("only integers can be decoded"),
+        },
         ("weakref", [Object(o)]) => Object(o.weakref()),
         ("print", args) => {
             println!("{}", show_all(args, "")?);
@@ -387,7 +412,37 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
                     && digits.chars().all(|c| c.is_ascii_hexdigit()),
             ))
         }
-        ("FileAccess", "file_exists", [path]) => vm::file_exists(&path.to_text()?).map(Value::Bool),
+        ("FileAccess", "open", [path, mode]) => system::open_file(&path.to_text()?, mode.to_int()?),
+        ("OS", "get_cmdline_user_args", []) => {
+            array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
+        }
+        ("ClassDB", "class_exists", [class]) => {
+            Ok(Value::Bool(engine().class_exists(&class.to_text()?)))
+        }
+        ("ClassDB", "is_parent_class", [class, base]) => Ok(Value::Bool(vm::inherits(
+            &class.to_text()?,
+            &base.to_text()?,
+        ))),
+        ("ResourceLoader", "load", [path]) => vm::load(&path.to_text()?),
+        ("ResourceLoader", "exists", [path]) => {
+            system::file_exists(&path.to_text()?).map(Value::Bool)
+        }
+        ("Engine", "is_editor_hint", []) => Ok(Value::Bool(false)),
+        ("Engine", "get_main_loop", []) => vm::tree().map(Value::Object),
+        ("Engine", "get_process_frames", []) => {
+            Ok(Value::Int(vm::tree()?.scene_tree().process_frames.get()))
+        }
+        ("Engine", "get_physics_frames", []) => {
+            Ok(Value::Int(vm::tree()?.scene_tree().physics_frames.get()))
+        }
+        ("Engine", "is_in_physics_frame", []) => {
+            Ok(Value::Bool(vm::tree()?.scene_tree().in_physics.get()))
+        }
+        ("Time", "get_ticks_msec", []) => Ok(Value::Int(system::ticks_usec() / 1000)),
+        ("Time", "get_ticks_usec", []) => Ok(Value::Int(system::ticks_usec())),
+        ("FileAccess", "file_exists", [path]) => {
+            system::file_exists(&path.to_text()?).map(Value::Bool)
+        }
         _ => bail!("{class}.{name}() is unsupported"),
     }
 }
@@ -535,6 +590,20 @@ pub fn to_float(s: &str) -> f64 {
         .unwrap_or(0.)
 }
 
+/// `String.match`, with `*` and `?`.
+pub fn matches_glob(s: &str, pattern: &str) -> bool {
+    let (s, pattern): (Vec<_>, Vec<_>) = (s.chars().collect(), pattern.chars().collect());
+    fn matches(s: &[char], pattern: &[char]) -> bool {
+        match (pattern, s) {
+            ([], rest) => rest.is_empty(),
+            (['*', after @ ..], _) => (0..=s.len()).any(|i| matches(&s[i..], after)),
+            ([p, after @ ..], [c, rest @ ..]) => (*p == '?' || p == c) && matches(rest, after),
+            _ => false,
+        }
+    }
+    matches(&s, &pattern)
+}
+
 pub fn duplicate(v: &Value, deep: bool) -> Result<Value> {
     let inner = |v: &Value| -> Result<Value> {
         match v {
@@ -620,6 +689,17 @@ pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
 }
 
 fn vector(t: T, c: &[f64], name: &str, args: &[Value]) -> Result<Option<Value>> {
+    if let (T::Rect2 | T::Rect2i, "has_point", [_]) = (t, name, args) {
+        let point = match t {
+            T::Rect2 => T::Vector2,
+            _ => T::Vector2i,
+        };
+        let Value::Math(_, p) = args[0].clone().cast(point)? else {
+            bail!("expected a {}", point.name())
+        };
+        let inside = |i: usize| p[i] >= c[i] && p[i] < f64::from((c[i] + c[i + 2]) as f32);
+        return Ok(Some(Value::Bool(inside(0) && inside(1))));
+    }
     if !matches!(
         t,
         T::Vector2 | T::Vector2i | T::Vector3 | T::Vector3i | T::Vector4 | T::Vector4i | T::Color
@@ -1219,7 +1299,7 @@ fn arity(c: &Callable) -> Result<i64> {
         },
         Callable::Bind(inner, bound) => inner_arity(inner)? - bound.len() as i64,
         Callable::Unbind(inner, n) => inner_arity(inner)? + *n as i64,
-        Callable::Resume(_) => 0,
+        Callable::Resume(_) | Callable::Redraw(_) => 0,
     })
 }
 fn inner_arity(v: &Value) -> Result<i64> {
@@ -1256,7 +1336,7 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => {
                 method(inner, "is_valid", vec![])?.truthy()
             }
-            Callable::Resume(_) => true,
+            Callable::Resume(_) | Callable::Redraw(_) => true,
         }),
         ("get_method", []) => Value::Name(match c {
             Callable::Method(_, name) | Callable::Utility(name) => name.clone(),
@@ -1264,7 +1344,7 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => {
                 method(inner, "get_method", vec![])?.to_text()?
             }
-            Callable::Resume(_) => "resume".into(),
+            Callable::Resume(_) | Callable::Redraw(_) => "resume".into(),
         }),
         ("get_object", []) => match c {
             Callable::Method(v @ (Value::Object(_) | Value::Class(_)), _) => v.clone(),

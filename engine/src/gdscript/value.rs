@@ -8,8 +8,9 @@ use std::{
     rc::Rc,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub enum Value {
+    #[default]
     Nil,
     Bool(bool),
     Int(i64),
@@ -55,6 +56,8 @@ pub enum Callable {
     Bind(Value, Vec<Value>),
     Unbind(Value, usize),
     Resume(Rc<vm::Task>),
+    /// Calls `_draw` of a CanvasItem again.
+    Redraw(Obj),
 }
 
 /// What Godot hashes: `String` and `StringName` with the same text are one key.
@@ -80,6 +83,15 @@ pub fn array(items: Vec<Value>) -> Value {
         items: items.into(),
         ..Default::default()
     }))
+}
+
+pub fn packed_ints(t: T, items: impl IntoIterator<Item = i64>) -> Value {
+    let items: Vec<_> = items.into_iter().map(Value::Int).collect();
+    let items = Arr {
+        items: items.into(),
+        ..Default::default()
+    };
+    Value::Packed(t, items.into())
 }
 
 impl Arr {
@@ -181,6 +193,19 @@ pub fn math(t: T, parts: impl IntoIterator<Item = f64>) -> Value {
     )
 }
 
+/// C's `"%.*f"`. Godot's Windows build rounds a number halfway between two
+/// others away from zero, where Linux takes the even one, as Rust does.
+pub fn fixed(n: f64, places: usize) -> String {
+    let halves = n * 2f64.powi(places as i32 + 1);
+    let tie = halves.trunc() == halves && format!("{n:.*}", places + 1).ends_with('5');
+    let n = match tie && cfg!(windows) {
+        true if n > 0. => n.next_up(),
+        true => n.next_down(),
+        false => n,
+    };
+    format!("{n:.places$}")
+}
+
 /// `String::num`.
 pub fn num(n: f64, decimals: i32) -> String {
     if n.is_nan() {
@@ -191,7 +216,7 @@ pub fn num(n: f64, decimals: i32) -> String {
     }
     // A negative precision falls back to the six decimals of "%lf".
     let places = if decimals < 0 { 6 } else { decimals.min(32) };
-    let mut s = format!("{n:.*}", places as usize);
+    let mut s = fixed(n, places as usize);
     if s.contains('.') {
         s.truncate(s.trim_end_matches('0').len());
         if s.ends_with('.') {
@@ -330,6 +355,20 @@ impl Value {
         match self {
             Self::Array(a) | Self::Packed(_, a) => Some(a.items.borrow().clone()),
             _ => None,
+        }
+    }
+
+    /// Whether what a callable is bound to still exists.
+    pub fn is_alive(&self) -> bool {
+        let Self::Callable(c) = self else {
+            return true;
+        };
+        match &**c {
+            Callable::Method(Self::Object(o), _) | Callable::Redraw(o) => !o.freed.get(),
+            Callable::Lambda(l) => l.is_alive(),
+            Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.is_alive(),
+            Callable::Resume(task) => task.is_waiting(),
+            _ => true,
         }
     }
 
@@ -522,6 +561,7 @@ impl Value {
                 }
                 Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.show()?,
                 Callable::Resume(_) => "GDScriptFunctionState::resume".into(),
+                Callable::Redraw(_) => "CanvasItem::_redraw_callback".into(),
             },
         })
     }

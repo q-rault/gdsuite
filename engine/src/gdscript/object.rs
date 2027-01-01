@@ -1,8 +1,12 @@
 //! Objects: script instances and the few engine members the runtime has.
 use super::{
-    value::{Callable, Value, array, text},
+    resource::Scene,
+    system,
+    tree::{self, NodeData, PREDELETE, Timer, Tree},
+    value::{Callable, Value, packed_ints, text},
     vm::{self, Class, Task},
 };
+use crate::{navigation::Graph, udp::Peer};
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::types::VariantType as T;
 use indexmap::IndexMap;
@@ -12,10 +16,26 @@ use std::{
     rc::{Rc, Weak},
 };
 
-const PREDELETE: i64 = 1;
 const ONE_SHOT: i64 = 4;
 const DEFERRED: i64 = 1;
 const REFERENCE_COUNTED: i64 = 8;
+
+/// What the engine keeps in an object of one of its classes.
+pub enum Native {
+    Plain,
+    Node(Box<NodeData>),
+    Tree(Box<Tree>),
+    Timer(Timer),
+    Scene(Rc<Scene>),
+    Shader(i64),
+    /// A WAV file.
+    Sound(Vec<u8>),
+    Graph(RefCell<Graph>),
+    Peer(RefCell<Peer>),
+    File(system::OpenFile),
+    /// A key pressed for an action.
+    Key(Rc<str>),
+}
 
 pub struct Object {
     pub id: u64,
@@ -26,12 +46,13 @@ pub struct Object {
     props: RefCell<IndexMap<Rc<str>, Value>>,
     meta: RefCell<IndexMap<Rc<str>, Value>>,
     pub freed: Cell<bool>,
-    dying: Cell<bool>,
+    pub dying: Cell<bool>,
+    pub queued: Cell<bool>,
     pub ready: Cell<bool>,
     connections: RefCell<Vec<(Rc<str>, Value, i64)>>,
-    children: RefCell<Vec<Obj>>,
-    parent: RefCell<Weak<Object>>,
-    owner: RefCell<Weak<Object>>,
+    pub native_data: Native,
+    /// The calls of this object's functions that wait for a signal.
+    waiting: RefCell<Vec<Weak<Task>>>,
     /// The coroutine a GDScriptFunctionState stands for, and its result.
     pub task: RefCell<Weak<Task>>,
     /// What a WeakRef points to.
@@ -72,15 +93,27 @@ impl Drop for Obj {
             && self.class.is_some()
             && !self.dying.replace(true)
             && self.is_refcounted()
-            && let Err(e) = self.notify(PREDELETE)
         {
-            vm::record_error(e);
+            if let Err(e) = self.notify(PREDELETE, true) {
+                vm::record_error(e);
+            }
+            self.forget_waiting();
         }
     }
 }
 
 impl Obj {
     pub fn new(native: &str, class: Option<Rc<Class>>) -> Self {
+        let data = match native {
+            "AStar3D" => Native::Graph(Default::default()),
+            "PacketPeerUDP" => Native::Peer(Default::default()),
+            _ if vm::inherits(native, "Node") => Native::Node(NodeData::new(native).into()),
+            _ => Native::Plain,
+        };
+        Self::with(native, class, data)
+    }
+
+    pub fn with(native: &str, class: Option<Rc<Class>>, data: Native) -> Self {
         Self(Rc::new(Object {
             id: vm::next_id(),
             native: native.into(),
@@ -90,11 +123,11 @@ impl Obj {
             meta: Default::default(),
             freed: Cell::new(false),
             dying: Cell::new(false),
+            queued: Cell::new(false),
             ready: Cell::new(false),
             connections: Default::default(),
-            children: Default::default(),
-            parent: Default::default(),
-            owner: Default::default(),
+            native_data: data,
+            waiting: Default::default(),
             task: Default::default(),
             target: Default::default(),
             compiled: Default::default(),
@@ -124,13 +157,15 @@ impl Obj {
         &self.native
     }
 
-    fn notify(&self, what: i64) -> Result<()> {
+    /// Sends a notification to the script, from the base class down, or the
+    /// other way when `reversed`.
+    pub fn notify(&self, what: i64, reversed: bool) -> Result<()> {
         // Each class of the chain that defines _notification gets the call.
         let Some(class) = &self.class else {
             return Ok(());
         };
         let chain = class.chain();
-        let order: Vec<_> = if what == PREDELETE {
+        let order: Vec<_> = if reversed {
             chain
         } else {
             chain.into_iter().rev().collect()
@@ -155,13 +190,12 @@ impl Obj {
             );
         }
         let id = self.show_id();
-        let name = self.props.borrow().get("name").cloned();
-        Ok(match name {
-            Some(name) if self.is_native("Node") => {
-                format!("{}:<{}#{id}>", name.show()?, self.native)
-            }
-            _ => format!("<{}#{id}>", self.native),
-        })
+        let name = match &self.native_data {
+            Native::Node(_) => self.node_name(),
+            _ => "".into(),
+        };
+        let colon = if name.is_empty() { "" } else { ":" };
+        Ok(format!("{name}{colon}<{}#{id}>", self.native))
     }
 
     fn show_id(&self) -> i64 {
@@ -177,116 +211,30 @@ impl Obj {
         self.class.as_ref().is_some_and(|c| c.has_function(name))
     }
 
-    fn free(&self) -> Result<()> {
-        ensure!(!self.is_refcounted(), "Can't free a RefCounted object.");
-        ensure!(!self.freed.get(), "object was already freed");
-        self.dying.set(true);
-        self.notify(PREDELETE)?;
-        for child in self.children.take() {
-            child.free()?;
-        }
-        self.detach();
-        self.freed.set(true);
-        self.connections.take();
+    /// Lets go of what a freed object held.
+    pub fn release(&self) {
+        self.forget_waiting();
+        drop(self.connections.take());
         // Fields can hold the last references to other objects.
         drop(self.fields.take());
-        Ok(())
     }
 
-    fn detach(&self) {
-        if let Some(parent) = self.parent.take().upgrade() {
-            parent.children.borrow_mut().retain(|c| !c.is(self));
-        }
+    pub fn wait(&self, task: &Rc<Task>) {
+        let mut waiting = self.waiting.borrow_mut();
+        waiting.retain(|t| t.strong_count() > 0);
+        waiting.push(Rc::downgrade(task));
     }
-
-    fn name(&self) -> Rc<str> {
-        self.props
-            .borrow()
-            .get("name")
-            .and_then(Value::as_text)
-            .unwrap_or_default()
-    }
-
-    fn add_child(&self, child: &Obj) -> Result<()> {
-        ensure!(!child.is(self), "Can't add child to itself.");
-        ensure!(
-            child.parent.borrow().upgrade().is_none(),
-            "Can't add child, already has a parent."
-        );
-        if child.name().is_empty() {
-            let name = format!("@{}@{}", child.native, child.id);
-            child
-                .props
-                .borrow_mut()
-                .insert("name".into(), Value::Name(name.into()));
-        }
-        ensure!(
-            self.children
-                .borrow()
-                .iter()
-                .all(|c| c.name() != child.name()),
-            "renaming a sibling with the same name is unsupported"
-        );
-        *child.parent.borrow_mut() = Rc::downgrade(&self.0);
-        self.children.borrow_mut().push(child.clone());
-        Ok(())
-    }
-
-    pub fn node(&self, path: &str) -> Result<Option<Obj>> {
-        ensure!(
-            !path.starts_with('/'),
-            "absolute node paths are unsupported"
-        );
-        let mut node = self.clone();
-        for part in path.split('/') {
-            let next = match part {
-                "." => Some(node.clone()),
-                ".." => node.parent.borrow().upgrade().map(Obj),
-                part => match part.strip_prefix('%') {
-                    Some(name) => node.unique(name),
-                    None => node
-                        .children
-                        .borrow()
-                        .iter()
-                        .find(|c| &*c.name() == part)
-                        .cloned(),
-                },
-            };
-            match next {
-                Some(next) => node = next,
-                None => return Ok(None),
+    /// The calls that wait for a signal go with their object.
+    fn forget_waiting(&self) {
+        for task in self.waiting.take() {
+            if let Some(task) = task.upgrade() {
+                task.cancel();
             }
         }
-        Ok(Some(node))
     }
 
-    /// `%Name`: among the nodes this one owns, then among its owner's.
-    fn unique(&self, name: &str) -> Option<Obj> {
-        let owner = self.owner.borrow().upgrade().map(Obj);
-        [Some(self.clone()), owner]
-            .into_iter()
-            .flatten()
-            .find_map(|owner| {
-                let mut pending = owner.children.borrow().clone();
-                while let Some(node) = pending.pop() {
-                    if &*node.name() == name
-                        && node
-                            .props
-                            .borrow()
-                            .get("unique_name_in_owner")
-                            .is_some_and(Value::truthy)
-                        && node
-                            .owner
-                            .borrow()
-                            .upgrade()
-                            .is_some_and(|o| Rc::ptr_eq(&o, &owner.0))
-                    {
-                        return Some(node);
-                    }
-                    pending.extend(node.children.borrow().iter().cloned());
-                }
-                None
-            })
+    pub fn set_meta(&self, name: &str, value: Value) {
+        self.meta.borrow_mut().insert(name.into(), value);
     }
 
     /// An engine property. One never written has to be known here: its
@@ -295,27 +243,34 @@ impl Obj {
         let Some((ty, _)) = vm::native_member(&self.native, |c| c.property(name).cloned()) else {
             return Ok(None);
         };
-        if name == "owner" && self.is_native("Node") {
-            return Ok(Some(
-                self.owner
-                    .borrow()
-                    .upgrade()
-                    .map_or(Value::Empty(T::Object), |o| Value::Object(Obj(o))),
-            ));
+        match &self.native_data {
+            Native::Node(_) => {
+                return self
+                    .node_property(name)?
+                    .with_context(|| format!("{}.{name} is unsupported", self.native))
+                    .map(Some);
+            }
+            Native::Tree(_) => {
+                return self
+                    .tree_property(name)
+                    .with_context(|| format!("{}.{name} is unsupported", self.native))
+                    .map(Some);
+            }
+            Native::Timer(timer) if name == "time_left" => {
+                return Ok(Some(Value::Float(timer.left.get())));
+            }
+            _ => {}
         }
         if let Some(v) = self.props.borrow().get(name) {
             return Ok(Some(v.clone()));
         }
         Ok(Some(match name {
-            "name" | "resource_name" | "resource_path" => match ty.as_str() {
+            "resource_name" | "resource_path" => match ty.as_str() {
                 "StringName" => Value::Name("".into()),
                 _ => text(""),
             },
             "source_code" => text(""),
-            "process_mode" | "process_priority" | "process_physics_priority" => Value::Int(0),
-            "unique_name_in_owner" | "resource_local_to_scene" => Value::Bool(false),
-            "position" if ty == "Vector2" => super::ops::default(T::Vector2),
-            "position" if ty == "Vector3" => super::ops::default(T::Vector3),
+            "resource_local_to_scene" => Value::Bool(false),
             _ => bail!("default of {}.{name} is unsupported", self.native),
         }))
     }
@@ -326,13 +281,6 @@ impl Obj {
             return Ok(false);
         };
         ensure!(!readonly, "{}.{name} is read-only", self.native);
-        if name == "owner" && self.is_native("Node") {
-            *self.owner.borrow_mut() = match value {
-                Value::Object(o) => Rc::downgrade(&o.0),
-                _ => Weak::new(),
-            };
-            return Ok(true);
-        }
         let value = match T::from_name(&ty) {
             Some(t) => value.cast(t)?,
             None if ty.starts_with("enum::") || ty.starts_with("bitfield::") => {
@@ -340,7 +288,21 @@ impl Obj {
             }
             None => value,
         };
-        self.props.borrow_mut().insert(name.into(), value);
+        let handled = match &self.native_data {
+            Native::Node(_) => self.set_node_property(name, &value)?,
+            Native::Tree(_) => self.set_tree_property(name, &value)?,
+            _ => {
+                let plain = matches!(
+                    name,
+                    "resource_name" | "resource_path" | "resource_local_to_scene" | "source_code"
+                );
+                if plain {
+                    self.props.borrow_mut().insert(name.into(), value);
+                }
+                plain
+            }
+        };
+        ensure!(handled, "{}.{name} is unsupported", self.native);
         Ok(true)
     }
 
@@ -406,6 +368,9 @@ impl Obj {
             .borrow_mut()
             .retain(|(name, _, flags)| &**name != signal || flags & ONE_SHOT == 0);
         for (callable, flags) in snapshot {
+            if !callable.is_alive() {
+                continue;
+            }
             if flags & DEFERRED != 0 {
                 vm::defer(callable, args.clone());
             } else {
@@ -418,12 +383,6 @@ impl Obj {
     /// An engine method. `None` when the class has no such method.
     pub fn call_native(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
         let this = || Value::Object(self.clone());
-        let node = |v: &Value| -> Result<Obj> {
-            match v {
-                Value::Object(o) if o.is_native("Node") && !o.freed.get() => Ok(o.clone()),
-                _ => bail!("expected a Node"),
-            }
-        };
         if self.task.borrow().strong_count() > 0 && name == "is_valid" {
             return Ok(Some(Value::Bool(true)));
         }
@@ -432,7 +391,6 @@ impl Obj {
         if !known {
             return Ok(None);
         }
-        let is_node = self.is_native("Node");
         let is_resource = self.is_native("Resource");
         Ok(Some(match (name, args) {
             ("free", []) => {
@@ -441,6 +399,7 @@ impl Obj {
             }
             ("get_class", []) => text(&*self.native),
             ("get_rid", []) if &*self.native == "Resource" => Value::Empty(T::Rid),
+            ("is_queued_for_deletion", []) => Value::Bool(self.queued.get()),
             ("get_ref", []) if self.is_native("WeakRef") => self
                 .target
                 .borrow()
@@ -526,7 +485,7 @@ impl Obj {
                 Value::Nil
             }
             ("notification", [what, ..]) => {
-                self.notify(what.to_int()?)?;
+                self.user_notification(what.to_int()?)?;
                 Value::Nil
             }
             // The receiver's own reference is not one a script holds.
@@ -537,63 +496,54 @@ impl Obj {
                 self.copy(false)?
             }
             ("duplicate_deep", []) if is_resource => self.copy(true)?,
-            ("get_name", []) if is_node || is_resource => {
-                vm::get_member(&this(), if is_node { "name" } else { "resource_name" })?
+            (_, args) => match self.call_class(name, args)? {
+                Some(value) => value,
+                None => bail!("{}.{name}() is unsupported", self.native),
+            },
+        }))
+    }
+
+    /// The methods of the classes that keep something of their own.
+    fn call_class(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
+        let done = Ok(Some(Value::Nil));
+        Ok(Some(match (&self.native_data, name, args) {
+            (Native::Node(_), ..) => return self.call_node(name, args),
+            (Native::Tree(_), ..) => return self.call_tree(name, args),
+            (Native::Scene(scene), "instantiate", []) => Value::Object(scene.instantiate()?),
+            (Native::Scene(_), "can_instantiate", []) => Value::Bool(true),
+            (Native::Shader(mode), "get_mode", []) => Value::Int(*mode),
+            (Native::Graph(graph), "add_point", [id, position]) => {
+                let position = super::space::to_vector3(position)?;
+                graph.borrow_mut().add(id.to_int()?, position)?;
+                return done;
             }
-            ("set_name", [v]) if is_node => {
-                self.set_native_property("name", v.clone())?;
-                Value::Nil
+            (Native::Graph(graph), "connect_points", [a, b, rest @ ..]) if rest.len() <= 1 => {
+                let both = rest.first().is_none_or(Value::truthy);
+                graph.borrow_mut().connect(a.to_int()?, b.to_int()?, both)?;
+                return done;
             }
-            ("add_child", [child]) if is_node => {
-                self.add_child(&node(child)?)?;
-                Value::Nil
-            }
-            ("remove_child", [child]) if is_node => {
-                node(child)?.detach();
-                Value::Nil
-            }
-            ("get_parent", []) if is_node => self
-                .parent
-                .borrow()
-                .upgrade()
-                .map_or(Value::Empty(T::Object), |p| Value::Object(Obj(p))),
-            ("get_child_count", []) if is_node => Value::Int(self.children.borrow().len() as i64),
-            ("get_child", [index]) if is_node => {
-                let children = self.children.borrow();
-                let index = index.to_int()?;
-                let at = if index < 0 {
-                    index + children.len() as i64
-                } else {
-                    index
-                };
-                Value::Object(
-                    usize::try_from(at)
-                        .ok()
-                        .and_then(|i| children.get(i))
-                        .context("child index out of range")?
-                        .clone(),
-                )
-            }
-            ("get_children", []) if is_node => array(
-                self.children
-                    .borrow()
-                    .iter()
-                    .cloned()
-                    .map(Value::Object)
-                    .collect(),
+            (Native::Graph(graph), "get_id_path", [a, b]) => packed_ints(
+                T::PackedInt64Array,
+                graph.borrow().path(a.to_int()?, b.to_int()?)?,
             ),
-            ("get_node", [path]) if is_node => {
-                let path = path.to_text()?;
-                Value::Object(
-                    self.node(&path)?
-                        .with_context(|| format!("Node not found: \"{path}\""))?,
-                )
+            (Native::Peer(peer), ..) => return peer.borrow_mut().call(name, args).map(Some),
+            (Native::File(file), ..) => return file.call(name, args),
+            (Native::Key(action), "is_action_pressed" | "is_action", [wanted]) => {
+                let wanted = wanted.to_text()?;
+                ensure!(
+                    super::main_loop::ACTIONS.contains(&&*wanted),
+                    "the input action {wanted} is unsupported"
+                );
+                Value::Bool(wanted == *action)
             }
-            ("get_node_or_null", [path]) if is_node => self
-                .node(&path.to_text()?)?
-                .map_or(Value::Empty(T::Object), Value::Object),
-            ("has_node", [path]) if is_node => Value::Bool(self.node(&path.to_text()?)?.is_some()),
-            _ => bail!("{}.{name}() is unsupported", self.native),
+            (Native::Key(_), "is_pressed", []) => Value::Bool(true),
+            (Native::Key(_), "is_echo", []) => Value::Bool(false),
+            // Its property is resource_name.
+            (_, "get_name" | "set_name", _) if self.is_native("Resource") => {
+                let name = name.replace("name", "resource_name");
+                return tree::property_method(self, &name, args);
+            }
+            _ => return tree::property_method(self, name, args),
         }))
     }
 

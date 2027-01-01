@@ -1,10 +1,9 @@
-use std::{collections::HashMap, fs, path::Path, rc::Rc};
+//! Where a project's files are, and its settings.
+use std::{collections::HashMap, fs, path::Path};
 
 use anyhow::{Context, Result, bail, ensure};
-use gdsyntax::resource::{self, Section};
-
-use crate::value::{Expression, Value};
-use crate::{Node, Position, script};
+use gdanalyzer::{engine::GodotVersion, project::Project};
+use gdsyntax::resource;
 
 pub fn extension(descriptor: &Path) -> Result<()> {
     let config = resource::parse_config(fs::read_to_string(descriptor)?);
@@ -58,32 +57,7 @@ impl Source {
     }
 }
 
-fn resource_name(root: &Source, path: &str) -> Result<String> {
-    let parsed = resource::parse(read(root, path)?);
-    ensure!(!parsed.has_errors(), "invalid resource");
-    let mut sections = parsed.file().sections();
-    let header = sections.next().context("missing header")?;
-    ensure!(
-        header.name().as_deref() == Some("gd_resource")
-            && header.field_str("type").as_deref() == Some("Resource")
-            && header.field("format").and_then(|v| v.as_int()) == Some(3),
-        "expected format 3 Resource"
-    );
-    let data = sections.next().context("missing resource")?;
-    ensure!(
-        data.name().as_deref() == Some("resource") && sections.next().is_none(),
-        "unsupported resource sections"
-    );
-    ensure!(
-        data.properties().all(|p| p.key() == "resource_name"),
-        "unsupported resource property"
-    );
-    data.property("resource_name")
-        .and_then(|v| v.as_str())
-        .context("expected resource_name")
-}
-
-pub(crate) fn read(root: &Source, uri: &str) -> Result<String> {
+fn read(root: &Source, uri: &str) -> Result<String> {
     Ok(String::from_utf8(read_bytes(root, uri)?)?)
 }
 
@@ -106,191 +80,111 @@ pub(crate) fn read_bytes(root: &Source, uri: &str) -> Result<Vec<u8>> {
     fs::read(path).with_context(|| format!("read {uri}"))
 }
 
-fn fields(section: &Section, allowed: &[&str]) -> Result<()> {
-    for field in section.header().context("missing header")?.fields() {
-        let key = field.name().context("missing field name")?;
-        ensure!(
-            allowed.contains(&key.as_str()),
-            "unsupported header field {key}"
-        );
-    }
-    Ok(())
+/// What the engine uses of project.godot. A setting it would ignore is an
+/// error, unless it changes nothing when a project runs without a display.
+pub struct Settings {
+    pub main_scene: String,
+    /// Name, path, and whether scripts can use the name.
+    pub autoloads: Vec<(String, String, bool)>,
+    pub viewport: Option<(i64, i64)>,
+    text: String,
 }
 
-pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
-    let root = Source::open(path)?;
-    let config = resource::parse_config(read(&root, "res://project.godot")?);
-    ensure!(
-        !config.has_errors(),
-        "invalid project.godot: {:?}",
-        config.errors()
-    );
-    for property in config.file().properties() {
+impl Settings {
+    pub fn read(source: &Source) -> Result<Self> {
+        let text = read(source, "res://project.godot")?;
+        let config = resource::parse_config(text.as_str());
         ensure!(
-            property.key() == "config_version"
-                && property.value().and_then(|v| v.as_int()) == Some(5),
-            "expected config_version=5, found {}",
-            property.key()
+            !config.has_errors(),
+            "invalid project.godot: {:?}",
+            config.errors()
         );
-    }
-    for section in config.file().sections() {
-        ensure!(
-            section.name().as_deref() == Some("application"),
-            "unsupported project section {:?}",
-            section.name()
-        );
-        for p in section.properties() {
+        for property in config.file().properties() {
             ensure!(
-                matches!(p.key().as_str(), "config/name" | "run/main_scene"),
-                "unsupported project setting {}",
-                p.key()
+                property.key() == "config_version"
+                    && property.value().and_then(|v| v.as_int()) == Some(5),
+                "expected config_version=5, found {}",
+                property.key()
             );
         }
-    }
-    let main = config
-        .file()
-        .section("application")
-        .and_then(|s| s.property("run/main_scene"))
-        .and_then(|v| v.as_str())
-        .context("missing application/run/main_scene")?;
-    let scene = resource::parse(read(&root, &main)?);
-    ensure!(!scene.has_errors(), "invalid {main}: {:?}", scene.errors());
-    let mut sections = scene.file().sections();
-    let header = sections.next().context("empty scene")?;
-    ensure!(
-        header.name().as_deref() == Some("gd_scene")
-            && header.field("format").and_then(|v| v.as_int()) == Some(3),
-        "expected gd_scene format 3"
-    );
-    fields(&header, &["format", "load_steps", "uid"])?;
-    let mut scripts = HashMap::new();
-    let mut resources = HashMap::<String, Value>::new();
-    let mut paths = HashMap::new();
-    let mut nodes: Vec<Node> = Vec::new();
-    for section in sections {
-        match section.name().as_deref() {
-            Some("ext_resource") => {
-                fields(&section, &["type", "path", "id", "uid"])?;
-                ensure!(
-                    section.field_str("type").as_deref() == Some("Script"),
-                    "only Script resources supported"
-                );
-                let uri = section.field_str("path").context("missing script path")?;
-                let id = section.field_str("id").context("missing script id")?;
-                let mut script =
-                    script::compile(&read(&root, &uri)?, input).with_context(|| uri)?;
-                for instruction in script.methods.values().flatten() {
-                    if let script::Instruction::Let(_, Expression::Preload(path)) = instruction {
-                        if !resources.contains_key(path) {
-                            let resource = if path.ends_with(".gdshader") {
-                                Value::shader(&read(&root, path)?)?
-                            } else {
-                                Value::resource(resource_name(&root, path)?)
-                            };
-                            resources.insert(path.clone(), resource);
-                        }
-                        script
-                            .resources
-                            .insert(path.clone(), resources[path].clone());
+        let mut main_scene = None;
+        let mut autoloads = vec![];
+        let (mut width, mut height) = (None, None);
+        for section in config.file().sections() {
+            let name = section.name().context("missing section name")?;
+            for property in section.properties() {
+                let key = format!("{name}/{}", property.key());
+                let value = property.value().context("missing setting value")?;
+                match key.as_str() {
+                    "application/run/main_scene" => main_scene = value.as_str(),
+                    // The window has a fixed size, and shows the viewport.
+                    "display/window/size/window_width_override"
+                    | "display/window/size/window_height_override" => {}
+                    "display/window/stretch/mode" => ensure!(
+                        value.as_str().as_deref() == Some("viewport"),
+                        "unsupported value of {key}"
+                    ),
+                    "display/window/size/viewport_width" => width = value.as_int(),
+                    "display/window/size/viewport_height" => height = value.as_int(),
+                    _ if name == "autoload" => {
+                        let path = value.as_str().context("expected a path")?;
+                        let global = path.starts_with('*');
+                        let path = path.trim_start_matches('*').to_owned();
+                        autoloads.push((property.key(), path, global));
                     }
+                    // Only the editor and the analyzer read these.
+                    "application/config/name"
+                    | "application/config/description"
+                    | "application/config/version"
+                    | "application/config/features"
+                    | "application/config/icon"
+                    | "application/config/tags" => {}
+                    _ if name == "editor_plugins"
+                        || name == "editor"
+                        || key.starts_with("debug/gdscript/warnings/") => {}
+                    _ => bail!("unsupported project setting {key}"),
                 }
-                ensure!(
-                    scripts.insert(id, Rc::new(script)).is_none(),
-                    "duplicate script id"
-                );
             }
-            Some("node") => {
-                fields(&section, &["name", "type", "parent", "unique_id"])?;
-                let spatial = match section.field_str("type").as_deref() {
-                    Some("Node2D") => None,
-                    Some("Node3D") => Some([0; 3]),
-                    _ => bail!("expected Node2D or Node3D"),
-                };
-                ensure!(
-                    nodes
-                        .first()
-                        .is_none_or(|n| n.spatial.is_some() == spatial.is_some()),
-                    "mixed dimensions unsupported"
-                );
-                let name = section.field_str("name").context("missing node name")?;
-                ensure!(
-                    !name.is_empty() && !name.contains(['/', '.', ':', '@', '%', '"']),
-                    "invalid node name {name}"
-                );
-                let mut node = Node {
-                    spatial,
-                    name,
-                    ..Node::default()
-                };
-                let index = nodes.len();
-                let path = if index == 0 {
-                    ensure!(
-                        section.field("parent").is_none(),
-                        "root cannot have a parent"
-                    );
-                    ".".to_owned()
-                } else {
-                    let parent = section.field_str("parent").context("missing parent")?;
-                    let id: usize = *paths
-                        .get(&parent)
-                        .with_context(|| format!("unknown parent {parent}"))?;
-                    nodes[id].children.push(index);
-                    node.parent = Some(id);
-                    if parent == "." {
-                        node.name.clone()
-                    } else {
-                        format!("{parent}/{}", node.name)
-                    }
-                };
-                ensure!(paths.insert(path, index).is_none(), "duplicate node path");
-                for property in section.properties() {
-                    let value = property.value().context("missing property value")?;
-                    match property.key().as_str() {
-                        "transform" if spatial.is_some() => {
-                            let parts = value.items();
-                            ensure!(
-                                value.constructor().as_deref() == Some("Transform3D")
-                                    && parts.len() == 12,
-                                "expected Transform3D"
-                            );
-                            for (part, expected) in parts.iter().zip([1, 0, 0, 0, 1, 0, 0, 0, 1]) {
-                                ensure!(part.as_int() == Some(expected), "expected identity basis");
-                            }
-                            let mut translation = [0; 3];
-                            for (component, part) in translation.iter_mut().zip(&parts[9..]) {
-                                *component = i32::try_from(
-                                    part.as_int().context("integer transform expected")?,
-                                )?;
-                            }
-                            node.spatial = Some(translation);
-                        }
-                        "position" if spatial.is_none() => {
-                            let parts = value.items();
-                            ensure!(
-                                value.constructor().as_deref() == Some("Vector2")
-                                    && parts.len() == 2,
-                                "expected Vector2"
-                            );
-                            let component = |i: usize| -> Result<i32> {
-                                Ok(parts[i]
-                                    .as_int()
-                                    .context("expected integer coordinate")?
-                                    .try_into()?)
-                            };
-                            node.position = Position::new(component(0)?, component(1)?)?;
-                        }
-                        "script" => {
-                            let id = value.ext_resource_id().context("expected ExtResource")?;
-                            node.script = scripts.get(&id).context("unknown script id")?.clone();
-                        }
-                        key => bail!("unsupported node property {key}"),
-                    }
-                }
-                nodes.push(node);
-            }
-            other => bail!("unsupported scene section {other:?}"),
         }
+        let main_scene = main_scene.context("missing application/run/main_scene")?;
+        ensure!(
+            main_scene.starts_with("res://"),
+            "the main scene {main_scene} needs a res:// path"
+        );
+        Ok(Self {
+            main_scene,
+            autoloads,
+            viewport: width.zip(height),
+            text,
+        })
     }
-    ensure!(!nodes.is_empty(), "scene has no root");
-    Ok(nodes)
+
+    /// The scripts, for the analyzer.
+    pub fn project(&self, source: &Source) -> Result<Project> {
+        let files = match source {
+            Source::Directory(root) => return Ok(Project::open(root)),
+            Source::Pack(files) => files,
+        };
+        let mut project = Project::new();
+        project.set_godot_version(GodotVersion::of_project_godot(&self.text));
+        // Of two scripts declaring one class name, the first path wins.
+        let mut paths: Vec<_> = files.keys().collect();
+        paths.sort();
+        for path in paths {
+            let Ok(text) = std::str::from_utf8(&files[path]) else {
+                continue;
+            };
+            if path.ends_with(".gd") {
+                project.add_script(path, text);
+            } else {
+                project.add_text(path, text);
+            }
+        }
+        for (name, path, global) in &self.autoloads {
+            if *global {
+                project.add_autoload(name, path);
+            }
+        }
+        Ok(project)
+    }
 }

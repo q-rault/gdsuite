@@ -6,6 +6,7 @@ coverage.json no longer matches the measurement.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -13,13 +14,12 @@ import subprocess
 import tempfile
 import tomllib
 
+import gdscript
 from compare import BUILD, CASES, ENGINE, HERE, TARGET
 from language import LANGUAGE
 
 ROOT = HERE.parents[1]
 OUTPUT = HERE / "coverage.json"
-TAG = "4.8-stable"
-TESTS = "modules/gdscript/tests/scripts"
 SUITES = ["parser/features", "analyzer/features", "runtime/features", "runtime/errors"]
 
 # The first base class that matches gives a class its area.
@@ -65,11 +65,44 @@ OTHER = "Other services"
 VERIFIED = [
     ("Object", ["get_class", "is_class"], "core/values.gd"),
     ("Object", ["call_deferred", "is_queued_for_deletion"], "mutations/carrier.gd"),
+    ("Object", ["connect", "notification"], "changes/world.gd"),
+    ("Object", ["get_meta"], "scenes/world.gd"),
     ("Node", ["name", "get_node", "get_child", "move_child", "reparent", "queue_free",
               "_enter_tree", "_ready", "_exit_tree"], "mutations/carrier.gd"),
+    ("Node", ["add_child", "add_sibling", "remove_child", "get_children", "get_child_count", "get_parent",
+              "get_index", "get_path", "get_path_to", "has_node", "find_child", "find_children",
+              "is_ancestor_of", "is_inside_tree", "is_node_ready", "request_ready", "owner",
+              "propagate_notification", "ready", "renamed", "tree_entered", "tree_exiting", "tree_exited",
+              "child_entered_tree", "child_exiting_tree", "child_order_changed"], "changes/world.gd"),
+    ("Node", ["is_in_group", "scene_file_path"], "scenes/unit.gd"),
+    ("Node", ["get_node_or_null", "get_tree", "process_mode", "process_priority", "can_process",
+              "set_process", "is_processing", "is_physics_processing"], "frames/world.gd"),
+    ("Node", ["_process", "_physics_process"], "frames/ticker.gd"),
+    ("CanvasItem", ["visible", "show", "hide", "is_visible_in_tree", "queue_redraw", "draw", "hidden",
+                    "visibility_changed"], "changes/world.gd"),
+    ("CanvasItem", ["_draw"], "changes/leaf.gd"),
     ("Node2D", ["position", "global_position"], "mutations/carrier.gd"),
+    ("Node2D", ["rotation", "rotation_degrees", "scale", "skew", "transform", "global_rotation",
+                "global_rotation_degrees", "global_scale", "global_skew", "global_transform", "rotate",
+                "translate", "apply_scale", "global_translate", "to_global", "to_local"],
+     "transforms/world.gd"),
     ("Node3D", ["position", "global_position"], "spatial/route.gd"),
+    ("Node3D", ["rotation", "rotation_degrees", "scale", "basis", "transform", "global_rotation",
+                "global_rotation_degrees", "global_basis", "global_transform", "to_global", "to_local"],
+     "transforms/world.gd"),
+    ("SceneTree", ["process_frame", "physics_frame", "paused", "create_timer", "quit"], "frames/world.gd"),
+    ("SceneTree", ["node_added", "node_removed", "node_renamed"], "changes/world.gd"),
+    ("SceneTree", ["root", "get_nodes_in_group", "get_first_node_in_group", "get_node_count_in_group",
+                   "call_group", "set_group"], "scenes/world.gd"),
+    ("SceneTree", ["current_scene"], "scenes/registry.gd"),
+    ("SceneTree", ["change_scene_to_file", "reload_current_scene"], "changing/a.gd"),
+    ("SceneTree", ["change_scene_to_packed", "scene_changed"], "changing/b.gd"),
+    ("SceneTreeTimer", ["time_left", "timeout"], "frames/world.gd"),
+    ("PackedScene", ["instantiate"], "scenes/world.gd"),
     ("Resource", ["resource_name"], "core/badge.tres"),
+    ("Resource", ["resource_path"], "scenes/world.gd"),
+    ("ResourceLoader", ["exists"], "scenes/world.gd"),
+    ("Engine", ["get_physics_frames", "get_process_frames", "is_in_physics_frame"], "frames/world.gd"),
     ("ClassDB", ["class_exists", "is_parent_class"], "core/values.gd"),
     ("OS", ["get_cmdline_user_args"], "node2d/motion.gd"),
     ("FileAccess", ["open", "store_string"], "relay/relay.gd"),
@@ -82,11 +115,14 @@ VERIFIED = [
 BUILTIN_METHODS = [
     ("String", ["to_int"], "node2d/motion.gd"),
     ("Signal", ["connect", "emit"], "mutations/carrier.gd"),
+    ("Callable", ["call_deferred"], "frames/world.gd"),
+    ("Array", ["map"], "scenes/world.gd"),
     ("Rect2", ["has_point"], "relay/relay.gd"),
 ]
 FUNCTIONS = [
     (["print", "var_to_bytes", "bytes_to_var"], "core/values.gd"),
     (["maxi", "mini", "str"], "relay/relay.gd"),
+    (["is_instance_valid"], "changes/world.gd"),
 ]
 
 
@@ -188,38 +224,42 @@ def run(command, env, cwd=None):
 
 
 def measure_language(tmp, env):
-    results = []
-    for index, (group, name, script) in enumerate(LANGUAGE):
+    def check(item):
+        index, (group, name, script) = item
         folder = project(tmp / f"language-{index}", script)
-        code, expected, errors = run([env["GODOT_EXE"], "--headless", "--no-header", "--quit-after", "3",
-                                      "--path", folder, "--", "0"], env)
+        home = str(folder)
+        godot = dict(env, APPDATA=home, LOCALAPPDATA=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home,
+                     XDG_CACHE_HOME=home)
+        args = ["--path", folder, "--quit-after", "3", "--", "0"]
+        code, expected, errors = run([env["GODOT_EXE"], "--headless", "--no-header", *args], godot)
         if code or not expected.strip() or "SCRIPT ERROR" in errors:
             raise SystemExit(f"Godot can't run {name!r}:\n{expected}{errors}")
-        code, actual, _ = run([ENGINE, "--path", folder, "--", "0"], env)
-        results.append({"group": group, "name": name, "passed": code == 0 and actual == expected})
-    return results
+        code, actual, _ = run([ENGINE, *args], env)
+        return {"group": group, "name": name, "passed": code == 0 and actual == expected}
+
+    with ThreadPoolExecutor(4) as pool:
+        return list(pool.map(check, enumerate(LANGUAGE)))
 
 
-def measure_tests(tmp, env):
-    source = tmp / "godot-tests"
-    git = ["git", "-c", "advice.detachedHead=false", "-c", "core.autocrlf=false"]
-    subprocess.run([*git, "clone", "--quiet", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", TAG,
-                    "https://github.com/godotengine/godot", source], check=True, timeout=300)
-    subprocess.run([*git, "-C", source, "sparse-checkout", "set", TESTS], check=True, timeout=300)
-    report = tmp / "tests.json"
-    subprocess.run(["cargo", "test", "--quiet", "--locked", "--manifest-path", "engine/Cargo.toml",
-                    "--bin", "gdsuite-engine", "godot_test_coverage", "--", "--ignored"],
-                   cwd=ROOT, check=True, timeout=600,
-                   env=dict(os.environ, GODOT_TESTS=str(source / TESTS), GODOT_TESTS_REPORT=str(report)))
-    passed = set(report.read_text(encoding="utf-8").splitlines())
+def measure_tests():
+    root = gdscript.prepare()
     suites = []
-    for suite in SUITES:
-        folder = source / TESTS / suite
-        cases = [f.relative_to(source / TESTS).with_suffix("").as_posix() for f in folder.rglob("*.out")]
-        if not cases:
-            raise SystemExit(f"no test in {suite}")
-        suites.append({"suite": suite, **count(cases, passed.__contains__)})
+    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+        for suite in SUITES:
+            scripts = [out.with_suffix(".gd") for out in sorted((root / suite).rglob("*.out"))]
+            if not scripts:
+                raise SystemExit(f"no test in {suite}")
+            results = pool.map(lambda script: gdscript.run(root, script), scripts)
+            suites.append({"suite": suite, **count(results, lambda result: result[1] == "passed")})
     return suites
+
+
+def measure_nodes(tmp, env, nodes):
+    def loads(name):
+        return run([ENGINE, "--path", project(tmp / f"node-{name}", node=name), "--", "0"], env)[0] == 0
+
+    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+        return [name for name, loaded in zip(nodes, pool.map(loads, nodes)) if loaded]
 
 
 def measure():
@@ -234,15 +274,13 @@ def measure():
         if code:
             raise SystemExit(f"API dump failed: {errors}")
         api, nodes = measure_api(json.loads((tmp / "extension_api.json").read_text(encoding="utf-8")))
-        loaded = [name for name in nodes
-                  if run([ENGINE, "--path", project(tmp / f"node-{name}", node=name), "--", "0"], env)[0] == 0]
         return {
             "engine": tomllib.loads((ROOT / "engine/Cargo.toml").read_text(encoding="utf-8"))["package"]["version"],
             "godot": BUILD,
             "projects": len(CASES),
-            "gdscript_tests": measure_tests(tmp, env),
+            "gdscript_tests": measure_tests(),
             "language": measure_language(tmp, env),
-            "nodes": {"loaded": loaded, "total": len(nodes)},
+            "nodes": {"loaded": measure_nodes(tmp, env, nodes), "total": len(nodes)},
             "api": api,
         }
 

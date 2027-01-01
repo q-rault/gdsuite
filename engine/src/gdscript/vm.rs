@@ -1,8 +1,8 @@
 //! Classes, calls, statements and expressions.
 use super::{
     builtins,
-    object::Obj,
-    ops,
+    object::{Obj, WeakObj},
+    ops, resource, system,
     value::{Callable, Dict, Value, array, text, typed},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -31,7 +31,8 @@ use std::{
 /// A loaded script lives until the process ends, so that functions and
 /// closures can refer to its tree.
 type Script = &'static ParsedScript;
-type Names = Rc<[&'static str]>;
+/// The names in a lambda, and whether it needs the object around it.
+type Names = Rc<(Vec<&'static str>, bool)>;
 
 const MAIN_STACK: usize = 256 << 20;
 const TASK_STACK: usize = 8 << 20;
@@ -50,6 +51,14 @@ struct Runtime {
     error: RefCell<Option<anyhow::Error>>,
     yielders: RefCell<Vec<*const Yielder<Value, Value>>>,
     stack_limit: Cell<usize>,
+    tree: RefCell<Option<Obj>>,
+    autoloads: RefCell<HashMap<String, Obj>>,
+    /// Loaded files, while something uses them.
+    resources: RefCell<HashMap<String, WeakObj>>,
+    /// What scripts preload stays loaded with them.
+    preloaded: RefCell<HashMap<String, Obj>>,
+    /// The number of names given to nodes that had none.
+    names: Cell<u64>,
 }
 
 thread_local! {
@@ -62,6 +71,23 @@ pub fn next_id() -> u64 {
         rt.ids.get()
     })
 }
+/// The number of a generated node name. Godot's first is 2.
+pub fn next_name() -> u64 {
+    RT.with(|rt| {
+        rt.names.set(rt.names.get() + 1);
+        rt.names.get() + 1
+    })
+}
+pub fn set_tree(tree: Obj) {
+    RT.with(|rt| rt.tree.replace(Some(tree)));
+}
+pub fn tree() -> Result<Obj> {
+    RT.with(|rt| rt.tree.borrow().clone())
+        .context("there is no scene tree")
+}
+pub fn set_autoload(name: &str, node: &Obj) {
+    RT.with(|rt| rt.autoloads.borrow_mut().insert(name.into(), node.clone()));
+}
 pub fn record_error(e: anyhow::Error) {
     RT.with(|rt| {
         rt.error.borrow_mut().get_or_insert(e);
@@ -69,6 +95,21 @@ pub fn record_error(e: anyhow::Error) {
 }
 pub fn defer(callable: Value, args: Vec<Value>) {
     RT.with(|rt| rt.deferred.borrow_mut().push_back((callable, args)));
+}
+
+/// Runs the deferred calls, and those they defer.
+pub fn flush() -> Result<()> {
+    while let Some((callable, args)) = RT.with(|rt| rt.deferred.borrow_mut().pop_front()) {
+        if callable.is_alive() {
+            call_value(&callable, args)?;
+        }
+        take_error()?;
+    }
+    take_error()
+}
+fn take_error() -> Result<()> {
+    RT.with(|rt| rt.error.borrow_mut().take())
+        .map_or(Ok(()), Err)
 }
 
 // ---- Classes ----
@@ -150,6 +191,10 @@ impl Class {
     pub fn has_signal(self: &Rc<Self>, name: &str) -> bool {
         self.find(name)
             .is_some_and(|(_, m)| m.kind == MemberKind::Signal)
+    }
+    pub fn has_variable(self: &Rc<Self>, name: &str) -> bool {
+        self.find(name)
+            .is_some_and(|(_, m)| m.kind == MemberKind::Variable)
     }
     pub fn is_exported(self: &Rc<Self>, name: &str) -> bool {
         self.find(name).is_some_and(|(c, m)| {
@@ -379,6 +424,14 @@ fn load_script(path: &str) -> Result<Script> {
     // One per file of the project, kept for the life of the process.
     let script: Script = unsafe { &*Rc::into_raw(script) };
     RT.with(|rt| rt.scripts.borrow_mut().insert(path.into(), script));
+    for node in &script.tree.nodes {
+        if let Kind::Preload { resolved_path, .. } = &node.kind
+            && !resolved_path.is_empty()
+            && !resolved_path.ends_with(".gd")
+        {
+            preload(resolved_path)?;
+        }
+    }
     Ok(script)
 }
 
@@ -392,18 +445,6 @@ pub fn compile(source: &str) -> Result<Rc<Class>> {
     let script: Script = Box::leak(Box::new(script));
     RT.with(|rt| rt.scripts.borrow_mut().insert(path, script));
     class_at(script, script.head())
-}
-
-/// Whether a file exists in the project.
-pub fn file_exists(path: &str) -> Result<bool> {
-    let root = project()?.root().context("no project folder")?;
-    Ok(match path.strip_prefix("res://") {
-        Some(path) => root.join(path).is_file(),
-        None => {
-            ensure!(!path.contains("://"), "{path} is unsupported");
-            Path::new(path).is_file()
-        }
-    })
 }
 
 /// `Object.set`, which ignores a value of the wrong type.
@@ -421,9 +462,30 @@ pub fn try_set_member(obj: &Obj, name: &str, value: Value) -> Result<()> {
 }
 
 pub fn load(path: &str) -> Result<Value> {
-    ensure!(path.ends_with(".gd"), "loading {path} is unsupported");
-    let script = load_script(path)?;
-    Ok(Value::Class(class_at(script, script.head())?))
+    if path.ends_with(".gd") {
+        let script = load_script(path)?;
+        return Ok(Value::Class(class_at(script, script.head())?));
+    }
+    let loaded = RT.with(|rt| rt.resources.borrow().get(path)?.upgrade());
+    if let Some(loaded) = loaded {
+        return Ok(Value::Object(loaded));
+    }
+    let resource = resource::load(path).with_context(|| format!("can't load {path}"))?;
+    let known = resource.downgrade();
+    RT.with(|rt| rt.resources.borrow_mut().insert(path.into(), known));
+    Ok(Value::Object(resource))
+}
+
+fn preload(path: &str) -> Result<Value> {
+    if let Some(known) = RT.with(|rt| rt.preloaded.borrow().get(path).cloned()) {
+        return Ok(Value::Object(known));
+    }
+    let value = load(path)?;
+    if let Value::Object(resource) = &value {
+        let resource = resource.clone();
+        RT.with(|rt| rt.preloaded.borrow_mut().insert(path.into(), resource));
+    }
+    Ok(value)
 }
 
 // ---- Engine classes ----
@@ -445,12 +507,22 @@ pub fn inherits(class: &str, base: &str) -> bool {
 // ---- Objects ----
 
 pub fn instantiate(class: &Rc<Class>, args: Vec<Value>) -> Result<Value> {
+    instantiate_as(&class.native(), class, args).map(Value::Object)
+}
+
+/// An object of an engine class that has a script made for it or a base of it.
+pub fn instantiate_as(native: &str, class: &Rc<Class>, args: Vec<Value>) -> Result<Obj> {
+    ensure!(
+        inherits(native, &class.native()),
+        "Script inherits from native type '{}', so it can't be assigned to an object of type: '{native}'",
+        class.native()
+    );
     ensure!(
         !class.data().is_abstract,
         "Cannot construct abstract class \"{}\".",
         class.name()
     );
-    let obj = Obj::new(&class.native(), Some(class.clone()));
+    let obj = Obj::new(native, Some(class.clone()));
     let mut chain = class.chain();
     chain.reverse();
     for class in &chain {
@@ -463,7 +535,7 @@ pub fn instantiate(class: &Rc<Class>, args: Vec<Value>) -> Result<Value> {
         class.initialize_fields(&obj, false)?;
     }
     construct(class, &obj, args)?;
-    Ok(Value::Object(obj))
+    Ok(obj)
 }
 
 /// Runs `_init`, after that of the base unless it calls it itself.
@@ -533,7 +605,7 @@ impl Class {
 }
 
 /// `@onready` variables are set by the first call to `_ready`.
-fn make_ready(obj: &Obj) -> Result<()> {
+pub fn make_ready(obj: &Obj) -> Result<()> {
     if let Some(class) = &obj.class
         && !obj.ready.replace(true)
     {
@@ -554,6 +626,9 @@ pub struct Lambda {
 }
 
 impl Lambda {
+    pub fn is_alive(&self) -> bool {
+        self.this.as_ref().is_none_or(|this| !this.freed.get())
+    }
     pub fn name(&self) -> String {
         let tree = &self.class.script.tree;
         match tree.function(self.function).identifier {
@@ -581,15 +656,27 @@ pub struct Task {
     state: Obj,
     /// The stack limit of the code that runs in the routine.
     limit: usize,
+    /// The object whose function this is.
+    this: Option<WeakObj>,
 }
 
-impl Drop for Task {
-    fn drop(&mut self) {
+impl Task {
+    pub fn is_waiting(&self) -> bool {
+        self.routine.borrow().is_some()
+    }
+    /// Frees the suspended call: it will never go on.
+    pub fn cancel(&self) {
         // Freeing a suspended call frees its locals on its own stack, and
         // that can run scripts.
         if let Some(routine) = self.routine.take() {
             with_stack_limit(self.limit, || drop(routine));
         }
+    }
+}
+
+impl Drop for Task {
+    fn drop(&mut self) {
+        self.cancel();
     }
 }
 
@@ -634,6 +721,7 @@ pub fn call_function(
     if !f.is_coroutine {
         return frame.run(function, args);
     }
+    let this = frame.this.as_ref().map(Obj::downgrade);
     let stack = DefaultStack::new(TASK_STACK).context("no memory for a coroutine")?;
     let limit = stack.limit().get() + STACK_RESERVE;
     let routine = Coroutine::with_stack(stack, move |yielder: &Yielder<Value, Value>, _: Value| {
@@ -646,6 +734,7 @@ pub fn call_function(
         routine: RefCell::new(None),
         state: Obj::new("GDScriptFunctionState", None),
         limit,
+        this,
     });
     match resume(&task, routine, Value::Nil)? {
         Some(value) => Ok(value),
@@ -666,6 +755,15 @@ fn resume(task: &Rc<Task>, mut routine: Routine, input: Value) -> Result<Option<
                 bail!("expected a signal")
             };
             *task.routine.borrow_mut() = Some(routine);
+            if let Some(this) = &task.this {
+                match this.upgrade().filter(|this| !this.freed.get()) {
+                    Some(this) => this.wait(task),
+                    None => {
+                        task.cancel();
+                        return Ok(None);
+                    }
+                }
+            }
             let wake = Value::Callable(Callable::Resume(task.clone()).into());
             obj.connect(&signal, wake, 4)?;
             Ok(None)
@@ -702,17 +800,16 @@ pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
             args.truncate(args.len() - n);
             call_value(inner, args)
         }
+        Callable::Redraw(item) => item.redraw().map(|()| Value::Nil),
         Callable::Resume(task) => {
             let input = match args.len() {
                 0 => Value::Nil,
                 1 => args.remove(0),
                 _ => array(args),
             };
-            let routine = task
-                .routine
-                .borrow_mut()
-                .take()
-                .context("resumed a finished coroutine")?;
+            let Some(routine) = task.routine.borrow_mut().take() else {
+                return Ok(Value::Nil);
+            };
             if let Some(value) = resume(task, routine, input)? {
                 *task.state.task.borrow_mut() = Default::default();
                 task.state.emit("completed", vec![value])?;
@@ -1655,12 +1752,13 @@ impl Frame {
             Kind::Lambda { function, .. } => {
                 let names = self.captures(*function);
                 let captures = names
+                    .0
                     .iter()
                     .filter_map(|n| Some((*n, self.locals.iter().rfind(|l| l.0 == *n)?.1.clone())))
                     .collect();
                 Value::Callable(Rc::new(Callable::Lambda(Lambda {
                     class: self.class.clone(),
-                    this: self.this.clone(),
+                    this: self.this.clone().filter(|_| names.1),
                     function: *function,
                     captures,
                 })))
@@ -1671,9 +1769,9 @@ impl Frame {
             } => {
                 if resolved_path.is_empty() {
                     let path = self.eval(path.context("missing path")?)?.to_text()?;
-                    load(&resolve_path(&self.script.script_path, &path))?
+                    preload(&resolve_path(&self.script.script_path, &path))?
                 } else {
-                    load(resolved_path)?
+                    preload(resolved_path)?
                 }
             }
             Kind::GetNode { full_path, .. } => {
@@ -1722,20 +1820,69 @@ impl Frame {
         if let Some(names) = RT.with(|rt| rt.captures.borrow().get(&key).cloned()) {
             return names;
         }
-        let span = self.script.tree[function].span;
-        let mut names: Vec<_> = self
-            .script
-            .tree
-            .nodes
-            .iter()
-            .filter(|n| span.contains_range(n.span))
-            .filter_map(|n| n.identifier_name())
-            .collect();
+        let tree = &self.script.tree;
+        let span = tree[function].span;
+        let inside = || tree.nodes.iter().filter(|n| span.contains_range(n.span));
+        let mut names: Vec<_> = inside().filter_map(|n| n.identifier_name()).collect();
         names.sort_unstable();
         names.dedup();
-        let names: Names = names.into();
+        // What isn't a name of its own: declarations and attributes.
+        let mut declared = vec![];
+        let mut attributes = vec![];
+        for node in inside() {
+            match &node.kind {
+                Kind::Variable { a, .. } | Kind::Parameter(a) | Kind::Constant(a) => {
+                    declared.push(tree.name_of(a.identifier).to_string());
+                }
+                Kind::For { variable, .. } => {
+                    declared.extend(variable.map(|id| tree.name_of(id).to_string()));
+                }
+                Kind::Pattern { binds, .. } => {
+                    declared.extend(binds.iter().map(|(name, _)| name.clone()));
+                }
+                Kind::Subscript {
+                    index: Some(index),
+                    is_attribute: true,
+                    ..
+                } => attributes.push(index.0 as usize),
+                _ => {}
+            }
+        }
+        let uses_self = tree.nodes.iter().enumerate().any(|(i, node)| {
+            span.contains_range(node.span)
+                && match &node.kind {
+                    Kind::SelfNode { .. }
+                    | Kind::GetNode { .. }
+                    | Kind::Call { is_super: true, .. } => true,
+                    Kind::Identifier { name, .. } => {
+                        !attributes.contains(&i)
+                            && !declared.contains(name)
+                            && !self.locals.iter().any(|l| l.0 == name)
+                            && self.belongs_to_object(name)
+                    }
+                    _ => false,
+                }
+        });
+        let names: Names = (names, uses_self).into();
         RT.with(|rt| rt.captures.borrow_mut().insert(key, names.clone()));
         names
+    }
+
+    /// Whether a member of this name needs an instance.
+    fn belongs_to_object(&self, name: &str) -> bool {
+        if let Some((class, m)) = self.class.find(name) {
+            return match &class.script.tree[m.node].kind {
+                Kind::Variable { is_static, .. } => !is_static,
+                Kind::Function(f) => !f.is_static,
+                Kind::Signal { .. } => true,
+                _ => false,
+            };
+        }
+        native_member(&self.class.native(), |c| {
+            (c.property(name).is_some() || c.has_signal(name) || c.method_info(name).is_some())
+                .then_some(())
+        })
+        .is_some()
     }
 
     fn lookup(&mut self, name: &'static str) -> Result<Value> {
@@ -1784,6 +1931,9 @@ impl Frame {
         }
         if let Some(path) = project()?.class_path(name) {
             return load(path);
+        }
+        if let Some(node) = RT.with(|rt| rt.autoloads.borrow().get(name).cloned()) {
+            return Ok(Value::Object(node));
         }
         if let Some(t) = T::from_name(name) {
             return Ok(Value::Native(t.name().into()));
@@ -2090,46 +2240,53 @@ fn compound(op: AssignOp) -> BinaryOp {
     }
 }
 
-// ---- Tests of a script ----
+// ---- Running ----
 
-/// Runs `test()` of a script as Godot's GDScript test runner does: what the
-/// analyzer reports, then what the script prints.
-pub fn test(root: &Path, path: &str) -> Result<()> {
-    let (root, path) = (root.to_owned(), path.to_owned());
+/// Runs `main` with room for deep recursion, then ends the process.
+pub fn start(main: impl FnOnce() -> Result<i32> + Send + 'static) -> Result<()> {
     std::thread::Builder::new()
         .stack_size(MAIN_STACK)
         .spawn(move || {
-            let result = run_test(&root, &path);
-            if let Err(e) = &result {
-                eprintln!(
-                    "{}",
-                    e.chain().next().map_or(String::new(), |e| e.to_string())
-                );
-            }
+            enter_stack(MAIN_STACK);
+            let code = main().unwrap_or_else(|e| {
+                // A script error already says everything.
+                if e.is::<Located>() {
+                    eprintln!("{e}");
+                } else {
+                    eprintln!("Error: {e:#}");
+                }
+                1
+            });
             // Leaves without running the destructors of what scripts still hold.
-            std::process::exit(i32::from(result.is_err()));
+            std::process::exit(code);
         })?
         .join()
         .map_err(|_| anyhow!("the interpreter stopped"))
 }
 
-fn run_test(root: &Path, path: &str) -> Result<()> {
-    enter_stack(MAIN_STACK);
-    let project: &'static Project = Box::leak(Box::new(Project::open(root)));
+pub fn set_project(project: Project) -> &'static Project {
+    let project: &'static Project = Box::leak(Box::new(project));
     RT.with(|rt| rt.project.set(Some(project)));
-    let report = project
-        .check_like_godot_tests(path)
-        .with_context(|| format!("can't read {path}"))?;
-    print!("{report}");
-    ensure!(report.starts_with("GDTEST_OK"), "the analysis failed");
-    let Value::Class(class) = load(path)? else {
-        bail!("expected a script")
-    };
-    let object = instantiate(&class, vec![])?;
-    call_method(&object, "test", vec![])?;
-    while let Some((callable, args)) = RT.with(|rt| rt.deferred.borrow_mut().pop_front()) {
-        call_value(&callable, args)?;
-    }
-    RT.with(|rt| rt.error.borrow_mut().take())
-        .map_or(Ok(()), Err)
+    project
+}
+
+/// Runs `test()` of a script as Godot's GDScript test runner does: what the
+/// analyzer reports, then what the script prints.
+pub fn test(root: &Path, path: &str) -> Result<()> {
+    let (root, path) = (root.to_owned(), path.to_owned());
+    start(move || {
+        system::open(&root, vec![])?;
+        let report = set_project(Project::open(&root))
+            .check_like_godot_tests(&path)
+            .with_context(|| format!("can't read {path}"))?;
+        print!("{report}");
+        ensure!(report.starts_with("GDTEST_OK"), "the analysis failed");
+        let Value::Class(class) = load(&path)? else {
+            bail!("expected a script")
+        };
+        let object = instantiate(&class, vec![])?;
+        call_method(&object, "test", vec![])?;
+        flush()?;
+        Ok(0)
+    })
 }
