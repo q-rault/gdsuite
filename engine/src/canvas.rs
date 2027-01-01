@@ -52,7 +52,7 @@ pub fn wave(source: &str) -> Result<Vec<u8>> {
 }
 
 fn load(root: &Path) -> Result<(String, Vec<u8>)> {
-    let root = root.canonicalize()?;
+    let root = crate::project::Source::open(root)?;
     let config = resource::parse_config(read(&root, "res://project.godot")?);
     ensure!(!config.has_errors(), "invalid project");
     let main = config

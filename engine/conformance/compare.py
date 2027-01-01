@@ -110,6 +110,14 @@ def main():
         compare("core", HERE / "core", "0", env)
         replay(tmp, env, HERE / "relay", "relay")
         imported_replay(Path(tmp) / "import", env)
+        pack = Path(tmp) / "world.pck"
+        run("engine-export", [ENGINE, "--export-pack", project, pack], env)
+        packed = run("godot-pack", [env["GODOT_EXE"], "--headless", "--no-header",
+                     "--quit", "--main-pack", pack, "--", "3"], env)
+        actual = run("engine-pack", [ENGINE, "--path", pack, "--", "3"], env)
+        if packed != positive or actual != packed:
+            raise SystemExit("packed trace differs from source project")
+        print("pack: matched source and packed traces")
 
 
 if __name__ == "__main__":

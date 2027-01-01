@@ -62,7 +62,7 @@ fn decode(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>> {
         validate(name)?;
         let start = offset(&mut index)?;
         let size = offset(&mut index)?;
-        let _digest = take(&mut index, 16)?;
+        let digest = take(&mut index, 16)?;
         ensure!(word(&mut index)? == 0, "unsupported entry flags for {name}");
         let contents = data
             .get(start..)
@@ -70,6 +70,7 @@ fn decode(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>> {
             .with_context(|| format!("invalid PCK range for {name}"))?;
         // Bound copies even if many directory entries refer to the same bytes.
         budget = budget.checked_sub(size).context("oversized PCK contents")?;
+        ensure!(md5(contents) == digest, "PCK checksum mismatch for {name}");
         ensure!(
             files
                 .insert(format!("res://{name}"), contents.to_vec())
@@ -229,6 +230,7 @@ mod tests {
             (dir + 4, 4),
             (dir + 12, 8),
             (dir + 20, 8),
+            (dir + 28, 16),
             (dir + 44, 4),
         ] {
             let mut bytes = fixture();

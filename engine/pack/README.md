@@ -27,6 +27,7 @@ symlinks and the existing destination. Use a dedicated output path.
 There is no import, compilation, remapping or export preset processing.
 Both operations buffer the archive in memory. Reading returns raw bytes
 keyed by `res://` paths. It checks bounds and rejects duplicate names and
-aggregate sizes larger than the data area. It does not verify checksums.
+aggregate sizes larger than the data area. It checks the stored MD5 field
+for corruption. This does not authenticate the archive.
 Embedded packs, encryption, patch entries and older formats are outside
 this test.
