@@ -40,6 +40,7 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Arbre de scène | 43 | 21 | 0 | 10 | 4 | 8 |
+| Inspecteur | 21 | 1 | 0 | 9 | 0 | 11 |
 
 ### Arbre de scène, fonction par fonction
 
@@ -90,6 +91,34 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ⬜ | Tree options: expand, center, warnings |  |  |
 | ⬜ | Expand or collapse a whole branch |  |  |
 | ⬜ | Rename or delete a group with the keyboard |  |  |
+
+### Inspecteur, fonction par fonction
+
+« Nos accès » sont ceux que le mode `features` essaie un par un, avec le même résultat. Les autres accès de Godot sont comptés plus bas, par éléments.
+
+| | Fonction | Nos accès, vérifiés | Preuve, ou écart |
+| :---: | --- | --- | --- |
+| ✅ | Change a property |  | Changer une propriété |
+| ☑️ | Options of the properties |  | `interface` |
+| ☑️ | New resource |  | `resources` |
+| ☑️ | Load a resource |  | `resources` |
+| ☑️ | Save a resource |  | `resources` |
+| ☑️ | Make the resources unique |  | `resources` |
+| ☑️ | Empty a resource |  | `resources` |
+| ☑️ | Preview a material, a mesh or a texture |  | `previews` |
+| ☑️ | Edit a curve or a gradient |  | `materials` |
+| ☑️ | Choose the region of a texture |  | `region` |
+| ⬜ | Go back to the object edited before |  |  |
+| ⬜ | Expand or collapse all the sections |  |  |
+| ⬜ | Copy the path of a property |  |  |
+| ⬜ | Copy and paste a value |  |  |
+| ⬜ | Copy and paste all the values |  |  |
+| ⬜ | Open the documentation of a property |  |  |
+| ⬜ | Copy and paste a resource |  |  |
+| ⬜ | Put a resource back in the scene |  |  |
+| ⬜ | Show a resource in the file system |  |  |
+| ⬜ | Preview the other resources |  |  |
+| ⬜ | Preload resources |  |  |
 
 ## Scènes et fichiers
 

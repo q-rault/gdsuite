@@ -6,7 +6,10 @@ check.sh e2e runs it as the `features` mode, after the test build. For each test
 - one undo after the other gives back the first scene to the byte, and redo the last one;
 - the steps give the same scene by the other ways that actions.toml has for them: the
   shortcuts of Godot, the menu of a node, the button of a panel;
+- the actions with arguments, which a script or an agent sends, give the same scene to the byte;
 - the real editor of Godot does the same steps, and saves the same scene, or the gap of the test.
+
+Then tests/chains.py proves that several actions are done together, or not at all.
 
 What each action changed is in features-report.md, next to the log: read it for a new test.
 """
@@ -24,6 +27,7 @@ import time
 EDITOR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(EDITOR / "tools"))
 import features  # noqa: E402
+import chains  # noqa: E402
 
 WINDOWS = sys.platform == "win32"
 SUFFIX = ".exe" if WINDOWS else ""
@@ -34,7 +38,7 @@ PATIENCE = int(os.environ.get("WORKBENCH_PATIENCE") or 1)
 PROJECT, SCENE = features.FOLDER / "projet", "monde.tscn"
 SYSTEM = "mac" if sys.platform == "darwin" else "keys"
 # The ways to an action, beside its command.
-WAYS = {"key": "au clavier", "menu": "par le clic droit", "button": "par son bouton"}
+WAYS = {"key": "au clavier", "menu": "par le clic droit", "button": "par son bouton", "action": "par l’action avec ses arguments"}
 # Workbench and Godot both accept to give a node the name that it has: a test that only does
 # this must fail, or a broken action would pass for the same as Godot.
 WITNESS = features.Feature("Témoin : une action sans effet", "", [
@@ -55,6 +59,8 @@ class Refused(Exception):
 
 class Workbench:
     """A session of check.sh, and what a person does in it."""
+
+    program = PROGRAM
 
     def __init__(self):
         self.name = check("open", str(PROJECT), SCENE).split()[1]
@@ -87,7 +93,17 @@ class Workbench:
 
     def step(self, step, way=None):
         verb, action = step.words[0], step.action
-        if verb == "select":
+        asked = step.as_action(self.do("state")["selection"]) if way == "action" and action else None
+        if asked:
+            done = self.do("do", json.dumps([asked]))
+            # A gesture chooses the node that it makes, and an action never does.
+            if done["created"]:
+                self.do("select", *done["created"])
+        elif verb == "set":
+            self.do("press", f"prop:{step.words[1]}")
+            self.do("type", step.words[2])
+            self.do("key", "enter")
+        elif verb == "select":
             self.do("select", *step.nodes)
         elif verb == "menu":
             self.do("menu", f"row:{step.nodes[0]}")
@@ -115,8 +131,9 @@ def without_ids(text):
 
 def ways(test):
     """The other ways that some action of the test has. A step that is itself a click has one only."""
-    ours = [step.action for step in test.steps if step.action and step.words[0] not in ("menu", "drag") and step.action.asks != "file"]
-    return [way for way in WAYS if any(getattr(action, SYSTEM) if way == "key" else way in action.by for action in ours)]
+    ours = [step.action for step in test.steps if step.action and step.words[0] not in ("menu", "drag", "set") and step.action.asks != "file"]
+    found = [way for way in WAYS if any(getattr(action, SYSTEM) if way == "key" else way in action.by for action in ours)]
+    return found + ["action"] * any(step.action.action for step in test.steps if step.action)
 
 
 def prove(editor, test, start):
@@ -153,7 +170,8 @@ def prove(editor, test, start):
             try:
                 for step in test.steps:
                     editor.step(step, way)
-                if without_ids(editor.text()) != without_ids(scene):
+                same = (lambda text: text) if way == "action" else without_ids
+                if same(editor.text()) != same(scene):
                     problems.append(f"{WAYS[way]}, la scène n’est pas la même :\n" + difference(scene.splitlines(), editor.text().splitlines()))
             except Refused as refusal:
                 problems.append(f"{WAYS[way]}, l’étape « {step} » est refusée : {refusal}")
@@ -266,6 +284,7 @@ def main():
                 scene, found = prove(editor, test, start)
                 (ours / f"essai{index}.tscn").write_text(scene, encoding="utf-8", newline="\n")
                 problems.append(found)
+            together = chains.prove(editor, start)
             written = [[step.answer for step in test.steps if step.action and step.action.asks == "file"] for test in tests]
             files = sorted({file for one in written for file in one})
             for file in files:
@@ -301,8 +320,13 @@ def main():
         print(f"{'FAIL' if found else 'PASS'} {test.name}")
         for problem in found:
             print("    " + problem.replace("\n", "\n      "))
+    for name, found in together:
+        failed += bool(found)
+        print(f"{'FAIL' if found else 'PASS'} {name}")
+        for problem in found:
+            print("    " + problem.replace("\n", "\n      "))
     print(f"REPORT {report(results)}")
-    print(f"FEATURES {len(tests) - failed}/{len(tests)} in {time.time() - began:.1f}s")
+    print(f"FEATURES {len(tests) + len(together) - failed}/{len(tests) + len(together)} in {time.time() - began:.1f}s")
     if failed:
         sys.exit(1)
     # As platformer.sh does, for check.sh.

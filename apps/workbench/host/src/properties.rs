@@ -2,6 +2,7 @@
 //! the selected node, grouped by class. Godot converts and checks each new
 //! value and answers with the scene line before and after the edit.
 
+use crate::actions::{Action, Focus, Plan};
 use crate::fit::Fit;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::{audio, export, import};
@@ -576,15 +577,31 @@ impl Workbench {
             return Err("Une modification est déjà en cours.".into());
         }
         let path = self.edited_path()?;
-        self.properties.request += 1;
-        let request = self.properties.request;
-        let command = if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
-            format!("canvas_anchor {}", serde_json::json!({ "id": request, "path": path, "name": name, "value": value }))
-        } else {
-            format!("node_property {}", serde_json::json!({ "request": request, "path": path, "property": name, "value": value }))
-        };
-        self.send_command(&command).map_err(|error| error.to_string())?;
-        self.properties.pending_edit = Some(request);
+        if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
+            let request = self.properties.next_request();
+            self.send_command(&format!("canvas_anchor {}", serde_json::json!({ "id": request, "path": path, "name": name, "value": value })))
+                .map_err(|error| error.to_string())?;
+            self.properties.pending_edit = Some(request);
+            return Ok(());
+        }
+        let action = Action::SetProperty { node: path, property: name.to_owned(), value };
+        self.compute(vec![action], Focus::Touched, Box::new(|this, plan| {
+            this.properties.pending_edit = None;
+            let unchanged = plan.as_ref().is_ok_and(Plan::is_empty);
+            let result = plan.map_err(|refusal| refusal.reason).and_then(|plan| this.apply(plan));
+            if unchanged || result.is_err() {
+                // No scene is coming to replace the dragged value.
+                this.end_live();
+                this.ramps.settle();
+                this.values.settle();
+            }
+            if let Err(error) = &result {
+                this.refuse_edit("property edit failed", error.clone());
+            }
+            result
+        }))?;
+        // The fields wait for it.
+        self.properties.pending_edit = self.actions.request();
         Ok(())
     }
 

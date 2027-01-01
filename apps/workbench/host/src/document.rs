@@ -9,6 +9,7 @@ use std::io::Write;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+mod actions;
 mod create;
 mod signals;
 pub use signals::Connection;
@@ -30,6 +31,7 @@ mod library;
 pub use library::ClipEdit;
 mod duplicate;
 mod names;
+pub(crate) use names::free_name;
 mod clipboard;
 pub use clipboard::{Clip, Place};
 mod order;
@@ -40,11 +42,13 @@ pub use groups::{Mark, group_name};
 pub(crate) use handles::HandleEdit;
 pub use follow::{Scenes, follow, follow_path};
 mod rename;
+pub(crate) use rename::checked_name;
 mod reparent;
 pub use reparent::TrackUse;
 pub use create::NodeKind;
 pub use instance::{InstancePlacement, Instanced};
 pub use duplicate::duplication_roots;
+pub(crate) use duplicate::{join_path, split_path};
 
 #[derive(Clone, Copy, Debug)]
 pub enum SceneOperation {
@@ -78,6 +82,8 @@ pub enum SceneOperation {
     Batch,
     /// Unsaved work found after a crash.
     Recovery,
+    /// What an agent or a script asked, in one edit: see `crate::actions`.
+    Actions,
 }
 
 #[derive(Deserialize)]
@@ -216,6 +222,7 @@ impl SceneOperation {
             Self::SpriteFrames => "SpriteFrames",
             Self::Batch => "Modification en lot",
             Self::Recovery => "Travail récupéré",
+            Self::Actions => "Actions",
         }
     }
 }
@@ -228,6 +235,8 @@ pub struct Edit {
     file: Option<FileEdit>,
     /// The nodes that took another path, before and after.
     moves: Vec<(String, String)>,
+    /// The scene that each of them leaves, when several actions moved them one by one.
+    scenes: Vec<String>,
     /// What the history says of it.
     label: String,
 }
@@ -1454,6 +1463,7 @@ impl Document {
         self.undo.push(Edit {
             label,
             moves,
+            scenes: Vec::new(),
             kind,
             previous_text: self.text.clone(),
             next_text: updated.clone(),

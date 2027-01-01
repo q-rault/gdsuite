@@ -75,6 +75,17 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Seule la position quitte la racine d’une branche. Godot propose aussi de remettre la rotation et l’échelle à zéro. *(transformer l’arbre)*
 - **Renommer en lot** n’a ni expressions régulières, ni styles comme `snake_case`, ni variables comme `${PARENT}`. *(transformer l’arbre)*
 
+## Actions avec leurs arguments
+
+Voir [les actions](actions.md).
+
+- Créer, renommer, changer de parent et modifier une propriété sont des actions. Dupliquer, supprimer, modifier la pose et tout le reste n’en sont pas encore.
+- `set_property` ne crée pas de ressource, n’en choisit pas une autre et ne change pas les ancres d’un Control. La visibilité d’un nœud 3D, qui a sa propre case, passe encore par son ancien chemin.
+- `reparent` ne prend que des nœuds 3D de la scène, comme le glisser dans l’arbre.
+- Un enchaînement modifie un seul fichier de ressource au plus.
+- Après un renommage ou un changement de parent, le même enchaînement ne peut pas toujours modifier une propriété qui contient un chemin de nœud, ni déplacer un autre nœud animé : Godot répond avec l’ancien chemin, l’action est refusée et rien ne change. Faites-le dans un second enchaînement.
+- Le calcul réserve l’éditeur le temps d’une réponse de Godot, comme une modification ordinaire.
+
 ## Ressources et inspecteur
 
 - Une ressource dans un tableau reste en lecture seule.
@@ -648,7 +659,7 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - `inspector`, `files` et `tabs` ne tournent que dans l’interface Workbench : ils cliquent sur les boutons **+** et **−**, la liste de fichiers et la croix d’un onglet inactif, que l’interface Godot n’a pas. Fermer une scène modifiée depuis son onglet n’est donc pas testé dans l’interface Godot. *(tests de l’interface Godot)*
 - Dans l’interface Godot, les tests ouvrent d’un coup toutes les sections de l’inspecteur. Seul `interface` les ouvre d’un clic. *(tests de l’interface Godot)*
 - Les modes qui ne touchent que la vue (`gizmos`, `group`, `box`…) et quelques modes d’animation ne sont pas refaits dans l’interface Godot, pour garder une suite courte. *(tests de l’interface Godot)*
-- Les tests lisibles de `tests/features/` ne couvrent que l’arbre de scène. Ils comparent la scène, pas ce qui est dessiné, ni les messages. *(tests lisibles)*
+- Les tests lisibles de `tests/features/` ne couvrent que l’arbre de scène et le changement d’une propriété. Ils comparent la scène, pas ce qui est dessiné, ni les messages. *(tests lisibles)*
 - Le compte par fonctions n’existe que pour l’arbre de scène. Les autres domaines comptent encore des éléments, et leurs lignes du registre ne nomment que l’élément principal de chaque commande. *(registre des actions)*
 - Dans le rejeu, Godot reçoit les actions de son panneau, pas de vrais clics. *(tests lisibles)*
 - ~~Une copie s’appelle « LampeCopy » et non « Lampe2 », **Coller à côté** met le nœud à la fin, et un nom déjà pris est refusé au lieu d’être numéroté, contrairement à Godot. *(tests lisibles)*~~ Levée : les noms et les places sont ceux de Godot.

@@ -2,7 +2,7 @@
 
 /// `wanted` when it is free. Otherwise its last number goes up until a name is free,
 /// as `Node::_generate_serial_child_name` does: `Arbre`, `Arbre2`, `Arbre3`.
-pub(super) fn free_name(wanted: &str, taken: impl Fn(&str) -> bool) -> String {
+pub(crate) fn free_name(wanted: &str, taken: impl Fn(&str) -> bool) -> String {
     if !taken(wanted) {
         return wanted.to_owned();
     }

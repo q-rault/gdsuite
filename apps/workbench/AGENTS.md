@@ -88,6 +88,9 @@ C’est le vrai éditeur : mêmes commandes, mêmes clics, mêmes touches. Chaqu
 - `elements [texte]` donne le nom et la place des contrôles dessinés. `press NOM` y clique, et
   `menu NOM` fait un clic droit. Un contrôle caché ou couvert est refusé, comme pour une main.
 - `select CHEMIN…` choisit des nœuds. `key cmd-s` envoie un raccourci, `type TEXTE` écrit.
+- `do ACTIONS` fait une liste d’[actions en JSON](docs/actions.md), comme
+  `do '[{"action": "rename", "node": "Mur", "name": "Porte"}]'`, en une seule étape d’annulation.
+  Avec `--plan` après la liste, il dit seulement ce qu’elles changeraient.
 - `state` redonne l’état : statut, sélection, historique, panneaux, et le dialogue ouvert dans `dialog` (`create`,
   `newer-files`, `rename`, `cutter`, `search` ou `quit`), sinon `null`. Les actions le renvoient aussi.
 - `return` relit le projet, comme quand on revient d’une autre application : après avoir changé
@@ -165,7 +168,7 @@ Quand une étape ajoute ou complète un outil de Godot, changez son état dans
 `godot-tools.toml`, puis lancez `python3 tools/godot_tools.py page`.
 Chaque commande a sa ligne dans `host/src/actions.toml`, avec ses éléments de Godot et ses raccourcis.
 Une action qui change la scène a un test lisible dans `tests/features/`, que le vrai Godot refait :
-voir [ses explications](tests/features/LISEZMOI.md). Il n’y en a encore que pour l’arbre de scène.
+voir [ses explications](tests/features/LISEZMOI.md). Il n’y en a encore que pour l’arbre de scène et le changement d’une propriété.
 
 `docs/couverture.md` ne s’écrit pas à la main. L’ordre des outils à faire part de cette page.
 

@@ -2,15 +2,18 @@
 //! `gdsuite-workbench --do SOCKET …` asks: see `check.sh session`.
 //! The commands, the clicks and the keys go through the interface itself.
 
+use crate::actions::{self, Focus};
 use crate::commands::{Command, RunCommand};
 use crate::headless::Host;
 use crate::layout::Panel;
 use crate::verify::Round;
 use crate::*;
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::io::{BufRead, BufReader};
 use shared::net::{UnixListener, UnixStream};
 use crate::system::parent_id;
+use std::rc::Rc;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc as channel;
 use std::time::{Duration, Instant};
@@ -270,6 +273,10 @@ impl Host<Workbench> {
                 return Ok(json!({ "report": report, "passes": passes }));
             }
             "return" => self.with(|this, window, cx| this.window_returned(window, cx)),
+            "do" => {
+                let (actions, plan) = (word(1)?.to_owned(), arguments.get(2).is_some_and(|word| word == "--plan"));
+                return self.run_actions(&actions, plan);
+            }
             "state" => {}
             "quit" => return Ok(json!({ "ended": true })),
             other => return Err(format!("no {other}")),
@@ -279,6 +286,35 @@ impl Host<Workbench> {
             return Ok(json!({ "ended": true }));
         }
         Ok(self.state(settled))
+    }
+
+    /// Computes a list of actions, then does them unless only the `plan` is asked.
+    fn run_actions(&mut self, text: &str, plan: bool) -> Result<Value, String> {
+        let asked = actions::read(text)?;
+        let computed = Rc::new(RefCell::new(None));
+        let told = computed.clone();
+        self.with(|this, _, _| {
+            this.compute(asked, Focus::Keep, Box::new(move |_, plan| {
+                *told.borrow_mut() = Some(plan);
+                Ok(())
+            }))
+        })?;
+        self.settle();
+        let computed = match computed.take() {
+            None => return Err("Godot did not compute the actions".into()),
+            Some(Err(refusal)) => return Ok(json!({ "error": refusal.to_string(), "refused": refusal })),
+            Some(Ok(computed)) => computed,
+        };
+        let mut answer = json!({ "changes": computed.changes, "created": computed.created });
+        if plan {
+            answer["text"] = json!(computed.text());
+            return Ok(answer);
+        }
+        self.with(|this, _, _| this.apply(computed))?;
+        let settled = self.settle();
+        let Value::Object(state) = self.state(settled) else { unreachable!("an object") };
+        answer.as_object_mut().expect("an object").extend(state);
+        Ok(answer)
     }
 
     /// Runs a command, and fails if it did nothing that it should have done.

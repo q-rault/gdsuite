@@ -113,7 +113,7 @@ fn load(root: &Path, scene: &str, chosen: Option<&str>) -> Result<Found, String>
     Ok(Found { history, older })
 }
 
-fn short(value: &str) -> String {
+pub(crate) fn short(value: &str) -> String {
     let value = value.replace('\n', " ");
     if value.chars().count() <= SHOWN { value } else { value.chars().take(SHOWN - 1).chain(['…']).collect() }
 }
