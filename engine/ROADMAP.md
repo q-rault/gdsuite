@@ -41,8 +41,10 @@ GDExtension early, before committing to the native interface.
 
 Partial coverage is listed in [v3](README.md#conformance-contract-v3).
 Two upstream scripts and a standalone Windows extension probe exercise
-specific paths. General Variant semantics, ClassDB, binary resources,
-the upstream suites and extension integration remain open.
+specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
+`features` suites on a second interpreter, which reads gdanalyzer's typed tree.
+Running projects on it, runtime errors, ClassDB, binary resources and
+extension integration remain open.
 
 ## 3. Run a playable 2D project
 

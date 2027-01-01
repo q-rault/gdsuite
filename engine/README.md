@@ -8,7 +8,11 @@ This directory is its own Cargo workspace, with its own lockfile, build output
 and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and GDScript.
 It lowers supported statements to instructions and runs them
-without Godot. This subset needs no type inference or engine API database.
+without Godot. Projects run on this small interpreter.
+
+A [second interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its
+types and engine API database. It covers far more of GDScript, but so far only
+`--gdscript-test` uses it: see [contract v9](#conformance-contract-v9).
 
 ## Run the project
 
@@ -180,6 +184,34 @@ in both operand orders. Several built-ins only have a default type tag for
 null comparison. Non-default construction, formatting and general operations
 on these types remain unsupported. The gate records the upstream names
 in upstream.json separately from the twelve project cases.
+
+## Conformance contract v9
+
+The [GDScript runner](conformance/gdscript.py) runs every `features` case of
+Godot's own GDScript tests, from the commit of the pinned build. As Godot's
+runner does, it checks the analyzer's report, then calls `test()`. A case passes
+when the whole output is the one Godot keeps for it.
+
+```sh
+engine/target/debug/gdsuite-engine --gdscript-test engine/target/gdscript-tests res://runtime/features/lambda_callable.gd
+python -B engine/conformance/gdscript.py
+```
+
+[gdscript-passing.txt](conformance/gdscript-passing.txt) lists the cases that
+pass, and the gate fails when one of them no longer does. Pass `--update` to
+write the list again. The report with the reason of each failure is in
+`engine/target/conformance/gdscript.json`.
+
+| Area | Evidence | Gaps |
+| --- | --- | --- |
+| Language | Inner and outer classes, inheritance, static data, accessors, lambdas, `match`, iterators, typed containers, enums, `super` | `runtime/errors`: an error stops the script, where Godot returns from the function and goes on |
+| Coroutines | `await` of signals and calls, each on a stack of its own, freed with the object that waits | Awaiting frames and timers: there is no main loop in this mode |
+| Built-in types | The constructors, operators, methods and text the cases use, seeded random numbers compared with Godot | Methods that no case uses, `hash()` |
+| Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, property and method lists, engine defaults not listed in the source |
+
+What is missing stops the script with an error instead of giving a guessed
+value. These counts are about this mode only: projects don't run on this
+interpreter yet, so they are not in coverage.json.
 
 ## Reproduce the comparison
 
