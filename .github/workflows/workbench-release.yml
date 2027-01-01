@@ -143,6 +143,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: workbench-docs
@@ -161,9 +165,14 @@ jobs:
             actual=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
             test "$actual" = "$GITHUB_SHA"
           else
+            {
+              echo 'Source release for Godot 4.8. Build Workbench from the source archive using the [Workbench docs](https://q-rault.github.io/gdsuite-workbench/). The docs archive is the static export for this release.'
+              echo
+              python3 -B scripts/release_notes.py workbench "$TAG" "$GITHUB_SHA"
+            } > "$RUNNER_TEMP/notes.md"
             gh release create "$TAG" workbench-docs.tar.gz --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" --latest=false "${flags[@]}" --title "$title" \
-              --notes 'Source release for Godot 4.8. Build Workbench from the source archive using the [Workbench docs](https://q-rault.github.io/gdsuite-workbench/). The docs archive is the static export for this release.'
+              --notes-file "$RUNNER_TEMP/notes.md"
           fi
       - name: Request immediate Pages deployment
         env:

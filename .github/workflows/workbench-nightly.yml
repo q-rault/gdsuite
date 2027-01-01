@@ -1,0 +1,65 @@
+name: Workbench nightly
+
+# Publishes the Workbench of main as a source prerelease, once Linux and macOS passed on
+# it: see RELEASING.md. workbench-macos.yml runs once a day, and this runs after it.
+on:
+  workflow_run:
+    workflows: [workbench macos]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Plan and write the notes without publishing
+        type: boolean
+        default: true
+
+concurrency:
+  group: workbench-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # A fork's branch can be called main too.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (vars.PAUSE_NIGHTLY != 'true' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'pull_request'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: python3 -B scripts/workbench_nightly.py
+      - name: Write the release notes
+        if: steps.plan.outputs.tag != ''
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          {
+            echo "Nightly source of GDSuite Workbench for Godot 4.8, from $SHA. Build it from the source archive with [the docs](https://q-rault.github.io/gdsuite-workbench/install)."
+            echo
+            python3 -B scripts/release_notes.py workbench "$TAG" "$SHA"
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      # No workbench-docs.tar.gz: the public site publishes the newest release that has one.
+      - name: Publish
+        if: steps.plan.outputs.tag != '' && (github.event_name == 'workflow_run' || !inputs.dry_run)
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          gh release create "$TAG" --target "$SHA" --prerelease --latest=false \
+            --title "GDSuite Workbench ${TAG#workbench-}" --notes-file "$RUNNER_TEMP/notes.md"
