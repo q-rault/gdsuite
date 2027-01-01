@@ -21,6 +21,11 @@ concurrency:
 jobs:
   artifacts:
     if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.')
+    permissions:
+      actions: write
+      contents: read
+    secrets:
+      SPARE_MAC_TOKEN: ${{ secrets.SPARE_MAC_TOKEN }}
     uses: ./.github/workflows/build-artifacts.yml
     with:
       tag: ${{ github.ref_name }}

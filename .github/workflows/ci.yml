@@ -52,6 +52,7 @@ jobs:
       - name: Test the CI and release scripts
         run: |
           python3 -B scripts/test_ci_plan.py
+          python3 -B scripts/test_mac.py
           python3 -B scripts/test_nightly.py
           python3 -B scripts/test_publish_workspace.py
           python3 -B scripts/test_release.py

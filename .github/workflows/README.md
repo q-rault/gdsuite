@@ -35,8 +35,19 @@ So macOS is tested where a problem would otherwise reach a user, not on each cha
   a branch for anything else. Its release tests it in real windows.
 - The GitHub Action and `setup-godot`: one job on main when they change.
 - Engine: built for macOS on Linux, without Apple's SDK, whose licence forbids it there.
-  A Mac then tries the package: a failure stops the release. If no runner comes within
-  15 minutes, the release goes on with a warning, and the alert workflow asks for one again.
+  A Mac then tries the package: a failure stops the release. If no Mac comes at all, the
+  release goes on with a warning.
+
+### When GitHub has no Mac
+
+Releases, nightlies and Workbench's daily run ask for a Mac through `on-a-mac.yml`. It
+starts `mac` on GitHub's Macs, and after 5 minutes also asks a spare Mac. The first that
+starts does the work, and the other is cancelled. `mac-jobs.yml` has the steps for both.
+
+The spare Mac is a runner of a private repository, never of this one: a pull request could
+otherwise run its code there. It refuses a commit that is neither on main nor tagged as a
+release, so pull requests and branches only use GitHub's Macs. Without the
+`SPARE_MAC_TOKEN` secret (see RELEASING.md), only GitHub's are asked.
 
 ## Workbench's end-to-end tests
 

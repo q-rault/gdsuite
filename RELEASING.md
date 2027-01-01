@@ -223,6 +223,9 @@ prereleases also go to crates.io as before.
 - Retire the old repositories' release and dependency-update workflows
   before switching over. Remove their old publisher entries and cross-repo
   trigger secrets once the new setup is verified.
+- `SPARE_MAC_TOKEN` lets releases use the spare Mac when GitHub has none: a fine-grained
+  token on the private `gdsuite-workbench` repository alone, with **Actions: read and write**.
+  Without it, releases wait for GitHub's Macs. The runner must be on.
 - Keep `PIN_TOOLS_TOKEN` for the screenshot, fidelity and Godot-release PRs. This
   fine-grained token needs **Contents** and **Pull requests** read/write
   on `q-rault/gdsuite` so those PRs trigger CI.
@@ -271,7 +274,7 @@ Engine package version from `engine/Cargo.toml` or a preview of that version
 such as `0.1.0-alpha.1`. The default dry run checks conformance and builds
 the archives without publishing. Disabling dry run publishes the three
 archives to the GDSuite repository under `engine-v<version>`. A Mac tries the macOS
-archive first: nothing is published if it fails. When GitHub has no macOS runner, the
-release is published with a warning in its run.
+archive first: nothing is published if it fails. When no Mac comes at all, the release is
+published with a warning in its run.
 The workflow refreshes the [Engine docs](https://q-rault.github.io/gdsuite/engine/)
 and keeps its notes in the Engine release series.

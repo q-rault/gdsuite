@@ -1,0 +1,70 @@
+# Runs one of mac-jobs.yml's tasks on a Mac: GitHub's, or the spare one when none comes
+# within 5 minutes (scripts/mac.py). Reusable, for main and release tags only: what a pull
+# request changes never reaches the spare Mac.
+#
+# The work runs in a run of its own. A job of this run that no runner took would be
+# cancelled, and the run would fail even after the spare Mac did the work.
+name: On a Mac
+
+on:
+  workflow_call:
+    inputs:
+      task:
+        type: string
+        required: true
+      sha:
+        description: The commit to work on, this run's by default
+        type: string
+      tag:
+        type: string
+      nightly:
+        type: boolean
+      optional:
+        description: Pass with a warning when no Mac comes
+        type: boolean
+    secrets:
+      SPARE_MAC_TOKEN:
+        required: false
+
+jobs:
+  mac:
+    name: ${{ inputs.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SPARE_MAC_TOKEN: ${{ secrets.SPARE_MAC_TOKEN }}
+      TASK: ${{ inputs.task }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # alert-on-failure.yml knows this step by its name.
+      - name: Wait for a Mac
+        id: find
+        env:
+          SHA: ${{ inputs.sha || github.sha }}
+          TAG: ${{ inputs.tag }}
+          NIGHTLY: ${{ inputs.nightly }}
+          RUN: ${{ github.run_id }}
+          OPTIONAL: ${{ inputs.optional }}
+        run: python3 -B scripts/mac.py find
+      - name: Wait for its work
+        if: steps.find.outputs.came == 'true'
+        env:
+          MAC_REPO: ${{ steps.find.outputs.repo }}
+          MAC_RUN: ${{ steps.find.outputs.run }}
+        run: python3 -B scripts/mac.py follow
+      - name: Stop the Mac
+        if: cancelled()
+        run: python3 -B scripts/mac.py cancel
+      # As if this run had built them.
+      - if: inputs.task == 'archives'
+        uses: actions/upload-artifact@v6
+        with:
+          name: gdsuite-apple-darwin
+          path: dist/*
+          if-no-files-found: error
