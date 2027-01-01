@@ -145,8 +145,12 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
                 for instruction in script.methods.values().flatten() {
                     if let script::Instruction::Let(_, Expression::Preload(path)) = instruction {
                         if !resources.contains_key(path) {
-                            resources
-                                .insert(path.clone(), Value::resource(resource_name(&root, path)?));
+                            let resource = if path.ends_with(".gdshader") {
+                                Value::shader(&read(&root, path)?)?
+                            } else {
+                                Value::resource(resource_name(&root, path)?)
+                            };
+                            resources.insert(path.clone(), resource);
                         }
                         script
                             .resources
@@ -160,9 +164,16 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
             }
             Some("node") => {
                 fields(&section, &["name", "type", "parent", "unique_id"])?;
+                let spatial = match section.field_str("type").as_deref() {
+                    Some("Node2D") => None,
+                    Some("Node3D") => Some([0; 3]),
+                    _ => bail!("expected Node2D or Node3D"),
+                };
                 ensure!(
-                    section.field_str("type").as_deref() == Some("Node2D"),
-                    "only Node2D supported"
+                    nodes
+                        .first()
+                        .is_none_or(|n| n.spatial.is_some() == spatial.is_some()),
+                    "mixed dimensions unsupported"
                 );
                 let name = section.field_str("name").context("missing node name")?;
                 ensure!(
@@ -170,6 +181,7 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
                     "invalid node name {name}"
                 );
                 let mut node = Node {
+                    spatial,
                     name,
                     ..Node::default()
                 };
@@ -197,7 +209,25 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
                 for property in section.properties() {
                     let value = property.value().context("missing property value")?;
                     match property.key().as_str() {
-                        "position" => {
+                        "transform" if spatial.is_some() => {
+                            let parts = value.items();
+                            ensure!(
+                                value.constructor().as_deref() == Some("Transform3D")
+                                    && parts.len() == 12,
+                                "expected Transform3D"
+                            );
+                            for (part, expected) in parts.iter().zip([1, 0, 0, 0, 1, 0, 0, 0, 1]) {
+                                ensure!(part.as_int() == Some(expected), "expected identity basis");
+                            }
+                            let mut translation = [0; 3];
+                            for (component, part) in translation.iter_mut().zip(&parts[9..]) {
+                                *component = i32::try_from(
+                                    part.as_int().context("integer transform expected")?,
+                                )?;
+                            }
+                            node.spatial = Some(translation);
+                        }
+                        "position" if spatial.is_none() => {
                             let parts = value.items();
                             ensure!(
                                 value.constructor().as_deref() == Some("Vector2")

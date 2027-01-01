@@ -138,7 +138,7 @@ fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
                         };
                         let signal = n.name().context("missing signal")?.text().to_owned();
                         match (a.name().context("missing method")?.text(), args) {
-                            ("free", []) => {
+                            ("free" | "close", []) | ("add_point" | "connect_points", _) => {
                                 return Ok(Instruction::Evaluate(Expression::compile(
                                     Expr::Call(c),
                                 )?));
@@ -216,8 +216,9 @@ pub fn compile_script(source: &str, input: i32, standalone: bool) -> Result<Scri
         file.class_name().is_none()
             && file.annotations().next().is_none()
             && file.extends().map_or(standalone, |e| e.path().is_none()
-                && e.names().map(|n| n.text().to_owned()).eq(["Node2D"])),
-        "expected extends Node2D"
+                && (e.names().map(|n| n.text().to_owned()).eq(["Node2D"])
+                    || e.names().map(|n| n.text().to_owned()).eq(["Node3D"]))),
+        "expected extends Node2D or Node3D"
     );
     let mut script = Script::default();
     for member in file.members() {

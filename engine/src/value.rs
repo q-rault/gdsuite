@@ -7,6 +7,9 @@ enum Class {
     Object,
     RefCounted,
     Resource,
+    Shader,
+    AStar3D,
+    PacketPeerUDP,
 }
 
 impl Class {
@@ -15,12 +18,18 @@ impl Class {
             "Object" => Ok(Self::Object),
             "RefCounted" => Ok(Self::RefCounted),
             "Resource" => Ok(Self::Resource),
+            "Shader" => Ok(Self::Shader),
+            "AStar3D" => Ok(Self::AStar3D),
+            "PacketPeerUDP" => Ok(Self::PacketPeerUDP),
             _ => bail!("unsupported class {name}"),
         }
     }
 
     fn inherits(self, base: Self) -> bool {
-        self == base || base == Self::Object || (self == Self::Resource && base == Self::RefCounted)
+        self == base
+            || base == Self::Object
+            || (self != Self::Object && base == Self::RefCounted)
+            || (self == Self::Shader && base == Self::Resource)
     }
 }
 
@@ -32,6 +41,8 @@ pub enum Value {
     Float(f64),
     Text(String),
     Bytes(Vec<u8>),
+    Vector3([f32; 3]),
+    Ids(Vec<i64>),
     Point(i32, i32),
     Rect(i32, i32, i32, i32),
     Object(Rc<Instance>),
@@ -41,6 +52,9 @@ pub struct Instance {
     class: Class,
     freed: Cell<bool>,
     resource_name: String,
+    graph: Option<std::cell::RefCell<crate::navigation::Graph>>,
+    mode: Option<i64>,
+    peer: Option<std::cell::RefCell<crate::udp::Peer>>,
 }
 
 pub enum Expression {
@@ -135,6 +149,9 @@ impl Expression {
                     .map(|arg| arg.eval(locals))
                     .collect::<Result<Vec<_>>>()?;
                 match (name.as_str(), args.as_slice()) {
+                    ("Vector3", [Int(x), Int(y), Int(z)]) => {
+                        Vector3([*x as f32, *y as f32, *z as f32])
+                    }
                     ("maxi", [Int(a), Int(b)]) => Int(*a.max(b)),
                     ("Vector2", [Int(x), Int(y)]) => Point((*x).try_into()?, (*y).try_into()?),
                     ("Rect2", [Int(x), Int(y), Int(w), Int(h)]) => Rect(
@@ -179,6 +196,9 @@ impl Expression {
                 .clone(),
             Self::New(name) => Object(Rc::new(Instance {
                 class: Class::lookup(name)?,
+                graph: (name == "AStar3D").then(Default::default),
+                peer: (name == "PacketPeerUDP").then(Default::default),
+                mode: (name == "Shader").then_some(0),
                 freed: Cell::new(false),
                 resource_name: String::new(),
             })),
@@ -227,6 +247,34 @@ impl Expression {
                     .map(|arg| arg.eval(locals))
                     .collect::<Result<Vec<_>>>()?;
                 match (name.as_str(), args.as_slice()) {
+                    ("get_mode", []) => Int(obj.mode.context("expected shader")?),
+                    ("add_point", [Int(id), Vector3(p)]) => {
+                        obj.graph
+                            .as_ref()
+                            .context("expected graph")?
+                            .borrow_mut()
+                            .add(*id, *p)?;
+                        Nil
+                    }
+                    ("connect_points", [Int(a), Int(b), rest @ ..]) => {
+                        let both = match rest {
+                            [] => true,
+                            [Bool(b)] => *b,
+                            _ => bail!("expected direction"),
+                        };
+                        obj.graph
+                            .as_ref()
+                            .context("expected graph")?
+                            .borrow_mut()
+                            .connect(*a, *b, both)?;
+                        Nil
+                    }
+                    ("get_id_path", [Int(a), Int(b)]) => Ids(obj
+                        .graph
+                        .as_ref()
+                        .context("expected graph")?
+                        .borrow()
+                        .path(*a, *b)?),
                     ("free", []) if obj.class == Class::Object => {
                         obj.freed.set(true);
                         Nil
@@ -238,6 +286,12 @@ impl Expression {
                     ("is_class", [Text(base)]) => {
                         Bool(Class::lookup(base).is_ok_and(|base| obj.class.inherits(base)))
                     }
+                    _ if obj.peer.is_some() => obj
+                        .peer
+                        .as_ref()
+                        .context("missing peer")?
+                        .borrow_mut()
+                        .call(name, &args)?,
                     _ => bail!("unsupported method {name}"),
                 }
             }
@@ -246,9 +300,32 @@ impl Expression {
 }
 
 impl Value {
+    pub fn shader(source: &str) -> Result<Self> {
+        let declaration = source.split_once(';').context("missing shader type")?.0;
+        let mode = match declaration
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
+            ["shader_type", "spatial"] => 0,
+            ["shader_type", "canvas_item"] => 1,
+            _ => bail!("unsupported shader declaration"),
+        };
+        Ok(Self::Object(Rc::new(Instance {
+            class: Class::Shader,
+            freed: Cell::new(false),
+            resource_name: String::new(),
+            graph: None,
+            mode: Some(mode),
+            peer: None,
+        })))
+    }
     pub fn resource(resource_name: String) -> Self {
         Self::Object(Rc::new(Instance {
             class: Class::Resource,
+            graph: None,
+            mode: None,
+            peer: None,
             freed: Cell::new(false),
             resource_name,
         }))
@@ -261,6 +338,8 @@ impl Value {
             Self::Float(f) => format!("{f:?}"),
             Self::Text(s) => s.clone(),
             Self::Bytes(b) => format!("{b:?}"),
+            Self::Ids(ids) => format!("{ids:?}"),
+            Self::Vector3(v) => format!("({:?}, {:?}, {:?})", v[0], v[1], v[2]),
             Self::Point(..) | Self::Rect(..) => bail!("geometry formatting unsupported"),
             Self::Object(_) => bail!("object formatting unsupported"),
         })

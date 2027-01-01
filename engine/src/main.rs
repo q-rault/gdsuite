@@ -1,9 +1,11 @@
 mod canvas;
 mod desktop;
+mod navigation;
 mod pack;
 mod project;
 mod script;
 mod tree;
+mod udp;
 mod value;
 mod wav;
 
@@ -36,6 +38,7 @@ impl std::fmt::Display for Position {
 
 #[derive(Default)]
 struct Node {
+    spatial: Option<[i32; 3]>,
     name: String,
     children: Vec<usize>,
     parent: Option<usize>,

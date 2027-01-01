@@ -129,6 +129,15 @@ before distributing a pack. The startup, play and replay paths accept
 directories or unencrypted source packs. Binary scene conversion, template
 bundling, import remaps and encrypted or embedded packs are outside v6.
 
+## Conformance contract v7
+
+Eleven headless comparisons now include two more projects.
+
+| Project | Observed behavior | Remaining limits |
+| --- | --- | --- |
+| [Spatial routes](conformance/spatial) | Local and inherited Node3D translations, Shader class and mode from a spatial declaration, shortest paths in a directed AStar3D graph | Integer identity-basis transforms only, no shader compilation or 3D rendering, default graph weights, tie behavior unverified |
+| [Loopback](conformance/loopback) | Bind an ephemeral IPv4 port, send an integer Variant to the same socket, wait, receive, close and inspect binding | One-second receive timeout, no external peers, multiplayer or replication |
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
