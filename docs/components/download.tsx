@@ -121,7 +121,7 @@ export function Download({ product }: { product: Product }) {
   const version = release?.tag_name.replace(/^workbench-/, '');
 
   return (
-    <div className="download not-prose" data-nightly={nightly}>
+    <div className="download" data-nightly={nightly}>
       <header className="download-head">
         <div className="download-sky" aria-hidden="true" />
         <div className="download-title">
@@ -226,6 +226,15 @@ function GDSuite({ release, nightly }: { release?: Release; nightly: boolean }) 
         <Command>{`curl -fsSL ${scripts}/install.sh | ${nightly ? 'GDSUITE_VERSION=nightly ' : ''}sh`}</Command>
         <p>Windows, in PowerShell</p>
         <Command>{`${nightly ? '$env:GDSUITE_VERSION="nightly"; ' : ''}irm ${scripts}/install.ps1 | iex`}</Command>
+        <p>
+          Then <Link href="/install">set your project up</Link>.
+          {nightly && (
+            <>
+              {' '}
+              Nightlies are test builds: <Link href="/install#stable-and-nightly">how to go back to stable</Link>.
+            </>
+          )}
+        </p>
       </Section>
       <Section icon="macos" name="macOS">
         <div className="download-cards">
@@ -275,7 +284,8 @@ function Workbench({ release }: { release?: Release }) {
           <Card href={archive('tar.gz')} name="macOS and Linux" format=".tar.gz" />
         </div>
         <p>
-          There is no ready-made app yet: you build Workbench from its source. <Link href="/install">See how</Link>.
+          There is no ready-made app yet: you build Workbench from its source, with Rust and Godot 4.8.{' '}
+          <Link href="/install">See how</Link>.
         </p>
       </Section>
       <Section icon="terminal" name="Terminal">

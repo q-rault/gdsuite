@@ -26,7 +26,8 @@ in GDSuite. See [Releasing Workbench](../RELEASING.md#releasing-workbench).
 
 ## Download pages
 
-Both sites have a `/download` page, drawn by `components/download.tsx`. The browser
+Both sites have a `/download` page outside the docs' menu, drawn by
+`components/download.tsx`. The browser
 asks GitHub for the releases, so a nightly shows up without a new build of the docs.
 `lib/docs/releases.ts` picks the latest stable release, or the latest preview while
 there is none, and the latest nightly when it is newer.

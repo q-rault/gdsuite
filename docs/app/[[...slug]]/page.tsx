@@ -33,9 +33,8 @@ export default async function Page(props: {
       editOnGithub={{ owner: 'q-rault', repo: edit.repo, sha: 'main', path: edit.path }}
     >
       {!isWorkbench && <VersionNotice />}
-      {/* The download page draws its own title. */}
-      {route !== 'download' && <DocsTitle>{page.data.title}</DocsTitle>}
-      {route !== 'download' && <DocsDescription>{page.data.description}</DocsDescription>}
+      <DocsTitle>{page.data.title}</DocsTitle>
+      <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
         <MDX components={getMDXComponents()} />
       </DocsBody>
