@@ -30,6 +30,7 @@ pub(crate) enum TestInput {
     Shader,
     Previews,
     Materials,
+    NewResource,
     Sliders,
     Cells,
     TileSet,
@@ -173,7 +174,7 @@ pub(crate) fn run_test_gesture(input: TestInput, window: &mut Window, cx: &mut A
         | TestInput::Canvas
         | TestInput::Shader
         | TestInput::Previews
-        | TestInput::Materials
+        | TestInput::Materials | TestInput::NewResource
         | TestInput::Sliders
         | TestInput::Cells
         | TestInput::TileSet

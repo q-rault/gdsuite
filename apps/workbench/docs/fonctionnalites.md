@@ -85,6 +85,7 @@ Cette page liste ce que l’éditeur Rust/GPUI sait faire aujourd’hui. Chaque 
 | Propriétés | Calques en grille : clic, glisser sur plusieurs cases, **⌘** clic pour un seul, noms du projet | ✅ | [layer-names](#calques) | `layers` + tests unitaires |
 | Propriétés | Glisser un nombre dans ses bornes, choisir une couleur avec sa transparence, revenir à la valeur par défaut ; la vue suit le geste et Échap l’annule | ✅ | [sliders](#nombres-couleurs-et-valeurs-par-défaut) | `sliders` + tests unitaires |
 | Propriétés | Ressources intégrées à la scène : créer un matériau, l’ouvrir dans l’inspecteur et modifier ses propriétés | ✅ | [resources](#ressources-et-matériaux) | `resources` + tests unitaires |
+| Propriétés | Créer une ressource dans un emplacement qui accepte beaucoup de classes, comme le maillage d’un `MeshInstance3D` : les classes de Godot dans son ordre, avec un filtre | ✅ | | `new-resource` |
 | Propriétés | Chemins de nœuds et variables de script typées par un nœud, à saisir ou par glisser-déposer depuis l’arbre | ✅ | [collections](#chemins-de-nœuds-et-tableaux) | `collections` + tests unitaires |
 | Propriétés | Tableaux typés, non typés et compactés, tableaux de nœuds (`Array[Node3D]`) et tableaux imbriqués : taille, éléments, remonter, retirer | ✅ | [collections](#chemins-de-nœuds-et-tableaux) | `collections` + tests unitaires |
 | Propriétés | Dictionnaires typés ou non, imbriqués, avec des clés de tout type (`Vector2i`, `bool`…) : valeurs, nouvelle clé, retirer | ✅ | [collections](#chemins-de-nœuds-et-tableaux) | `collections` |

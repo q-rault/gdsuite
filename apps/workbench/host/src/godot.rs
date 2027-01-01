@@ -641,7 +641,7 @@ impl Workbench {
     /// A click elsewhere: the filter stays, without the keys. The commands
     /// would do nothing while it has them.
     pub(crate) fn leave_filter(&mut self) {
-        let filter = |target| matches!(target, InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::Groups(crate::groups::Field::Filter));
+        let filter = |target| matches!(target, InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::ClassFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::Groups(crate::groups::Field::Filter));
         if let Some(input) = self.number_input.take_if(|input| filter(input.target)) {
             self.set_filter(input.target, &input.text);
         }
@@ -651,6 +651,7 @@ impl Workbench {
         match target {
             InputTarget::NodeFilter => self.godot.node_filter = text.trim().into(),
             InputTarget::PropertyFilter => self.godot.property_filter = text.trim().into(),
+            InputTarget::ClassFilter => self.properties.class_filter = text.trim().into(),
             InputTarget::FileFilter => self.files.filter_by(text),
             InputTarget::CodeFilter(shaders) => self.script.ui_mut(shaders).filter = text.trim().into(),
             InputTarget::Groups(_) => self.filter_groups(text),

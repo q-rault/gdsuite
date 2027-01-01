@@ -78,6 +78,9 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 - Une ressource dans un tableau reste en lecture seule.
 - Les ressources intégrées d’un fichier `.res` ou importé restent en lecture seule.
+- ~~Un emplacement vide qui accepte plus de 16 classes, comme **Mesh**, ne peut rien créer.~~ Levée : la liste se filtre. *(nouvelle ressource)*
+- **Nouveau** ne propose pas les classes de ressource du projet (`class_name`), que Godot liste sous la classe qu’elles étendent. *(nouvelle ressource)*
+- **Nouveau** ne propose pas les textures vides que seul un import ou du code remplit, comme `ImageTexture` ou `CompressedTexture2D`, ni `VisualShader`. Godot les propose. *(nouvelle ressource)*
 
 ## Animation
 

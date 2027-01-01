@@ -7,7 +7,7 @@ tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 platformer=$1
 shift
 if [ "$#" -eq 0 ]; then
-  set -- inspector gizmos snapping global planes selection group box duplicate rename reparent delete create optics animation keys values tracks clips player bezier curves properties resources instances tabs level collections assets editable views modal profiles interface script shader previews materials sliders cells tileset compare batch calls project start files import model debugger export scripts daily classes grid magnet perspective layers shader-editor script-editor canvas-edit follow file-places presets docking new-scene placing audio external crash
+  set -- inspector gizmos snapping global planes selection group box duplicate rename reparent delete create optics animation keys values tracks clips player bezier curves properties resources instances tabs level collections assets editable views modal profiles interface script shader previews materials new-resource sliders cells tileset compare batch calls project start files import model debugger export scripts daily classes grid magnet perspective layers shader-editor script-editor canvas-edit follow file-places presets docking new-scene placing audio external crash
 fi
 output=${WORKBENCH_DEMO_DIR:-"$tests/../docs/demos"}
 mkdir -p "$output"

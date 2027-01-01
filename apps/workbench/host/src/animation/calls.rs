@@ -13,7 +13,7 @@ use serde_json::json;
 /// The files Godot imports as sounds.
 const SOUNDS: [&str; 3] = ["wav", "ogg", "mp3"];
 /// How many choices the row lists: the filter finds the others.
-const LISTED: usize = 60;
+pub(crate) const LISTED: usize = 60;
 
 /// A method of the node a track calls.
 #[derive(Clone, Debug, Deserialize)]
@@ -32,10 +32,15 @@ pub enum Call {
     Arguments,
 }
 
+/// Whether a name has every word of the filter.
+pub(crate) fn named(name: &str, filter: &str) -> bool {
+    let name = name.to_lowercase();
+    filter.split_whitespace().all(|word| name.contains(&word.to_lowercase()))
+}
+
 /// The choices whose name has every word of the filter: its value, then what shows.
 fn matching(choices: Vec<(String, String)>, filter: &str) -> Vec<(String, String)> {
-    let words: Vec<String> = filter.split_whitespace().map(str::to_lowercase).collect();
-    choices.into_iter().filter(|(name, _)| words.iter().all(|word| name.to_lowercase().contains(word.as_str()))).collect()
+    choices.into_iter().filter(|(name, _)| named(name, filter)).collect()
 }
 
 impl Track {
