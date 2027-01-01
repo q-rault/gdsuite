@@ -4,6 +4,7 @@ mod project;
 mod script;
 mod tree;
 mod value;
+mod wav;
 
 use anyhow::{Result, bail, ensure};
 use script::{Field, Instruction, Script};

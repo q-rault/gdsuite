@@ -32,13 +32,17 @@ fn resource_name(root: &Path, path: &str) -> Result<String> {
 }
 
 pub(crate) fn read(root: &Path, uri: &str) -> Result<String> {
+    Ok(String::from_utf8(read_bytes(root, uri)?)?)
+}
+
+pub(crate) fn read_bytes(root: &Path, uri: &str) -> Result<Vec<u8>> {
     let relative = uri.strip_prefix("res://").context("expected res:// path")?;
     let path = root
         .join(relative)
         .canonicalize()
         .with_context(|| format!("resolve {uri}"))?;
     ensure!(path.starts_with(root), "resource outside project: {uri}");
-    fs::read_to_string(path).with_context(|| format!("read {uri}"))
+    fs::read(path).with_context(|| format!("read {uri}"))
 }
 
 fn fields(section: &Section, allowed: &[&str]) -> Result<()> {

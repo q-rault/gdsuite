@@ -30,11 +30,9 @@ func step(action):
 		ny = maxi(30, y - 20)
 	if action == "ui_down":
 		ny = mini(150, y + 20)
-	if nx == 160:
-		if ny > 50:
-			if ny < 130:
-				nx = x
-				ny = y
+	if Rect2(150, 60, 20, 60).has_point(Vector2(nx, ny)):
+		nx = x
+		ny = y
 	x = nx
 	y = ny
 	if x == goal:

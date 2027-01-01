@@ -32,6 +32,8 @@ pub enum Value {
     Float(f64),
     Text(String),
     Bytes(Vec<u8>),
+    Point(i32, i32),
+    Rect(i32, i32, i32, i32),
     Object(Rc<Instance>),
 }
 
@@ -134,6 +136,13 @@ impl Expression {
                     .collect::<Result<Vec<_>>>()?;
                 match (name.as_str(), args.as_slice()) {
                     ("maxi", [Int(a), Int(b)]) => Int(*a.max(b)),
+                    ("Vector2", [Int(x), Int(y)]) => Point((*x).try_into()?, (*y).try_into()?),
+                    ("Rect2", [Int(x), Int(y), Int(w), Int(h)]) => Rect(
+                        (*x).try_into()?,
+                        (*y).try_into()?,
+                        (*w).try_into()?,
+                        (*h).try_into()?,
+                    ),
                     ("mini", [Int(a), Int(b)]) => Int(*a.min(b)),
                     ("str", args) => Text(
                         args.iter()
@@ -193,6 +202,15 @@ impl Expression {
             },
             Self::Method(receiver, name, args) => {
                 let receiver = receiver.eval(locals)?;
+                if let Rect(x, y, w, h) = receiver
+                    && name == "has_point"
+                    && let [arg] = args.as_slice()
+                    && let Point(px, py) = arg.eval(locals)?
+                {
+                    return Ok(Bool(
+                        px >= x && py >= y && px < x.saturating_add(w) && py < y.saturating_add(h),
+                    ));
+                }
                 if let Text(action) = &receiver
                     && name == "is_action_pressed"
                     && let [arg] = args.as_slice()
@@ -243,6 +261,7 @@ impl Value {
             Self::Float(f) => format!("{f:?}"),
             Self::Text(s) => s.clone(),
             Self::Bytes(b) => format!("{b:?}"),
+            Self::Point(..) | Self::Rect(..) => bail!("geometry formatting unsupported"),
             Self::Object(_) => bail!("object formatting unsupported"),
         })
     }

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import wave
 
 HERE = Path(__file__).resolve().parent
 TARGET = HERE.parent / "target"
@@ -46,24 +47,38 @@ def compare(label, project, value, env):
     return expected
 
 
-def replay(tmp, env):
-    project = HERE / "relay"
+def replay(tmp, env, project, label):
     actions = ["ui_right"] * 6 + ["ui_up"] * 2 + ["ui_right"] * 6 + ["ui_down"] * 2
-    expected = run("godot-relay", [env["GODOT_EXE"], "--headless", "--no-header",
+    expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header",
                    "--quit-after", "30", "--max-fps", "60", "--path", project, "--", *actions], env)
     saves = list(Path(tmp).rglob("relay.txt"))
     if len(saves) != 1 or saves[0].read_bytes() != b"260,90,1":
         raise SystemExit(f"unexpected oracle save: {saves}")
     for attempt in range(2):
         destination = Path(tmp) / f"save-{attempt}"
-        actual = run(f"engine-relay-{attempt}", [ENGINE, "--replay", project, destination, *actions], env)
+        actual = run(f"engine-{label}-{attempt}", [ENGINE, "--replay", project, destination, *actions], env)
         if not expected.strip() or actual != expected or (destination / "relay.txt").read_bytes() != saves[0].read_bytes():
             raise SystemExit("replay trace or save mismatch")
         frame = (destination / "frame.ppm").read_bytes()
         if attempt and frame != previous:
             raise SystemExit("non-repeatable framebuffer")
         previous = frame
-    print(f"relay: matched {len(expected.splitlines())} actions and save bytes")
+    print(f"{label}: matched {len(expected.splitlines())} actions and save bytes")
+
+
+def imported_replay(tmp, env):
+    project = shutil.copytree(HERE / "relay", tmp / "game", ignore=shutil.ignore_patterns(".godot"))
+    scene = project / "world.tscn"
+    scene.write_text(scene.read_text().replace("click.tres", "click.wav"))
+    with wave.open(str(project / "click.wav"), "wb") as audio:
+        audio.setparams((1, 1, 8000, 0, "NONE", ""))
+        audio.writeframes(bytes([96, 128, 160, 128]) * 100)
+    env = dict(env, APPDATA=str(tmp), LOCALAPPDATA=str(tmp), XDG_DATA_HOME=str(tmp),
+               XDG_CONFIG_HOME=str(tmp), XDG_CACHE_HOME=str(tmp))
+    run("godot-wav-import", [env["GODOT_EXE"], "--headless", "--import", "--path", project], env)
+    if not (project / "click.wav.import").is_file():
+        raise SystemExit("missing WAV import metadata")
+    replay(tmp, env, project, "relay-wav")
 
 
 def main():
@@ -93,7 +108,8 @@ def main():
         for value in ("3", "-5"):
             compare(f"mutations-{value}", HERE / "mutations", value, env)
         compare("core", HERE / "core", "0", env)
-        replay(tmp, env)
+        replay(tmp, env, HERE / "relay", "relay")
+        imported_replay(Path(tmp) / "import", env)
 
 
 if __name__ == "__main__":
