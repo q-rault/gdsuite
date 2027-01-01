@@ -95,7 +95,7 @@ impl Workbench {
         let (link, mut requests) = match opened {
             Ok(opened) => opened,
             Err(error) => {
-                self.status = format!("La connexion de l’agent ne s’ouvre pas. {error}");
+                self.refuse(format!("La connexion de l’agent ne s’ouvre pas. {error}"));
                 return;
             }
         };
@@ -282,7 +282,8 @@ async fn propose(editor: &Editor, cx: &mut AsyncApp, actions: Vec<Action>, why: 
     if why.is_empty() || why.chars().count() > WHY {
         return Err(refused(code::REFUSED, format!("Il faut une phrase pour la personne, de {WHY} caractères au plus.")));
     }
-    let alone = |this: &Workbench| match &this.agent.proposal {
+    // One that is stale gives its place: the person has nothing to answer.
+    let alone = |this: &Workbench| match this.agent.proposal.as_ref().filter(|proposal| proposal.stale().is_none()) {
         Some(proposal) => Err(refused(code::REFUSED, format!("La proposition {} attend déjà une réponse.", proposal.id))),
         None => Ok(()),
     };

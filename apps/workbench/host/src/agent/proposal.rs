@@ -286,7 +286,7 @@ impl Workbench {
     pub(super) fn accept_proposal(&mut self) {
         let Some(proposal) = self.agent.proposal.as_mut().filter(|proposal| proposal.ready() && proposal.scene == self.scene) else { return };
         if self.number_input.is_some() || self.rename_input.is_some() {
-            self.status = "Terminez d’abord votre saisie.".into();
+            self.refuse("Terminez d’abord votre saisie.".into());
             return;
         }
         let Some(plan) = proposal.plan.take() else { return };
@@ -300,7 +300,7 @@ impl Workbench {
             }
             Err(error) => {
                 self.preview_proposal_again();
-                self.status = error;
+                self.refuse(error);
             }
         }
     }

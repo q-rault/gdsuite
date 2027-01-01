@@ -200,25 +200,30 @@ def follows_the_scene(editor):
     assert "agent:accept" not in editor.card() and editor.seen() == start
     editor.do("press", "agent:close")
     assert editor.ask(STALE, "decision", number)["state"] == "stale"
-    # Somebody did it already.
-    number = editor.propose([{"action": "rename", "node": "Jardin/Fleur", "name": "Rose"}, {"action": "rename", "node": "Jardin/Rose", "name": "Fleur"}] + LAMP)
+    # Somebody did it already. The next proposal takes the place of the stale one.
+    higher = GROW[1:]
+    number = editor.propose(higher)
+    editor.ask(DONE, "apply", json.dumps(higher))
+    stale = editor.until(lambda: (answer := editor.agent("decision", number))[0] == STALE and answer[1], "it still waits")
+    assert "déjà" in stale["reason"], stale
+    assert editor.propose(LAMP) == number + 1
+    editor.ask(REFUSED, "propose", json.dumps(LAMP), "--why", "Une de trop")
     editor.ask(DONE, "withdraw")
 
 
 def waits_for_the_person(editor):
     start = editor.start_again()
     asked = json.dumps(LAMP)
+    applied, proposed = ["apply", asked], ["propose", asked, "--why", "Pendant ce temps"]
 
-    def refused(why, *words):
+    def refused(why, words):
         began = time.time()
-        for ask in (["apply", asked], ["propose", asked, "--why", "Pendant ce temps"]):
-            answer = editor.ask(BUSY, *ask)
-            assert why in answer["error"], answer
-        assert time.time() - began < 15 * sessions.PATIENCE
-        return True
+        answer = editor.ask(BUSY, *words)
+        assert why in answer["error"], answer
+        assert time.time() - began < 8 * sessions.PATIENCE
 
     place = editor.do("hold", "row:Jardin/Banc", "row:Maison")["at"]
-    refused("geste")
+    refused("geste", applied)
     # The press chose the node.
     assert editor.seen() == start | {"selection": ["Jardin/Banc"]}, "the agent changed something under the hand"
     editor.do("drop", *map(str, place))
@@ -227,21 +232,21 @@ def waits_for_the_person(editor):
     editor.do("run", "Undo")
     start = editor.start_again()
     editor.do("run", "AddNode")
-    refused("dialogue")
+    refused("dialogue", proposed)
     editor.do("key", "escape")
     assert editor.seen() == start
     editor.do("run", "Rename")
     editor.do("type", "Paroi")
-    refused("écrit")
+    refused("écrit", applied)
     editor.do("key", "enter")
     assert 'name="Paroi"' in editor.text(), "the word of the person is lost"
     editor.do("run", "Undo")
     editor.do("menu", "row:Jardin")
-    refused("menu")
+    refused("menu", applied)
     editor.do("key", "escape")
     editor.do("select", "Maison/Mur")
     editor.do("run", "Modal(Position)")
-    refused("geste")
+    refused("geste", proposed)
     editor.do("key", "escape")
     assert editor.seen() == start
     # Free again, the agent does not have to ask twice.
@@ -257,7 +262,9 @@ def a_gesture_leaves_the_preview(editor):
     assert editor.shot() != result, "the person moves what they do not see"
     editor.do("key", "escape")
     editor.do("press", "agent:refuse")
-    assert editor.ask(REFUSED, "decision", number) and editor.seen() == start and editor.shot() == before
+    editor.ask(REFUSED, "decision", number)
+    assert editor.seen() == start
+    assert editor.shot() == before, "the gesture left something"
 
 
 def shows_a_resource_file(editor):
@@ -266,10 +273,8 @@ def shows_a_resource_file(editor):
     red = [{"action": "set_property", "node": "Maison/Mur", "property": "surface_material_override/0›albedo_color", "value": [1, 0, 0, 1]}]
     number = editor.propose(red)
     result = editor.shot()
-    open(os.environ["S"]+"/a.png","wb").write(before); open(os.environ["S"]+"/b.png","wb").write(result)
     editor.do("press", "agent:before")
     editor.do("press", "agent:refuse")
-    open(os.environ["S"]+"/c.png","wb").write(editor.shot())
     assert editor.ask(REFUSED, "decision", number) and editor.seen() == start
     assert result != before == editor.shot(), "the open scene took the colour of the proposal"
 

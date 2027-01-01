@@ -72,7 +72,8 @@ func _around(world: Node) -> Environment:
 
 ## The same light for a scene held in another view. The caller frees the sun it gets, if any.
 func light(view: SubViewport, world: Node) -> Node:
-	view.find_world_3d().fallback_environment = _around(world)
+	# Its own sky: a shared one is filtered again for each view, and the open scene changes a little.
+	view.find_world_3d().fallback_environment = _around(world).duplicate(true)
 	if not _lit(world):
 		return null
 	var copy := sun.duplicate()

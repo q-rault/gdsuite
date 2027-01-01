@@ -865,6 +865,7 @@ func _process(delta: float) -> void:
 				guides.show_grid = part[1] == "1"
 			"daylight":
 				daylight.apply(JSON.parse_string(tail), world)
+				proposal.relight()
 			"daylight_nodes":
 				_report({"kind": "daylight_nodes", "text": daylight.nodes(part[0] == "1", part[1] == "1", "res://__workbench/daylight.tscn")})
 			"guides_probe":

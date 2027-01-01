@@ -61,13 +61,19 @@ func show(payload: Dictionary) -> void:
 	engine._detach_scripts(scene)
 	view.add_child(scene)
 	held = scene
-	sun = engine.daylight.light(view, held)
+	relight()
 	probe_images = engine._images_of_probes(held)
 	for screen in screens:
 		(screen.camera as Camera3D).make_current()
 	asked = payload.nodes
 	waiting = 2
 	turn(payload.shown)
+
+## The sun and the sky of the previews, as they are now.
+func relight() -> void:
+	if sun:
+		sun.free()
+	sun = engine.daylight.light(view, held) if held else null
 
 ## Shows the proposal, or the open scene again.
 func turn(on: bool) -> void:
@@ -91,10 +97,8 @@ func _turn_on() -> void:
 func _drop() -> void:
 	clear()
 	untold = ""
-	if sun:
-		sun.free()
-	sun = null
 	_forget()
+	relight()
 
 func _before() -> Node:
 	return engine.world
