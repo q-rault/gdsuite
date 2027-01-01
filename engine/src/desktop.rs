@@ -1,11 +1,14 @@
 //! Event-driven desktop host for the 320 × 180 software framebuffer.
 
-#[cfg(not(windows))]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub use crate::sdl::play;
+
+#[cfg(not(any(windows, all(target_os = "linux", target_arch = "x86_64"))))]
 pub fn play(
     _: &[u8],
     _: impl FnMut(&str) -> anyhow::Result<(Vec<u32>, bool)>,
 ) -> anyhow::Result<()> {
-    anyhow::bail!("desktop play is currently supported only on Windows")
+    anyhow::bail!("desktop play requires Windows or x86-64 Linux")
 }
 
 #[cfg(windows)]

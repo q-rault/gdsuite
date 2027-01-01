@@ -63,8 +63,9 @@ Validate the GDExtension ABI with unmodified native extensions on supported
 targets. Add platform backends and export support.
 
 [v6](README.md#conformance-contract-v6) adds unencrypted standalone PCK
-interchange and source project export. Template bundling, additional desktop
-backends and validation of third-party native extensions remain open.
+interchange and source project export. Windows and Linux x86-64 have
+desktop hosts awaiting manual checks. Template bundling, other backends
+and validation of third-party native extensions remain open.
 [v7](README.md#conformance-contract-v7) exercises Node3D translation, shader
 mode metadata, AStar3D routes and one UDP loopback datagram. Rendering,
 shader execution, navigation meshes and multiplayer remain open.
