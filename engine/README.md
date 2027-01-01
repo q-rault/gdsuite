@@ -62,6 +62,22 @@ Callbacks have a 32-level signal nesting limit and a 100,000-dispatch budget.
 These cases measure specific observations. They provide no estimate of the
 fraction of all Godot projects that can run.
 
+## Conformance contract v3
+
+Six named headless cases use the v1 oracle and targets. The sixth runs
+[core](conformance/core) and checks seven output lines.
+
+| Area | Observations | Gaps |
+| --- | --- | --- |
+| Values | Integer expressions, 32/64-bit integer Variant bytes and round trips, string and boolean output | Collections, most operators and wire types, exact general float formatting |
+| Objects | Local aliases, identity, free, class queries for Object, RefCounted and Resource | General ClassDB, global object registry, leak reporting and cross-frame lifetime |
+| Resources | Shared preloads of a format 3 text Resource with resource_name | Other properties, binary resources, import remaps |
+| Language | Initialized locals, selected calls, unary minus and binary expressions | General typing, closures and exceptions |
+
+Two [upstream cases](conformance/upstream) run separately in Cargo tests.
+The [Windows extension experiment](extension) compares a single DLL in a
+standalone host. Neither contributes to the six project comparisons.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+

@@ -72,6 +72,7 @@ def main():
             raise SystemExit("scene or script edit did not reach the trace")
         for value in ("3", "-5"):
             compare(f"mutations-{value}", HERE / "mutations", value, env)
+        compare("core", HERE / "core", "0", env)
 
 
 if __name__ == "__main__":

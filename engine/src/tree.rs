@@ -1,4 +1,5 @@
 use crate::{Field, Instruction, Node, Position};
+
 use anyhow::{Context, Result, ensure};
 use std::{collections::VecDeque, io::Write};
 
@@ -152,8 +153,19 @@ impl<W: Write> Tree<'_, W> {
             .methods
             .get(method)
             .with_context(|| format!("missing method {method}"))?;
+        let mut locals = script.resources.clone();
         for instruction in body {
             match instruction {
+                Instruction::Let(name, expr) => {
+                    let value = expr.eval(&locals)?;
+                    ensure!(
+                        locals.insert(name.clone(), value).is_none(),
+                        "duplicate local"
+                    );
+                }
+                Instruction::Evaluate(expr) => {
+                    expr.eval(&locals)?;
+                }
                 Instruction::Move { relative, value } => {
                     let p = &mut self.nodes[id].position;
                     *p = if *relative {
@@ -167,7 +179,9 @@ impl<W: Write> Tree<'_, W> {
                     for field in fields {
                         match field {
                             Field::Name => write!(self.out, "{}", node.name)?,
-                            Field::Text(s) => write!(self.out, "{s}")?,
+                            Field::Value(expr) => {
+                                write!(self.out, "{}", expr.eval(&locals)?.display()?)?
+                            }
                             Field::Local => write!(self.out, "{}", node.position)?,
                             Field::Global => write!(self.out, "{}", self.global(id)?)?,
                             Field::Queued => write!(self.out, "{}", node.queued)?,
@@ -230,5 +244,55 @@ impl<W: Write> Tree<'_, W> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn execute(source: &str) -> Result<String> {
+        let mut script = crate::script::compile_script(source, 0, true)?;
+        let test = script.methods.remove("test").context("missing test")?;
+        script.methods.insert("_ready".into(), test);
+        let mut output = Vec::new();
+        run(
+            &mut [Node {
+                script: script.into(),
+                ..Default::default()
+            }],
+            &mut output,
+        )?;
+        Ok(String::from_utf8(output)?)
+    }
+
+    #[test]
+    fn upstream_gdscript_features() -> Result<()> {
+        for (source, expected) in [
+            (
+                include_str!("../conformance/upstream/object_constructor.gd"),
+                include_str!("../conformance/upstream/object_constructor.out"),
+            ),
+            (
+                include_str!("../conformance/upstream/number_separators.gd"),
+                include_str!("../conformance/upstream/number_separators.out"),
+            ),
+        ] {
+            assert_eq!(
+                format!("GDTEST_OK\n{}", execute(source)?),
+                expected.replace("\r\n", "\n")
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn aliases_observe_explicit_free_and_reference_counted_objects_reject_it() {
+        for source in [
+            "func test():\n\tvar a = Object.new()\n\tvar b = a\n\ta.free()\n\tprint(b.get_class())\n",
+            "func test():\n\tvar a = Resource.new()\n\ta.free()\n",
+        ] {
+            assert!(execute(source).is_err());
+        }
     }
 }
