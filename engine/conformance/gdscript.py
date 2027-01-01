@@ -14,7 +14,7 @@ with the reason the engine gives. Those whose script Godot itself disabled
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from itertools import zip_longest
+import difflib
 import json
 import os
 import re
@@ -95,7 +95,8 @@ script = ExtResource("1")
 def told(output, engine):
     """The lines of a run, each error with its place on one of them.
 
-    Only Godot says where its own code made an error, and the calls that led to it.
+    How far Godot indents the place depends on the platform. Only Godot says where
+    its own code made an error, and the calls that led to it.
     """
     lines = output.splitlines()
     found = []
@@ -110,12 +111,12 @@ def told(output, engine):
             found.append(line)
             continue
         # A message can have several lines. The place comes after.
-        while at < len(lines) and not lines[at].startswith("   at: "):
+        while at < len(lines) and not re.match(r" +at: ", lines[at]):
             line += "\n" + lines[at]
             at += 1
-        place = lines[at] if at < len(lines) else ""
+        place = "   " + lines[at].strip() if at < len(lines) else ""
         at += 1
-        while at < len(lines) and re.match(r"   (GDScript backtrace|    \[)", lines[at]):
+        while at < len(lines) and re.match(r" +(GDScript backtrace|\[\d+\] )", lines[at]):
             at += 1
         # Godot fails again on its own once the stack overflowed.
         if "Stack underflow! (Engine Bug)" in line:
@@ -147,10 +148,11 @@ def compare(script):
             outputs.append([line for line in told(output, command[0] == ENGINE) if line != CERTIFICATES])
         if not outputs[0]:
             raise SystemExit(f"{script.name}: Godot printed nothing")
-        for number, (theirs, ours) in enumerate(zip_longest(*outputs), 1):
-            if ours != theirs:
-                raise SystemExit(f"{script.name}: line {number}: {ours!r}, Godot has {theirs!r}")
-    return f"{script.relative_to(HERE)}: {len(outputs[0])} lines match"
+        name = script.relative_to(HERE).as_posix()
+        differences = list(difflib.unified_diff(*outputs, "Godot", "GDSuite Engine", lineterm="", n=0))
+    if differences:
+        return False, f"{name}: outputs differ\n" + "\n".join(differences)
+    return True, f"{name}: {len(outputs[0])} lines match"
 
 
 def main():
@@ -161,8 +163,11 @@ def main():
     TARGET.mkdir(parents=True, exist_ok=True)
     # Each one opens a Godot: only a few at a time.
     with ThreadPoolExecutor(4) as pool:
-        for line in pool.map(compare, sorted((HERE / "gdscript").rglob("*.gd"))):
-            print(line)
+        compared = list(pool.map(compare, sorted((HERE / "gdscript").rglob("*.gd"))))
+    for _, line in compared:
+        print(line.encode("ascii", "backslashreplace").decode())
+    if not all(matches for matches, _ in compared):
+        raise SystemExit("our own cases don't print the same in both engines")
     root = prepare(args.corpus)
     scripts = [out.with_suffix(".gd") for suite in SUITES
                for out in sorted((root / suite).glob("*.out"))]
