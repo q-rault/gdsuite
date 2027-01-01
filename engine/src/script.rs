@@ -5,15 +5,19 @@ use gdsyntax::{
 };
 
 use crate::Position;
+use crate::value::Expression;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
 pub struct Script {
+    pub resources: crate::value::Locals,
     pub methods: HashMap<String, Vec<Instruction>>,
     pub signals: HashSet<String>,
 }
 
 pub enum Instruction {
+    Let(String, Expression),
+    Evaluate(Expression),
     Print(Vec<Field>),
     Move { relative: bool, value: Position },
     Connect(String, String),
@@ -25,7 +29,7 @@ pub enum Instruction {
 }
 
 pub enum Field {
-    Text(String),
+    Value(Expression),
     Name,
     Local,
     Global,
@@ -76,11 +80,6 @@ fn field(expr: Expr) -> Result<Field> {
     {
         return Ok(Field::Queued);
     }
-    if let Expr::Literal(literal) = &expr
-        && let Some(LiteralValue::String(text)) = literal.value()
-    {
-        return Ok(Field::Text(text));
-    }
     if let Expr::Name(name) = &expr {
         match name.name().context("missing property")?.text() {
             "name" => return Ok(Field::Name),
@@ -89,7 +88,7 @@ fn field(expr: Expr) -> Result<Field> {
             _ => {}
         }
     }
-    bail!("unsupported print argument: {}", expr.syntax())
+    Ok(Field::Value(Expression::compile(expr)?))
 }
 
 fn named(expr: Option<Expr>, expected: &str) -> bool {
@@ -116,6 +115,13 @@ fn path(expr: &Expr) -> Result<String> {
 }
 
 fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
+    if let Stmt::Var(v) = &stmt {
+        ensure!(v.declared_type().is_none(), "typed local unsupported");
+        return Ok(Instruction::Let(
+            v.name().context("missing local")?.text().into(),
+            Expression::compile(v.initializer().context("missing initializer")?)?,
+        ));
+    }
     if let Stmt::Expr(s) = &stmt {
         match s.expr() {
             Some(Expr::Call(c)) if named(c.callee(), "print") => {
@@ -132,6 +138,11 @@ fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
                         };
                         let signal = n.name().context("missing signal")?.text().to_owned();
                         match (a.name().context("missing method")?.text(), args) {
+                            ("free", []) => {
+                                return Ok(Instruction::Evaluate(Expression::compile(
+                                    Expr::Call(c),
+                                )?));
+                            }
                             ("connect", [Expr::Name(method)]) => {
                                 return Ok(Instruction::Connect(
                                     signal,
@@ -192,6 +203,10 @@ fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
 }
 
 pub fn compile(source: &str, input: i32) -> Result<Script> {
+    compile_script(source, input, false)
+}
+
+pub fn compile_script(source: &str, input: i32, standalone: bool) -> Result<Script> {
     let tree = gdsyntax::parse(source);
     if let Some(error) = tree.errors().first() {
         bail!("line {}: {}", error.start.line, error.message);
@@ -200,9 +215,8 @@ pub fn compile(source: &str, input: i32) -> Result<Script> {
     ensure!(
         file.class_name().is_none()
             && file.annotations().next().is_none()
-            && file.extends().is_some_and(
-                |e| e.path().is_none() && e.names().map(|n| n.text().to_owned()).eq(["Node2D"])
-            ),
+            && file.extends().map_or(standalone, |e| e.path().is_none()
+                && e.names().map(|n| n.text().to_owned()).eq(["Node2D"])),
         "expected extends Node2D"
     );
     let mut script = Script::default();
@@ -261,7 +275,7 @@ mod tests {
             "func _process(delta): print(name)",
             "func _ready(): queue_free(1)",
             "func _ready(): rotation = 1",
-            "func _ready(): print(scale)",
+            "func _ready(): print(self.scale)",
             "func _ready(): position += Vector2(1 + 1, 0)",
         ] {
             assert!(

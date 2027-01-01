@@ -1,6 +1,7 @@
 mod project;
 mod script;
 mod tree;
+mod value;
 
 use anyhow::{Result, bail, ensure};
 use script::{Field, Instruction, Script};

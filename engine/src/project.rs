@@ -3,7 +3,33 @@ use std::{collections::HashMap, fs, path::Path, rc::Rc};
 use anyhow::{Context, Result, bail, ensure};
 use gdsyntax::resource::{self, Section};
 
+use crate::value::{Expression, Value};
 use crate::{Node, Position, script};
+
+fn resource_name(root: &Path, path: &str) -> Result<String> {
+    let parsed = resource::parse(read(root, path)?);
+    ensure!(!parsed.has_errors(), "invalid resource");
+    let mut sections = parsed.file().sections();
+    let header = sections.next().context("missing header")?;
+    ensure!(
+        header.name().as_deref() == Some("gd_resource")
+            && header.field_str("type").as_deref() == Some("Resource")
+            && header.field("format").and_then(|v| v.as_int()) == Some(3),
+        "expected format 3 Resource"
+    );
+    let data = sections.next().context("missing resource")?;
+    ensure!(
+        data.name().as_deref() == Some("resource") && sections.next().is_none(),
+        "unsupported resource sections"
+    );
+    ensure!(
+        data.properties().all(|p| p.key() == "resource_name"),
+        "unsupported resource property"
+    );
+    data.property("resource_name")
+        .and_then(|v| v.as_str())
+        .context("expected resource_name")
+}
 
 fn read(root: &Path, uri: &str) -> Result<String> {
     let relative = uri.strip_prefix("res://").context("expected res:// path")?;
@@ -73,6 +99,7 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
     );
     fields(&header, &["format", "load_steps", "uid"])?;
     let mut scripts = HashMap::new();
+    let mut resources = HashMap::<String, Value>::new();
     let mut paths = HashMap::new();
     let mut nodes: Vec<Node> = Vec::new();
     for section in sections {
@@ -85,7 +112,19 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
                 );
                 let uri = section.field_str("path").context("missing script path")?;
                 let id = section.field_str("id").context("missing script id")?;
-                let script = script::compile(&read(&root, &uri)?, input).with_context(|| uri)?;
+                let mut script =
+                    script::compile(&read(&root, &uri)?, input).with_context(|| uri)?;
+                for instruction in script.methods.values().flatten() {
+                    if let script::Instruction::Let(_, Expression::Preload(path)) = instruction {
+                        if !resources.contains_key(path) {
+                            resources
+                                .insert(path.clone(), Value::resource(resource_name(&root, path)?));
+                        }
+                        script
+                            .resources
+                            .insert(path.clone(), resources[path].clone());
+                    }
+                }
                 ensure!(
                     scripts.insert(id, Rc::new(script)).is_none(),
                     "duplicate script id"
