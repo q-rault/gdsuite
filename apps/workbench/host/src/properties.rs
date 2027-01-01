@@ -882,7 +882,9 @@ impl Workbench {
             .path
             .as_ref()
             .filter(|_| property.kind == "resource")
-            .and_then(|node| self.previews.picture(&crate::previews::node_key(node, &property.name)));
+            .and_then(|node| self.previews.picture(&crate::previews::node_key(node, &property.name)))
+            // The picture of the last resource stays until Godot draws again: an empty slot has none.
+            .filter(|_| property.display() != "Vide");
         let room = self.value_room(property, picture.is_some());
         let row = div()
             .flex()

@@ -40,6 +40,7 @@ const NUMBERS: &str = "Reflection1";
 /// Of the resources that Godot 4.8 can create.
 const LONGEST_CLASS: &str = "VisualShaderNodeParticleMultiplyByAxisAngle";
 const CLASS_FILTER: &str = "filter:Filtrer les classes";
+const NEW_RESOURCE: &str = "a new resource";
 const NODE_MENU: &str = "node menu";
 /// It takes more than one node.
 const RENAME: &str = "rename nodes";
@@ -191,9 +192,9 @@ fn surfaces(profile: ProfileId) -> Vec<Surface> {
     // Through the state: no node of the scene has an empty slot with a long list.
     surfaces.push(Surface {
         waits: false,
-        ..Surface::new("a new resource", Panel::Inspector, &[CLASS_FILTER, "new:mesh:BoxMesh", &format!("new:mesh:{LONGEST_CLASS}")], |host| {
+        ..Surface::new(NEW_RESOURCE, Panel::Inspector, &[CLASS_FILTER, "new:mesh:BoxMesh", &format!("new:mesh:{LONGEST_CLASS}")], |host| {
             host.with(|this, _, _| this.list_test_classes("mesh", ["BoxMesh", LONGEST_CLASS]));
-            host.scroll_inspector_to(CLASS_FILTER)
+            Ok(())
         })
     });
     if !godot {
@@ -276,12 +277,12 @@ impl Host<Workbench> {
         Ok(())
     }
 
-    /// In the smallest window, a property may be under the edge of the Inspector.
-    fn scroll_inspector_to(&mut self, name: &str) -> Result<(), String> {
+    /// In the smallest window, a property and what opens under it may be past the bottom of the Inspector.
+    fn scroll_inspector_to(&mut self, name: &str, under: Pixels) -> Result<(), String> {
         self.draw();
         self.with(|this, _, _| {
             let hitbox = this.test.probes.get(name).ok_or(format!("{name} is not drawn"))?;
-            let hidden = hitbox.bounds.bottom() - this.properties.scroll.bounds().bottom();
+            let hidden = hitbox.bounds.bottom() + under - this.properties.scroll.bounds().bottom();
             if hidden > px(0.) {
                 let offset = this.properties.scroll.offset();
                 this.properties.scroll.set_offset(offset - gpui::point(px(0.), hidden));
@@ -541,6 +542,10 @@ impl Host<Workbench> {
                 _ = open(self);
                 self.wait()?;
                 self.close()?;
+            }
+            if surface.name == NEW_RESOURCE {
+                // What this hides at the top is not the list's either.
+                self.scroll_inspector_to("clear:mesh", px(80.))?;
             }
             let base = self.look();
             let opened = open(self);
