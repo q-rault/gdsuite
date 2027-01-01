@@ -60,11 +60,20 @@ func run() -> void:
     var args := OS.get_cmdline_user_args()
     var ticks := int(args[2])
     var trace := int(args[5]) == 1
+    var driver: Variant = null
+    if args.has("driver"):
+        GDExtensionManager.load_extension("res://motion.gdextension")
+        driver = ClassDB.instantiate("MotionDriver")
+        if driver == null:
+            quit(1)
+            return
     print("V ", Engine.get_version_info().string, " ", Engine.get_version_info().hash)
     for k in (int(args[3]) + int(args[4])):
         build(int(args[0]), int(args[1]))
+        if driver != null:
+            driver.prepare(groups, actors, markers, velocities)
         var start := Time.get_ticks_usec()
-        var checksum := simulate(ticks, trace)
+        var checksum: int = simulate(ticks, trace) if driver == null else driver.simulate(ticks, trace)
         var elapsed := Time.get_ticks_usec() - start
         print("R ", k, " ", elapsed, " ", checksum)
         for group in groups:
