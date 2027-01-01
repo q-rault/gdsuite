@@ -244,8 +244,8 @@ function GDSuite({ release, nightly }: { release?: Release; nightly: boolean }) 
           On an Intel Mac? <a href={link('-x86_64-apple-darwin.tar.gz')}>Download the x86_64 version</a>.
         </p>
         <p>
-          GDSuite isn&apos;t notarized by Apple, so macOS may block a downloaded copy until you allow it once.{' '}
-          <Link href="/troubleshooting#common-problems">See how</Link>.
+          The first time, macOS may say that it can&apos;t open GDSuite, because we haven&apos;t registered it with
+          Apple. <Link href="/troubleshooting#common-problems">How to allow it</Link>.
         </p>
       </Section>
       <Section icon="windows" name="Windows">
@@ -291,8 +291,9 @@ function Workbench({ release }: { release?: Release }) {
           </div>
           <p>It needs macOS 13 or newer, and Godot 4.8 in your Applications folder.</p>
           <p>
-            The app isn&apos;t notarized by Apple, so macOS blocks it the first time. Try to open it once, then go to{' '}
-            <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>.
+            The first time, macOS will refuse to open the app, because we haven&apos;t registered it with Apple. To
+            allow it, go to <strong>System Settings → Privacy &amp; Security</strong> and choose{' '}
+            <strong>Open Anyway</strong>. You only do this once.
           </p>
         </Section>
       )}
@@ -303,7 +304,7 @@ function Workbench({ release }: { release?: Release }) {
         </div>
         <p>
           {app
-            ? 'On another system, you build Workbench from its source, with Rust and Godot 4.8.'
+            ? 'Or build Workbench from its source code, on any system, with Rust and Godot 4.8.'
             : 'There is no ready-made app yet: you build Workbench from its source, with Rust and Godot 4.8.'}{' '}
           <Link href="/install">See how</Link>.
         </p>
