@@ -190,8 +190,8 @@ def copies_like_the_originals(editor, start, say):
 def godot_takes_back_its_tries(editor, start, say):
     """The scene of Workbench never saw the tries, and only Godot could keep one. So it answers the same
     question before and after each: about the node deleted, the name of the copy, and the pose left."""
-    # Godot does not do the last action of a list: nothing looks at the scene after it.
-    last = {"action": "create", "class": "Node3D", "parent": "Jardin"}
+    # Godot is asked only when an action needs it, such as this one. It does all those before.
+    last = {"action": "transform", "node": "Coffre", "position": [0, 0, 1]}
     for tried, question in [
         ({"action": "delete", "nodes": ["Maison"]}, [{"action": "transform", "node": "Maison/Lampe", "position": [1, 2, 3]}]),
         ({"action": "duplicate", "nodes": ["Maison/Mur"]}, [
