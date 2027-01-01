@@ -7,6 +7,13 @@ import { AnnotatedShot } from '@/components/annotated-shot';
 import { BeforeAfter } from '@/components/before-after';
 import { CommandSummary } from '@/components/command-summary';
 import { DiagnosticCatalog } from '@/components/diagnostic-catalog';
+import {
+  EngineApi,
+  EngineCoverageSummary,
+  EngineGdscriptTests,
+  EngineLanguage,
+  EngineProjects,
+} from '@/components/engine-coverage';
 import { Fidelity } from '@/components/fidelity';
 import { GodotApiChanges, ProblemExample, WarningList } from '@/components/godot-reference';
 import { Playground } from '@/components/playground';
@@ -22,6 +29,11 @@ export function getMDXComponents(components?: MDXComponents) {
     BeforeAfter,
     CommandSummary,
     DiagnosticCatalog,
+    EngineApi,
+    EngineCoverageSummary,
+    EngineGdscriptTests,
+    EngineLanguage,
+    EngineProjects,
     Fidelity,
     GodotApiChanges,
     Playground,

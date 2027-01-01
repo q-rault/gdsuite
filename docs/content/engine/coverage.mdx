@@ -1,0 +1,45 @@
+---
+title: Coverage of Godot
+description: How much of Godot 4.8 GDSuite Engine runs today, measured against Godot itself.
+---
+
+Every total on this page comes from Godot 4.8: its own tests, the API its
+binary lists, and what it prints for the same scripts. Something counts only
+when GDSuite Engine gives the same result.
+
+<EngineCoverageSummary />
+
+There is no single compatibility percentage: these parts don't weigh the
+same, and a game needs many of them at once.
+
+## GDScript
+
+Each feature is a short script run in both engines.
+
+<EngineLanguage />
+
+Godot also has its own tests for GDScript. They are larger and mix several
+features, so one missing feature is enough to fail a test.
+
+<EngineGdscriptTests />
+
+## Engine API
+
+The methods, properties and signals of Godot's classes whose effect is
+compared with Godot in a test project. Editor classes are left out.
+
+<EngineApi />
+
+## What else is tested
+
+- <EngineProjects /> runs of small projects print the same thing in both
+  engines, including a small grid game, a scene loaded from a PCK file and
+  a UDP exchange.
+- The grid game runs in its own window mode, `--play`, which draws
+  rectangles and plays one sound. Its image and sound are not compared with
+  Godot, so they don't count above.
+- One native extension written for the tests loads in both engines.
+
+Physics, GPU rendering, user interface and animation have not started.
+The [roadmap](https://github.com/q-rault/gdsuite/blob/main/engine/ROADMAP.md)
+says what comes next.
