@@ -54,10 +54,11 @@ def projects():
 
 
 def upstream():
-    log = run("upstream", [*CARGO, "--bin", "gdsuite-engine", "--",
-                           "--exact", "tree::tests::upstream_gdscript_features"])
-    if "1 passed" not in log:
-        raise SystemExit("upstream test did not run")
+    log = run("upstream", [*CARGO, "--bin", "gdsuite-engine", "tree::tests::upstream::"])
+    cases = sorted(file.stem for file in (HERE / "upstream").glob("*.gd"))
+    if not cases or any(f"tree::tests::upstream::{name} ... ok" not in log for name in cases):
+        raise SystemExit("incomplete upstream case inventory")
+    (LOGS / "upstream.json").write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
 
 
 def main():

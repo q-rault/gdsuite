@@ -17,6 +17,7 @@ pub struct Script {
 
 pub enum Instruction {
     Let(String, Expression),
+    Assign(String, Expression),
     Evaluate(Expression),
     Print(Vec<Field>),
     Move { relative: bool, value: Position },
@@ -119,7 +120,10 @@ fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
         ensure!(v.declared_type().is_none(), "typed local unsupported");
         return Ok(Instruction::Let(
             v.name().context("missing local")?.text().into(),
-            Expression::compile(v.initializer().context("missing initializer")?)?,
+            v.initializer()
+                .map(Expression::compile)
+                .transpose()?
+                .unwrap_or(Expression::Constant(crate::value::Value::Nil)),
         ));
     }
     if let Stmt::Expr(s) = &stmt {
@@ -196,6 +200,15 @@ fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
                     });
                 }
             }
+            Some(Expr::Assignment(a))
+                if a.operator().is_some_and(|op| op.text() == "=")
+                    && let Some(Expr::Name(n)) = a.target() =>
+            {
+                return Ok(Instruction::Assign(
+                    n.name().context("missing local")?.text().into(),
+                    Expression::compile(a.value().context("missing value")?)?,
+                ));
+            }
             _ => {}
         }
     }
@@ -255,8 +268,19 @@ pub fn compile_script(source: &str, input: i32, standalone: bool) -> Result<Scri
             "unsupported callback"
         );
         let mut body = Vec::new();
+        let mut locals = HashSet::new();
         for stmt in f.body().context("missing body")?.statements() {
-            body.push(instruction(stmt, input)?);
+            let op = instruction(stmt, input)?;
+            match &op {
+                Instruction::Let(name, _) => {
+                    ensure!(locals.insert(name.clone()), "duplicate local")
+                }
+                Instruction::Assign(name, _) => {
+                    ensure!(locals.contains(name), "unknown local {name}")
+                }
+                _ => {}
+            }
+            body.push(op);
         }
         ensure!(
             script.methods.insert(name.text().into(), body).is_none(),

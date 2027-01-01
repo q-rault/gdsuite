@@ -163,6 +163,10 @@ impl<W: Write> Tree<'_, W> {
                         "duplicate local"
                     );
                 }
+                Instruction::Assign(name, expr) => {
+                    let value = expr.eval(&locals)?;
+                    *locals.get_mut(name).context("unknown local")? = value;
+                }
                 Instruction::Evaluate(expr) => {
                     expr.eval(&locals)?;
                 }
@@ -292,24 +296,29 @@ mod tests {
         Ok(String::from_utf8(output)?)
     }
 
-    #[test]
-    fn upstream_gdscript_features() -> Result<()> {
-        for (source, expected) in [
-            (
-                include_str!("../conformance/upstream/object_constructor.gd"),
-                include_str!("../conformance/upstream/object_constructor.out"),
-            ),
-            (
-                include_str!("../conformance/upstream/number_separators.gd"),
-                include_str!("../conformance/upstream/number_separators.out"),
-            ),
-        ] {
-            assert_eq!(
-                format!("GDTEST_OK\n{}", execute(source)?),
-                expected.replace("\r\n", "\n")
-            );
+    mod upstream {
+        use super::*;
+
+        macro_rules! cases{
+            ($($name:ident),*)=>{$(
+                #[test]
+                fn $name()->Result<()>{
+                    let source=include_str!(concat!("../conformance/upstream/",stringify!($name),".gd"));
+                    let expected=include_str!(concat!("../conformance/upstream/",stringify!($name),".out"));
+                    assert_eq!(format!("GDTEST_OK\n{}", execute(source)?),expected.replace("\r\n","\n"));
+                    Ok(())
+                }
+            )*}
         }
-        Ok(())
+        cases!(
+            object_constructor,
+            number_separators,
+            number_literals_with_sign,
+            compare_builtin_equals_null,
+            compare_null_equals_builtin,
+            compare_builtin_not_equals_null,
+            compare_null_not_equals_builtin
+        );
     }
 
     #[test]
