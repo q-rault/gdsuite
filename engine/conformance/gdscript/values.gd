@@ -6,12 +6,20 @@ enum Named { D = B, E }
 
 class Holder:
 	signal never
+	signal once
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE:
 			print("freed")
 
-	func wait_forever() -> void:
+	func deep(n: int) -> int:
+		return 0 if n == 0 else 1 + deep(n - 1)
+
+	func wait_twice() -> void:
+		print(deep(100))
+		await once
+		print(deep(100))
+		var _local := Holder.new()
 		await never
 		print("unreachable")
 
@@ -43,7 +51,8 @@ func test() -> void:
 	var holder := Holder.new()
 	var watched: WeakRef = weakref(holder)
 	@warning_ignore("missing_await")
-	holder.wait_forever()
+	holder.wait_twice()
+	holder.once.emit()
 	print(watched.get_ref() == holder)
 	holder = null
 	print(watched.get_ref())

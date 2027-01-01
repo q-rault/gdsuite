@@ -6,7 +6,10 @@ use super::{
     value::{Callable, Dict, Value, array, text, typed},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use corosensei::{Coroutine, CoroutineResult, Yielder, stack::DefaultStack};
+use corosensei::{
+    Coroutine, CoroutineResult, Yielder,
+    stack::{DefaultStack, Stack},
+};
 use gdanalyzer::{
     ast::{
         AssignOp, Assignable, BinaryOp, Kind, Member, MemberKind, NodeId, PatternKind,
@@ -576,6 +579,26 @@ impl Lambda {
 pub struct Task {
     routine: RefCell<Option<Routine>>,
     state: Obj,
+    /// The stack limit of the code that runs in the routine.
+    limit: usize,
+}
+
+impl Drop for Task {
+    fn drop(&mut self) {
+        // Freeing a suspended call frees its locals on its own stack, and
+        // that can run scripts.
+        if let Some(routine) = self.routine.take() {
+            with_stack_limit(self.limit, || drop(routine));
+        }
+    }
+}
+
+/// Runs code that switches to a stack with another limit.
+fn with_stack_limit<R>(limit: usize, run: impl FnOnce() -> R) -> R {
+    let outer = RT.with(|rt| rt.stack_limit.replace(limit));
+    let result = run();
+    RT.with(|rt| rt.stack_limit.set(outer));
+    result
 }
 type Routine = Coroutine<Value, Value, Result<Value>, DefaultStack>;
 
@@ -611,19 +634,18 @@ pub fn call_function(
     if !f.is_coroutine {
         return frame.run(function, args);
     }
-    let routine = Coroutine::with_stack(
-        DefaultStack::new(TASK_STACK).context("no memory for a coroutine")?,
-        move |yielder: &Yielder<Value, Value>, _: Value| {
-            enter_stack(TASK_STACK);
-            RT.with(|rt| rt.yielders.borrow_mut().push(yielder));
-            let result = frame.run(function, args);
-            RT.with(|rt| rt.yielders.borrow_mut().pop());
-            result
-        },
-    );
+    let stack = DefaultStack::new(TASK_STACK).context("no memory for a coroutine")?;
+    let limit = stack.limit().get() + STACK_RESERVE;
+    let routine = Coroutine::with_stack(stack, move |yielder: &Yielder<Value, Value>, _: Value| {
+        RT.with(|rt| rt.yielders.borrow_mut().push(yielder));
+        let result = frame.run(function, args);
+        RT.with(|rt| rt.yielders.borrow_mut().pop());
+        result
+    });
     let task = Rc::new(Task {
         routine: RefCell::new(None),
         state: Obj::new("GDScriptFunctionState", None),
+        limit,
     });
     match resume(&task, routine, Value::Nil)? {
         Some(value) => Ok(value),
@@ -636,9 +658,7 @@ pub fn call_function(
 
 /// Runs a coroutine until it returns (`Some`) or awaits again.
 fn resume(task: &Rc<Task>, mut routine: Routine, input: Value) -> Result<Option<Value>> {
-    let limit = RT.with(|rt| rt.stack_limit.get());
-    let result = routine.resume(input);
-    RT.with(|rt| rt.stack_limit.set(limit));
+    let result = with_stack_limit(task.limit, || routine.resume(input));
     match result {
         CoroutineResult::Return(value) => value.map(Some),
         CoroutineResult::Yield(awaited) => {
@@ -660,11 +680,6 @@ fn wait(signal: Value) -> Result<Value> {
     // The yielder lives on the stack of the coroutine running this code.
     let input = unsafe { &*yielder }.suspend(signal);
     RT.with(|rt| rt.yielders.borrow_mut().push(yielder));
-    RT.with(|rt| {
-        // The same stack as before, from a caller that has its own limit.
-        rt.stack_limit
-            .set(stack_position().saturating_sub(TASK_STACK / 2));
-    });
     Ok(input)
 }
 
