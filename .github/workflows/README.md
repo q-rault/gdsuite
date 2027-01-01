@@ -35,7 +35,8 @@ So macOS is tested where a problem would otherwise reach a user, not on each cha
   a branch for anything else. Its release tests it in real windows.
 - The GitHub Action and `setup-godot`: one job on main when they change.
 - Engine: built for macOS on Linux, without Apple's SDK, whose licence forbids it there.
-  A Mac then tries the package, without holding the release back.
+  A Mac then tries the package: a failure stops the release. If no runner comes within
+  15 minutes, the release goes on with a warning, and the alert workflow asks for one again.
 
 ## Workbench's end-to-end tests
 

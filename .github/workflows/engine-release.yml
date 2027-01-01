@@ -131,13 +131,12 @@ jobs:
           path: gdsuite-engine-${{ matrix.platform }}.${{ matrix.extension }}
           if-no-files-found: error
 
-  # Doesn't hold the release back: no macOS runner may come.
+  # A failure here stops the release. When no macOS runner comes, it goes on.
   macos:
     name: try the macOS package
     needs: package
     runs-on: macos-latest
     timeout-minutes: 5
-    continue-on-error: true
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -151,13 +150,29 @@ jobs:
           test -n "$trace"
 
   publish:
-    needs: [plan, conformance, package]
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+    needs: [plan, conformance, package, macos]
+    # always(), as a job that no runner takes is cancelled, and would skip this one.
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && !inputs.dry_run
+      && needs.plan.result == 'success' && needs.conformance.result == 'success' && needs.package.result == 'success'
+      && ((needs.macos.result == 'success' && !cancelled()) || needs.macos.result == 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: write
     steps:
+      # GitHub gives up on a runner after 15 minutes. A job cancelled by hand has waited
+      # less, or has started.
+      - name: Check that no Mac came
+        if: needs.macos.result == 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" | jq -e '
+            .jobs[] | select(.name == "try the macOS package")
+            | (.steps | length) == 0 and (.completed_at | fromdate) - (.created_at | fromdate) >= 840' ||
+            { echo "::error::The run was cancelled: nothing is published"; exit 1; }
+          echo "::warning::No macOS runner came: this release was not tried on a Mac"
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0

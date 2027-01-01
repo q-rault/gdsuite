@@ -270,6 +270,8 @@ Run **Publish Engine release** from GitHub Actions on `main`, with the
 Engine package version from `engine/Cargo.toml` or a preview of that version
 such as `0.1.0-alpha.1`. The default dry run checks conformance and builds
 the archives without publishing. Disabling dry run publishes the three
-archives to the GDSuite repository under `engine-v<version>`.
+archives to the GDSuite repository under `engine-v<version>`. A Mac tries the macOS
+archive first: nothing is published if it fails. When GitHub has no macOS runner, the
+release is published with a warning in its run.
 The workflow refreshes the [Engine docs](https://q-rault.github.io/gdsuite/engine/)
 and keeps its notes in the Engine release series.
