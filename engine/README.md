@@ -199,3 +199,28 @@ store error and keeps the original stderr.
 Find stdout and stderr for each run in `engine/target/conformance/`.
 The [engine workflow](../.github/workflows/engine.yml) uploads them even on
 failure and retains them for 14 days.
+
+## Track CLI startup performance
+
+After the gate, run these commands from the repository root.
+
+```sh
+cargo build --release --locked --manifest-path engine/Cargo.toml
+python -B engine/conformance/test_performance.py
+python -B engine/conformance/performance.py
+```
+
+The [sampler](conformance/performance.py) checks five source projects against
+the pinned Godot build. Each initial comparison warms up the release CLI.
+Nine more process launches per project must reproduce the complete trace.
+The timer includes spawning, loading, execution, output to files and process
+exit. It excludes the oracle. The replay cases have different output and
+frame scheduling, so these numbers say nothing about gameplay or frame time.
+
+CI retains raw samples and medians in conformance/performance/startup.json.
+Save a previous report outside the output directory and pass
+`--baseline PATH --limit-percent N` to fail on a median increase above N.
+Use comparable hardware and load. A changed target, protocol, input, source
+fingerprint or trace invalidates the comparison. CI records samples without
+imposing a threshold across unrelated hosted runners. The separate native
+Godot access benchmark measures different work.

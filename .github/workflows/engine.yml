@@ -42,6 +42,9 @@ jobs:
         with:
           version: '4.8'
       - run: python -B engine/conformance/gate.py
+      - run: python -B engine/conformance/test_performance.py
+      - run: cargo build --release --manifest-path engine/Cargo.toml --locked
+      - run: python -B engine/conformance/performance.py
       - uses: actions/upload-artifact@v6
         if: always()
         with:
