@@ -32,6 +32,8 @@ The oracle is the official standard [Godot 4.8-stable release](https://github.co
 build `4.8.stable.official.6b1d9928d`. The CI target is Linux x86-64 headless.
 Windows x86-64 supports local comparison with the console executable.
 The 4.6.3 research benchmarks retain their original reference version.
+The [native 4.8 Node2D baseline](bench) uses a separate instrumented source
+build. It does not contribute to the differential case count.
 
 | Area | Covered by [the project](conformance/node2d) | Outside v1 |
 | --- | --- | --- |
