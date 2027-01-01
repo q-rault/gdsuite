@@ -160,7 +160,7 @@ hors de l’écran ou hors d’atteinte. Lancez-le quand un changement touche l�
 - Un texte du projet, comme un nom de fichier, peut être raccourci : `own_text` les reconnaît. Le nom d’une propriété et l’indication d’un champ vide aussi, comme dans Godot, s’ils sont entiers dans une infobulle : `name:` ne se dessine qu’avec elle, et `hint:` seulement dans un champ vide. Le détail d’un en-tête (`detail:`) aussi, tant qu’il en reste quelque chose.
 - Il réduit aussi les panneaux dont l’en-tête a un détail ou un menu, jusqu’à 72 px : les boutons doivent être ceux d’un en-tête large, rester entiers, et le détail se voir s’il a la place, sans passer sur eux.
 - À 820×480, il ouvre aussi l’Inspecteur à côté de Recherche placée à droite, puis dans une fenêtre assez haute pour en voir la fin.
-  Il regarde aussi la barre du haut à chaque taille de texte, avec le bouton **Agent** : aucun bouton ne doit en toucher un autre.
+  Il regarde aussi la barre du haut à chaque taille de texte, avec le bouton **Agent**, puis la fiche d’une proposition : aucun bouton ne doit en toucher un autre, ni sortir de la fiche.
 - Un nom ou un nombre qui n’a de sens qu’entier se dessine avec `Fit` (`host/src/fit.rs`) : il se montre en entier, dans une forme plus courte, ou pas du tout.
 
 ## Documenter

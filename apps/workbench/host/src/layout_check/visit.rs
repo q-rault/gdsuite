@@ -507,7 +507,7 @@ impl Host<Workbench> {
         self.choose(1)
     }
 
-    /// The bar at the top at each size of the text, with the button that it only has while an agent
+    /// The bar at the top and the card of an agent at each size of the text. The bar has the button that it only has while an agent
     /// may come in. What opens is told from what it adds: a button that covers the bar is not seen there.
     fn visit_top_bar(&mut self, profile: ProfileId, room: (f32, f32), report: &mut Report) -> Result<(), String> {
         let usual = crate::theme::text_size();
@@ -524,6 +524,18 @@ impl Host<Workbench> {
             let names: Vec<_> = buttons.iter().map(|(name, _)| (*name).clone()).collect();
             report.visit(&format!("{profile:?}, {screen}"), &size_name(room), names.iter().any(|name| name == "agent:access"), names);
             report.seen(profile, room, &screen, &look, problems);
+            // The same size of text leaves the card less room: its buttons stay inside it.
+            self.with(|this, _, _| this.show_long_proposal(NODE, false))?;
+            self.wait()?;
+            let look = self.look();
+            let buttons: Vec<_> = look.controls.iter().filter(|(name, _)| ["agent:before", "agent:after", "agent:refuse", "agent:accept"].contains(&name.as_str())).collect();
+            let card = look.controls.get("agent:card").map(|card| card.bounds).unwrap_or_default();
+            let problems = apart(&buttons, card);
+            let screen = format!("the card of an agent, text {text:?}");
+            let names: Vec<_> = buttons.iter().map(|(name, _)| (*name).clone()).collect();
+            report.visit(&format!("{profile:?}, {screen}"), &size_name(room), names.len() == 4, names);
+            report.seen(profile, room, &screen, &look, problems);
+            self.with(|this, _, _| this.agent.proposal = None);
         }
         self.command(Command::TextSize(usual));
         self.close()
