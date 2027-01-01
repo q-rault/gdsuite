@@ -1,0 +1,159 @@
+name: Publish Engine release
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/engine-release.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Engine version such as 0.1.0-alpha.1
+        type: string
+        required: true
+      dry_run:
+        description: Build and verify without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate Engine version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("engine/Cargo.toml", "rb"))["package"]["version"])')
+          VERSION=${VERSION:-$version}
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$ ]]; then
+            echo "::error::Use a version such as 0.1.0 or 0.1.0-alpha.1."
+            exit 1
+          fi
+          if [[ "$VERSION" != "$version" && "${VERSION%%-*}" != "$version" ]]; then
+            echo "::error::The release version must match the Engine package version."
+            exit 1
+          fi
+          if [[ "$PUBLISH" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Publish Engine from main."
+            exit 1
+          fi
+          echo "tag=engine-v$VERSION" >> "$GITHUB_OUTPUT"
+
+  conformance:
+    needs: plan
+    uses: ./.github/workflows/engine.yml
+
+  package:
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux-x86_64
+            extension: tar.gz
+          - runner: windows-latest
+            platform: windows-x86_64
+            extension: zip
+          - runner: macos-latest
+            platform: macos-arm64
+            extension: tar.gz
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --manifest-path engine/Cargo.toml --release --locked
+      - name: Package and smoke-test the example
+        shell: pwsh
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $arch = if ($env:PLATFORM -eq 'macos-arm64') { 'Arm64' } else { 'X64' }
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne $arch) {
+            throw "Unexpected runner architecture for $env:PLATFORM"
+          }
+          $bin = if ($IsWindows) { 'gdsuite-engine.exe' } else { 'gdsuite-engine' }
+          New-Item -ItemType Directory staging | Out-Null
+          Copy-Item "engine/target/release/$bin" staging
+          Copy-Item engine/conformance/node2d staging/example -Recurse
+          Copy-Item LICENSE-MIT,LICENSE-APACHE staging
+          $archive = "gdsuite-engine-$env:PLATFORM.$env:EXTENSION"
+          if ($IsWindows) {
+            Compress-Archive -Path staging/* -DestinationPath $archive
+          } else {
+            tar -czf $archive -C staging .
+          }
+          New-Item -ItemType Directory smoke | Out-Null
+          if ($IsWindows) {
+            Expand-Archive -Path $archive -DestinationPath smoke
+          } else {
+            tar -xzf $archive -C smoke
+          }
+          $trace = & "./smoke/$bin" --path smoke/example -- 3
+          if (-not $trace) { throw 'The packaged example produced an empty trace' }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: engine-${{ matrix.platform }}
+          path: gdsuite-engine-${{ matrix.platform }}.${{ matrix.extension }}
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, conformance, package]
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: engine-*-*
+          path: packages
+          merge-multiple: true
+      - name: Publish Engine release in GDSuite
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          assets=(packages/gdsuite-engine-*)
+          test "${#assets[@]}" -eq 3
+          flags=()
+          [[ "${TAG#engine-v}" == *-* ]] && flags+=(--prerelease)
+          if existing=$(gh release view "$TAG" --json isDraft,assets); then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            jq -e '(.isDraft | not) and (.assets | length == 3)' <<<"$existing"
+            for asset in "${assets[@]}"; do
+              jq -e --arg name "${asset##*/}" 'any(.assets[]; .name == $name)' <<<"$existing"
+            done
+          else
+            {
+              echo '[Download and usage](https://q-rault.github.io/gdsuite/engine/)'
+              echo
+              python3 -B scripts/release_notes.py engine "$TAG" "$GITHUB_SHA"
+            } > "$RUNNER_TEMP/engine-notes.md"
+            gh release create "$TAG" "${assets[@]}" --target "$GITHUB_SHA" --latest=false \
+              "${flags[@]}" --title "GDSuite Engine ${TAG#engine-}" --notes-file "$RUNNER_TEMP/engine-notes.md"
+          fi
+      - name: Refresh Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main

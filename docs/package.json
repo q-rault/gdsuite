@@ -6,8 +6,10 @@
     "sync-content": "node --import tsx ./lib/docs/import-product-docs.ts",
     "build": "npm run sync-content && node --import tsx --test scripts/diagnostics.test.mjs scripts/releases.test.mjs && next build && node scripts/check-diagnostics.mjs",
     "dev": "node scripts/dev.mjs",
-    "dev:workbench": "node scripts/workbench.mjs dev",
-    "build:workbench": "node scripts/workbench.mjs build",
+    "dev:workbench": "node scripts/product-docs.mjs workbench dev",
+    "build:workbench": "node scripts/product-docs.mjs workbench build",
+    "dev:engine": "node scripts/product-docs.mjs engine dev",
+    "build:engine": "node scripts/product-docs.mjs engine build",
     "start": "next start",
     "postinstall": "fumadocs-mdx"
   },

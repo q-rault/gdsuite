@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { source } from '@/lib/source';
-import { isWorkbench } from '@/lib/docs/site';
+import { description, productName } from '@/lib/docs/site';
 import { GENERATED_CONTENT_DIR } from '@/lib/docs/imported-docs';
 
 const SITE = `https://q-rault.github.io${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}`;
@@ -28,11 +28,9 @@ function pages() {
 /** llms.txt: what the site is, and a link to each page with its summary. */
 export function llmsIndex(): string {
   const lines = [
-    isWorkbench ? '# GDSuite Workbench' : '# GDSuite',
+    `# ${productName}`,
     '',
-    isWorkbench
-      ? '> An experimental desktop editor for scenes and scripts in Godot 4.8 projects.'
-      : '> Format, lint, compile-check, test and measure the health of a Godot project, with one command (`gdsuite check`) and one settings file (`gdsuite.toml`).',
+    `> ${description}`,
     '',
     `The whole site as one text file: ${SITE}/llms-full.txt`,
     '',

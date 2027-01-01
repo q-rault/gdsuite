@@ -1,0 +1,32 @@
+---
+title: GDSuite Engine
+description: An experimental Rust rewrite of the Godot game engine.
+---
+
+GDSuite Engine is an experimental Rust rewrite of the Godot game engine. The
+current preview runs a small set of Node2D scenes from the terminal.
+
+[Download GDSuite Engine](/download)
+
+## Compatibility with Godot 4.8
+
+The first milestone matches **100% of its three headless reference cases**
+against Godot **4.8-stable**. The cases cover loading a small text scene,
+startup callbacks and Node2D position updates. Overall Godot compatibility
+has no measured percentage yet. This preview runs startup logic and exits.
+Rendering, physics, and general GDScript execution are outside this preview.
+
+[Test scope and roadmap](https://github.com/q-rault/gdsuite/tree/main/engine)
+
+## Run the example
+
+Extract the download and open a terminal in the extracted folder.
+
+```sh
+./gdsuite-engine --path example -- 3
+```
+
+On Windows, run `.\gdsuite-engine.exe --path example -- 3` in PowerShell.
+The example moves nodes and prints their positions. To try a supported
+project of your own, pass the directory containing its `project.godot` to
+`--path`.

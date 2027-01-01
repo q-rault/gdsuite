@@ -14,7 +14,10 @@ on:
   pull_request:
     paths:
       - docs/content/workbench/**
-      - docs/scripts/workbench.mjs
+      - docs/scripts/product-docs.mjs
+      - docs/lib/docs/site.ts
+      - docs/lib/docs/releases.ts
+      - docs/components/download.tsx
       - .github/workflows/workbench-release.yml
 
 permissions:

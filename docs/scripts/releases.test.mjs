@@ -19,12 +19,14 @@ test('each product has its own releases', () => {
     release('workbench-v0.1.0-nightly.20270105.1.1', 5),
     release('v0.2.1-nightly.20270104.9.1', 4),
     release('workbench-v0.1.0-alpha.1', 3),
+    release('engine-v0.1.0-alpha.1', 6),
     release('v0.2.0', 2),
     release('workbench-demos', 6),
     release('nightly', 6),
     release('v9.0.0', 7, true),
   ];
   assert.deepEqual(tags(releases, 'gdsuite'), ['v0.2.0', 'v0.2.1-nightly.20270104.9.1']);
+  assert.deepEqual(tags(releases, 'engine'), ['engine-v0.1.0-alpha.1', undefined]);
   assert.deepEqual(tags(releases, 'workbench'), [
     'workbench-v0.1.0-alpha.1',
     'workbench-v0.1.0-nightly.20270105.1.1',

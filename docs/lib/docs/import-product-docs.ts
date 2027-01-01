@@ -17,6 +17,7 @@ import {
   type ProductId,
 } from './product-sources';
 import { movedLink } from './moved-pages';
+import { isToolchain, product } from './site';
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const CODE_FENCE_WITH_FILE_RE =
@@ -30,12 +31,12 @@ const RELATIVE_IMPORT_RE =
   /^\s*import\s.+?from\s+['"](\.\/|\.\.\/)/m;
 
 function main() {
-  if (process.env.DOCS_PRODUCT === 'workbench') {
-    const source = path.join(path.dirname(AUTHORED_CONTENT_DIR), 'workbench');
+  if (!isToolchain) {
+    const source = path.join(path.dirname(AUTHORED_CONTENT_DIR), product);
     fs.rmSync(GENERATED_CONTENT_DIR, { recursive: true, force: true });
     copyDir(source, GENERATED_CONTENT_DIR);
     writeEditSources([]);
-    console.log('synced Workbench docs');
+    console.log(`synced ${product} docs`);
     return;
   }
 

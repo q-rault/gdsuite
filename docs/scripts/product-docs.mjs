@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
 
-const root = process.env.DOCS_SITE_ROOT ?? '/gdsuite-workbench';
-const env = { ...process.env, DOCS_PRODUCT: 'workbench', DOCS_SITE_ROOT: root, DOCS_VERSION_PATH: '' };
-const [mode, ...args] = process.argv.slice(2);
+const [product, mode, ...args] = process.argv.slice(2);
+const roots = { workbench: '/gdsuite-workbench', engine: '/gdsuite/engine' };
+if (product !== 'workbench' && product !== 'engine') throw new Error('Choose workbench or engine.');
+const root = process.env.DOCS_SITE_ROOT ?? roots[product];
+const env = { ...process.env, DOCS_PRODUCT: product, DOCS_SITE_ROOT: root, DOCS_VERSION_PATH: '' };
 const npm = process.env.npm_execpath;
 
 function run(...command) {
@@ -19,5 +21,5 @@ if (mode === 'dev') {
   run('scripts/check-links.mjs');
   run('--import', 'tsx', 'scripts/check-search.mjs');
 } else {
-  throw new Error('Use npm run dev:workbench or npm run build:workbench.');
+  throw new Error(`Use npm run dev:${product} or npm run build:${product}.`);
 }

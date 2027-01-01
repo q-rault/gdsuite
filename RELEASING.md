@@ -264,3 +264,12 @@ It is a source prerelease, like the others. It has no `workbench-docs.tar.gz`: t
 site would publish its docs instead of the release's. It did not run in real macOS
 windows, which only **Publish Workbench release** does. To run it by hand, start it on
 `main`: **dry run** is on by default.
+## Releasing Engine
+
+Run **Publish Engine release** from GitHub Actions on `main`, with the
+Engine package version from `engine/Cargo.toml` or a preview of that version
+such as `0.1.0-alpha.1`. The default dry run checks conformance and builds
+the archives without publishing. Disabling dry run publishes the three
+archives to the GDSuite repository under `engine-v<version>`.
+The workflow refreshes the [Engine docs](https://q-rault.github.io/gdsuite/engine/)
+and keeps its notes in the Engine release series.

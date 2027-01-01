@@ -72,6 +72,7 @@ saves the build caches.
 | `Publish release` | Publishes the tag to crates.io, GitHub and the extension marketplaces |
 | `docs` | Rebuilds and deploys the published GDSuite versions from `main` |
 | `Publish Workbench release` | Tests in real macOS windows, builds the docs, and publishes a Workbench source release |
+| `Publish Engine release` | Verifies Godot 4.8 conformance and packages Engine for Linux, Windows and macOS. Leave dry run enabled to build without publishing |
 | `Screenshots` | Takes the docs' editor screenshots again |
 | `engine-data` | Extracts the engine API of a Godot version for gdanalyzer |
 

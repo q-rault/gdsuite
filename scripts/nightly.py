@@ -19,10 +19,10 @@ def output(*args):
 
 NIGHTLY = re.compile(r"v(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.(\d+)\.(\d+)")
 GAP = timedelta(hours=12)
-# GDSuite Workbench has its own releases: nothing here ships in a nightly.
-NOT_SHIPPED = ("apps", ".github/actions/workbench-linux", *(f".github/workflows/{name}.yml" for name in (
+# Workbench and Engine have their own releases.
+NOT_SHIPPED = ("apps", "engine", "docs/content/engine", ".github/actions/workbench-linux", *(f".github/workflows/{name}.yml" for name in (
     "workbench", "workbench-godot-tools", "workbench-macos", "workbench-nightly", "workbench-package",
-    "workbench-release")))
+    "workbench-release", "engine", "engine-release")))
 # Only fetch release metadata, including older pages after retries.
 QUERY = """
 query($owner: String!, $name: String!, $endCursor: String) {
@@ -86,13 +86,13 @@ def due(items, sha, now):
         print(f"No new commits since {tag}")
         return False
     if only_apps(previous, sha):
-        print(f"Only Workbench changed since {tag}")
+        print(f"No toolchain files changed since {tag}")
         return False
     return True
 
 
 def check_main(sha, main):
-    """Refuse a build main has moved past, unless only Workbench did."""
+    """Refuse a build if main has newer changes to toolchain files."""
     require_ancestor(sha, main)
     if not only_apps(sha, main):
         raise SystemExit("main moved during the build. Run Nightly again.")
