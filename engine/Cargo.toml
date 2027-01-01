@@ -14,3 +14,10 @@ anyhow = "1"
 libloading = "0.8"
 libc = "0.2"
 gdsyntax = { path = "../crates/gdsyntax" }
+gdanalyzer = { path = "../crates/gdanalyzer" }
+indexmap = "2"
+corosensei = "0.2"
+
+# The analyzer reads the engine API at every start.
+[profile.dev.package."*"]
+opt-level = 2
