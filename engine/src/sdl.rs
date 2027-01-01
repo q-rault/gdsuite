@@ -3,8 +3,13 @@
 
 use anyhow::{Context, Result, ensure};
 use libloading::{Library, Symbol};
-use std::ffi::{CStr, c_char, c_void};
-use std::ptr;
+use std::{
+    ffi::{CStr, c_char, c_void},
+    ptr,
+    time::{Duration, Instant},
+};
+
+use crate::desktop::Frame;
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 180;
@@ -84,7 +89,7 @@ bindings! {
     UpdateTexture(Handle, *const c_void, *const c_void, i32) -> i32;
     RenderCopy(Handle, Handle, *const c_void, *const c_void) -> i32;
     RenderPresent(Handle);
-    WaitEvent(*mut Event) -> i32;
+    WaitEventTimeout(*mut Event, i32) -> i32;
     OpenAudioDevice(*const c_char, i32, *const AudioSpec, *mut AudioSpec, i32) -> u32;
     CloseAudioDevice(u32);
     QueueAudio(u32, *const c_void, u32) -> i32;
@@ -197,19 +202,25 @@ impl<'a> Desktop<'a> {
         Ok(())
     }
 
-    fn wait(&self) -> Result<Input> {
+    /// The next event, or the next frame when its time comes.
+    fn wait(&self, frame: Instant) -> Input {
         let mut event = Event { storage: [0; 7] };
-        // SAFETY: the union has SDL_Event size and alignment. WaitEvent
+        let left = frame.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Input::Action("frame");
+        }
+        // SAFETY: the union has SDL_Event size and alignment. WaitEventTimeout
         // initializes the tag on success and key fields only for key events.
         unsafe {
-            self.sdl
-                .check((self.sdl.WaitEvent)(&mut event) == 1, "wait for event")?;
-            Ok(match event.kind {
+            if (self.sdl.WaitEventTimeout)(&mut event, left.as_millis() as i32 + 1) == 0 {
+                return Input::Action("frame");
+            }
+            match event.kind {
                 0x100 => Input::Exit,   // SDL_QUIT
                 0x200 => Input::Redraw, // SDL_WINDOWEVENT, including expose
                 0x300 => keydown(event.key.sym, event.key.repeat),
                 _ => Input::Ignore,
-            })
+            }
         }
     }
 }
@@ -276,29 +287,40 @@ fn keydown(sym: i32, repeat: u8) -> Input {
     }
 }
 
-pub fn play(wav: &[u8], mut step: impl FnMut(&str) -> Result<(Vec<u32>, bool)>) -> Result<()> {
-    let (mut pixels, mut sound) = step("start")?;
+pub fn play(mut step: impl FnMut(&str) -> Result<Frame>) -> Result<()> {
+    let Some((mut pixels, mut sound)) = step("start")? else {
+        return Ok(());
+    };
     check_frame(&pixels)?;
     // SAFETY: load the system SDL2 SONAME on the desktop thread. All SDL
     // resources and symbols drop before the library can be unloaded.
     let lib = unsafe { Library::new("libSDL2-2.0.so.0") }
         .context("install the SDL2 runtime (libSDL2-2.0.so.0) for desktop play")?;
     let mut host = Desktop::open(&lib)?;
+    host.draw(&pixels)?;
+    let mut next_frame = Instant::now();
     loop {
-        host.draw(&pixels)?;
-        if sound {
-            host.queue(wav)?;
+        if let Some(wav) = sound.take() {
+            host.queue(&wav)?;
         }
-        loop {
-            match host.wait()? {
-                Input::Exit => return Ok(()),
-                Input::Redraw => host.draw(&pixels)?,
-                Input::Action(name) => {
-                    (pixels, sound) = step(name)?;
-                    break;
+        match host.wait(next_frame) {
+            Input::Exit => return Ok(()),
+            Input::Redraw => host.draw(&pixels)?,
+            Input::Action(name) => {
+                if name == "frame" {
+                    next_frame = Instant::now() + Duration::from_millis(16);
                 }
-                Input::Ignore => {}
+                let Some((new, heard)) = step(name)? else {
+                    return Ok(());
+                };
+                check_frame(&new)?;
+                sound = heard;
+                if new != pixels {
+                    pixels = new;
+                    host.draw(&pixels)?;
+                }
             }
+            Input::Ignore => {}
         }
     }
 }
@@ -334,9 +356,9 @@ mod tests {
 
     #[test]
     fn invalid_start_frame_fails_before_loading_sdl() {
-        let error = play(&[], |name| {
+        let error = play(|name| {
             assert_eq!(name, "start");
-            Ok((vec![], false))
+            Ok(Some((vec![], None)))
         })
         .unwrap_err();
         assert_eq!(error.to_string(), "expected a 320x180 frame");

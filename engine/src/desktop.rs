@@ -1,13 +1,14 @@
-//! Event-driven desktop host for the 320 × 180 software framebuffer.
+//! Desktop host for the 320 × 180 software framebuffer. It asks for a frame
+//! about 60 times a second, and one for every arrow key.
+
+/// The pixels and the WAV file to play, or nothing once the project ends.
+pub type Frame = Option<(Vec<u32>, Option<Vec<u8>>)>;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub use crate::sdl::play;
 
 #[cfg(not(any(windows, all(target_os = "linux", target_arch = "x86_64"))))]
-pub fn play(
-    _: &[u8],
-    _: impl FnMut(&str) -> anyhow::Result<(Vec<u32>, bool)>,
-) -> anyhow::Result<()> {
+pub fn play(_: impl FnMut(&str) -> anyhow::Result<Frame>) -> anyhow::Result<()> {
     anyhow::bail!("desktop play requires Windows or x86-64 Linux")
 }
 
@@ -25,6 +26,7 @@ mod windows {
     const WM_PAINT: u32 = 0xf;
     const WM_CLOSE: u32 = 0x10;
     const WM_KEYDOWN: u32 = 0x100;
+    const WM_TIMER: u32 = 0x113;
     const EXIT: u32 = 0x8000; // WM_APP
     const ESCAPE: usize = 0x1b;
 
@@ -38,12 +40,12 @@ mod windows {
         }
     }
 
-    fn frame(wav: &[u8], (pixels, sound): (Vec<u32>, bool)) -> Result<Vec<u32>> {
+    fn check((pixels, sound): (Vec<u32>, Option<Vec<u8>>)) -> Result<Vec<u32>> {
         ensure!(
             pixels.len() == (WIDTH * HEIGHT) as usize,
             "expected a 320x180 frame"
         );
-        if sound {
+        if let Some(wav) = sound {
             // SND_MEMORY | SND_NODEFAULT. Synchronous playback keeps the
             // project-owned PCM buffer alive for the entire call.
             ensure!(
@@ -54,14 +56,21 @@ mod windows {
         Ok(pixels)
     }
 
-    pub fn play(wav: &[u8], mut step: impl FnMut(&str) -> Result<(Vec<u32>, bool)>) -> Result<()> {
-        let mut pixels = frame(wav, step("start")?)?;
+    pub fn play(mut step: impl FnMut(&str) -> Result<super::Frame>) -> Result<()> {
+        let Some(first) = step("start")? else {
+            return Ok(());
+        };
+        let mut pixels = check(first)?;
         let window = Window::open()?;
         // SAFETY: this thread owns the window until the guard drops. All input
         // and game code runs outside the Win32 callback, including on errors.
         unsafe {
             ShowWindow(window.handle, 5); // SW_SHOW
             InvalidateRect(window.handle, ptr::null(), 0);
+            ensure!(
+                SetTimer(window.handle, 1, 16, ptr::null()) != 0,
+                "the frame timer failed"
+            );
             let mut msg: Message = mem::zeroed();
             loop {
                 match GetMessageW(&mut msg, window.handle, 0, 0) {
@@ -69,22 +78,31 @@ mod windows {
                     0 => return Ok(()),
                     _ => {}
                 }
-                match msg.id {
+                let event = match msg.id {
+                    WM_TIMER => Some("frame"),
                     EXIT => return Ok(()),
                     WM_KEYDOWN if msg.wparam == ESCAPE => return Ok(()),
-                    WM_KEYDOWN => {
-                        if let Some(name) = action(msg.wparam) {
-                            if msg.lparam & (1 << 30) != 0 {
-                                continue;
-                            }
-                            pixels = frame(wav, step(name)?)?;
-                            InvalidateRect(window.handle, ptr::null(), 0);
-                        }
+                    WM_KEYDOWN if msg.lparam & (1 << 30) == 0 => action(msg.wparam),
+                    WM_KEYDOWN => None,
+                    WM_PAINT => {
+                        window.paint(&pixels)?;
+                        None
                     }
-                    WM_PAINT => window.paint(&pixels)?,
                     _ => {
                         DispatchMessageW(&msg);
+                        None
                     }
+                };
+                let Some(event) = event else {
+                    continue;
+                };
+                let Some(next) = step(event)? else {
+                    return Ok(());
+                };
+                let next = check(next)?;
+                if next != pixels {
+                    pixels = next;
+                    InvalidateRect(window.handle, ptr::null(), 0);
                 }
             }
         }
@@ -310,6 +328,7 @@ mod windows {
             instance: Handle,
             param: Handle,
         ) -> Handle;
+        fn SetTimer(hwnd: Handle, id: usize, milliseconds: u32, callback: *const c_void) -> usize;
         fn ShowWindow(hwnd: Handle, command: i32) -> i32;
         fn DestroyWindow(hwnd: Handle) -> i32;
         fn DefWindowProcW(hwnd: Handle, id: u32, w: usize, l: isize) -> isize;

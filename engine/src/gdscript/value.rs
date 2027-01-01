@@ -8,8 +8,9 @@ use std::{
     rc::Rc,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub enum Value {
+    #[default]
     Nil,
     Bool(bool),
     Int(i64),
@@ -55,6 +56,8 @@ pub enum Callable {
     Bind(Value, Vec<Value>),
     Unbind(Value, usize),
     Resume(Rc<vm::Task>),
+    /// Calls `_draw` of a CanvasItem again.
+    Redraw(Obj),
 }
 
 /// What Godot hashes: `String` and `StringName` with the same text are one key.
@@ -80,6 +83,15 @@ pub fn array(items: Vec<Value>) -> Value {
         items: items.into(),
         ..Default::default()
     }))
+}
+
+pub fn packed_ints(t: T, items: impl IntoIterator<Item = i64>) -> Value {
+    let items: Vec<_> = items.into_iter().map(Value::Int).collect();
+    let items = Arr {
+        items: items.into(),
+        ..Default::default()
+    };
+    Value::Packed(t, items.into())
 }
 
 impl Arr {
@@ -333,6 +345,20 @@ impl Value {
         }
     }
 
+    /// Whether what a callable is bound to still exists.
+    pub fn is_alive(&self) -> bool {
+        let Self::Callable(c) = self else {
+            return true;
+        };
+        match &**c {
+            Callable::Method(Self::Object(o), _) | Callable::Redraw(o) => !o.freed.get(),
+            Callable::Lambda(l) => l.is_alive(),
+            Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.is_alive(),
+            Callable::Resume(task) => task.is_waiting(),
+            _ => true,
+        }
+    }
+
     pub fn truthy(&self) -> bool {
         match self {
             Self::Nil | Self::Empty(_) => false,
@@ -522,6 +548,7 @@ impl Value {
                 }
                 Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.show()?,
                 Callable::Resume(_) => "GDScriptFunctionState::resume".into(),
+                Callable::Redraw(_) => "CanvasItem::_redraw_callback".into(),
             },
         })
     }
