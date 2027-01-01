@@ -488,6 +488,7 @@ Voir [les actions](actions.md).
 - Le sous-menu **Changer la casse** demande un texte sélectionné : il n’est pas visité. *(contrôle de mise en page)*
 - Les flèches d’une rangée ne sont essayées qu’une fois par interface, à la première taille où elles apparaissent. Celles des rangées qu’un menu ou un dialogue ouvre ne le sont pas. *(contrôle de mise en page)*
 - Un contrôle sans nom qui disparaît n’est pas signalé. *(contrôle de mise en page)*
+- Un texte qui sort de son bouton sans être coupé ni couvert n’est pas signalé : il reste lisible, même s’il passe sur le bord. *(contrôle de mise en page)*
 - Une seule scène 3D, une taille de texte et un thème : une autre scène ou un texte plus grand peuvent couper d’autres contrôles. *(contrôle de mise en page)*
 - Un texte coupé en haut ou en bas n’est pas signalé : c’est aussi l’aspect d’une ligne au bord d’une liste qui défile. *(contrôle de mise en page)*
 - Les noms, les valeurs, les chemins et le code du projet peuvent être raccourcis : c’est écrit dans `own_text` (`layout_check/visit.rs`). Un nombre, ou un texte dont il ne reste aucune lettre, est signalé. Le nom d’une propriété et l’indication d’un champ vide peuvent aussi être raccourcis, comme dans Godot : une infobulle les donne en entier. *(contrôle de mise en page)*
