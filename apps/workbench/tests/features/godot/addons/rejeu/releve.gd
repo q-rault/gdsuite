@@ -1,9 +1,14 @@
 ## What Godot reads in a scene, one line for each node, in the order of the tree.
 extends RefCounted
 
+## The resources embedded in the scene, in the order of the tree: two nodes that share one say so.
+static var known: Array[Resource] = []
+
 static func lines(scene: Node) -> PackedStringArray:
 	var out := PackedStringArray()
+	known.clear()
 	_node(scene, scene, out)
+	known.clear()
 	for node: Node in [scene] + scene.find_children("*", "", true, false):
 		for info in node.get_signal_list():
 			for link in node.get_signal_connection_list(info.name):
@@ -60,7 +65,18 @@ static func _short(value: Variant) -> String:
 	if value is Resource:
 		if not value.resource_path.is_empty() and not "::" in value.resource_path:
 			return value.resource_path.get_file()
-		return value.get_class()
+		if value in known:
+			return "%s n°%d" % [value.get_class(), known.find(value) + 1]
+		known.append(value)
+		var said := "%s n°%d" % [value.get_class(), known.size()]
+		var notes := PackedStringArray()
+		for info in value.get_property_list():
+			var name := str(info.name)
+			var inside: Variant = value.get(name)
+			if int(info.usage) & PROPERTY_USAGE_STORAGE and not name.begins_with("resource_") and name != "script" \
+					and inside != null and inside != ClassDB.class_get_property_default_value(value.get_class(), name):
+				notes.append("%s %s" % [name, _short(inside)])
+		return said + (" {%s}" % ", ".join(notes) if not notes.is_empty() else "")
 	return var_to_str(value)
 
 static func _number(value: float) -> String:

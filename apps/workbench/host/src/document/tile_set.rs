@@ -64,9 +64,8 @@ pub(super) fn apply(source: &str, set: &str, steps: &[Step]) -> Result<String, S
         text = match step {
             Step::Lines { resource, new, changes, order } => write_lines(&text, &owner(resource, *new, &added), changes, order)?,
             Step::New { property, class, order } => {
-                let text = plan_new_sub_resource(&text, "", set, property, class, order)?;
-                let value = value_of(&owner_section(&text, "", set)?, property).ok_or("La nouvelle source n’est pas dans le TileSet.")?;
-                added = value.split('"').nth(1).unwrap_or_default().to_owned();
+                let (text, id) = plan_new_sub_resource(&text, "", set, property, class, false, order)?;
+                added = id;
                 text
             }
             Step::File { resource, new, property, path, class, uid, order } => {

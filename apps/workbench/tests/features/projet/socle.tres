@@ -1,0 +1,4 @@
+[gd_resource type="BoxMesh" format=3 uid="uid://s0cle1arbre"]
+
+[resource]
+size = Vector3(2, 0.5, 2)

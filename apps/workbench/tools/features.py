@@ -61,9 +61,14 @@ class Step:
         given = {"answer": self.answer, "selection": list(selected), **dict(zip(["selected"], selected))}
         if self.action.drag:
             given |= dict(zip(["dragged", "onto"], self.nodes))
-        if self.action.asks == "value":
+        if self.action.asks in ("value", "new", "resource", "slot"):
             name, _, value = self.answer.partition(" ")
-            given |= {"property": name, "value": json.loads(value)}
+            given |= {"property": name, "value": {
+                "value": lambda: json.loads(f"[{value}]" if "," in value else value),
+                "new": lambda: {"new": value},
+                "resource": lambda: {"file": f"res://{value}"},
+                "slot": lambda: None,
+            }[self.action.asks]()}
         if self.action.asks == "pose":
             component, value = self.pose()
             # An angle alone is that of a 2D node.
@@ -106,7 +111,7 @@ def read_step(text, known):
     if verb == "drag" and len(words) == 2:
         kind = "scene" if words[0].endswith(".tscn") else "node"
         return Step([verb, *words], words, next(action for action in known if action.drag == kind))
-    if verb in verbs and len(words) == (2 if verbs[verb].asks in ("value", "pose") else 1):
+    if verb in verbs and len(words) == (2 if verbs[verb].asks in ("value", "pose", "new", "resource") else 1):
         return Step([verb, *words], [], verbs[verb], " ".join(words))
     raise ValueError(f"étape inconnue, {text}")
 

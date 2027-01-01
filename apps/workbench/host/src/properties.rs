@@ -251,8 +251,6 @@ pub struct Properties {
     /// What stays open on the other nodes, like Godot's inspector: dragging a
     /// node from the tree selects it for a moment, and the open array stays open.
     expanded_elsewhere: HashMap<String, HashSet<String>>,
-    /// The resource being created, opened once the scene has it.
-    pending_open: Option<String>,
     pub verify_points: HashMap<String, Point<Pixels>>,
     /// Scrolls the inspector, which grows long with every class open.
     pub scroll: gpui::ScrollHandle,
@@ -421,25 +419,15 @@ impl Workbench {
         }
     }
 
-    /// Asks Godot whether the empty slot takes this class, then writes it as an embedded resource.
+    /// Puts a new resource of this class in the slot. It opens, as in Godot's inspector.
     pub(super) fn new_resource(&mut self, name: &str, class: &str) -> Result<(), String> {
-        if self.busy() || self.properties.pending_edit.is_some() {
-            return Err("Une modification est déjà en cours.".into());
-        }
-        let path = self.edited_path()?;
-        self.properties.request += 1;
-        let request = self.properties.request;
-        self.properties.pending_edit = Some(request);
-        self.properties.pending_open = Some(name.to_owned());
-        self.send(&format!(
-            "node_resource_new {}",
-            serde_json::json!({ "request": request, "path": path, "property": name, "class": class })
-        ));
-        Ok(())
+        let (path, slot) = (self.edited_path()?, name.to_owned());
+        self.set_value(path, name, serde_json::json!({ "new": class }), move |this| {
+            this.properties.expanded.insert(slot);
+        })
     }
 
-    /// Asks Godot whether a file of the project fits the property, or whether it
-    /// may go empty, then writes it as an external resource.
+    /// Puts a file of the project in a resource slot, or empties it.
     pub(super) fn set_resource_file(&mut self, name: &str, file: Option<String>) -> Result<(), String> {
         if name.starts_with(PREFIX) {
             return self.edit_setting(name, serde_json::json!(file.unwrap_or_default()));
@@ -456,19 +444,13 @@ impl Workbench {
 
     /// [`Self::set_resource_file`] for a node given by its path.
     pub(super) fn set_node_resource_file(&mut self, path: &str, name: &str, file: Option<String>) -> Result<(), String> {
-        if self.busy() || self.properties.pending_edit.is_some() {
-            return Err("Une modification est déjà en cours.".into());
-        }
-        self.properties.request += 1;
-        let request = self.properties.request;
-        self.properties.pending_edit = Some(request);
-        // An embedded resource that goes is no longer open.
-        self.properties.expanded.retain(|open| open != name && !open.starts_with(&format!("{name}›")));
-        self.send(&format!(
-            "node_resource_file {}",
-            serde_json::json!({ "request": request, "path": path, "property": name, "file": file.unwrap_or_default() })
-        ));
-        Ok(())
+        let value = file.map_or(serde_json::Value::Null, |file| serde_json::json!({ "file": file }));
+        let slot = name.to_owned();
+        self.set_value(path.to_owned(), name, value, move |this| {
+            // An embedded resource that goes is no longer open.
+            let inside = format!("{slot}›");
+            this.properties.expanded.retain(|open| *open != slot && !open.starts_with(&inside));
+        })
     }
 
     /// A listed property, by its chained name.
@@ -558,13 +540,6 @@ impl Workbench {
         Ok(())
     }
 
-    /// The new resource is in the scene: it opens like Godot's inspector opens it.
-    pub(super) fn resource_created(&mut self) {
-        if let Some(name) = self.properties.pending_open.take() {
-            self.properties.expanded.insert(name);
-        }
-    }
-
     /// Sends a new value to Godot, which answers with the scene line to write.
     pub(super) fn edit_property(&mut self, name: &str, value: serde_json::Value) -> Result<(), String> {
         if name.starts_with(PREFIX) {
@@ -590,6 +565,14 @@ impl Workbench {
             self.properties.pending_edit = Some(request);
             return Ok(());
         }
+        self.set_value(path, name, value, |_| {})
+    }
+
+    /// Does `set_property`, as a script or an agent does. `done` runs once the scene has it.
+    fn set_value(&mut self, path: String, name: &str, value: serde_json::Value, done: impl FnOnce(&mut Self) + 'static) -> Result<(), String> {
+        if self.busy() || self.properties.pending_edit.is_some() {
+            return Err("Une modification est déjà en cours.".into());
+        }
         let action = Action::SetProperty { node: path, property: name.to_owned(), value };
         self.compute(vec![action], Focus::Touched, Box::new(|this, plan| {
             this.properties.pending_edit = None;
@@ -601,8 +584,9 @@ impl Workbench {
                 this.ramps.settle();
                 this.values.settle();
             }
-            if let Err(error) = &result {
-                this.refuse_edit("property edit failed", error.clone());
+            match &result {
+                Ok(()) => done(this),
+                Err(error) => this.refuse_edit("property edit failed", error.clone()),
             }
             result
         }))?;
