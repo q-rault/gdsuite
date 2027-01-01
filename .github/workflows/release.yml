@@ -196,3 +196,16 @@ jobs:
           # does not exist yet.
           npx --yes ovsx create-namespace q-rault || true
           npx --yes ovsx publish gdsuite-*.vsix --skip-duplicate
+
+  # workflow_run does not start docs after a token-dispatched release.
+  # workflow_dispatch can start a workflow with the default token.
+  docs:
+    name: Start the docs deployment
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main

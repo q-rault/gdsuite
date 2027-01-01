@@ -95,9 +95,9 @@ which `doctor` shows) and `Cargo.lock`, bumps the
 [workspace crates](#workspace-crates) that changed, runs the tests (only `cargo check` when main's CI already passed on that commit), merges
 `release: v<version>` into `main` through a pull request it opens and merges
 itself (`main` takes no direct push), pushes the tag and starts Publish release.
-The run summary shows the version it picked. The docs workflow starts after
-Publish release succeeds. A pushed tag or a release still waiting for a runner
-cannot publish docs.
+The run summary shows the version it picked. After creating the GitHub
+release, Publish release dispatches the docs workflow on `main` in a separate
+job. Follow the docs run for the deployment result.
 
 A stable release also moves the major tag (`v0`, later `v1`) to itself:
 projects run the GitHub Action (`action.yml`) with
@@ -157,6 +157,11 @@ Uploading it to the Godot Asset Store is a manual step: see
 
 ## When a release fails
 
+- **The GitHub release exists and the docs are stale**: if the **Start the
+  docs deployment** job failed, use **Re-run failed jobs** in Publish release
+  to retry the dispatch. To start a fresh deployment by hand, open
+  **Actions → docs → Run workflow** and select `main`, or run
+  `gh workflow run docs.yml --repo q-rault/gdsuite --ref main`.
 - **Publish release failed on a transient error** (runner or network): open
   the run and use **Re-run failed jobs**.
 - **It needs a fix, and crates.io does not have the version yet**: delete the

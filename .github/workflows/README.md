@@ -11,7 +11,7 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | `workbench macos` | Workbench's build, unit tests and Clippy on macOS | Code that only macOS compiles changes; also [once a day](#macos) |
 | `workbench package` | The macOS app of Workbench opens a project without Rust; keeps the app for 7 days | What makes the app changes, or by hand on any branch |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
-| `docs` | Builds the GDSuite docs and Playground | On relevant pull requests; deploys after a successful GDSuite release |
+| `docs` | Builds the GDSuite docs and Playground | On relevant pull requests. Deploys on dispatch to `main` from `Publish release` or by hand |
 | `Publish Workbench release` | Builds the standalone docs | On Workbench docs pull requests |
 | `vscode`, `zed` | The editor extensions | The extension changes; for `vscode`, also the LSP and, on main, gdanalyzer or gdsyntax |
 | `action e2e` | The GitHub Action, as a project uses it | `action.yml` or `action/` changes |
@@ -69,6 +69,7 @@ saves the build caches.
 | --- | --- |
 | `Cut release` | Tests, bumps the versions of GDSuite and of the changed crates, tags, then starts `Publish release` |
 | `Publish release` | Publishes the tag to crates.io, GitHub and the extension marketplaces |
+| `docs` | Rebuilds and deploys the published GDSuite versions from `main` |
 | `Publish Workbench release` | Tests in real macOS windows, builds the docs, and publishes a Workbench source release |
 | `Screenshots` | Takes the docs' editor screenshots again |
 | `engine-data` | Extracts the engine API of a Godot version for gdanalyzer |

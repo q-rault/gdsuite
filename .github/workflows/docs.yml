@@ -1,15 +1,13 @@
 name: docs
 # Each checkout contains its own tool docs. Older release tags still need
 # side-by-side checkouts of the tool repositories.
-# PRs build their own docs. A successful Publish release run rebuilds
-# every published version and deploy them to GitHub Pages: the latest release
+# PRs build their own docs. After creating a GitHub release, Publish release
+# dispatches this workflow on main to rebuild and deploy the published
+# versions to GitHub Pages: the latest release
 # at the root, the latest prerelease at /next while it is newer, and the
 # majors listed in docs/versions.config.json at /v<major> (see
 # docs/scripts/docs-versions.mjs).
 on:
-  workflow_run:
-    workflows: [Publish release]
-    types: [completed]
   pull_request:
     paths:
       # What the Playground compiles.
@@ -39,11 +37,7 @@ jobs:
   plan:
     if: >-
       github.event_name == 'pull_request' ||
-      (github.ref == 'refs/heads/main' &&
-       (github.event_name == 'workflow_dispatch' ||
-        (github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.head_repository.full_name == github.repository &&
-         startsWith(github.event.workflow_run.head_branch, 'v'))))
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     outputs:
       builds: ${{ steps.plan.outputs.builds }}
