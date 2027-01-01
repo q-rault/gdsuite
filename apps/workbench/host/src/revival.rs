@@ -49,6 +49,8 @@ pub(crate) struct Revival {
     pub(crate) ping: Option<Instant>,
     /// The user was told that Godot does not answer.
     pub(crate) silent: bool,
+    /// The status at that time.
+    told: String,
 }
 
 impl Revival {
@@ -72,16 +74,21 @@ impl Revival {
         self.uids.insert(uid.to_owned(), path.to_owned());
     }
 
-    /// Godot answered. Whether it had been silent for long.
-    pub(crate) fn answered(&mut self) -> bool {
+    /// Godot answered. Whether to say so: it had been silent for long, and the status has said
+    /// nothing else since.
+    pub(crate) fn answered(&mut self, status: &str) -> bool {
         self.ping = None;
-        std::mem::take(&mut self.silent)
+        std::mem::take(&mut self.silent) && self.told == status
     }
 
     /// Whether Godot has just been silent for too long.
-    fn falls_silent(&mut self, now: Instant) -> bool {
+    fn falls_silent(&mut self, now: Instant, status: &str) -> bool {
         let late = self.ping.is_some_and(|ping| now.duration_since(ping) >= SILENCE);
-        late && !std::mem::replace(&mut self.silent, true)
+        let falls = late && !std::mem::replace(&mut self.silent, true);
+        if falls {
+            self.told = status.to_owned();
+        }
+        falls
     }
 
     /// Whether to start Godot again after a stop.
@@ -180,7 +187,7 @@ impl Workbench {
             || self.animation.pending_keys.is_some()
             || self.pending_reload.as_ref().is_some_and(|pending| matches!(pending.action, ReloadAction::Edit(_)));
         self.drop_requests();
-        self.revival.answered();
+        self.revival.answered(&self.status);
         let asked = std::mem::take(&mut self.revival.asked);
         if !asked {
             // Godot stopped by itself, even if Workbench had just started it again.
@@ -228,7 +235,7 @@ impl Workbench {
                         if this.engine.send("ping").is_ok() {
                             this.revival.ping = Some(now);
                         }
-                    } else if this.revival.falls_silent(now) {
+                    } else if this.revival.falls_silent(now, &this.status) {
                         cx.notify();
                     }
                 });
@@ -475,13 +482,17 @@ mod tests {
     #[test]
     fn a_preview_is_silent_once_and_until_it_answers() {
         let (mut revival, now) = (Revival::default(), Instant::now());
-        assert!(!revival.falls_silent(now + SILENCE), "nothing was asked");
+        assert!(!revival.falls_silent(now + SILENCE, ""), "nothing was asked");
         revival.ping = Some(now);
-        assert!(!revival.falls_silent(now + SILENCE / 2));
-        assert!(revival.falls_silent(now + SILENCE) && revival.silent);
-        assert!(!revival.falls_silent(now + SILENCE * 2), "told once");
-        assert!(revival.answered() && !revival.silent && revival.ping.is_none());
-        assert!(!revival.answered());
+        assert!(!revival.falls_silent(now + SILENCE / 2, ""));
+        assert!(revival.falls_silent(now + SILENCE, "Nœud créé.") && revival.silent);
+        assert!(!revival.falls_silent(now + SILENCE * 2, "Autre chose."), "told once");
+        assert!(revival.answered("Nœud créé.") && !revival.silent && revival.ping.is_none());
+        assert!(!revival.answered("Nœud créé."));
+        // What came meanwhile says more: Godot started again, for example.
+        revival.ping = Some(now);
+        assert!(revival.falls_silent(now + SILENCE, "Nœud créé."));
+        assert!(!revival.answered("L’aperçu a redémarré.") && !revival.silent);
     }
 
     #[test]
