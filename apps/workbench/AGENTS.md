@@ -41,7 +41,11 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   un qui échoue au hasard : cherchez la cause. Retirez-en un dès qu’il passe, sinon le job échoue.
 - Avant chaque push qui touche au code Rust, lancez `./check.sh lint` : il compile aussi l’application
   ordinaire. `./check.sh build test` ne compile que celle des tests, et peut réussir quand l’autre ne compile plus.
-- Le job `modes` sur Linux et le job `check` sur macOS suffisent, sauf pour ce qu’ils ne prouvent pas.
+- Le workflow `workbench macos` compile et lance les tests unitaires sur macOS : chaque nuit si Workbench a
+  changé, et sur les PR qui touchent `engine/`, `shared/`, `launcher/`, `host/src/system/`, `host/src/keys.rs`
+  ou les dépendances. Si une PR met un `cfg` de macOS ailleurs, lancez-le sur sa branche :
+  `gh workflow run workbench-macos.yml --ref <branche>`.
+- Le job `modes` sur Linux et ce workflow suffisent, sauf pour ce qu’ils ne prouvent pas.
   Lancez alors sur un Mac, avant la fusion :
   - la suite complète, si la PR touche le code propre à macOS (`system/macos.rs`, les fichiers `*_macos.rs`,
     un `cfg` de macOS), la fenêtre, un script lancé sur Mac, ou le dessin par la carte graphique : Linux
@@ -78,19 +82,26 @@ C’est le vrai éditeur : mêmes commandes, mêmes clics, mêmes touches. Chaqu
 ./check.sh session close Ab12Cd
 ```
 
-- `commands [texte]` liste les commandes, et `run COMMANDE` en lance une.
+- `commands [texte]` liste les commandes, et `run COMMANDE` en lance une. Elle est refusée si un dialogue ou un
+  champ ouvert la garde pour lui. Une commande de l’arbre de scène qui ne change ni n’ouvre rien l’est aussi, sauf si
+  `host/src/actions.toml` la marque `quiet`, et de même `Undo` ou `Redo` sans rien à rendre.
 - `elements [texte]` donne le nom et la place des contrôles dessinés. `press NOM` y clique, et
   `menu NOM` fait un clic droit. Un contrôle caché ou couvert est refusé, comme pour une main.
 - `select CHEMIN…` choisit des nœuds. `key cmd-s` envoie un raccourci, `type TEXTE` écrit.
-- `state` redonne l’état : statut, sélection, historique, panneaux. Les actions le renvoient aussi.
+- `do ACTIONS` fait une liste d’[actions en JSON](docs/actions.md), comme
+  `do '[{"action": "rename", "node": "Mur", "name": "Porte"}]'`, en une seule étape d’annulation.
+  Avec `--plan` après la liste, il dit seulement ce qu’elles changeraient.
+- `state` redonne l’état : statut, sélection, historique, panneaux, et le dialogue ouvert dans `dialog` (`create`,
+  `newer-files`, `rename`, `cutter`, `search` ou `quit`), sinon `null`. Les actions le renvoient aussi.
 - `return` relit le projet, comme quand on revient d’une autre application : après avoir changé
   un fichier de la copie, dans `/private/tmp/swb-session.NOM/project`.
 - `drag A B` prend un contrôle à la souris et le lâche sur un autre, comme `drag row:Mur row:Maison`.
   `save_branch FICHIER` enregistre la branche choisie sans le dialogue du système.
 - `text` donne le texte de la scène, `resize LARGEUR HAUTEUR` change la taille, `shot FICHIER.png`
   photographie la fenêtre avec la vue 3D.
-- Une commande refusée (`error`) ou une erreur de Godot (`errors`) sort avec le code 1. La session
-  continue, sauf si la réponse contient `ended`.
+- Une commande ou une modification refusée (`error`), ou une erreur de Godot (`errors`), sort avec le code 1.
+  La session continue, sauf si la réponse contient `ended`. Dans le code, annoncez un refus avec `refuse`, ou avec
+  `refuse_edit` s’il doit aussi faire échouer un mode de bout en bout : `status` seul ne se remarque pas.
 
 La session travaille sur une copie du projet : enregistrer ne touche jamais l’original. Plusieurs
 sessions peuvent tourner à la fois. L’interface est celle de Godot, sauf avec
@@ -157,7 +168,7 @@ Quand une étape ajoute ou complète un outil de Godot, changez son état dans
 `godot-tools.toml`, puis lancez `python3 tools/godot_tools.py page`.
 Chaque commande a sa ligne dans `host/src/actions.toml`, avec ses éléments de Godot et ses raccourcis.
 Une action qui change la scène a un test lisible dans `tests/features/`, que le vrai Godot refait :
-voir [ses explications](tests/features/LISEZMOI.md). Il n’y en a encore que pour l’arbre de scène.
+voir [ses explications](tests/features/LISEZMOI.md). Il n’y en a encore que pour l’arbre de scène et le changement d’une propriété.
 
 `docs/couverture.md` ne s’écrit pas à la main. L’ordre des outils à faire part de cette page.
 

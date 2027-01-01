@@ -154,10 +154,9 @@ impl Workbench {
             }
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "animation edit failed: {error}");
             self.animation.resume = None;
             self.animation.pending_clip = None;
-            self.status = error;
+            self.refuse_edit("animation edit failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -186,9 +185,8 @@ impl Workbench {
             }
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "track edit failed: {error}");
             self.animation.resume = None;
-            self.status = error;
+            self.refuse_edit("track edit failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -222,9 +220,9 @@ impl Workbench {
                 self.animation.reselect = Some(select);
             }
             Err(error) => {
-                assert!(self.verify.is_none() || self.modes.calls, "key edit failed: {error}");
                 self.animation.resume = None;
-                self.status = error;
+                // This test tries edits that Godot refuses.
+                if self.modes.calls { self.refuse(error) } else { self.refuse_edit("key edit failed", error) }
             }
         }
         cx.notify();

@@ -1,0 +1,102 @@
+name: workbench macos
+
+# GDSuite Workbench on macOS, which its users have: its build, unit tests and Clippy.
+#
+# GitHub has few macOS runners, and workbench.yml runs the same tests on Linux. So
+# this runs once a day, when Workbench changed since macOS last passed, and on the
+# pull requests that change what only macOS compiles. `Publish Workbench release`
+# also runs the end-to-end tests there, in real windows.
+#
+# Like workbench.yml, this runs code from pull requests, also from forks: it can only
+# read, its actions are pinned to a commit, and only main saves the build cache.
+on:
+  schedule:
+    - cron: '43 2 * * *'
+  pull_request:
+    paths:
+      - .github/workflows/workbench-macos.yml
+      - apps/workbench/Cargo.*
+      - apps/workbench/engine/**
+      - apps/workbench/shared/**
+      - apps/workbench/launcher/**
+      - apps/workbench/host/Cargo.*
+      - apps/workbench/host/src/keys.rs
+      - apps/workbench/host/src/system/**
+      - '!apps/workbench/host/src/system/linux.rs'
+      - '!apps/workbench/host/src/system/windows.rs'
+      - '!apps/workbench/host/src/system/windows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: workbench-macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/ci_plan.py macos
+
+  macos:
+    name: macOS build and unit tests
+    needs: plan
+    # Also when the plan was skipped or failed.
+    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
+    # Apple Silicon.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+      - name: Identify the Rust compiler
+        run: |
+          version=$(rustc -vV | sed -n 's/^commit-hash: //p')
+          test -n "$version"
+          echo "RUST_CACHE_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: '4.8'
+      # Saves from main only: PR caches are not visible to other PRs.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target
+          key: workbench-${{ hashFiles('apps/workbench/**/Cargo.lock') }}-${{ env.RUST_CACHE_VERSION }}
+          restore-keys: workbench-
+      - name: Build, unit tests and Clippy
+        working-directory: apps/workbench
+        run: |
+          export GODOT_APP="${GODOT_EXE%/Contents/MacOS/Godot}"
+          ./check.sh build
+          ./check.sh unit
+          ./check.sh lint
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/workbench/.build/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Logs of what failed
+        if: failure()
+        run: tail -n 60 apps/workbench/.build/check/*.log

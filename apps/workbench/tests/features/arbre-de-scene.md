@@ -21,18 +21,28 @@ ne change, ni ici ni dans Godot. Voir [les explications](LISEZMOI.md).
 | Test | Gestes | Face à Godot |
 | --- | --- | --- |
 | Créer un nœud | `select Jardin` `create Camera3D` | identique |
-| Dupliquer un nœud | `select Maison/Lampe` `run Duplicate` | écart : la copie s’appelle « LampeCopy », et non « Lampe2 » |
-| Dupliquer deux nœuds | `select Jardin/Arbre Jardin/Banc` `run Duplicate` | écart : la copie s’appelle « ArbreCopy », et non « Arbre2 » |
-| Dupliquer par le menu du clic droit | `menu Jardin/Banc Duplicate` | écart : la copie s’appelle « BancCopy », et non « Banc2 » |
+| Dupliquer un nœud | `select Maison/Lampe` `run Duplicate` | identique |
+| Dupliquer deux nœuds | `select Jardin/Arbre Jardin/Banc` `run Duplicate` | identique |
+| Dupliquer par le menu du clic droit | `menu Jardin/Banc Duplicate` | identique |
+| Dupliquer une copie déjà numérotée | `select Jardin/Arbre` `run Duplicate` `select Jardin/Arbre2` `run Duplicate` | identique |
+| Dupliquer un nœud et sa copie | `select Jardin/Arbre` `run Duplicate` `select Jardin/Arbre2 Jardin/Arbre` `run Duplicate` | identique |
+| Dupliquer des nœuds de deux parents | `select Jardin/Arbre Maison/Mur` `run Duplicate` | identique |
 | Copier et coller | `select Maison/Lampe` `run CopyNodes` `select Jardin` `run PasteNodes` | identique |
+| Coller deux fois sous le même parent | `select Jardin/Arbre` `run CopyNodes` `select Jardin` `run PasteNodes` `select Jardin` `run PasteNodes` | identique |
 | Couper et coller | `select Maison/Lampe` `run CutNodes` `select Jardin` `run PasteNodes` | identique |
-| Coller à côté | `select Maison/Mur` `run CopyNodes` `select Jardin/Arbre` `run PasteBeside` | écart : le nœud collé va à la fin, et non juste après le nœud choisi |
+| Coller à côté | `select Maison/Mur` `run CopyNodes` `select Jardin/Arbre` `run PasteBeside` | identique |
+| Coller deux nœuds à côté | `select Jardin/Banc Jardin/Fleur` `run CopyNodes` `select Jardin/Arbre` `run PasteBeside` | identique |
+| Couper et coller à côté | `select Jardin/Fleur` `run CutNodes` `select Maison/Mur` `run PasteBeside` | identique |
 | Supprimer un nœud, ses enfants et leurs connexions | `select Maison/Lampe` `run Delete` | identique |
 | Renommer un nœud | `select Maison/Lampe` `rename Lanterne` | identique |
-| Renommer avec un nom déjà pris | `select Jardin/Banc` `rename Arbre` | refusé, écart : Godot accepte, et numérote le nom : « Arbre2 » |
+| Renommer avec un nom déjà pris | `select Jardin/Banc` `rename Arbre` | identique |
+| Renommer avec un nom numéroté déjà pris | `select Jardin/Arbre` `run Duplicate` `select Jardin/Banc` `rename Arbre2` | identique |
+| Dupliquer quand « Banc2 » est déjà pris | `select Jardin/Fleur` `rename Banc2` `select Jardin/Banc` `run Duplicate` | identique |
+| Dupliquer un nom qui finit par des chiffres | `select Jardin/Banc` `rename Banc09` `run Duplicate` | identique |
 | Monter un nœud | `select Jardin/Fleur` `run MoveNodeUp` | identique |
 | Descendre un nœud | `select Maison` `run MoveNodeDown` | identique |
 | Changer de parent à la souris | `drag Maison/Lampe Jardin` | identique |
+| Changer de parent avec un nom déjà pris | `select Maison/Mur` `rename Arbre` `drag Maison/Arbre Jardin` | identique |
 | Déposer une scène sur un nœud | `drag coffre.tscn Jardin` | identique |
 | Changer le type | `select Maison/Lampe` `change_type SpotLight3D` | identique |
 | Prendre un nœud comme racine | `select Maison` `run MakeRoot` | identique |
@@ -44,55 +54,7 @@ ne change, ni ici ni dans Godot. Voir [les explications](LISEZMOI.md).
 | Regrouper les enfants d’un nœud | `select Maison` `run GroupNodes` | identique |
 | Dégrouper les enfants d’un nœud | `select Maison Jardin` `run GroupNodes` `select Maison` `run UngroupNodes` | identique |
 | Dupliquer la racine | `select .` `run Duplicate` | refusé |
+| Coller à côté de la racine | `select Maison/Lampe` `run CopyNodes` `select .` `run PasteBeside` | refusé |
 | Déposer un nœud dans son propre enfant | `drag Maison Maison/Lampe` | refusé |
 | Déposer la racine | `drag . Jardin` | refusé |
 | Monter le premier enfant | `select Maison` `run MoveNodeUp` | refusé |
-
-## Écarts avec Godot
-
-`-` : ce que donne Godot. `+` : ce que donne Workbench.
-
-### Dupliquer un nœud
-
-```diff
-- Maison/Lampe2: OmniLight3D (groupe lumieres, position (0, 3, 0), omni_range 8)
-- Maison/Lampe2/Minuteur: Timer
-+ Maison/LampeCopy: OmniLight3D (groupe lumieres, position (0, 3, 0), omni_range 8)
-+ Maison/LampeCopy/Minuteur: Timer
-- Maison/Lampe2/Minuteur.timeout -> Maison/Lampe2.hide()
-+ Maison/LampeCopy/Minuteur.timeout -> Maison/LampeCopy.hide()
-```
-
-### Dupliquer deux nœuds
-
-```diff
-- Jardin/Arbre2: Node3D
-- Jardin/Banc2: Node3D
-+ Jardin/ArbreCopy: Node3D
-+ Jardin/BancCopy: Node3D
-```
-
-### Dupliquer par le menu du clic droit
-
-```diff
-- Jardin/Banc2: Node3D
-+ Jardin/BancCopy: Node3D
-```
-
-### Coller à côté
-
-```diff
-  Jardin/Arbre: Node3D
-- Jardin/Mur: MeshInstance3D (mesh BoxMesh)
-  Jardin/Banc: Node3D
-  Jardin/Fleur: Node3D
-+ Jardin/Mur: MeshInstance3D (mesh BoxMesh)
-  Coffre: Node3D de coffre.tscn
-```
-
-### Renommer avec un nom déjà pris
-
-```diff
-- Jardin/Arbre2: Node3D
-+ Jardin/Banc: Node3D
-```

@@ -2475,7 +2475,7 @@ changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != ne
 if changed != ["coin/coin.gd", "coin/coin.tscn", "stage/stage.tscn"]:
     sys.exit(f"other files changed: {changed}")
 assert new["coin/coin.gd"] == old["coin/coin.gd"] + "\n# Pas encore enregistré\n"
-assert '[node name="CircleCopy"' in new["coin/coin.tscn"] and '[node name="ExtraFloor1Copy"' in new["stage/stage.tscn"]
+assert '[node name="Circle2"' in new["coin/coin.tscn"] and '[node name="ExtraFloor3"' in new["stage/stage.tscn"]
 print("CRASH FILES PASS only the two scenes and the script hold the recovered work")
 PY_CRASH
   passed
@@ -3312,10 +3312,10 @@ if sys.argv[3] == "duplicate":
     assert all(any(line == old for line in remaining) for old in original)
     identities = re.findall(rb"unique_id=(\d+)", after[scene])
     assert len(identities) == len(set(identities))
-    assert b'[node name="ExtraFloor1Copy"' in after[scene]
-    assert b'[node name="ExtraFloor2Copy"' in after[scene]
-    assert b'parent="ExtraFloor1Copy"' in after[scene]
-    print("FILES PASS duplication preserved the original scene and appended independent nodes")
+    assert b'[node name="ExtraFloor3"' in after[scene]
+    assert b'[node name="ExtraFloor4"' in after[scene]
+    assert b'parent="ExtraFloor3"' in after[scene]
+    print("FILES PASS duplication preserved the original scene and added independent nodes")
     sys.exit(0)
 old_row = b"transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, -3, 17)"
 if sys.argv[3] == "modal-group":

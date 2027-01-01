@@ -28,6 +28,7 @@ const PathPoints = preload("path_points.gd")
 const Handles = preload("handles.gd")
 const Daylight = preload("daylight.gd")
 const Floor = preload("floor.gd")
+const Actions = preload("actions.gd")
 
 ## Keeps the errors Godot reports while it compiles a shader: its line and
 ## message, as its shader editor shows them.
@@ -92,6 +93,11 @@ var audio_buses := AudioBuses.new(self)
 var export_settings := ExportSettings.new(self)
 var comparison := Comparison.new(self)
 var node_classes := NodeClasses.new(self)
+var actions := Actions.new(self)
+## What the handlers say while `actions` asks them, or null: the host hears them.
+var captured: Variant = null
+## The value that the last property edit tried, for `actions`.
+var edited := {}
 ## The grid and the origin axes of the views.
 var guides := Guides.new()
 var guides_probe := false
@@ -195,7 +201,7 @@ func _is_inherited(node: Node) -> bool:
 var answered_request := -1
 const TRACK_KINDS := ["value", "position", "rotation", "scale", "blend_shape", "method", "bezier", "audio", "animation"]
 ## Commands that change the scene or depend on its real pose end the animation preview first.
-const ENDS_ANIMATION_PREVIEW := ["select", "edit", "restore", "restore_group", "reload_scene", "reparent", "place_node", "pointer_down", "canvas_down", "cells_down"]
+const ENDS_ANIMATION_PREVIEW := ["select", "edit", "restore", "restore_group", "reload_scene", "place_node", "pointer_down", "canvas_down", "cells_down"]
 
 ## The cameras as the host knows them, and when to tell it again.
 var told_view := ""
@@ -1120,8 +1126,8 @@ func _process(delta: float) -> void:
 				_set_views(int(part[0]))
 			"instance_target":
 				_answer(kind, tail, _instance_target)
-			"reparent":
-				_answer(kind, tail, _reparent)
+			"actions":
+				_answer(kind, tail, actions.answer)
 			"reload_scene":
 				_reload_scene(JSON.parse_string(tail))
 			"animation_pose":
@@ -1142,8 +1148,6 @@ func _process(delta: float) -> void:
 				_answer(kind, tail, _list_animation_properties)
 			"node_properties":
 				_answer(kind, tail, _list_node_properties)
-			"node_property":
-				_answer(kind, tail, _edit_node_property)
 			"project_list", "project_edit", "project_action", "project_autoload":
 				_answer(kind, tail, _project.bind(kind))
 			"audio_buses":
@@ -2680,8 +2684,8 @@ func _instance_target(payload: Dictionary) -> void:
 	_report(reply)
 
 func _reparent(payload: Dictionary) -> void:
-	var reply := {"kind": "reparent", "request": int(payload.request)}
-	var node := world.get_node_or_null(NodePath(payload.source)) as Node3D
+	var reply := {}
+	var node := world.get_node_or_null(NodePath(payload.node)) as Node3D
 	var parent := world.get_node_or_null(NodePath(payload.parent))
 	if not node or node == world or node.owner != world or not parent or node == parent or node.is_ancestor_of(parent):
 		reply.error = "Seul un nœud 3D local peut être déplacé hors de son sous-arbre."
@@ -2843,6 +2847,9 @@ func _export(payload: Variant, kind: String) -> void:
 	_report(reply.merged({"kind": "export_list" if kind == "export_list" else "export_edit", "request": int(payload.get("request", 0))}))
 
 func _report(message: Dictionary) -> void:
+	if captured is Array:
+		captured.append(message)
+		return
 	if message.has("request"):
 		answered_request = int(message.request)
 	var text := JSON.stringify(message, "", true, true)
@@ -3950,18 +3957,11 @@ func _show_live_value(payload: Variant) -> void:
 		live_value.begin(object, key, [name])
 		live_value.show({name: value})
 
-## Answers an edit from the scene's own values, then shows the dragged one again
-## until the new scene is loaded.
-func _edit_node_property(payload: Variant) -> void:
-	live_value.pause()
-	_compute_property_edit(payload)
-	live_value.resume()
-
 ## Sets one property on the live node, reads back what Godot kept, restores it,
 ## and answers with the scene line before and after: null when the scene omits it.
 func _compute_property_edit(payload: Variant) -> void:
-	var reply := {"kind": "node_property", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
-	var path := str(payload.get("path", "")) if payload is Dictionary else ""
+	var reply := {}
+	var path := str(payload.get("node", "")) if payload is Dictionary else ""
 	var property := str(payload.get("property", "")) if payload is Dictionary else ""
 	var node := world.get_node_or_null(NodePath(path)) if world and not path.is_empty() else null
 	# A field inside an array or a dictionary, maybe nested: the edit rewrites the whole value.
@@ -3981,6 +3981,7 @@ func _compute_property_edit(payload: Variant) -> void:
 		if copy:
 			reply.merge({"path": path, "property": name, "resource": resource, "file": file,
 				"changes": _storage_changes(object, copy), "order": _stored_order(copy, "", null)})
+			edited = {"object": object, "copy": copy}
 		else:
 			reply["error"] = "Valeur invalide pour cette propriété."
 		_report(reply)
@@ -4039,6 +4040,7 @@ func _compute_property_edit(payload: Variant) -> void:
 		default = _property_default(object, name)
 	else:
 		default = _script_default(node, name)
+	edited = {"object": object, "name": name, "value": applied, "script": not script_info.is_empty()}
 	# The stored properties after the edit, in Godot's order, so a new line goes where Godot writes it.
 	var order := _stored_order(object, name, applied)
 	reply.merge({"path": path, "property": name, "resource": resource, "file": file,

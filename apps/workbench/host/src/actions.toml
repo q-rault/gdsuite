@@ -13,6 +13,11 @@
 #   by        our other ways to it: "menu" for the right click on a node, "button" for the
 #             button of a panel
 #   tests     the mode, or "unit:" and a test, that proves it when tests/features/ does not
+#   action    its action with arguments (actions/mod.rs), which the interface does too. The unit
+#             tests check that both have the same names
+#   args      where a gesture takes each argument: "selected", the node chosen; "dragged" and
+#             "onto", the two ends of a drag; "answer", what the person gives; "property" and
+#             "value", its two words; "", nothing: the action can be told more
 #
 # For the readable tests:
 #   drag      it is a gesture: "node" or "scene" says what is dropped on a node
@@ -20,7 +25,8 @@
 #   asks      what the dialog of Godot asks: "class", "name", "file" or "confirm"
 #   quiet     it changes nothing in the scene
 #   replay    how Godot does it: "dock N", as editor/docks/scene_tree_dock.h numbers its tools,
-#             "button TEXT", the first words of its tooltip, or "eye", at the end of a row
+#             "button TEXT", the first words of its tooltip, "eye", at the end of a row, or
+#             "property", a line of the inspector
 
 "Scenes and files" = [
   { name = "Save the scene", command = "Save", godot = ["shortcut:editor/save_scene"], keys = "ctrl-s", mac = "cmd-s" },
@@ -75,7 +81,7 @@
 
 "Scene tree" = [
   # Create
-  { name = "Add a node", command = "AddNode", verb = "create", asks = "class", godot = ["shortcut:scene_tree/add_child_node", "dock:Scene > Add/Create a New Node."], keys = "ctrl-a", mac = "cmd-a", by = ["menu", "button"], replay = "dock 0" },
+  { name = "Add a node", command = "AddNode", verb = "create", asks = "class", godot = ["shortcut:scene_tree/add_child_node", "dock:Scene > Add/Create a New Node."], keys = "ctrl-a", mac = "cmd-a", by = ["menu", "button"], replay = "dock 0", action = "create", args = { class = "answer", parent = "selected", name = "", as = "" } },
   { name = "Create a node of any class", command = "CreateNode", godot = [], tests = ["new-scene"] },
   { name = "Choose the root of a new scene", godot = ["dock:Scene > 2D Scene", "dock:Scene > 3D Scene", "dock:Scene > User Interface", "dock:Scene > Other Node"], tests = ["new-scene"] },
   { name = "Show favorite nodes", godot = ["dock:Scene > Toggle the display of favorite nodes."], tests = ["new-scene"] },
@@ -90,13 +96,13 @@
   { name = "Duplicate", command = "Duplicate", godot = ["shortcut:scene_tree/duplicate"], keys = "ctrl-d", mac = "cmd-d", by = ["menu"], replay = "dock 16" },
   { name = "Delete", command = "Delete", asks = "confirm", godot = ["shortcut:scene_tree/delete", "shortcut:scene_tree/delete_no_confirm"], keys = "delete", mac = "delete", by = ["menu"], replay = "dock 22" },
   # Name, order, reparent
-  { name = "Rename", command = "Rename", verb = "rename", asks = "name", godot = ["shortcut:scene_tree/rename"], keys = "f2", mac = "enter", by = ["menu", "button"], replay = "dock 8" },
+  { name = "Rename", command = "Rename", verb = "rename", asks = "name", godot = ["shortcut:scene_tree/rename"], keys = "f2", mac = "enter", by = ["menu", "button"], replay = "dock 8", action = "rename", args = { node = "selected", name = "answer" } },
   { name = "Batch rename", command = "BatchRename", godot = ["shortcut:scene_tree/batch_rename"], keys = "shift-f2", mac = "shift-enter", by = ["menu"], tests = ["tree"] },
   { name = "Access as unique name", command = "UniqueName", godot = ["shortcut:scene_tree/toggle_unique_name"], by = ["menu"], replay = "dock 34" },
   { name = "Copy the node path", command = "CopyNodePath", quiet = true, godot = ["shortcut:scene_tree/copy_node_path"], keys = "ctrl-shift-c", mac = "cmd-shift-c", by = ["button"] },
   { name = "Move up", command = "MoveNodeUp", godot = ["shortcut:scene_tree/move_up"], keys = "ctrl-up", mac = "cmd-up", replay = "dock 14" },
   { name = "Move down", command = "MoveNodeDown", godot = ["shortcut:scene_tree/move_down"], keys = "ctrl-down", mac = "cmd-down", replay = "dock 15" },
-  { name = "Reparent", drag = "node", godot = ["shortcut:scene_tree/reparent"] },
+  { name = "Reparent", drag = "node", godot = ["shortcut:scene_tree/reparent"], action = "reparent", args = { node = "dragged", parent = "onto" } },
   { name = "Reparent to a new node", godot = ["shortcut:scene_tree/reparent_to_new_node"] },
   # Transform
   { name = "Change type", command = "ChangeType", verb = "change_type", asks = "class", godot = ["shortcut:scene_tree/change_node_type"], by = ["menu"], replay = "dock 10" },
@@ -126,6 +132,33 @@
   { name = "Rename or delete a group with the keyboard", godot = ["shortcut:groups_editor/*"] },
   { name = "Connect and disconnect a signal", godot = ["dock:Signals", "shortcut:connections_editor/disconnect"], tests = ["signals"] },
   { name = "Go back to an action of the history", godot = ["dock:History*", "shortcut:docks/open_history"], tests = ["groups"] },
+]
+
+"Inspector" = [
+  { name = "Change a property", verb = "set", asks = "value", godot = ["dock:Inspector"], replay = "property", action = "set_property", args = { node = "selected", property = "property", value = "value" }, tests = ["properties"] },
+  # The properties and the objects
+  { name = "Options of the properties", godot = ["dock:Inspector > Manage object properties."], tests = ["interface"] },
+  { name = "Go back to the object edited before", godot = ["dock:Inspector > Go to*"] },
+  { name = "Expand or collapse all the sections", godot = ["shortcut:property_editor/collapse_all", "shortcut:property_editor/expand_all", "shortcut:property_editor/expand_revertable"] },
+  { name = "Copy the path of a property", godot = ["shortcut:property_editor/copy_property_path"] },
+  { name = "Copy and paste a value", godot = ["shortcut:property_editor/copy_value", "shortcut:property_editor/paste_value"] },
+  { name = "Copy and paste all the values", godot = ["shortcut:property_editor/copy_params", "shortcut:property_editor/paste_params"] },
+  { name = "Open the documentation of a property", godot = ["shortcut:property_editor/open_docs", "dock:Inspector > Extra resource options. > Open Documentation"] },
+  # Resources
+  { name = "New resource", godot = ["dock:Inspector > Extra resource options. > New Resource", "shortcut:property_editor/new_resource"], tests = ["resources"] },
+  { name = "Load a resource", godot = ["dock:Inspector > Extra resource options. > Load Resource...", "shortcut:property_editor/load_resource"], tests = ["resources"] },
+  { name = "Save a resource", godot = ["dock:Inspector > Save the currently edited resource.", "dock:Inspector > Extra resource options.", "dock:Inspector > Extra resource options. > Save Resource", "dock:Inspector > Extra resource options. > Save Resource As...", "shortcut:property_editor/save_resource", "shortcut:property_editor/save_resource_as"], tests = ["resources"] },
+  { name = "Make the resources unique", godot = ["shortcut:property_editor/make_subresources_unique"], tests = ["resources"] },
+  { name = "Empty a resource", godot = ["shortcut:property_editor/unref_resource"], tests = ["resources"] },
+  { name = "Copy and paste a resource", godot = ["dock:Inspector > Extra resource options. > Copy Resource", "dock:Inspector > Extra resource options. > Edit Resource from Clipboard", "shortcut:property_editor/copy_resource", "shortcut:property_editor/paste_resource"] },
+  { name = "Put a resource back in the scene", godot = ["dock:Inspector > Extra resource options. > Make Resource Built-In"] },
+  { name = "Show a resource in the file system", godot = ["dock:Inspector > Extra resource options. > Show in FileSystem", "shortcut:property_editor/show_in_filesystem"] },
+  # Previews and special editors
+  { name = "Preview a material, a mesh or a texture", godot = ["plugin:MaterialEditorPlugin", "plugin:MeshEditorPlugin", "plugin:TextureEditorPlugin"], tests = ["previews"] },
+  { name = "Edit a curve or a gradient", godot = ["plugin:CurveEditorPlugin", "plugin:GradientEditorPlugin"], tests = ["materials"] },
+  { name = "Choose the region of a texture", godot = ["plugin:TextureRegionEditorPlugin", "shortcut:canvas_item_editor/resize_region_rect"], tests = ["region"] },
+  { name = "Preview the other resources", godot = ["plugin:BitMapEditorPlugin", "plugin:FontEditorPlugin", "plugin:GradientTexture2DEditorPlugin", "plugin:NoiseEditorPlugin", "plugin:SubViewportPreviewEditorPlugin", "plugin:Texture3DEditorPlugin", "plugin:TextureLayeredEditorPlugin"] },
+  { name = "Preload resources", godot = ["dock:ResourcePreloader*", "plugin:ResourcePreloaderEditorPlugin", "shortcut:bottom_panels/toggle_resource_preloader_bottom_panel"] },
 ]
 
 "3D view" = [

@@ -36,7 +36,7 @@ pub(crate) enum Message {
     Ready(payload::Ready),
     Placement(payload::Placement),
     InstanceTarget(payload::InstanceTarget),
-    Reparent(payload::Reparent),
+    Actions(crate::actions::Answer),
     Reloaded(payload::Reloaded),
     AnimationProbe {
         time: f64,
@@ -123,7 +123,6 @@ pub(crate) enum Message {
         #[serde(default)]
         marks: Vec<crate::compare::Mark>,
     },
-    NodeProperty(payload::NodeProperty),
     NodeResourceNew(payload::NodeResourceNew),
     NodeResourceSave(payload::NodeResourceSave),
     NodeResourceFile(payload::NodeResourceFile),
@@ -143,7 +142,7 @@ pub(crate) enum Message {
     GizmoEnd(payload::GizmoEnd),
     HandleStart { id: u64 },
     DaylightNodes { text: String },
-    HandleEnd(crate::handles::HandleEnd),
+    HandleEnd(Box<crate::handles::HandleEnd>),
     GroupStart(payload::GroupStart),
     GroupEnd(payload::GroupEnd),
     GroupRestored(payload::GroupRestored),
@@ -196,7 +195,7 @@ impl Workbench {
                     Message::Placement(message) if self.pending_instance.as_ref().is_some_and(|pending| pending.0 == message.id) => self.on_instance_placement(message, cx),
                     Message::InstanceTarget(message) => self.on_instance_target(message, cx),
                     Message::Placement(message) => self.on_placement(message, cx),
-                    Message::Reparent(message) => self.on_reparent(message, cx),
+                    Message::Actions(answer) => self.on_actions(answer, cx),
                     Message::Reloaded(message) => self.on_reloaded(message, cx),
                     Message::AnimationProbe { time, applied, changed, heard } => {
                         self.test.heard = heard;
@@ -297,6 +296,7 @@ impl Workbench {
                     Message::ParticlesConvert(message) => self.on_particles_converted(message, cx),
                     Message::NodeClasses { classes } => {
                         self.node_classes.took(classes);
+                        self.resume_actions();
                         cx.notify();
                         Flow::Break(None)
                     }
@@ -325,7 +325,6 @@ impl Workbench {
                     Message::PictureFiles(message) => self.on_picture_files(message, cx),
                     Message::Region(message) => self.on_region(message, cx),
                     Message::CanvasEnd(message) => self.on_canvas_end(message, cx),
-                    Message::NodeProperty(message) => self.on_node_property(message, cx),
                     Message::NodeResourceNew(message) => self.on_node_resource_new(message, cx),
                     Message::NodeResourceSave(message) => self.on_node_resource_save(message, cx),
                     Message::NodeResourceFile(message) => self.on_node_resource_file(message, cx),
@@ -347,7 +346,7 @@ impl Workbench {
                     Message::GizmoPreview(message) => self.on_gizmo_preview(message),
                     Message::DaylightNodes { text } => self.on_daylight_nodes(&text, cx),
                     Message::HandleStart { id } => self.on_handle_start(id),
-                    Message::HandleEnd(message) => self.on_handle_end(message, cx),
+                    Message::HandleEnd(message) => self.on_handle_end(*message, cx),
                     Message::GizmoEnd(message) => self.on_gizmo_end(message, cx),
                     Message::GroupStart(message) => self.on_group_start(message),
                     Message::GroupEnd(message) => self.on_group_end(message),

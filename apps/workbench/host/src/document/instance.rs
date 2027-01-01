@@ -2,7 +2,7 @@
 //! `[ext_resource type="PackedScene"]` line, reused when the scene already
 //! instances that file, and one `[node … instance=ExtResource(…)]` section.
 
-use super::{SceneChange, SceneOperation, create::available_name, external::{first_use, place_external}, library::new_id, scene_node_path, serialize_number, span};
+use super::{SceneChange, SceneOperation, external::{first_use, place_external}, library::new_id, names::free_name, scene_node_path, serialize_number, span};
 use crate::transform::Axes;
 use gdsyntax::resource::{self, AstNode, Section};
 use std::collections::HashSet;
@@ -124,7 +124,7 @@ pub(super) fn plan(
             let (base, basis) = instanced.root()?;
             let [x, y, z] = position.map(serialize_number).map(|number| number.ok_or("Placement hors limites."));
             let basis = basis.map(|numbers| numbers.join(", ")).unwrap_or_else(|| "1, 0, 0, 0, 1, 0, 0, 0, 1".into());
-            (available_name(&base, &taken), Some(format!("transform = Transform3D({basis}, {}, {}, {})", x?, y?, z?)))
+            (free_name(&base, |name| taken.contains(name)), Some(format!("transform = Transform3D({basis}, {}, {}, {})", x?, y?, z?)))
         }
         InstancePlacement::Tree { name, .. } => (name.to_owned(), None),
     };

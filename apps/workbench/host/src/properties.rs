@@ -2,6 +2,7 @@
 //! the selected node, grouped by class. Godot converts and checks each new
 //! value and answers with the scene line before and after the edit.
 
+use crate::actions::{Action, Focus, Plan};
 use crate::animation::calls::{LISTED, named};
 use crate::fit::Fit;
 use crate::inspector::{InputTarget, NumberInput};
@@ -582,15 +583,31 @@ impl Workbench {
             return Err("Une modification est déjà en cours.".into());
         }
         let path = self.edited_path()?;
-        self.properties.request += 1;
-        let request = self.properties.request;
-        let command = if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
-            format!("canvas_anchor {}", serde_json::json!({ "id": request, "path": path, "name": name, "value": value }))
-        } else {
-            format!("node_property {}", serde_json::json!({ "request": request, "path": path, "property": name, "value": value }))
-        };
-        self.send_command(&command).map_err(|error| error.to_string())?;
-        self.properties.pending_edit = Some(request);
+        if self.canvas_scene() && matches!(name, "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
+            let request = self.properties.next_request();
+            self.send_command(&format!("canvas_anchor {}", serde_json::json!({ "id": request, "path": path, "name": name, "value": value })))
+                .map_err(|error| error.to_string())?;
+            self.properties.pending_edit = Some(request);
+            return Ok(());
+        }
+        let action = Action::SetProperty { node: path, property: name.to_owned(), value };
+        self.compute(vec![action], Focus::Touched, Box::new(|this, plan| {
+            this.properties.pending_edit = None;
+            let unchanged = plan.as_ref().is_ok_and(Plan::is_empty);
+            let result = plan.map_err(|refusal| refusal.reason).and_then(|plan| this.apply(plan));
+            if unchanged || result.is_err() {
+                // No scene is coming to replace the dragged value.
+                this.end_live();
+                this.ramps.settle();
+                this.values.settle();
+            }
+            if let Err(error) = &result {
+                this.refuse_edit("property edit failed", error.clone());
+            }
+            result
+        }))?;
+        // The fields wait for it.
+        self.properties.pending_edit = self.actions.request();
         Ok(())
     }
 
@@ -1016,7 +1033,7 @@ impl Workbench {
                         if Some(value) != current
                             && let Err(error) = this.edit_property(&name, serde_json::json!(value))
                         {
-                            this.status = error;
+                            this.refuse(error);
                         }
                         cx.notify();
                     }),
@@ -1092,7 +1109,7 @@ impl Workbench {
                             this.number_input.take_if(|input| input.target == InputTarget::ClassFilter);
                             this.status.clear();
                             if let Err(error) = this.new_resource(&name, &class) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),
@@ -1112,7 +1129,7 @@ impl Workbench {
             widget.drag_over::<crate::files::SceneFileDrag>(|style, _, _, _| style.bg(rgb(theme::get().selected)).rounded(crate::theme::small())).on_drop(cx.listener(
                 move |this, drag: &crate::files::SceneFileDrag, _, cx| {
                     if let Err(error) = this.set_resource_file(&name, Some(format!("res://{}", drag.0.slashed()))) {
-                        this.status = error;
+                        this.refuse(error);
                     }
                     cx.notify();
                 },
@@ -1122,7 +1139,7 @@ impl Workbench {
             .drag_over::<crate::files::ProjectFileDrag>(|style, _, _, _| style.bg(rgb(theme::get().selected)).rounded(crate::theme::small()))
             .on_drop(cx.listener(move |this, drag: &crate::files::ProjectFileDrag, _, cx| {
                 if let Err(error) = this.set_resource_file(&name, Some(drag.resource_path())) {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             }))
@@ -1146,7 +1163,7 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             if let Err(error) = this.make_unique(&name, &id) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),
@@ -1226,7 +1243,7 @@ impl Workbench {
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
                         if let Err(error) = this.set_resource_file(&name, None) {
-                            this.status = error;
+                            this.refuse(error);
                         }
                         cx.notify();
                     }),
@@ -1247,7 +1264,7 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             if let Err(error) = this.edit_property(&name, serde_json::json!({ action: true })) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),
@@ -1277,7 +1294,7 @@ impl Workbench {
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
                                 if let Err(error) = this.edit_property(&name, serde_json::json!(!on)) {
-                                    this.status = error;
+                                    this.refuse(error);
                                 }
                                 cx.notify();
                             }),
@@ -1381,7 +1398,7 @@ impl Workbench {
                         .drag_over::<crate::SceneRowDrag>(|style, _, _, _| style.border_color(rgb(theme::get().accent)).bg(rgb(theme::get().selected)))
                         .on_drop(cx.listener(move |this, drag: &crate::SceneRowDrag, _, cx| {
                             if let Err(error) = this.edit_property(&name, serde_json::json!({ "node": drag.0 })) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             this.release_row();
                             cx.notify();

@@ -93,18 +93,18 @@ impl Workbench {
         if let Some((_, _, operation)) = self.document.reload_history(redo) {
             if let Some(path) = self.document.history_file(redo).filter(|path| path.ends_with(".gd")).map(str::to_owned) {
                 if let Err(error) = self.check_signal_script(&path) {
-                    self.status = error;
+                    self.refuse(error);
                     return;
                 }
                 if !self.document.script_history_current(redo) {
-                    self.status = "Le script a changé depuis cette connexion.".into();
+                    self.refuse("Le script a changé depuis cette connexion.".into());
                     return;
                 }
                 self.close_signal_script(&path);
             }
             let (text, paths, _) = self.document.reload_history(redo).expect("available history");
             if let Some(Err(error)) = self.document.history_file(redo).map(|path| self.check_file_free(path)) {
-                self.status = error;
+                self.refuse(error);
                 return;
             }
             let files = self.document.history_files(redo);
@@ -118,7 +118,7 @@ impl Workbench {
                     )
                 });
             if let Err(error) = result {
-                self.status = error;
+                self.refuse(error);
             }
             return;
         }
@@ -154,8 +154,9 @@ impl Workbench {
 
     /// The scripts follow a rename or a move about to be undone or redone.
     pub(crate) fn follow_rename_history(&mut self, redo: bool) {
-        let (text, moves) = (self.document.text().to_owned(), self.document.renamed_by(redo));
-        self.follow_paths(&text, moves, true);
+        for one in self.document.moves_by(redo) {
+            self.follow_paths(&one.scene, vec![(one.from, one.to)], true);
+        }
     }
 
     pub(crate) fn revert_history(&mut self, redo: bool) {
@@ -207,14 +208,16 @@ impl Workbench {
         if saved.is_ok() && !self.save_renamed_scripts() {
             return false;
         }
-        let success = saved.is_ok();
         self.status = match saved {
             Ok(true) if gone => "La scène avait disparu du disque : elle est recréée.".into(),
             Ok(true) => format!("Scène enregistrée.{followed}"),
             Ok(false) => "La scène est déjà enregistrée.".into(),
-            Err(error) => error,
+            Err(error) => {
+                self.refuse(error);
+                return false;
+            }
         };
-        success
+        true
     }
 
     /// Saves every open scene and script.
@@ -227,7 +230,8 @@ impl Workbench {
             let Some(tab) = self.tabs.entries[index].as_mut().filter(|tab| tab.document.dirty()) else { continue };
             let files = tab.document.changed_files();
             if let Err(error) = tab.document.save() {
-                self.status = format!("{} : {error}", tab.scene);
+                let refusal = format!("{} : {error}", tab.scene);
+                self.refuse(refusal);
                 return;
             }
             let (scene, text) = (tab.scene.clone(), tab.document.text().to_owned());
@@ -251,7 +255,7 @@ impl Workbench {
                 .stage_reload(self.document.text(), &paths, None, &self.document.files())
                 .and_then(|(snapshot, command)| self.start_reload(snapshot, &command, ReloadAction::Files { status }));
             if let Err(error) = shown {
-                self.status = error;
+                self.refuse(error);
             }
         }
     }
@@ -283,7 +287,7 @@ impl Workbench {
                     Err(_) => Err("Choisissez un dossier du projet.".into()),
                 };
                 if let Err(error) = result {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             });

@@ -10,6 +10,7 @@
 //! - `verify` holds the end-to-end tests that `tests/platformer.sh` runs.
 
 // The editor.
+mod actions;
 mod editing;
 mod messages;
 mod panels;
@@ -357,7 +358,7 @@ struct Workbench {
     /// A scene dropped in the 3D view: its path from the project root and its text.
     pending_instance: Option<(u64, PathBuf, String)>,
     pending_tree_instance: Option<(u64, PathBuf, String, String)>,
-    pending_reparent: Option<(u64, String, String)>,
+    actions: actions::Actions,
     tree_dragging: bool,
     group_editable: bool,
     structural_editable: bool,
@@ -474,7 +475,7 @@ impl Workbench {
             || self.pending_placement.is_some()
             || self.pending_instance.is_some()
             || self.pending_tree_instance.is_some()
-            || self.pending_reparent.is_some()
+            || self.actions.waiting() && self.properties.pending_edit.is_none()
             || self.viewport_drag.is_some()
             || self.animation.pending_keys.is_some()
     }

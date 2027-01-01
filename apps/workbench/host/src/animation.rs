@@ -519,7 +519,7 @@ impl Workbench {
                 Ok(())
             });
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -1291,7 +1291,7 @@ impl Workbench {
                         this.number_input = None;
                         this.status.clear();
                         if let Err(error) = this.add_property_track(&name) {
-                            this.status = error;
+                            this.refuse(error);
                         }
                         cx.notify();
                     }),
@@ -1434,7 +1434,7 @@ impl Workbench {
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
                                     if let Err(error) = this.set_key_field(0, if on { 0. } else { 1. }) {
-                                        this.status = error;
+                                        this.refuse(error);
                                     }
                                     cx.notify();
                                 }),

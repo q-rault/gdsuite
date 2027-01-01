@@ -32,7 +32,10 @@ Pour chaque test, le lanceur contrôle aussi, sans que le test ait à le dire :
 
 - **annuler** rend la scène de départ, à l’octet près, et **rétablir** rend le résultat ;
 - les mêmes gestes donnent la même scène par nos **autres accès** : le raccourci de Godot, le clic droit sur le
-  nœud et le bouton du panneau, quand le registre dit que l’action en a un.
+  nœud et le bouton du panneau, quand le registre dit que l’action en a un ;
+- l’[action avec ses arguments](../../docs/actions.md), quand le registre en donne une, rend la même scène à l’octet près.
+
+[chains.py](../chains.py) prouve ensuite, sur la même scène, que plusieurs actions se font ensemble ou pas du tout.
 
 ## Les étapes
 
@@ -44,12 +47,13 @@ Pour chaque test, le lanceur contrôle aussi, sans que le test ait à le dire :
 | `drag A B` | prend A à la souris et le lâche sur B. A est un nœud, ou une scène `.tscn` |
 | `create CLASSE`, `change_type CLASSE` | ouvre le dialogue, tape la classe et valide |
 | `rename NOM` | renomme le nœud choisi |
+| `set PROPRIÉTÉ VALEUR` | tape un nombre dans l’inspecteur du nœud choisi |
 | `save_branch FICHIER` | enregistre la branche. Le dialogue du système n’est pas ouvert |
 
 ## Le registre
 
 [actions.toml](../../host/src/actions.toml) a une ligne par action : notre commande, ses éléments dans Godot, ses
-raccourcis, nos autres accès, et la façon de la rejouer dans Godot. Ses premières lignes expliquent chaque champ.
+raccourcis, nos autres accès, son action avec ses arguments, et la façon de la rejouer dans Godot. Ses premières lignes expliquent chaque champ.
 Les tests des raccourcis et du menu du clic droit (`commands.rs`), ce lanceur et
 [la page de couverture](../../docs/couverture.md) le lisent tous.
 
@@ -57,8 +61,8 @@ Les tests des raccourcis et du menu du clic droit (`commands.rs`), ce lanceur et
 
 1. Ajoutez sa ligne au tableau, avec `identique`.
 2. Si le registre ne dit pas comment Godot refait l’action, ajoutez-lui `replay` :
-   [plugin.gd](godot/addons/rejeu/plugin.gd) sait choisir un outil du panneau Scène, cliquer sur un bouton et
-   répondre à ses dialogues.
+   [plugin.gd](godot/addons/rejeu/plugin.gd) sait choisir un outil du panneau Scène, cliquer sur un bouton,
+   changer une propriété et répondre aux dialogues.
 3. Lancez le test, puis lisez dans `.build/check/features-report.md` ce que l’action a changé. Le test dit que
    nous faisons comme Godot, pas que les gestes sont ceux que vous vouliez.
 4. Lancez `python3 tools/godot_tools.py page` : la page compte ce que les tests prouvent.

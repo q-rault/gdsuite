@@ -1,13 +1,52 @@
 //! The place of nodes among their siblings, which is the order of their
 //! sections. In 2D it is what draws over what, and in a container, the layout.
 
-use super::duplicate::{duplication_roots, is_instance, split_path};
+use super::duplicate::{duplication_roots, is_instance, replace_string_field, split_path};
 use super::{SceneChange, SceneOperation, is_local_section, scene_node_path, span};
 use gdsyntax::resource::{self, Section};
 use std::collections::HashSet;
+use std::ops::Range;
 
 fn within(path: &str, root: &str) -> bool {
     path.strip_prefix(root).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Where new nodes go to come right after their sibling `anchor`.
+pub(super) struct After {
+    /// The end of its section, and of those of its children that follow it.
+    pub(super) at: usize,
+    /// The place of the first one, when the scene writes them: an inherited scene does.
+    index: Option<i64>,
+}
+
+impl After {
+    /// Gives `block`, the section of a new node, its place: `nth` among the new ones.
+    pub(super) fn place(&self, block: &str, nth: usize) -> Result<String, String> {
+        let index = self.index.map(|index| format!("\"{}\"", index + nth as i64));
+        super::tree::header_field(block, "index", index.as_deref(), &["unique_id", "node_paths", "groups", "instance_placeholder", "instance"])
+    }
+}
+
+fn index_of(section: &Section) -> Option<i64> {
+    section.field_str("index")?.parse().ok()
+}
+
+/// Makes room for `count` nodes after `anchor`: `edits` moves the siblings whose place is written.
+pub(super) fn after(text: &str, sections: &[Section], anchor: &str, count: usize, edits: &mut Vec<(Range<usize>, String)>) -> Result<After, String> {
+    let first = sections.iter().position(|section| scene_node_path(section).as_deref() == Some(anchor)).ok_or("Ce nœud est hérité ou en lecture seule.")?;
+    let last = sections[first..].iter().take_while(|section| scene_node_path(section).is_some_and(|path| within(&path, anchor))).last().expect("the anchor itself");
+    let range = span(last);
+    let index = index_of(&sections[first]).map(|index| index + 1);
+    if let Some(index) = index {
+        for section in sections {
+            if scene_node_path(section).is_some_and(|path| path != "." && split_path(&path).0 == split_path(anchor).0)
+                && let Some(old) = index_of(section).filter(|old| *old >= index)
+            {
+                replace_string_field(section, "index", &(old + count as i64).to_string(), edits);
+            }
+        }
+    }
+    Ok(After { at: range.start + text[range].trim_end().len(), index })
 }
 
 /// Moves each selected node before its previous sibling, or after the next

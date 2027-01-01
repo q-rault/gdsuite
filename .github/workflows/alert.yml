@@ -21,6 +21,7 @@ on:
       - upstream-migration-e2e
       - workbench
       - workbench godot tools
+      - workbench macos
       - Cache cleanup
       - Nightly
       - Cut release

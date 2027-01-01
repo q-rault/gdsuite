@@ -464,7 +464,7 @@ impl Workbench {
         if let Err(error) = result {
             // The next changes were made for a TileSet that had this one.
             self.forget_tile_changes();
-            self.status = error;
+            self.refuse(error);
         }
         cx.notify();
         Flow::Continue(())

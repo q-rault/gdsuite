@@ -56,54 +56,7 @@ impl Workbench {
                 .and_then(|change| self.stage_edit(change)),
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "canvas edit failed: {error}");
-            self.status = error;
-        }
-        cx.notify();
-        Flow::Continue(())
-    }
-
-    pub(crate) fn on_node_property(&mut self, message: payload::NodeProperty, cx: &mut Context<Self>) -> Flow {
-        let payload::NodeProperty { request, error, path, property, before, after, order, node_paths, changes, resource, file } = message;
-        if self.properties.pending_edit != Some(request) {
-            return Flow::Break(None);
-        }
-        self.properties.pending_edit = None;
-        let change = match error {
-            Some(error) => Err(error),
-            None if !changes.is_empty() => self.document.set_resource_lines(&file, &resource, &changes, &order, &self.selected_paths),
-            None if !file.is_empty() => self.document.set_file_property(
-                &file,
-                &resource,
-                &property,
-                before.as_deref(),
-                after.as_deref(),
-                &order,
-                &self.selected_paths,
-            ),
-            None if resource.is_empty() => {
-                self.document.set_node_property(&path, &property, before.as_deref(), after.as_deref(), &order, node_paths.as_deref())
-            }
-            None => self.document.set_resource_property(
-                &resource,
-                &property,
-                before.as_deref(),
-                after.as_deref(),
-                &order,
-                &self.selected_paths,
-            ),
-        };
-        let unchanged = matches!(change, Ok(None));
-        let result = change.and_then(|change| change.map_or(Ok(()), |change| self.stage_edit(change)));
-        if unchanged || result.is_err() {
-            // No scene is coming to replace the dragged value.
-            self.end_live();
-            self.ramps.settle();
-            self.values.settle();
-        }
-        if let Err(error) = result {
-            assert!(self.verify.is_none(), "property edit failed: {error}");
-            self.status = error;
+            self.refuse_edit("canvas edit failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -125,8 +78,7 @@ impl Workbench {
             self.resource_created();
         }
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "property edit failed: {error}");
-            self.status = error;
+            self.refuse_edit("property edit failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -144,8 +96,7 @@ impl Workbench {
             None => self.resource_saved(&path, &embedded, &file, &text, &uid, &kind),
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "resource save failed: {error}");
-            self.status = error;
+            self.refuse_edit("resource save failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -166,9 +117,8 @@ impl Workbench {
         };
         let result = change.and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "resource file edit failed: {error}");
             self.discard_new_shader();
-            self.status = error;
+            self.refuse_edit("resource file edit failed", error);
         } else {
             self.open_new_shader(cx);
         }

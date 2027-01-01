@@ -111,7 +111,7 @@ impl Workbench {
 
     fn change_layers(&mut self, name: &str, value: u32) {
         if let Err(error) = self.edit_property(name, json!(value)) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 

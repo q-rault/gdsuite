@@ -1,5 +1,6 @@
 //! Edits of the scene's structure: create, instance, rename, reparent, duplicate, delete.
 
+use crate::actions::{Action, Focus};
 use crate::*;
 use crate::system::PathText as _;
 
@@ -98,18 +99,10 @@ impl Workbench {
             }
             "enter" => {
                 let input = self.rename_input.take().unwrap();
-                let result = self
-                    .document
-                    .rename(&input.path, &input.text, &self.live_paths())
-                    .and_then(|change| match change {
-                        Some(change) => self.stage_edit(change),
-                        None => {
-                            self.status.clear();
-                            Ok(())
-                        }
-                    });
-                if let Err(error) = result {
-                    self.status = error;
+                let action = Action::Rename { node: input.path.clone(), name: input.text.clone() };
+                self.status.clear();
+                if let Err(error) = self.act(action) {
+                    self.refuse(error);
                     self.rename_input = Some(input);
                 }
             }
@@ -144,22 +137,17 @@ impl Workbench {
         if self.busy() {
             return Ok(());
         }
-        if source == "." {
-            return Err("La racine de la scène ne peut pas être déplacée.".into());
-        }
-        if parent == source || parent.strip_prefix(source).is_some_and(|tail| tail.starts_with('/')) {
-            return Err("Un nœud ne peut pas être déposé sur lui-même ou sur un de ses enfants.".into());
-        }
-        if !self.nodes.iter().any(|node| node.path == source && node.local && node.spatial) {
-            return Err("Seuls les nœuds 3D locaux peuvent être déplacés.".into());
-        }
-        self.gesture_id += 1;
-        let request = self.gesture_id;
-        self.send_command(&format!("reparent {}", serde_json::json!({
-            "request": request, "source": source, "parent": parent,
-        }))).map_err(|error| format!("Le viewport Godot est indisponible. {error}"))?;
-        self.pending_reparent = Some((request, source.into(), parent.into()));
-        Ok(())
+        let action = Action::Reparent { node: source.into(), parent: parent.into() };
+        self.compute(vec![action], Focus::Touched, Box::new(|this, plan| {
+            let plan = plan.map_err(|refusal| refusal.reason)?;
+            if plan.is_empty() {
+                this.status = "Ce nœud est déjà sous ce parent.".into();
+            }
+            if this.modes.reparent {
+                this.test.start = plan.world;
+            }
+            this.apply(plan)
+        }))
     }
 
     pub(crate) fn stage_edit(&mut self, change: SceneChange) -> Result<(), String> {
@@ -184,7 +172,7 @@ impl Workbench {
             return;
         }
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
             return;
         }
         self.number_input = None;
@@ -194,7 +182,7 @@ impl Workbench {
             .duplicate(&self.selected_paths, &self.live_paths())
             .and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -210,7 +198,7 @@ impl Workbench {
                 true
             }
             Err(error) => {
-                self.status = error;
+                self.refuse(error);
                 false
             }
         }
@@ -218,7 +206,7 @@ impl Workbench {
 
     pub(crate) fn cut_nodes(&mut self) {
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
         } else if self.copy_nodes() {
             let cut = (self.scene.clone(), self.document.history_place().0);
             if let Some(clip) = &mut self.clipboard {
@@ -228,21 +216,20 @@ impl Workbench {
         }
     }
 
-    /// Pastes under the selected node, or beside it. Without a selection, under the root.
+    /// Pastes under the selected node, or right after it. Without a selection, the root is.
     pub(crate) fn paste_nodes(&mut self, beside: bool) {
         if self.busy() {
             return;
         }
         let Some(clip) = self.clipboard.clone() else {
-            self.status = "Copiez d’abord des nœuds.".into();
+            self.refuse("Copiez d’abord des nœuds.".into());
             return;
         };
-        let parent = match self.selected_paths.as_slice() {
+        let chosen = match self.selected_paths.as_slice() {
             [] => ".",
-            [path] if beside => path.rsplit_once('/').map_or(".", |(parent, _)| parent),
             [path] => path,
             _ => {
-                self.status = "Sélectionnez un seul nœud où coller.".into();
+                self.refuse("Sélectionnez un seul nœud où coller.".into());
                 return;
             }
         }
@@ -250,13 +237,14 @@ impl Workbench {
         self.number_input = None;
         self.rename_input = None;
         let scene = format!("res://{}", self.scene);
-        let result = self.document.paste(&clip, &scene, &parent, &self.selected_paths, &self.live_paths()).and_then(|change| {
+        let place = if beside { crate::document::Place::Beside(&chosen) } else { crate::document::Place::Under(&chosen) };
+        let result = self.document.paste(&clip, &scene, place, &self.selected_paths, &self.live_paths()).and_then(|change| {
             self.pasting = self.moved_by_paste(&clip, &change.after);
             self.stage_edit(change)
         });
         if let Err(error) = result {
             self.pasting = None;
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -278,7 +266,7 @@ impl Workbench {
             return;
         }
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
             return;
         }
         let result = match self.document.reorder(&self.selected_paths, up) {
@@ -287,7 +275,7 @@ impl Workbench {
             Err(error) => Err(error),
         };
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -318,16 +306,16 @@ impl Workbench {
             [path] => path.as_str(),
             [] => ".",
             _ => {
-                self.status = "Sélectionnez un seul parent pour le nouveau nœud.".into();
+                self.refuse("Sélectionnez un seul parent pour le nouveau nœud.".into());
                 return None;
             }
         };
         let Some(row) = self.nodes.iter().find(|row| row.path == parent && row.canvas && row.local) else {
-            self.status = "Sélectionnez un parent 2D local.".into();
+            self.refuse("Sélectionnez un parent 2D local.".into());
             return None;
         };
         if row.container && !kind.is_control() {
-            self.status = "Choisissez un Control à ajouter dans ce conteneur.".into();
+            self.refuse("Choisissez un Control à ajouter dans ce conteneur.".into());
             return None;
         }
         Some(parent.to_owned())
@@ -367,7 +355,7 @@ impl Workbench {
             return;
         }
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
             return;
         }
         self.number_input = None;
@@ -377,7 +365,7 @@ impl Workbench {
             .delete(&self.selected_paths, &self.live_paths())
             .and_then(|change| self.stage_edit(change))
         {
-            self.status = error;
+            self.refuse(error);
         }
     }
 }

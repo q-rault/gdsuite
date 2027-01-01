@@ -34,7 +34,8 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 ## Tests et session sans fenêtre
 
 - Sans fenêtre, macOS ne prend pas part au test : ni son clavier et ses méthodes de saisie, ni la barre de menus, ni le glisser depuis le Finder, ni l’ordre des calques de la vue 3D et de ses découpes. `./check.sh e2e --window` reste la référence avant une release. *(sans fenêtre)*
-- Une session ne répond pas aux fenêtres de choix de fichier de macOS, comme **Enregistrer sous** : la demande reste sans réponse, et la session continue. *(sans fenêtre)*
+- Une session ne répond pas aux fenêtres de choix de fichier de macOS, comme **Enregistrer sous** : la demande reste sans réponse, et la session continue. `dialog` ne les nomme pas. *(sans fenêtre)*
+- Une session signale comme erreur un refus de modifier la scène, ou de l’enregistrer. Un refus dans les fichiers, les bus audio, les réglages du projet, l’import, l’export, les SpriteFrames ou les modifications en lot n’est encore écrit que dans `status`. Un raccourci qu’un dialogue garde pour lui n’est pas une erreur non plus : seul `run` le dit. *(session)*
 - Une session n’ouvre ni un autre projet, ni la fenêtre des projets, ni le Finder : l’éditeur le dit dans sa barre d’état. *(sans fenêtre)*
 - `press` et `elements` ne connaissent que les contrôles qui portent un nom pour les tests. Les autres se pilotent par une commande ou une touche. *(sans fenêtre)*
 - `press` fait un clic simple. Le double clic, le glisser et la molette restent aux modes de bout en bout. *(sans fenêtre)*
@@ -73,6 +74,17 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 - Annuler l’enregistrement d’une branche laisse le nouveau fichier dans le projet, comme dans Godot. Une branche ne remplace pas un fichier qui existe déjà. *(transformer l’arbre)*
 - Seule la position quitte la racine d’une branche. Godot propose aussi de remettre la rotation et l’échelle à zéro. *(transformer l’arbre)*
 - **Renommer en lot** n’a ni expressions régulières, ni styles comme `snake_case`, ni variables comme `${PARENT}`. *(transformer l’arbre)*
+
+## Actions avec leurs arguments
+
+Voir [les actions](actions.md).
+
+- Créer, renommer, changer de parent et modifier une propriété sont des actions. Dupliquer, supprimer, modifier la pose et tout le reste n’en sont pas encore.
+- `set_property` ne crée pas de ressource, n’en choisit pas une autre et ne change pas les ancres d’un Control. La visibilité d’un nœud 3D, qui a sa propre case, passe encore par son ancien chemin.
+- `reparent` ne prend que des nœuds 3D de la scène, comme le glisser dans l’arbre.
+- Un enchaînement modifie un seul fichier de ressource au plus.
+- Après un renommage ou un changement de parent, le même enchaînement ne peut pas toujours modifier une propriété qui contient un chemin de nœud, ni déplacer un autre nœud animé : Godot répond avec l’ancien chemin, l’action est refusée et rien ne change. Faites-le dans un second enchaînement.
+- Le calcul réserve l’éditeur le temps d’une réponse de Godot, comme une modification ordinaire.
 
 ## Ressources et inspecteur
 
@@ -650,10 +662,12 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - `inspector`, `files` et `tabs` ne tournent que dans l’interface Workbench : ils cliquent sur les boutons **+** et **−**, la liste de fichiers et la croix d’un onglet inactif, que l’interface Godot n’a pas. Fermer une scène modifiée depuis son onglet n’est donc pas testé dans l’interface Godot. *(tests de l’interface Godot)*
 - Dans l’interface Godot, les tests ouvrent d’un coup toutes les sections de l’inspecteur. Seul `interface` les ouvre d’un clic. *(tests de l’interface Godot)*
 - Les modes qui ne touchent que la vue (`gizmos`, `group`, `box`…) et quelques modes d’animation ne sont pas refaits dans l’interface Godot, pour garder une suite courte. *(tests de l’interface Godot)*
-- Les tests lisibles de `tests/features/` ne couvrent que l’arbre de scène. Ils comparent la scène, pas ce qui est dessiné, ni les messages. *(tests lisibles)*
+- Les tests lisibles de `tests/features/` ne couvrent que l’arbre de scène et le changement d’une propriété. Ils comparent la scène, pas ce qui est dessiné, ni les messages. *(tests lisibles)*
 - Le compte par fonctions n’existe que pour l’arbre de scène. Les autres domaines comptent encore des éléments, et leurs lignes du registre ne nomment que l’élément principal de chaque commande. *(registre des actions)*
 - Dans le rejeu, Godot reçoit les actions de son panneau, pas de vrais clics. *(tests lisibles)*
-- Une copie s’appelle « LampeCopy » et non « Lampe2 », **Coller à côté** met le nœud à la fin, et un nom déjà pris est refusé au lieu d’être numéroté, contrairement à Godot. *(tests lisibles)*
+- ~~Une copie s’appelle « LampeCopy » et non « Lampe2 », **Coller à côté** met le nœud à la fin, et un nom déjà pris est refusé au lieu d’être numéroté, contrairement à Godot. *(tests lisibles)*~~ Levée : les noms et les places sont ceux de Godot.
+- Un nom déjà pris est numéroté sans séparateur, comme « Arbre2 ». Le réglage `editor/naming/node_name_num_separator` du projet, qui peut donner « Arbre 2 » ou « Arbre_2 », n’est pas suivi. *(noms et places comme Godot)*
+- **Coller** et **Coller à côté** demandent un seul nœud choisi. Avec plusieurs, Godot prend le dernier. *(noms et places comme Godot)*
 
 ## Dépôt et distribution
 

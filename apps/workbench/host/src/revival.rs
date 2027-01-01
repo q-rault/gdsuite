@@ -254,7 +254,7 @@ impl Workbench {
         self.drop_tree_requests();
         self.pending_instance = None;
         self.pending_tree_instance = None;
-        self.pending_reparent = None;
+        self.actions = Default::default();
         if let Some(pending) = self.pending_reload.take() {
             self.cancel_reload(pending.action);
         }

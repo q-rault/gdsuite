@@ -2,10 +2,11 @@
 //! preview's Godot has, with the project's own classes, a search, the
 //! favorites, the last ones used and what each is for.
 
+use crate::actions::Action;
 use crate::classes::Class;
 use crate::dimmed::Cover;
 use crate::search::normalize;
-use crate::{NodeKind, Workbench, icons, theme};
+use crate::{Workbench, icons, theme};
 use gpui::{AnyElement, Context, Div, MouseButton, SharedString, Window, div, prelude::*, px, rgb, uniform_list};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
@@ -174,10 +175,7 @@ impl Workbench {
         if self.busy() || self.nodes.is_empty() && !self.document.is_empty() {
             return;
         }
-        if !self.node_classes.asked {
-            self.node_classes.asked = true;
-            self.send("node_classes {}");
-        }
+        self.ask_node_classes();
         self.number_input = None;
         self.rename_input = None;
         self.command_search = None;
@@ -295,14 +293,21 @@ impl Workbench {
                     self.status = format!("Impossible d’enregistrer les nœuds récents. {error}");
                 }
             }
-            Err(error) => self.status = error,
+            Err(error) => self.refuse(error),
         }
     }
 
-    fn new_node_of(&mut self, name: &str) -> Result<(), String> {
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
-            return Err("Attendez la fin de l’opération en cours.".into());
+    /// Asks Godot for its classes, once. Whether they are still to come.
+    pub(crate) fn ask_node_classes(&mut self) -> bool {
+        if !self.node_classes.asked {
+            self.node_classes.asked = true;
+            self.send("node_classes {}");
         }
+        !self.node_classes.known()
+    }
+
+    /// What a new node of this class is.
+    pub(crate) fn node_class(&self, name: &str) -> Result<crate::actions::Class, String> {
         let classes = self.node_class_list();
         let find = |name: &str| classes.iter().find(|class| class.name == name);
         let class = find(name).ok_or("Choisissez une classe.")?;
@@ -316,19 +321,28 @@ impl Workbench {
         }
         let native = chain.iter().find(|class| class.script.is_none()).ok_or("Cette classe n’étend aucun nœud de Godot.")?;
         let is = |name: &str| chain.iter().any(|class| class.name == name);
+        let native = native.name.clone();
         let script = class.script.as_ref().map(|path| {
             let file = std::path::Path::new(path.trim_start_matches("res://"));
             (path.clone(), crate::relocate::uid(self.files.root(), file).unwrap_or_default())
         });
-        if self.node_classes.dialog.as_ref().is_some_and(|dialog| dialog.change) {
-            let native = native.name.clone();
-            return self.change_type(name, &native, script);
+        Ok(crate::actions::Class { native, script, spatial: is("Node3D"), canvas: is("CanvasItem"), control: is("Control"), container: is("Container") })
+    }
+
+    fn new_node_of(&mut self, name: &str) -> Result<(), String> {
+        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+            return Err("Attendez la fin de l’opération en cours.".into());
         }
-        if self.document.is_empty() {
-            if !is("Node3D") && !is("CanvasItem") {
-                return Err(format!("L’aperçu n’ouvre pas encore une scène dont la racine est un {}. Choisissez un nœud 2D, 3D ou d’interface.", native.name));
+        let change = self.node_classes.dialog.as_ref().is_some_and(|dialog| dialog.change);
+        if change || self.document.is_empty() {
+            let crate::actions::Class { native, script, spatial, canvas, .. } = self.node_class(name)?;
+            if change {
+                return self.change_type(name, &native, script);
             }
-            let text = crate::projects::scene(name, &native.name, "");
+            if !spatial && !canvas {
+                return Err(format!("L’aperçu n’ouvre pas encore une scène dont la racine est un {native}. Choisissez un nœud 2D, 3D ou d’interface."));
+            }
+            let text = crate::projects::scene(name, &native, "");
             return self.create_root(text, script);
         }
         let parent = match self.selected_paths.as_slice() {
@@ -336,30 +350,7 @@ impl Workbench {
             [] => ".".into(),
             _ => return Err("Sélectionnez un seul parent pour le nouveau nœud.".into()),
         };
-        let row = self.nodes.iter().find(|row| row.path == parent).ok_or("Le parent n’est plus dans la scène.")?;
-        // A node's name and class live as long as the program: a few bytes for each one used.
-        let kind = NodeKind::Class { class: native.name.clone().leak(), name: name.to_owned().leak(), control: is("Control") };
-        let live = self.live_paths();
-        let change = if self.nodes.first().is_some_and(|root| root.inherited) {
-            let base_ids: Vec<_> = self.nodes.iter().filter(|row| row.inherited).map(|row| row.base_id).collect();
-            let parent = crate::document::inherited::ChildParent {
-                path: &parent,
-                index: row.child_count,
-                id: (parent != "." && row.base_id != -1).then_some(row.base_id),
-                base_ids: &base_ids,
-            };
-            self.document.create_inherited_child(kind, [0.; 3], &self.selected_paths, &live, parent)?
-        } else {
-            if !row.local {
-                return Err("Ce nœud vient d’une autre scène : ouvrez-la pour lui ajouter un enfant.".into());
-            }
-            self.document.create_canvas_node(kind, [0.; 3], &self.selected_paths, &live, &parent, row.container)?
-        };
-        let change = match script {
-            Some((path, uid)) => crate::document::with_script(change, &path, &uid)?,
-            None => change,
-        };
-        self.stage_edit(change)
+        self.act(Action::Create { class: name.to_owned(), parent, name: None, label: None })
     }
 
     /// The first node of an empty scene.
@@ -676,7 +667,7 @@ impl Workbench {
                     return;
                 }
                 if let Err(error) = this.create_root(root.scene(root.class()), None) {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             }))

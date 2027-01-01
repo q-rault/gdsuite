@@ -443,7 +443,7 @@ impl Workbench {
                                     window.draw(cx).clear(cx);
                                     run_test_input(TestInput::Release(end), window, cx);
                                     entity.update(cx, |this, _| {
-                                        assert!(this.pending_reparent.is_some(), "tree drop did not start reparenting: {}", this.status);
+                                        assert!(this.actions.waiting(), "tree drop did not start reparenting: {}", this.status);
                                     }).unwrap();
                                     return;
                                 }
@@ -666,7 +666,7 @@ impl Workbench {
             pending_instance: None,
             pending_placement: None,
             pending_tree_instance: None,
-            pending_reparent: None,
+            actions: Default::default(),
             tree_dragging: false,
             group_editable: false,
             structural_editable: false,

@@ -23,9 +23,8 @@ pub(crate) struct InstanceTarget {
 }
 
 #[derive(Deserialize)]
+/// What `actions` says of a node that takes another parent.
 pub(crate) struct Reparent {
-    pub(crate) request: u64,
-    pub(crate) error: Option<String>,
     pub(crate) before: Option<transform::Pose>,
     pub(crate) after: Option<transform::Pose>,
     pub(crate) world_pose: Option<transform::Pose>,
@@ -228,10 +227,8 @@ pub(crate) struct CanvasEnd {
 }
 
 #[derive(Deserialize)]
+/// What `actions` says of a property that changes.
 pub(crate) struct NodeProperty {
-    pub(crate) request: u64,
-    #[serde(default)]
-    pub(crate) error: Option<String>,
     #[serde(default)]
     pub(crate) path: String,
     #[serde(default)]

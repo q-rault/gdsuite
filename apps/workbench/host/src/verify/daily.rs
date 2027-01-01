@@ -100,7 +100,7 @@ impl Test<'_> {
             }
             15 => {
                 self.with(|this| assert!(!this.any_dirty() && this.status.starts_with("Toutes les scènes"), "{}", this.status));
-                assert!(self.disk_text(COIN).contains(NODE) && self.disk_text(STAGE).contains("ExtraFloor1Copy"));
+                assert!(self.disk_text(COIN).contains(NODE) && self.disk_text(STAGE).contains("ExtraFloor3"));
                 println!("DAILY SAVE ALL PASS the scene shown and the other tab");
                 self.with(|this| {
                     assert!(this.save_as(Path::new(COIN)).is_err(), "it is open in the other tab");
@@ -109,7 +109,7 @@ impl Test<'_> {
                 });
             }
             16 => {
-                assert_eq!(self.copied("ExtraFloor1Copy"), [true; 2]);
+                assert_eq!(self.copied("ExtraFloor3"), [true; 2]);
                 self.with(|this| {
                     assert_eq!((this.scene.as_str(), this.document.dirty()), (COPY, false));
                     assert!(this.status.contains(COPY) && this.preview.join(COPY).exists(), "{}", this.status);
@@ -117,11 +117,11 @@ impl Test<'_> {
                 self.menu(Command::Undo);
             }
             17 => {
-                assert_eq!(self.copied("ExtraFloor1Copy"), [false; 2]);
+                assert_eq!(self.copied("ExtraFloor3"), [false; 2]);
                 self.menu(Command::Save);
             }
             18 => {
-                assert!(!self.disk_text(COPY).contains("ExtraFloor1Copy") && self.disk_text(STAGE).contains("ExtraFloor1Copy"));
+                assert!(!self.disk_text(COPY).contains("ExtraFloor3") && self.disk_text(STAGE).contains("ExtraFloor3"));
                 println!("DAILY SAVE AS PASS the tab follows the new file, with its history");
                 self.quick_open(Command::QuickOpenScene, "coin");
             }

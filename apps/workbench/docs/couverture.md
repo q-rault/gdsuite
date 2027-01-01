@@ -39,7 +39,8 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 
 | Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Arbre de scène | 43 | 18 | 3 | 10 | 4 | 8 |
+| Arbre de scène | 43 | 21 | 0 | 10 | 4 | 8 |
+| Inspecteur | 21 | 1 | 0 | 9 | 0 | 11 |
 
 ### Arbre de scène, fonction par fonction
 
@@ -52,7 +53,10 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ✅ | Cut | commande, raccourci | Couper et coller |
 | ✅ | Copy | commande, raccourci | Copier et coller |
 | ✅ | Paste as child | commande, raccourci | Copier et coller |
+| ✅ | Paste as sibling | commande, raccourci | Coller à côté |
+| ✅ | Duplicate | commande, raccourci, clic droit | Dupliquer un nœud |
 | ✅ | Delete | commande, raccourci, clic droit | Supprimer un nœud, ses enfants et leurs connexions |
+| ✅ | Rename | commande, raccourci, clic droit, bouton | Renommer un nœud |
 | ✅ | Access as unique name | commande, clic droit | Donner un nom unique |
 | ✅ | Move up | commande, raccourci | Monter un nœud |
 | ✅ | Move down | commande, raccourci | Descendre un nœud |
@@ -65,9 +69,6 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ✅ | Unlock | commande, raccourci, clic droit | Déverrouiller un nœud |
 | ✅ | Group the children | commande, raccourci, clic droit | Regrouper les enfants d’un nœud |
 | ✅ | Ungroup the children | commande, raccourci, clic droit | Dégrouper les enfants d’un nœud |
-| ↔️ | Paste as sibling | commande, raccourci | Coller à côté : le nœud collé va à la fin, et non juste après le nœud choisi |
-| ↔️ | Duplicate | commande, raccourci, clic droit | Dupliquer un nœud : la copie s’appelle « LampeCopy », et non « Lampe2 » |
-| ↔️ | Rename | commande, raccourci, clic droit, bouton | Renommer avec un nom déjà pris : Godot accepte, et numérote le nom : « Arbre2 » |
 | ☑️ | Choose the root of a new scene |  | `new-scene` |
 | ☑️ | Show favorite nodes |  | `new-scene` |
 | ☑️ | Batch rename |  | `tree` |
@@ -90,6 +91,34 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ⬜ | Tree options: expand, center, warnings |  |  |
 | ⬜ | Expand or collapse a whole branch |  |  |
 | ⬜ | Rename or delete a group with the keyboard |  |  |
+
+### Inspecteur, fonction par fonction
+
+« Nos accès » sont ceux que le mode `features` essaie un par un, avec le même résultat. Les autres accès de Godot sont comptés plus bas, par éléments.
+
+| | Fonction | Nos accès, vérifiés | Preuve, ou écart |
+| :---: | --- | --- | --- |
+| ✅ | Change a property |  | Changer une propriété |
+| ☑️ | Options of the properties |  | `interface` |
+| ☑️ | New resource |  | `resources` |
+| ☑️ | Load a resource |  | `resources` |
+| ☑️ | Save a resource |  | `resources` |
+| ☑️ | Make the resources unique |  | `resources` |
+| ☑️ | Empty a resource |  | `resources` |
+| ☑️ | Preview a material, a mesh or a texture |  | `previews` |
+| ☑️ | Edit a curve or a gradient |  | `materials` |
+| ☑️ | Choose the region of a texture |  | `region` |
+| ⬜ | Go back to the object edited before |  |  |
+| ⬜ | Expand or collapse all the sections |  |  |
+| ⬜ | Copy the path of a property |  |  |
+| ⬜ | Copy and paste a value |  |  |
+| ⬜ | Copy and paste all the values |  |  |
+| ⬜ | Open the documentation of a property |  |  |
+| ⬜ | Copy and paste a resource |  |  |
+| ⬜ | Put a resource back in the scene |  |  |
+| ⬜ | Show a resource in the file system |  |  |
+| ⬜ | Preview the other resources |  |  |
+| ⬜ | Preload resources |  |  |
 
 ## Scènes et fichiers
 

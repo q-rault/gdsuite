@@ -232,7 +232,7 @@ Remplacement, ajout avec Maj et annulation avec Échap.
 
 ### Dupliquer
 
-⌘D copie la sélection avec ses sous-arbres. L’annulation retire le groupe en une fois.
+⌘D copie la sélection avec ses sous-arbres. Comme dans Godot, `Lampe` donne `Lampe2`, juste après l’original. L’annulation retire le groupe en une fois.
 
 ![Dupliquer](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/duplicate.gif)
 
@@ -244,7 +244,7 @@ Remplacement, ajout avec Maj et annulation avec Échap.
 
 ### Renommer
 
-F2 renomme le nœud. Les chemins relatifs et les connexions de la scène suivent.
+F2 renomme le nœud. Un nom déjà pris reçoit un numéro. Les chemins relatifs et les connexions de la scène suivent.
 
 ![Renommer](https://github.com/q-rault/gdsuite/releases/download/workbench-demos/rename.gif)
 
