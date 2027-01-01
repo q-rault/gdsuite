@@ -90,6 +90,14 @@ saves the build caches.
 - `rerun no runner`: on pull requests, reruns a `ci`, `workbench`, `workbench macos` or
   `workbench package` run that only failed for want of a runner, up to its third attempt.
 
+## Reusing main's build
+
+The jobs of `ci` start from the `target/` folder that main saved last, with the crates
+of the workspace in it. Cargo goes by the dates of the files, so `scripts/source_times.py`
+gives an old date to those whose content is exactly what main built: only the others are
+rebuilt. Select what to build with `--workspace`, not `-p`: with other features, Cargo
+builds the dependencies again. `old-builds` deletes the folder that a newer one replaces.
+
 ## Skipping safely
 
 `scripts/ci_plan.py` decides what `ci`, `workbench`, `docs` and `workbench macos` skip, and

@@ -56,6 +56,7 @@ JOBS = RUST | {"godot", "install"}
 AREAS = [(re.compile(pattern), jobs) for pattern, jobs in [
     (r"\.github/workflows/ci\.yml$", JOBS),
     (r"\.github/actions/(setup-godot|godot-versions)/", {"godot"}),
+    (r"\.github/actions/built-crates/|scripts/source_times\.py$", RUST | {"godot"}),
     # Engine has its own workspace and workflows: engine.yml and docs.yml.
     (r"(docs/content/)?engine/", set()),
     # Other workflows test these, or nothing does.

@@ -89,6 +89,7 @@ class Plan(unittest.TestCase):
             (["crates/gdtidy/src/lib.rs"], True, [linux, windows], False, False),
             (["crates/gdsyntax/src/lib.rs"], True, [linux, windows], True, False),
             (["Cargo.lock"], True, [linux, windows], True, False),
+            (["scripts/source_times.py"], True, [linux, windows], True, False),
             (["scripts/install.sh", "scripts/nightly.py"], False, [], False, True),
             ([".github/actions/setup-godot/action.yml", "docs/content/docs/index.mdx"], False, [linux], True, False),
             ([".github/workflows/ci.yml"], True, [linux, windows], True, True),
