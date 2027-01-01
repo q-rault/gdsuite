@@ -118,6 +118,8 @@ def main():
         if packed != positive or actual != packed:
             raise SystemExit("packed trace differs from source project")
         print("pack: matched source and packed traces")
+        compare("spatial", HERE / "spatial", "0", env)
+        compare("loopback", HERE / "loopback", "0", env)
 
 
 if __name__ == "__main__":

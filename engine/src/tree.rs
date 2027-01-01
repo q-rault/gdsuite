@@ -167,6 +167,7 @@ impl<W: Write> Tree<'_, W> {
                     expr.eval(&locals)?;
                 }
                 Instruction::Move { relative, value } => {
+                    ensure!(self.nodes[id].spatial.is_none(), "3D writes unsupported");
                     let p = &mut self.nodes[id].position;
                     *p = if *relative {
                         p.translated(*value)?
@@ -181,6 +182,30 @@ impl<W: Write> Tree<'_, W> {
                             Field::Name => write!(self.out, "{}", node.name)?,
                             Field::Value(expr) => {
                                 write!(self.out, "{}", expr.eval(&locals)?.display()?)?
+                            }
+                            Field::Local | Field::Global if node.spatial.is_some() => {
+                                let mut xyz = [0i32; 3];
+                                let mut current = Some(id);
+                                while let Some(i) = current {
+                                    for (target, offset) in xyz
+                                        .iter_mut()
+                                        .zip(self.nodes[i].spatial.context("expected Node3D")?)
+                                    {
+                                        *target = target
+                                            .checked_add(offset)
+                                            .context("translation overflow")?;
+                                        ensure!(
+                                            target.unsigned_abs() <= 99999,
+                                            "translation outside supported range"
+                                        );
+                                    }
+                                    current = if matches!(field, Field::Global) {
+                                        self.nodes[i].parent
+                                    } else {
+                                        None
+                                    };
+                                }
+                                write!(self.out, "({}.0, {}.0, {}.0)", xyz[0], xyz[1], xyz[2])?;
                             }
                             Field::Local => write!(self.out, "{}", node.position)?,
                             Field::Global => write!(self.out, "{}", self.global(id)?)?,
@@ -235,6 +260,7 @@ impl<W: Write> Tree<'_, W> {
                     order.insert(*index, child);
                 }
                 Instruction::Reparent(path, keep) => {
+                    ensure!(self.nodes[id].spatial.is_none(), "3D reparent unsupported");
                     ensure!(
                         depth == 0 && !matches!(method, "_enter_tree" | "_exit_tree" | "_ready"),
                         "reparent requires a deferred method"
