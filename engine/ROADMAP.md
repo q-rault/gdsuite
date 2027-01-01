@@ -29,6 +29,8 @@ reads, writes and cache behavior to establish a comparison baseline.
 The [v2 matrix](README.md#conformance-contract-v2) records the startup
 mutation cases and their limits. Dynamic node creation and general frame
 processing remain open.
+The [native baseline](bench) covers six workloads at three depths on a
+Godot 4.8 source build. No cross-runtime speedup has been established.
 
 ## 2. Build the core runtime
 
