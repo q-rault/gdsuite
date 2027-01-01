@@ -1,7 +1,5 @@
-// Which release the download page offers. GDSuite and Workbench publish in the same
-// repository: `v1.2.3` and `workbench-v1.2.3`, with `-nightly.<date>.<run>.<attempt>`
-// for their nightlies.
-export type Product = 'gdsuite' | 'workbench';
+// The three products share a repository and use separate tag prefixes.
+export type Product = 'gdsuite' | 'workbench' | 'engine';
 
 export type Release = {
   tag_name: string;
@@ -18,13 +16,13 @@ export type Choice = {
   nightly?: Release;
 };
 
-const TAG = /^(workbench-)?v(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)[0-9A-Za-z.-]*)?$/;
+const TAG = /^(?:(workbench|engine)-)?v(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)[0-9A-Za-z.-]*)?$/;
 
 function parse(tag: string) {
   const match = TAG.exec(tag);
   if (!match) return null;
   return {
-    product: (match[1] ? 'workbench' : 'gdsuite') as Product,
+    product: (match[1] ?? 'gdsuite') as Product,
     core: [Number(match[2]), Number(match[3]), Number(match[4])],
     /** `nightly`, `alpha`, `beta`, `rc`, or nothing for a stable release. */
     pre: match[5] ?? '',

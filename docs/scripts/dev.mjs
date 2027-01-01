@@ -20,8 +20,9 @@ function sync() {
 
 if (!sync()) process.exit(1);
 
-const watched = (process.env.DOCS_PRODUCT === 'workbench'
-  ? [path.join(docsRoot, 'content', 'workbench')]
+const product = process.env.DOCS_PRODUCT;
+const watched = (product === 'workbench' || product === 'engine'
+  ? [path.join(docsRoot, 'content', product)]
   : [
       path.join(docsRoot, 'content', 'docs'),
       path.join(docsRoot, 'content', 'parts'),

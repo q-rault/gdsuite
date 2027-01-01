@@ -40,6 +40,11 @@ class Concerns(unittest.TestCase):
         self.check(["crates/gdtest/tests/cli.rs", "tests/cli.rs", "AGENTS.md"])
         self.check(["crates/gdcompile/src/lib.rs"], "gdsuite")
 
+    def test_engine_changes_are_separate(self):
+        self.check(["engine/src/main.rs", "docs/content/engine/index.mdx"], "engine")
+        self.check([".github/workflows/engine-release.yml"], "engine")
+        self.check(["crates/gdsyntax/src/lib.rs"], "gdsuite", "workbench", "engine")
+
 
 class Select(unittest.TestCase):
     CHANGED = {"1": ["src/main.rs"], "2": ["apps/workbench/open.sh"], "3": ["Cargo.toml"]}
@@ -142,6 +147,19 @@ class Start(unittest.TestCase):
         asked, text = self.notes("workbench", "workbench-v0.1.0-nightly.20270102.2.1")
         self.assertEqual(asked["previous_tag_name"], "workbench-v0.1.0-nightly.20270101.1.1")
         self.assertIn("No change to GDSuite Workbench itself", text)
+
+    def test_first_and_following_engine_releases(self):
+        self.commit("engine/main.rs", "First engine (#4)")
+        asked, text = self.notes("engine", "engine-v0.1.0-alpha.1")
+        self.assertEqual(asked, {})
+        self.assertIn(f"{URL}/pull/4", text)
+        self.assertNotIn(f"{URL}/pull/3", text)
+        self.git("tag", "--no-sign", "engine-v0.1.0-alpha.1")
+        self.commit("src/c", "Toolchain change (#5)")
+        self.commit("engine/lib.rs", "Second engine (#6)")
+        asked, text = self.notes("engine", "engine-v0.1.0-alpha.2")
+        self.assertEqual(asked["previous_tag_name"], "engine-v0.1.0-alpha.1")
+        self.assertEqual(text, f"## What's Changed\n{entry(6)}")
 
 
 if __name__ == "__main__":

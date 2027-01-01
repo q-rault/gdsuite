@@ -2,9 +2,7 @@ import type { Metadata } from 'next';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { baseOptions } from '@/app/layout.config';
 import { Download } from '@/components/download';
-import { isWorkbench } from '@/lib/docs/site';
-
-const name = isWorkbench ? 'GDSuite Workbench' : 'GDSuite';
+import { product, productName as name } from '@/lib/docs/site';
 
 export const metadata: Metadata = {
   title: { absolute: `Download ${name}` },
@@ -19,7 +17,7 @@ export default function Page() {
       searchToggle={{ enabled: false }}
       links={[{ text: 'Docs', url: '/' }, ...(baseOptions.links ?? [])]}
     >
-      <Download product={isWorkbench ? 'workbench' : 'gdsuite'} />
+      <Download product={product} />
     </HomeLayout>
   );
 }

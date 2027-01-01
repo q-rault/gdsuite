@@ -21,7 +21,6 @@ on:
       - Cargo.toml
       - 'docs/**'
       - '!docs/content/workbench/**'
-      - '!docs/scripts/workbench.mjs'
       - 'crates/*/docs/**'
       - .github/workflows/docs.yml
   workflow_dispatch:
@@ -59,8 +58,27 @@ jobs:
             node docs/scripts/docs-versions.mjs >> "$GITHUB_OUTPUT"
           fi
 
-  build:
+  engine:
     needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - working-directory: docs
+        run: npm ci && npm run build:engine
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-site
+          path: docs/out
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [plan, engine]
     if: needs.plan.outputs.builds != '[]'
     runs-on: ubuntu-latest
     strategy:
@@ -151,6 +169,12 @@ jobs:
           DOCS_CHANNEL: ${{ matrix.channel }}
           # Enable the public link after the first Workbench Pages deployment.
           DOCS_WORKBENCH_LINK: ${{ vars.WORKBENCH_DOCS_LIVE == 'true' && 'true' || 'false' }}
+          DOCS_ENGINE_LINK: ${{ matrix.path == '' && 'true' || 'false' }}
+      - uses: actions/download-artifact@v4
+        if: matrix.path == ''
+        with:
+          name: engine-site
+          path: gdsuite/docs/out/engine
       # Older tags have no link check.
       - name: Check links
         if: hashFiles('gdsuite/docs/scripts/check-links.mjs') != ''

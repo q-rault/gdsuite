@@ -9,7 +9,7 @@ const REPO = 'https://github.com/q-rault/gdsuite';
 const RELEASES = `${REPO}/releases`;
 const API = 'https://api.github.com/repos/q-rault/gdsuite/releases?per_page=100';
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
-const NAMES = { gdsuite: 'GDSuite', workbench: 'Workbench' };
+const NAMES = { gdsuite: 'GDSuite', workbench: 'Workbench', engine: 'GDSuite Engine' };
 // GitHub allows 60 requests an hour without an account.
 const CACHE_MS = 10 * 60 * 1000;
 
@@ -118,7 +118,8 @@ export function Download({ product }: { product: Product }) {
     </button>
   );
   const hasTabs = Boolean(choice?.latest && choice.nightly);
-  const version = release?.tag_name.replace(/^workbench-/, '');
+  const version = release?.tag_name.replace(/^(workbench|engine)-/, '');
+  const releases = product === 'engine' ? `${RELEASES}?q=engine-v&expanded=true` : RELEASES;
 
   return (
     <div className="download" data-nightly={nightly}>
@@ -126,7 +127,7 @@ export function Download({ product }: { product: Product }) {
         <div className="download-sky" aria-hidden="true" />
         <div className="download-title">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`${BASE_PATH}/${product}-icon.png`} alt="" width={64} height={64} />
+          {product !== 'engine' && <img src={`${BASE_PATH}/${product}-icon.png`} alt="" width={64} height={64} />}
           <h1>Download {NAMES[product]}</h1>
         </div>
         {hasTabs && (
@@ -144,7 +145,7 @@ export function Download({ product }: { product: Product }) {
               <span className="sr-only"> (release notes)</span>
             </a>
           ) : failed || choice ? (
-            <a href={RELEASES}>See the versions on GitHub</a>
+            <a href={releases}>See the versions on GitHub</a>
           ) : (
             ' '
           )}
@@ -157,13 +158,13 @@ export function Download({ product }: { product: Product }) {
       >
         {product === 'gdsuite' ? (
           <GDSuite release={release} nightly={nightly} />
-        ) : (
+        ) : product === 'workbench' ? (
           <Workbench release={release} />
-        )}
+        ) : <Engine release={release} loading={!choice && !failed} />}
       </div>
       <p className="download-all">
         All versions are on the{' '}
-        <a href={RELEASES} target="_blank" rel="noreferrer">
+        <a href={releases} target="_blank" rel="noreferrer">
           GitHub releases page<span aria-hidden="true"> ↗</span>
         </a>
       </p>
@@ -315,4 +316,24 @@ function Workbench({ release }: { release?: Release }) {
       </Section>
     </>
   );
+}
+
+function Engine({ release, loading }: { release?: Release; loading: boolean }) {
+  const platforms = [
+    { icon: 'windows', name: 'Windows', suffix: 'windows-x86_64.zip', arch: 'x86_64', format: '.zip' },
+    { icon: 'linux', name: 'Linux', suffix: 'linux-x86_64.tar.gz', arch: 'x86_64', format: '.tar.gz' },
+    { icon: 'macos', name: 'macOS', suffix: 'macos-arm64.tar.gz', arch: 'Apple Silicon', format: '.tar.gz' },
+  ] as const;
+  const downloads = platforms.flatMap((platform) => {
+    const asset = release?.assets.find(({ name }) => name === `gdsuite-engine-${platform.suffix}`);
+    return asset ? [{ ...platform, href: asset.browser_download_url }] : [];
+  });
+  if (!downloads.length) {
+    return <p>{loading ? 'Checking for Engine builds…' : 'No Engine builds are available here. See GitHub for release status.'}</p>;
+  }
+  return downloads.map(({ icon, name, href, arch, format }) => (
+    <Section key={icon} icon={icon} name={name}>
+      <Card href={href} name={arch} format={format} />
+    </Section>
+  ));
 }

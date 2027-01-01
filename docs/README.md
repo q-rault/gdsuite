@@ -24,6 +24,13 @@ The public user site in `q-rault/q-rault.github.io` publishes that export at
 `https://q-rault.github.io/gdsuite-workbench/`. The source and releases live
 in GDSuite. See [Releasing Workbench](../RELEASING.md#releasing-workbench).
 
+## Engine docs
+
+The Engine site uses `content/engine/`. Run `npm run dev:engine` to edit it
+or `npm run build:engine` to build and check its static export. The docs
+workflow includes the export at `/gdsuite/engine/`, with its own search and
+downloads for the `engine-v*` release series.
+
 ## Download pages
 
 Both sites have a `/download` page outside the docs' menu, drawn by
