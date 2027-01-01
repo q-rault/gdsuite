@@ -5,7 +5,7 @@ name: rerun no runner
 
 on:
   workflow_run:
-    workflows: [ci, workbench, workbench macos, workbench package]
+    workflows: [ci, workbench, workbench macos, workbench package, Publish Engine release]
     types: [completed]
 
 permissions:

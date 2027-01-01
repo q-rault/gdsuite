@@ -34,6 +34,8 @@ So macOS is tested where a problem would otherwise reach a user, not on each cha
   `host/src/system/`, `host/src/keys.rs` or the dependencies. Start it by hand on
   a branch for anything else. Its release tests it in real windows.
 - The GitHub Action and `setup-godot`: one job on main when they change.
+- Engine: built for macOS on Linux, without Apple's SDK, whose licence forbids it there.
+  A Mac then tries the package, without holding the release back.
 
 ## Workbench's end-to-end tests
 
@@ -87,8 +89,8 @@ saves the build caches.
 
 ## After another workflow
 
-- `rerun no runner`: on pull requests, reruns a `ci`, `workbench`, `workbench macos` or
-  `workbench package` run that only failed for want of a runner, up to its third attempt.
+- `rerun no runner`: on pull requests, reruns a `ci`, `workbench`, `workbench macos`,
+  `workbench package` or `Publish Engine release` run that only failed for want of a runner, up to its third attempt.
 
 ## Skipping safely
 
