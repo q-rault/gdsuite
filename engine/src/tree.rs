@@ -321,6 +321,37 @@ mod tests {
         );
     }
 
+    /// Lists the tests of GODOT_TESTS, Godot's GDScript tests, whose whole
+    /// output matches, for conformance/coverage.py.
+    #[test]
+    #[ignore = "needs Godot's GDScript tests"]
+    fn godot_test_coverage() -> Result<()> {
+        let root = std::path::PathBuf::from(std::env::var("GODOT_TESTS")?);
+        let mut folders = vec![root.clone()];
+        let mut passed = Vec::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder)? {
+                let path = entry?.path();
+                let script = path.with_extension("gd");
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "out") && script.is_file() {
+                    let expected = std::fs::read_to_string(&path)?.replace("\r\n", "\n");
+                    let source = std::fs::read_to_string(script)?;
+                    let output = std::panic::catch_unwind(|| execute(&source));
+                    if let Ok(Ok(output)) = output
+                        && format!("GDTEST_OK\n{output}") == expected
+                    {
+                        let name = path.strip_prefix(&root)?.with_extension("");
+                        passed.push(name.to_string_lossy().replace('\\', "/"));
+                    }
+                }
+            }
+        }
+        std::fs::write(std::env::var("GODOT_TESTS_REPORT")?, passed.join("\n"))?;
+        Ok(())
+    }
+
     #[test]
     fn aliases_observe_explicit_free_and_reference_counted_objects_reject_it() {
         for source in [

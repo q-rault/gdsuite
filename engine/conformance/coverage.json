@@ -1,0 +1,311 @@
+{
+  "engine": "0.1.0",
+  "godot": "4.8.stable.official.6b1d9928d",
+  "projects": 12,
+  "gdscript_tests": [
+    {
+      "suite": "parser/features",
+      "passed": 7,
+      "total": 84
+    },
+    {
+      "suite": "analyzer/features",
+      "passed": 0,
+      "total": 105
+    },
+    {
+      "suite": "runtime/features",
+      "passed": 5,
+      "total": 99
+    },
+    {
+      "suite": "runtime/errors",
+      "passed": 0,
+      "total": 24
+    }
+  ],
+  "language": [
+    {
+      "group": "Values",
+      "name": "Local variables",
+      "passed": true
+    },
+    {
+      "group": "Values",
+      "name": "Typed variables",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Integer arithmetic",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Float arithmetic",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Comparisons and boolean operators",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Compound assignment",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Ternary expressions",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "String formatting",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Arrays",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Dictionaries",
+      "passed": false
+    },
+    {
+      "group": "Values",
+      "name": "Vector math",
+      "passed": false
+    },
+    {
+      "group": "Control flow",
+      "name": "if, elif and else",
+      "passed": false
+    },
+    {
+      "group": "Control flow",
+      "name": "for loops",
+      "passed": false
+    },
+    {
+      "group": "Control flow",
+      "name": "while, break and continue",
+      "passed": false
+    },
+    {
+      "group": "Control flow",
+      "name": "match",
+      "passed": false
+    },
+    {
+      "group": "Functions",
+      "name": "Parameters and return values",
+      "passed": false
+    },
+    {
+      "group": "Functions",
+      "name": "Default arguments",
+      "passed": false
+    },
+    {
+      "group": "Functions",
+      "name": "Static functions",
+      "passed": false
+    },
+    {
+      "group": "Functions",
+      "name": "Lambdas",
+      "passed": false
+    },
+    {
+      "group": "Functions",
+      "name": "await",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "Script variables",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "Constants",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "Enums",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "Property setters and getters",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "Inner classes",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "class_name",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "Type checks and casts",
+      "passed": false
+    },
+    {
+      "group": "Classes",
+      "name": "@export and @onready",
+      "passed": false
+    },
+    {
+      "group": "Nodes",
+      "name": "Signals",
+      "passed": true
+    },
+    {
+      "group": "Nodes",
+      "name": "Signals with parameters",
+      "passed": false
+    },
+    {
+      "group": "Nodes",
+      "name": "Deferred calls",
+      "passed": true
+    },
+    {
+      "group": "Nodes",
+      "name": "Creating nodes from a script",
+      "passed": false
+    },
+    {
+      "group": "Nodes",
+      "name": "_process",
+      "passed": false
+    }
+  ],
+  "nodes": {
+    "loaded": [
+      "Node2D",
+      "Node3D"
+    ],
+    "total": 243
+  },
+  "api": {
+    "areas": [
+      {
+        "area": "Objects and resources",
+        "classes": 108,
+        "classes_used": 3,
+        "members": 1212,
+        "members_verified": 7
+      },
+      {
+        "area": "Files and system",
+        "classes": 13,
+        "classes_used": 2,
+        "members": 617,
+        "members_verified": 3
+      },
+      {
+        "area": "Nodes and scene tree",
+        "classes": 13,
+        "classes_used": 1,
+        "members": 245,
+        "members_verified": 9
+      },
+      {
+        "area": "2D nodes",
+        "classes": 31,
+        "classes_used": 1,
+        "members": 537,
+        "members_verified": 2
+      },
+      {
+        "area": "3D nodes",
+        "classes": 74,
+        "classes_used": 1,
+        "members": 811,
+        "members_verified": 2
+      },
+      {
+        "area": "Rendering and shaders",
+        "classes": 215,
+        "classes_used": 1,
+        "members": 1855,
+        "members_verified": 1
+      },
+      {
+        "area": "Input",
+        "classes": 20,
+        "classes_used": 0,
+        "members": 187,
+        "members_verified": 0
+      },
+      {
+        "area": "Networking",
+        "classes": 41,
+        "classes_used": 2,
+        "members": 435,
+        "members_verified": 8
+      },
+      {
+        "area": "Navigation",
+        "classes": 15,
+        "classes_used": 1,
+        "members": 647,
+        "members_verified": 3
+      },
+      {
+        "area": "Audio",
+        "classes": 58,
+        "classes_used": 0,
+        "members": 417,
+        "members_verified": 0
+      },
+      {
+        "area": "Animation",
+        "classes": 58,
+        "classes_used": 0,
+        "members": 786,
+        "members_verified": 0
+      },
+      {
+        "area": "Physics",
+        "classes": 71,
+        "classes_used": 0,
+        "members": 1495,
+        "members_verified": 0
+      },
+      {
+        "area": "User interface",
+        "classes": 92,
+        "classes_used": 0,
+        "members": 2758,
+        "members_verified": 0
+      },
+      {
+        "area": "Other services",
+        "classes": 176,
+        "classes_used": 0,
+        "members": 1655,
+        "members_verified": 0
+      }
+    ],
+    "builtin_methods": {
+      "passed": 4,
+      "total": 1000
+    },
+    "functions": {
+      "passed": 6,
+      "total": 114
+    }
+  }
+}

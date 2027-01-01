@@ -207,6 +207,21 @@ Find stdout and stderr for each run in `engine/target/conformance/`.
 The [engine workflow](../.github/workflows/engine.yml) uploads them even on
 failure and retains them for 14 days.
 
+## Measure the coverage of Godot
+
+[coverage.py](conformance/coverage.py) writes [coverage.json](conformance/coverage.json),
+which the [docs](https://q-rault.github.io/gdsuite/engine/coverage) show. It runs
+Godot's GDScript tests, a script per language feature, and a scene per node type,
+and takes its totals from Godot. Build the engine and set `GODOT_EXE` as above, then run
+
+```sh
+python -B engine/conformance/coverage.py
+```
+
+Run it again when the engine supports more: CI fails when the file is out of
+date. To count a method, property or signal, compare its effect in a case, then
+add it to `VERIFIED` with the script that uses it.
+
 ## Track CLI startup performance
 
 After the gate, run these commands from the repository root.

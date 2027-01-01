@@ -10,13 +10,11 @@ current preview runs a small set of Node2D scenes from the terminal.
 
 ## Compatibility with Godot 4.8
 
-The first milestone matches **100% of its three headless reference cases**
-against Godot **4.8-stable**. The cases cover loading a small text scene,
-startup callbacks and Node2D position updates. Overall Godot compatibility
-has no measured percentage yet. This preview runs startup logic and exits.
-Rendering, physics, and general GDScript execution are outside this preview.
+This is a first preview. It can't run an existing game yet.
 
-[Test scope and roadmap](https://github.com/q-rault/gdsuite/tree/main/engine)
+<EngineCoverageSummary />
+
+[See the coverage in detail](/coverage)
 
 ## Run the example
 
@@ -27,6 +25,6 @@ Extract the download and open a terminal in the extracted folder.
 ```
 
 On Windows, run `.\gdsuite-engine.exe --path example -- 3` in PowerShell.
-The example moves nodes and prints their positions. To try a supported
+The example moves nodes and prints their positions, then exits. To try a supported
 project of your own, pass the directory containing its `project.godot` to
 `--path`.

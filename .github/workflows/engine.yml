@@ -43,6 +43,9 @@ jobs:
         with:
           version: '4.8'
       - run: python -B engine/conformance/gate.py
+      - name: Check the coverage shown in the docs
+        if: runner.os == 'Linux'
+        run: python -B engine/conformance/coverage.py --check
       - run: python -B engine/conformance/test_performance.py
       - run: cargo build --release --manifest-path engine/Cargo.toml --locked
       - run: python -B engine/conformance/performance.py
