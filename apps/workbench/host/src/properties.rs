@@ -1470,7 +1470,7 @@ impl Workbench {
             .when(editable, |field| field.cursor_pointer().hover(|style| style.bg(rgb(theme::get().control))))
             .children(self.property_point(point, cx))
             .children((!label.is_empty()).then(|| div().flex_none().text_color(rgb(theme::get().muted)).child(label)))
-            .child(div().flex_1().min_w_0().truncate().child(caption))
+            .child(div().flex_1().min_w_0().truncate().child(one_line(&caption)))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, window, cx| {
@@ -1483,6 +1483,12 @@ impl Workbench {
                 }),
             )
     }
+}
+
+/// A text with several lines, for a field as high as one: the others would be
+/// drawn above and below it.
+fn one_line(text: &str) -> String {
+    text.lines().collect::<Vec<_>>().join(" ")
 }
 
 /// Where a control of the inspector is. Like a user, scrolls until it is in view.
@@ -1835,6 +1841,13 @@ mod tests {
         assert_eq!(angle.parse(0, "120"), Ok(serde_json::json!(quarter)), "the bounds are in radians");
         assert_eq!(property("nodepath", serde_json::json!("../GridMap")).display(), "../GridMap");
         assert_eq!(property("nodepath", serde_json::json!("")).parse(0, " ../Reflection1 "), Ok(serde_json::json!("../Reflection1")));
+    }
+
+    #[test]
+    fn a_field_shows_several_lines_on_one() {
+        assert_eq!(one_line("Un jeu.\nDeux joueurs.\r\nTrois vies."), "Un jeu. Deux joueurs. Trois vies.");
+        assert_eq!(one_line("Un mot▏"), "Un mot▏");
+        assert_eq!(one_line(""), "");
     }
 
     #[test]

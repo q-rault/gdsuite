@@ -138,7 +138,8 @@ fn texts(boxed: bool) -> Vec<Div> {
 
 impl Render for Planted {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let window = div().size_full().relative().bg(rgb(0x202020)).text_color(rgb(0xffffff)).text_size(px(13.));
+        // The editor's own font: the system's has other widths on each system.
+        let window = div().size_full().relative().font_family(crate::godot::FONT).bg(rgb(0x202020)).text_color(rgb(0xffffff)).text_size(px(13.));
         let button = |this: &Self, cx: &mut Context<Self>| this.named("button", cx).w(px(80.)).child("Annuler");
         let floating = |this: &Self, name: &str, cx: &mut Context<Self>| this.named(format!("{FLOATING}{name}"), cx).absolute().occlude().bg(rgb(0x404040));
         if let Some(works) = self.opener {
@@ -213,7 +214,7 @@ impl Render for Planted {
 
 /// Fails the check when a fault is not found, or when a sound layout has one.
 pub(crate) fn run() {
-    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), |_| {}, |_, _| Planted { layout: Layout::Sound, opener: None, menu: false, controls: BTreeMap::new(), scroll: ScrollHandle::new() });
+    let mut host = Host::new(size(px(ROOM.0), px(ROOM.1)), Some(Ink::default()), crate::godot::load_font, |_, _| Planted { layout: Layout::Sound, opener: None, menu: false, controls: BTreeMap::new(), scroll: ScrollHandle::new() });
     let mut wrong = 0;
     for layout in Layout::ALL {
         host.root.update(&mut host.cx, |view, cx| {
@@ -294,7 +295,40 @@ fn nothing_is_lost_without_a_word() -> usize {
         }
         passed != passes
     });
-    broken.count() + wrong.count()
+    broken.count() + wrong.count() + another_font_excuses_little()
+}
+
+/// What is tried, the screen, the controls of the list, those that show, and whether it passes.
+type FontCase = (&'static str, &'static str, &'static [&'static str], &'static [&'static str], bool);
+
+/// The list comes from macOS: what the font of another system changes passes
+/// there only, and nothing else does.
+fn another_font_excuses_little() -> usize {
+    let size = "820×480".to_owned();
+    let report = |screen: &str, controls: &[&str]| {
+        let mut report = Report::default();
+        report.visit(screen, &size, true, controls.iter().map(|&control| control.into()).collect());
+        report
+    };
+    let arrows: &'static [&'static str] = &["strip:tabs:left", "strip:tabs:right"];
+    let cases: [FontCase; 6] = [
+        ("a row that fits has no arrows", "Object, panel", arrows, &[], true),
+        ("a row with one arrow fails", "Object, panel", arrows, &arrows[..1], false),
+        ("another name of the panel passes", "Object, panel", &["title:Scene:Scène"], &["title:Scene:Arbre de scène"], true),
+        ("a header without a name fails", "Object, panel", &["title:Scene:Scène"], &["title:Files:Fichiers"], false),
+        ("the Godot interface has its own font", "Godot, panel", arrows, &[], false),
+        ("another control fails", "Object, panel", &["button"], &[], false),
+    ];
+    let broken = cases.into_iter().filter(|(what, screen, listed, seen, passes)| {
+        let before: Screens = serde_json::from_str(&report(screen, listed).as_screens(std::slice::from_ref(&size))).expect("the list can be read again");
+        let lost = |other_font| !report(screen, seen).lost(&before, other_font).0.is_empty();
+        let right = lost(true) != *passes && lost(false);
+        if !right {
+            println!("FAIL {what}: {:?}", report(screen, seen).lost(&before, true).0);
+        }
+        !right
+    });
+    broken.count()
 }
 
 /// The rules of the list itself: how many are broken.

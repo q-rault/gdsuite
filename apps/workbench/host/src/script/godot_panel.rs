@@ -811,7 +811,7 @@ impl Workbench {
                 }
                 entries
             }
-            Menu::Recent => self.script.ui.recent.iter().map(|path| entry(&path.strip_prefix(self.files.root()).unwrap_or(path).display().to_string(), Act::Recent(path.clone()))).collect(),
+            Menu::Recent => self.script.ui.recent.iter().map(|path| entry(&path.strip_prefix(self.files.root()).unwrap_or(path).slashed(), Act::Recent(path.clone()))).collect(),
             Menu::Edit => {
                 let mut entries = vec![
                 entry("Annuler", Act::Undo(false)).when(some),

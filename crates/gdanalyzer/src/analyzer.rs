@@ -6631,6 +6631,7 @@ impl<'a> Analyzer<'a> {
         };
         self.reduce_expression(o, false);
         let tt = self.resolve_datatype(t);
+        self.set_dt(t, tt.clone());
         let ot = self.dt(o);
         if tt.unknown || ot.unknown || !Self::checkable(&tt) || !Self::checkable(&ot) {
             return;
