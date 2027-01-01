@@ -11,6 +11,9 @@ La connexion est éteinte à chaque lancement, et ce choix n’est pas gardé. L
 - Elle passe par un fichier socket local, dans le dossier de réglages de la personne, un par éditeur ouvert. Il n’y a aucun port réseau.
   Seul son compte peut ouvrir ce dossier : droits `0700` sur macOS et Linux, et sur Windows une liste d’accès à lui, qui ne reprend
   pas celle du profil et ne contient que ce compte et le système.
+- Le système limite le chemin d’un socket à une centaine d’octets. Si celui des réglages est trop long, le socket va dans le dossier court que
+  le système donne à ce compte : `/run/user/<numéro>` sur Linux, `/var/folders/…/0` sur macOS. Workbench vérifie que personne d’autre ne peut
+  y écrire. Sans un tel dossier, et toujours sur Windows, la connexion ne s’ouvre pas et un message en dit la cause.
 - Un message est une ligne de JSON d’un mégaoctet au plus. Il ne peut demander que ce que dit la table ci-dessous :
   ni commande de l’éditeur, ni script, ni enregistrement, ni annulation.
 - Éteindre la connexion supprime le fichier et retire la proposition en attente.

@@ -6,8 +6,9 @@ use crate::commands::{Command, ProfileId};
 use crate::external::Newer;
 use crate::headless::Host;
 use crate::layout::Panel;
+use crate::theme::TextSize;
 use crate::{Workbench, panel_menus};
-use gpui::{Bounds, Hitbox, MouseButton, Pixels, px, size};
+use gpui::{Bounds, Hitbox, MouseButton, Pixels, Point, px, size};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -383,6 +384,9 @@ impl Host<Workbench> {
                 }
                 if INTERFACES.contains(&profile) {
                     self.visit_surfaces(profile, room, &mut report)?;
+                    if room == crate::SMALLEST {
+                        self.visit_top_bar(profile, room, &mut report)?;
+                    }
                 }
             }
         }
@@ -503,6 +507,47 @@ impl Host<Workbench> {
         self.choose(1)
     }
 
+    /// The bar at the top and the card of an agent at each size of the text. The bar has the button that it only has while an agent
+    /// may come in. What opens is told from what it adds: a button that covers the bar is not seen there.
+    fn visit_top_bar(&mut self, profile: ProfileId, room: (f32, f32), report: &mut Report) -> Result<(), String> {
+        let usual = crate::theme::text_size();
+        self.show(Panel::Viewport)?;
+        self.command(Command::AgentAccess);
+        for text in TextSize::ALL {
+            self.command(Command::TextSize(text));
+            self.wait()?;
+            let look = self.look();
+            let height = px(if crate::theme::godot() { crate::godot::TITLE_BAR } else { crate::TOOLBAR });
+            let buttons: Vec<_> = look.controls.iter().filter(|(_, hitbox)| hitbox.bounds.center().y < height).collect();
+            let problems = apart(&buttons, Bounds::new(Point::default(), size(px(room.0), px(room.1))));
+            let screen = format!("the top bar, an agent allowed, text {text:?}");
+            let names: Vec<_> = buttons.iter().map(|(name, _)| (*name).clone()).collect();
+            report.visit(&format!("{profile:?}, {screen}"), &size_name(room), names.iter().any(|name| name == "agent:access"), names);
+            report.seen(profile, room, &screen, &look, problems);
+            // The same size of text leaves the card less room: its buttons stay inside it.
+            self.with(|this, _, _| this.show_long_proposal(NODE, false))?;
+            self.wait()?;
+            let look = self.look();
+            let buttons: Vec<_> = look.controls.iter().filter(|(name, _)| ["agent:before", "agent:after", "agent:refuse", "agent:accept"].contains(&name.as_str())).collect();
+            let card = look.controls.get("agent:card").map(|card| card.bounds).unwrap_or_default();
+            let mut problems = apart(&buttons, card);
+            // macOS draws the view over the window, but for this hole. The border is around what has the name.
+            let whole = card.dilate(px(1.));
+            let hole = self.with(|this, _, _| this.covered).map(|(hole, _)| hole).unwrap_or_default();
+            if hole.intersect(&whole) != whole {
+                let detail = format!("the view leaves {hole:?} to it");
+                problems.push(Problem { control: "agent:card".into(), kind: Kind::BehindView, serious: true, detail, bounds: whole });
+            }
+            let screen = format!("the card of an agent, text {text:?}");
+            let names: Vec<_> = buttons.iter().map(|(name, _)| (*name).clone()).collect();
+            report.visit(&format!("{profile:?}, {screen}"), &size_name(room), names.len() == 4, names);
+            report.seen(profile, room, &screen, &look, problems);
+            self.with(|this, _, _| this.agent.proposal = None);
+        }
+        self.command(Command::TextSize(usual));
+        self.close()
+    }
+
     /// Only the headers: a panel as narrow as this has no room for the rest of it.
     fn visit_headers(&mut self, profile: ProfileId, report: &mut Report) -> Result<(), String> {
         for panel in DETAILED {
@@ -594,6 +639,25 @@ fn header_buttons(look: &Look, panel: Panel) -> impl Iterator<Item = (&String, &
     look.controls.iter().filter(move |(name, _)| names.contains(name) || name.starts_with(&menu))
 }
 
+/// Each of these buttons shows whole in this area, and none goes over another, not even at its edge.
+fn apart(buttons: &[(&String, &Hitbox)], area: Bounds<Pixels>) -> Vec<Problem> {
+    let problem = |control: &str, kind: Kind, detail: String, bounds: Bounds<Pixels>| Problem { control: control.into(), kind, serious: true, detail, bounds };
+    let mut problems = Vec::new();
+    for (index, (name, hitbox)) in buttons.iter().enumerate() {
+        let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds).intersect(&area);
+        if f32::from(hitbox.bounds.size.width - seen.size.width) > 0.6 || f32::from(hitbox.bounds.size.height - seen.size.height) > 0.6 {
+            problems.push(problem(name, Kind::Cut, format!("{:?} of {:?} shows", seen.size, hitbox.bounds.size), hitbox.bounds));
+        }
+        for (other, beside) in &buttons[index + 1..] {
+            let both = hitbox.bounds.intersect(&beside.bounds).size;
+            if both.width > px(0.6) && both.height > px(0.6) {
+                problems.push(problem(name, Kind::Covered, format!("{other} is over {:?} of it", both), hitbox.bounds));
+            }
+        }
+    }
+    problems
+}
+
 /// The buttons and the handle are all there, whole and apart, and the detail takes what they leave.
 fn header_problems(look: &Look, panel: Panel, width: f32, expected: &[String]) -> Vec<Problem> {
     let problem = |control: &str, kind: Kind, detail: String, bounds: Bounds<Pixels>| Problem { control: control.into(), kind, serious: true, detail, bounds };
@@ -607,18 +671,7 @@ fn header_problems(look: &Look, panel: Panel, width: f32, expected: &[String]) -
     let buttons: Vec<_> = header_buttons(look, panel).collect();
     let missing = expected.iter().filter(|name| !look.controls.contains_key(*name));
     problems.extend(missing.map(|name| not_opened(name, "it is not drawn in the narrow header".into())));
-    for (index, (name, hitbox)) in buttons.iter().enumerate() {
-        let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds).intersect(&area);
-        if f32::from(hitbox.bounds.size.width - seen.size.width) > 0.6 || f32::from(hitbox.bounds.size.height - seen.size.height) > 0.6 {
-            problems.push(problem(name, Kind::Cut, format!("{:?} of {:?} shows", seen.size, hitbox.bounds.size), hitbox.bounds));
-        }
-        for (other, beside) in &buttons[index + 1..] {
-            let both = hitbox.bounds.intersect(&beside.bounds).size;
-            if both.width > px(0.6) && both.height > px(0.6) {
-                problems.push(problem(name, Kind::Covered, format!("{other} is over {:?} of it", both), hitbox.bounds));
-            }
-        }
-    }
+    problems.extend(apart(&buttons, area));
     let godot = crate::theme::godot();
     let name = format!("expand:{panel:?}");
     let expand = look.controls.get(&name);

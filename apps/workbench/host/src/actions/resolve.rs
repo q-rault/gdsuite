@@ -6,6 +6,7 @@ use crate::document::{checked_name, duplication_roots, free_name, join_path, spl
 use crate::transform::Component;
 use serde::Serialize;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 /// A class that a scene may hold.
@@ -40,6 +41,8 @@ pub(super) struct Row {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Tree {
     rows: Vec<Row>,
+    /// The name of the root, whose path is ".".
+    root: String,
     /// The nodes that an action took away, to say so.
     gone: Vec<String>,
 }
@@ -159,7 +162,18 @@ impl Tree {
             base_id: node.base_id,
             child_count: node.child_count,
         };
-        Self { rows: nodes.iter().map(row).collect(), gone: Vec::new() }
+        let root = nodes.iter().find(|node| node.path == ".").map(|node| node.name.clone()).unwrap_or_default();
+        Self { rows: nodes.iter().map(row).collect(), root, gone: Vec::new() }
+    }
+
+    /// A path as a person reads it: the root has its name, and says so if one of its children has it too.
+    pub(super) fn told<'a>(&'a self, path: &'a str) -> Cow<'a, str> {
+        match path {
+            "." if self.root.is_empty() => "la racine".into(),
+            "." if self.row(&self.root).is_ok() => format!("{} (racine)", self.root).into(),
+            "." => self.root.as_str().into(),
+            path => path.into(),
+        }
     }
 
     pub(super) fn paths(&self) -> Vec<String> {
@@ -404,7 +418,7 @@ fn step(action: &Action, tree: &Tree, labels: &mut Labels, class_of: &dyn Fn(&st
             let node = labels.path(node)?;
             let row = tree.row(&node)?;
             if !row.spatial && !row.canvas {
-                return Err(format!("{node} n’a pas de pose : ce n’est ni un nœud 3D, ni un nœud 2D."));
+                return Err(format!("{} n’a pas de pose : ce n’est ni un nœud 3D, ni un nœud 2D.", tree.told(&node)));
             }
             let mut parts = Vec::new();
             for (component, value) in Component::ALL.into_iter().zip([position, rotation, scale]) {
@@ -482,7 +496,7 @@ pub(super) mod tests {
     /// Monde / Maison / Lampe, Mur, then Jardin.
     pub(in crate::actions) fn tree() -> Tree {
         let row = |path: &str, child_count| Row { path: path.into(), local: true, spatial: true, child_count, base_id: -1, ..Row::default() };
-        Tree { rows: vec![row(".", 2), row("Maison", 2), row("Maison/Lampe", 0), row("Maison/Mur", 0), row("Jardin", 0)], gone: Vec::new() }
+        Tree { rows: vec![row(".", 2), row("Maison", 2), row("Maison/Lampe", 0), row("Maison/Mur", 0), row("Jardin", 0)], root: "Monde".into(), gone: Vec::new() }
     }
 
     pub(in crate::actions) fn class_of(name: &str) -> Result<Class, String> {
@@ -499,6 +513,18 @@ pub(super) mod tests {
 
     fn steps(value: Value) -> Result<Vec<Step>, Refusal> {
         resolve(&actions(value), tree(), &class_of)
+    }
+
+    #[test]
+    fn a_person_reads_the_name_of_the_root() {
+        let mut tree = tree();
+        assert_eq!(["Maison/Mur", "."].map(|path| tree.told(path).into_owned()), ["Maison/Mur", "Monde"]);
+        tree.rows[0].spatial = false;
+        let refused = resolve(&actions(json!([{"action": "transform", "node": ".", "position": [1, 0, 0]}])), tree.clone(), &class_of).unwrap_err();
+        assert!(refused.reason.starts_with("Monde n’a pas de pose"), "{refused}");
+        // Nothing tells its child of the same name apart otherwise.
+        tree.rows[1].path = "Monde".into();
+        assert_eq!([".", "Monde"].map(|path| tree.told(path).into_owned()), ["Monde (racine)", "Monde"]);
     }
 
     #[test]

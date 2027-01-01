@@ -219,6 +219,10 @@ impl Workbench {
             ("Game", "Jeu", false, None, Command::ShowGame),
         ];
         let running = self.launching();
+        // A large text makes them no higher than the bar.
+        let tall = theme::tall(TAB_BAR).min(px(TITLE_BAR));
+        // The window's three buttons, which full screen hides.
+        let start = px(if window.is_fullscreen() { 8. } else { 81. });
         div()
             .flex_none()
             .h(px(TITLE_BAR))
@@ -233,25 +237,28 @@ impl Workbench {
                 if event.click_count == 2 { window.titlebar_double_click() } else { crate::move_window(window) }
             })
             .child(
-                // Room for the window's three buttons, which full screen hides. The
-                // areas stay in the middle of the window.
-                div().flex_1().min_w_0().child(div().w_full().pl(px(if window.is_fullscreen() { 8. } else { 81. })).flex().justify_center().child(
+                // The areas stay in the middle of the window while the buttons on the right leave
+                // them room. Then the title gives its own, and at last the areas scroll.
+                div().flex_1().min_w(start).child(div().w_full().pl(start).flex().justify_center().child(
                     div().min_w_0().truncate().font_weight(gpui::FontWeight::BOLD).children(self.point_of("godot:title".into(), cx)).relative().child(title),
                 )),
             )
             .child(
                 div()
+                    .id("godot-areas")
                     .flex()
-                    .flex_none()
+                    .min_w_0()
+                    .overflow_x_scroll()
                     .children(areas.map(|(icon, label, active, unavailable, command)| {
                         let color = if active { palette.accent } else if unavailable.is_some() { palette.disabled } else { palette.text };
                         div()
                             .id(label)
                             .relative()
                             .flex()
+                            .flex_none()
                             .items_center()
                             .gap(px(3.))
-                            .h(theme::tall(TAB_BAR))
+                            .h(tall)
                             .px(px(9.5))
                             .rounded(px(4.))
                             .font_weight(gpui::FontWeight::BOLD)
@@ -275,9 +282,10 @@ impl Workbench {
                         div()
                             .id(panel.label())
                             .flex()
+                            .flex_none()
                             .items_center()
                             .gap_1()
-                            .h(theme::tall(TAB_BAR))
+                            .h(tall)
                             .px(px(9.5))
                             .cursor_pointer()
                             .font_weight(gpui::FontWeight::BOLD)
@@ -296,9 +304,9 @@ impl Workbench {
                     })),
             )
             .child(
+                // Never narrower than its buttons, which would go over the areas.
                 div()
                     .flex_1()
-                    .min_w_0()
                     .flex()
                     .justify_end()
                     .gap_1()

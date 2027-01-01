@@ -45,6 +45,8 @@ impl Workbench {
         } else {
             (px(0.), px(STATUS_BAR), room.width, room.height)
         };
+        // In a low view, it goes over what is above rather than cut its buttons, which may take two rows.
+        let least = px(90.) + theme::tall(28.) * 2. + theme::text(11.) * 2.;
         let here = proposal.scene == self.scene;
         let note = match proposal.stale() {
             Some(reason) => Some(format!("Périmée. {reason}")),
@@ -65,7 +67,7 @@ impl Workbench {
                 .right(right + px(GAP))
                 .bottom(bottom + px(GAP))
                 .w((width - px(2. * GAP)).min(px(theme::wide(WIDTH))))
-                .max_h((height - px(2. * GAP)).max(px(150.)))
+                .max_h((height - px(2. * GAP)).max(least))
                 .flex()
                 .flex_col()
                 .gap_2()

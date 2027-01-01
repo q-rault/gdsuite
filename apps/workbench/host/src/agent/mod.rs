@@ -91,7 +91,7 @@ impl Workbench {
             self.status = "L’agent n’a plus accès à cette scène.".into();
             return;
         }
-        let opened = projects::support().ok_or("Dossier de l’utilisateur introuvable.".to_owned()).and_then(|folder| Link::open(&folder.join(link::FOLDER)).map_err(|error| error.to_string()));
+        let opened = projects::support().ok_or("Dossier de l’utilisateur introuvable.".to_owned()).and_then(|settings| link::folder(&settings)).and_then(|folder| Link::open(&folder).map_err(|error| error.to_string()));
         let (link, mut requests) = match opened {
             Ok(opened) => opened,
             Err(error) => {

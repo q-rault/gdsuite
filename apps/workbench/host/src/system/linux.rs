@@ -20,6 +20,13 @@ pub(crate) fn support(home: &Path) -> PathBuf {
     home.join(".local/share")
 }
 
+/// A folder with a short path that the system gives to this user alone. It asks no variable: the
+/// terminal of an agent may have other ones.
+pub(crate) fn short_folder() -> Option<PathBuf> {
+    // SAFETY: it only reads the user of this process.
+    Some(PathBuf::from(format!("/run/user/{}", unsafe { libc::geteuid() })))
+}
+
 /// The projects that Godot's own list knows.
 pub(crate) fn godot_projects(home: &Path) -> PathBuf {
     home.join(".local/share/godot/projects.cfg")
