@@ -1,6 +1,7 @@
 """Reads host/src/actions.toml, the list of our actions, and the files of tests/features/,
 whose tables say what each action must give next to the real Godot. tests/features.py
 proves them, and godot_tools.py counts what they prove."""
+import json
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -29,10 +30,14 @@ class Action:
     asks: str = ""
     quiet: bool = False
     replay: str = ""
+    action: str = ""
+    # (argument, where the gesture takes it), for each one.
+    args: tuple = ()
 
 
 def actions(path=REGISTRY):
-    lists = lambda line: {key: tuple(value) if isinstance(value, list) else value for key, value in line.items()}
+    fixed = lambda value: tuple(value.items()) if isinstance(value, dict) else tuple(value) if isinstance(value, list) else value
+    lists = lambda line: {key: fixed(value) for key, value in line.items()}
     return [Action(group=group, **lists(line)) for group, lines in tomllib.loads(path.read_text(encoding="utf-8")).items() for line in lines]
 
 
@@ -46,6 +51,18 @@ class Step:
 
     def __str__(self):
         return " ".join(self.words)
+
+    def as_action(self, selected):
+        """The action with arguments that gives the same, when there is one."""
+        if not self.action or not self.action.action or len(selected) != 1 and not self.action.drag:
+            return None
+        given = {"answer": self.answer, **dict(zip(["selected"], selected))}
+        if self.action.drag:
+            given |= dict(zip(["dragged", "onto"], self.nodes))
+        if self.action.asks == "value":
+            name, _, value = self.answer.partition(" ")
+            given |= {"property": name, "value": json.loads(value)}
+        return {"action": self.action.action} | {name: given[source] for name, source in self.action.args if source}
 
 
 @dataclass
@@ -77,8 +94,8 @@ def read_step(text, known):
     if verb == "drag" and len(words) == 2:
         kind = "scene" if words[0].endswith(".tscn") else "node"
         return Step([verb, *words], words, next(action for action in known if action.drag == kind))
-    if verb in verbs and len(words) == 1:
-        return Step([verb, *words], [], verbs[verb], words[0])
+    if verb in verbs and len(words) == (2 if verbs[verb].asks == "value" else 1):
+        return Step([verb, *words], [], verbs[verb], " ".join(words))
     raise ValueError(f"étape inconnue, {text}")
 
 

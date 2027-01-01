@@ -29,7 +29,7 @@ ne change, ni ici ni dans Godot. Voir [les explications](LISEZMOI.md).
 | Coller à côté | `select Maison/Mur` `run CopyNodes` `select Jardin/Arbre` `run PasteBeside` | écart : le nœud collé va à la fin, et non juste après le nœud choisi |
 | Supprimer un nœud, ses enfants et leurs connexions | `select Maison/Lampe` `run Delete` | identique |
 | Renommer un nœud | `select Maison/Lampe` `rename Lanterne` | identique |
-| Renommer avec un nom déjà pris | `select Jardin/Banc` `rename Arbre` | refusé, écart : Godot accepte, et numérote le nom : « Arbre2 » |
+| Renommer avec un nom déjà pris | `select Jardin/Banc` `rename Arbre` | identique |
 | Monter un nœud | `select Jardin/Fleur` `run MoveNodeUp` | identique |
 | Descendre un nœud | `select Maison` `run MoveNodeDown` | identique |
 | Changer de parent à la souris | `drag Maison/Lampe Jardin` | identique |
@@ -88,11 +88,4 @@ ne change, ni ici ni dans Godot. Voir [les explications](LISEZMOI.md).
   Jardin/Fleur: Node3D
 + Jardin/Mur: MeshInstance3D (mesh BoxMesh)
   Coffre: Node3D de coffre.tscn
-```
-
-### Renommer avec un nom déjà pris
-
-```diff
-- Jardin/Arbre2: Node3D
-+ Jardin/Banc: Node3D
 ```

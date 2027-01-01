@@ -1,5 +1,6 @@
 //! Edits of the scene's structure: create, instance, rename, reparent, duplicate, delete.
 
+use crate::actions::{Action, Focus};
 use crate::*;
 use crate::system::PathText as _;
 
@@ -98,17 +99,9 @@ impl Workbench {
             }
             "enter" => {
                 let input = self.rename_input.take().unwrap();
-                let result = self
-                    .document
-                    .rename(&input.path, &input.text, &self.live_paths())
-                    .and_then(|change| match change {
-                        Some(change) => self.stage_edit(change),
-                        None => {
-                            self.status.clear();
-                            Ok(())
-                        }
-                    });
-                if let Err(error) = result {
+                let action = Action::Rename { node: input.path.clone(), name: input.text.clone() };
+                self.status.clear();
+                if let Err(error) = self.act(action) {
                     self.status = error;
                     self.rename_input = Some(input);
                 }
@@ -144,22 +137,17 @@ impl Workbench {
         if self.busy() {
             return Ok(());
         }
-        if source == "." {
-            return Err("La racine de la scène ne peut pas être déplacée.".into());
-        }
-        if parent == source || parent.strip_prefix(source).is_some_and(|tail| tail.starts_with('/')) {
-            return Err("Un nœud ne peut pas être déposé sur lui-même ou sur un de ses enfants.".into());
-        }
-        if !self.nodes.iter().any(|node| node.path == source && node.local && node.spatial) {
-            return Err("Seuls les nœuds 3D locaux peuvent être déplacés.".into());
-        }
-        self.gesture_id += 1;
-        let request = self.gesture_id;
-        self.send_command(&format!("reparent {}", serde_json::json!({
-            "request": request, "source": source, "parent": parent,
-        }))).map_err(|error| format!("Le viewport Godot est indisponible. {error}"))?;
-        self.pending_reparent = Some((request, source.into(), parent.into()));
-        Ok(())
+        let action = Action::Reparent { node: source.into(), parent: parent.into() };
+        self.compute(vec![action], Focus::Touched, Box::new(|this, plan| {
+            let plan = plan.map_err(|refusal| refusal.reason)?;
+            if plan.is_empty() {
+                this.status = "Ce nœud est déjà sous ce parent.".into();
+            }
+            if this.modes.reparent {
+                this.test.start = plan.world;
+            }
+            this.apply(plan)
+        }))
     }
 
     pub(crate) fn stage_edit(&mut self, change: SceneChange) -> Result<(), String> {

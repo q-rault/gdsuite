@@ -39,6 +39,15 @@ class GodotTools(unittest.TestCase):
         self.assertEqual(len(errors), 3, errors)
         self.assertEqual(tools.check_tools([GRID]), [])
 
+    def test_a_gesture_gives_its_action_with_arguments(self):
+        known = tools.features.actions()
+        gives = lambda step, *selected: tools.features.read_step(step, known).as_action(selected)
+        self.assertEqual(gives("rename Porte", "Mur"), {"action": "rename", "node": "Mur", "name": "Porte"})
+        self.assertEqual(gives("drag Mur Maison"), {"action": "reparent", "node": "Mur", "parent": "Maison"})
+        self.assertEqual(gives("set wait_time 2.5", "A"), {"action": "set_property", "node": "A", "property": "wait_time", "value": 2.5})
+        self.assertIsNone(gives("run Duplicate", "Mur"))
+        self.assertIsNone(gives("rename Porte", "Mur", "Lampe"))
+
     def test_the_list_of_actions_agrees_with_what_we_have(self):
         owners, _ = tools.sort_items(tools.items(a_list()), [GRID, {**REST, "state": "declined"}])
         whole = Action("Grille", "3D", ("dock:3D", "dock:3D > View > *", "plugin:Grid*", "shortcut:grid/*"), command="ShowGrid", keys="g", mac="g", tests=("grid",))

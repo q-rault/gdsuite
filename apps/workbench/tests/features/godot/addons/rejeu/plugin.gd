@@ -59,6 +59,8 @@ func _step(step: Dictionary) -> String:
 				button.pressed.emit()
 				return ""
 		return "rejeu : no button " + name
+	elif way == "property":
+		return await _set_property(step.answer)
 	elif way.begins_with("dock "):
 		menu.id_pressed.emit(int(name))
 	else:
@@ -100,6 +102,17 @@ func _answer(asks: String, text: String) -> String:
 			dialog.hide()
 			return dialog.dialog_text
 	return ""
+
+## The line of the inspector says its new value, as when a person types it. `answer` is its name, then the value.
+func _set_property(answer: String) -> String:
+	EditorInterface.inspect_object(EditorInterface.get_selection().get_selected_nodes()[0])
+	await _frames(3)
+	var name := answer.get_slice(" ", 0)
+	for line: EditorProperty in EditorInterface.get_inspector().find_children("*", "EditorProperty", true, false):
+		if line.get_edited_property() == name:
+			line.emit_changed(name, str_to_var(answer.trim_prefix(name + " ")))
+			return ""
+	return "rejeu : no property " + name
 
 func _drag(what: String, onto: String) -> String:
 	var tree: Node = dock.get_tree_editor()

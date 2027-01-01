@@ -154,8 +154,9 @@ impl Workbench {
 
     /// The scripts follow a rename or a move about to be undone or redone.
     pub(crate) fn follow_rename_history(&mut self, redo: bool) {
-        let (text, moves) = (self.document.text().to_owned(), self.document.renamed_by(redo));
-        self.follow_paths(&text, moves, true);
+        for one in self.document.moves_by(redo) {
+            self.follow_paths(&one.scene, vec![(one.from, one.to)], true);
+        }
     }
 
     pub(crate) fn revert_history(&mut self, redo: bool) {

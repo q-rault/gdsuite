@@ -195,38 +195,6 @@ impl Workbench {
         Flow::Continue(())
     }
 
-    pub(crate) fn on_reparent(&mut self, message: payload::Reparent, cx: &mut Context<Self>) -> Flow {
-        let payload::Reparent { request, error, before, after, world_pose, tracks } = message;
-        if self.pending_reparent.as_ref().map(|pending| pending.0) != Some(request) {
-            return Flow::Break(None);
-        }
-        let (_, source, parent) = self.pending_reparent.take().unwrap();
-        let result = (|| {
-            if let Some(error) = error {
-                return Err(error);
-            }
-            let (Some(before), Some(after), Some(world_pose)) = (before, after, world_pose) else {
-                return Err("Godot n’a pas fourni la transformation du nœud.".into());
-            };
-            let Some(change) = self.document.reparent(
-                &source, &parent, &self.live_paths(), before, after, &tracks,
-            )? else {
-                self.status = "Ce nœud est déjà sous ce parent.".into();
-                return Ok(());
-            };
-            if self.modes.reparent {
-                self.test.start = Some(world_pose);
-            }
-            self.stage_edit_with_world_pose(change, Some(world_pose))
-        })();
-        if let Err(error) = result {
-            assert!(!self.modes.reparent, "{error}");
-            self.status = error;
-        }
-        cx.notify();
-        Flow::Continue(())
-    }
-
     pub(crate) fn on_reloaded(&mut self, message: payload::Reloaded, cx: &mut Context<Self>) -> Flow {
         let payload::Reloaded { nodes, paths, pose, world_pose, camera_view, animations } = message;
         let Some(pending) = self.pending_reload.take() else {
@@ -259,6 +227,7 @@ impl Workbench {
                     SceneOperation::SpriteFrames => "SpriteFrames modifié.".into(),
                     SceneOperation::Batch => self.batch.message.clone(),
                     SceneOperation::Recovery => String::new(),
+                    SceneOperation::Actions => self.actions.told(),
                     SceneOperation::Signal => "Connexion de signal modifiée.".into(),
                     SceneOperation::AnimationClip => "Animation modifiée.".into(),
                     SceneOperation::Delete => "Sélection supprimée.".into(),
@@ -274,9 +243,14 @@ impl Workbench {
                     }
                 };
                 let pasting = self.pasting.take().filter(|_| matches!(change.operation, SceneOperation::Paste));
+                let asked = matches!(change.operation, SceneOperation::Actions).then(|| self.actions.applied());
                 let before = self.document.text().to_owned();
                 let renamed = matches!(change.operation, SceneOperation::Rename | SceneOperation::Reparent);
-                if let Err(error) = self.document.commit_reload(change) {
+                let kept = match &asked {
+                    Some((label, moves)) => self.document.commit_actions(change, label.clone(), moves.clone()),
+                    None => self.document.commit_reload(change),
+                };
+                if let Err(error) = kept {
                     self.status = error;
                     cx.notify();
                     return Flow::Break(None);
@@ -289,9 +263,14 @@ impl Workbench {
                     self.document.pasted_from(moves.clone());
                     self.follow_paths(&before, moves, false);
                 }
+                // Each one from the scene that the one before gave.
+                for one in asked.map(|(_, moves)| moves).unwrap_or_default() {
+                    self.follow_paths(&one.scene, vec![(one.from, one.to)], false);
+                }
                 self.status = status;
             }
             ReloadAction::History { redo, operation } => {
+                let told = self.actions_told(redo, operation);
                 self.follow_rename_history(redo);
                 if redo {
                     self.document.redo();
@@ -338,6 +317,7 @@ impl Workbench {
                     (SceneOperation::Particles, false) => "Modification des particules annulée.",
                     (SceneOperation::Cells, true) => "Cellules rétablies.",
                     (SceneOperation::Cells, false) => "Modification des cellules annulée.",
+                    (SceneOperation::Actions, _) => told.as_str(),
                     (SceneOperation::Recovery, true) => "Travail récupéré rétabli.",
                     (SceneOperation::Recovery, false) => "Récupération annulée : version du disque.",
                     (SceneOperation::Signal, true) => "Modification du signal rétablie.",
@@ -564,7 +544,6 @@ impl Workbench {
             }
             self.cancel_reload(pending.action);
         }
-        self.pending_reparent = None;
         if let Some(redo) = self.pending_group_history.take() {
             self.revert_history(redo);
         }

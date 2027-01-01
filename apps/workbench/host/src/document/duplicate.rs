@@ -227,11 +227,11 @@ pub(super) fn remap_scene_path(path: &str, nodes: &HashMap<&str, String>) -> Opt
     }
 }
 
-pub(super) fn split_path(path: &str) -> (&str, &str) {
+pub(crate) fn split_path(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or((".", path))
 }
 
-pub(super) fn join_path(parent: &str, name: &str) -> String {
+pub(crate) fn join_path(parent: &str, name: &str) -> String {
     if parent == "." {
         name.into()
     } else {

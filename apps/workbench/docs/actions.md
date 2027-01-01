@@ -34,11 +34,17 @@ appliquer, puis les annuler ensemble.
 
 ## Calculer, puis appliquer
 
+`actions::read(json)` lit la liste. Ensuite :
+
 1. `Workbench::compute(actions, focus, then)` donne à `then` un `Plan` ou un refus. Rien ne change : ni la scène, ni
    l’historique, ni la sélection. Le `Plan` contient le texte de la scène résultante, la liste lisible des changements et les
    chemins des nœuds créés.
 2. `Workbench::apply(plan)` vérifie que la scène et ses fichiers de ressource sont encore ceux du calcul, puis les
    recharge dans Godot en une fois. L’historique reçoit une seule étape.
+
+`Focus::Keep` garde la sélection de la personne. `Focus::Touched` choisit le nœud touché, comme après un geste.
+Le calcul attend parfois Godot : `then` est alors appelé plus tard. Dans une session, `do JSON --plan` calcule, et `do JSON`
+calcule puis applique.
 
 Un refus donne le rang de l’action, son nom et la raison. Comme le plan n’existe que complet, un échec au
 milieu ne laisse rien derrière lui.

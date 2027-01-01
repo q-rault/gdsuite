@@ -6,20 +6,22 @@ use super::{SceneChange, SceneOperation, is_local_section, scene_node_path};
 use gdsyntax::resource;
 use std::collections::HashMap;
 
+/// The name without its spaces, when Godot takes it for a node.
+pub(crate) fn checked_name(name: &str) -> Result<&str, String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().any(|ch| ch.is_control() || ".:/@\"%".contains(ch)) {
+        return Err("Nom de nœud invalide. Les caractères . : / @ \" % sont réservés.".into());
+    }
+    Ok(name)
+}
+
 pub(super) fn plan(
     text: &str,
     original: &str,
     name: &str,
     live_paths: &[String],
 ) -> Result<Option<SceneChange>, String> {
-    let name = name.trim();
-    if name.is_empty()
-        || name
-            .chars()
-            .any(|ch| ch.is_control() || ".:/@\"%".contains(ch))
-    {
-        return Err("Nom de nœud invalide. Les caractères . : / @ \" % sont réservés.".into());
-    }
+    let name = checked_name(name)?;
     if original == "." {
         return Err("La racine de la scène est en lecture seule pour cette action.".into());
     }
