@@ -9,20 +9,20 @@ CHAIN = [
     {"action": "set_property", "node": "@guet", "property": "h_offset", "value": 0.5},
     {"action": "rename", "node": "Maison", "name": "Villa"},
     {"action": "reparent", "node": "Villa/Lampe", "parent": "@guet"},
+    {"action": "rename", "node": "@guet", "name": "Tour"},
     {"action": "set_property", "node": "@guet/Lampe", "property": "omni_range", "value": 12.5},
     {"action": "set_property", "node": "@guet", "property": "v_offset", "value": 1.5},
     {"action": "create", "class": "Marker3D", "parent": "Villa", "name": "Guet"},
-    {"action": "rename", "node": "@guet", "name": "Tour"},
 ]
 # What a person does to get the same. The range of the lamp is in a folded section: the action alone sets it.
 GESTURES = [
     ("select", "Jardin"), ("create", "Camera3D"), ("rename", "Guet"), ("set", "h_offset", "0.5"),
     ("select", "Maison"), ("rename", "Villa"),
     ("drag", "row:Villa/Lampe", "row:Jardin/Guet"),
-    ("one", CHAIN[4] | {"node": "Jardin/Guet/Lampe"}),
-    ("select", "Jardin/Guet"), ("set", "v_offset", "1.5"),
-    ("select", "Villa"), ("create", "Marker3D"), ("rename", "Guet"),
     ("select", "Jardin/Guet"), ("rename", "Tour"),
+    ("one", CHAIN[5] | {"node": "Jardin/Tour/Lampe"}),
+    ("select", "Jardin/Tour"), ("set", "v_offset", "1.5"),
+    ("select", "Villa"), ("create", "Marker3D"), ("rename", "Guet"),
 ]
 
 
@@ -109,6 +109,8 @@ def twice_the_same(editor, start, say):
 def computing_changes_nothing(editor, start, say):
     before = seen(editor)
     plan = ask(editor, CHAIN, "--plan")
+    if "error" in plan:
+        return say(f"refusé : {plan['error']}")
     if seen(editor) != before:
         say("calculer a changé la scène, l’historique ou la sélection")
     # Godot took back what it tried: it says the same again, then does it.
@@ -116,7 +118,9 @@ def computing_changes_nothing(editor, start, say):
     if {**again, "ms": 0} != {**plan, "ms": 0}:
         say("calculer deux fois donne deux résultats")
     done = ask(editor, CHAIN)
-    if editor.text() != plan.get("text"):
+    if "error" in done:
+        return say(f"refusé après le calcul : {done['error']}")
+    if editor.text() != plan["text"]:
         say("appliquer ne donne pas la scène calculée")
     if [change["action"] for change in plan["changes"]] != list(range(len(CHAIN))) or done["changes"] != plan["changes"]:
         say(f"la liste des changements n’a pas une ligne par action : {plan['changes']}")
