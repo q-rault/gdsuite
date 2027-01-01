@@ -1041,6 +1041,19 @@ impl Workbench {
         })))
     }
 
+    /// Shows a slot of the node as an empty one with more classes than the list holds, for the layout check.
+    #[cfg(feature = "testing")]
+    pub(crate) fn list_test_classes(&mut self, name: &str, first: [&str; 2]) {
+        let property = self.properties.groups.iter_mut().flat_map(|group| &mut group.properties).find(|property| property.name == name).expect("a listed slot");
+        property.text = "Vide".into();
+        property.embedded = false;
+        property.file.clear();
+        property.editable = true;
+        property.choices = first.iter().map(|class| (*class).to_owned()).chain((0..LISTED).map(|number| format!("Class{number}Mesh"))).collect();
+        self.properties.choosing = Some(name.to_owned());
+        self.number_input = Some(NumberInput { target: InputTarget::ClassFilter, text: String::new(), select_all: false });
+    }
+
     /// Opens or closes the classes an empty slot can create. A long list takes the keys for its filter.
     fn toggle_classes(&mut self, name: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         self.number_input.take_if(|input| input.target == InputTarget::ClassFilter);
@@ -1093,11 +1106,9 @@ impl Workbench {
             .when(found.is_empty(), |list| list.child(note("Rien ne correspond.".into())))
             .child(div().flex().flex_wrap().gap_1().children(found.into_iter().take(LISTED).map(|class| {
                 let (name, class) = (property.name.clone(), class.clone());
-                theme::control(class.clone(), false)
+                theme::short_control(class.clone())
                     .id(format!("new-{class}"))
                     .relative()
-                    .max_w_full()
-                    .overflow_hidden()
                     .tooltip(theme::hint(class.clone()))
                     .h(px(theme::field().0))
                     .text_size(px(theme::field().1))

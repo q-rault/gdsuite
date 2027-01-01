@@ -264,6 +264,11 @@ pub fn control(label: impl Into<SharedString>, active: bool) -> Div {
         .hover(move |style| style.bg(rgb(if active { behind } else { get().hover })))
 }
 
+/// A control whose label is cut at its end when its room is too small.
+pub fn short_control(label: impl Into<SharedString>) -> Div {
+    control("", false).max_w_full().child(div().min_w_0().truncate().child(label.into()))
+}
+
 /// A line above the panels that says what happened, with its buttons.
 pub fn banner(text: impl Into<SharedString>) -> Div {
     div()
