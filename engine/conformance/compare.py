@@ -70,6 +70,8 @@ def main():
         edited = compare("edited", variant, "3", env)
         if "moved Leaf " not in edited or edited == positive:
             raise SystemExit("scene or script edit did not reach the trace")
+        for value in ("3", "-5"):
+            compare(f"mutations-{value}", HERE / "mutations", value, env)
 
 
 if __name__ == "__main__":

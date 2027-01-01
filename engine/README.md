@@ -7,7 +7,7 @@ and the milestones beyond this first headless project.
 This directory is its own Cargo workspace, with its own lockfile, build output
 and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and GDScript.
-It lowers supported statements to print and movement instructions and runs them
+It lowers supported statements to instructions and runs them
 without Godot. This subset needs no type inference or engine API database.
 
 ## Run the project
@@ -23,7 +23,8 @@ On Windows use the executable with the `.exe` suffix. The signed integer after
 `--` is the project's first user argument. Each node moves by that many units
 along X and one along Y on entry. The script prints the inherited translation,
 then prints local and global coordinates on readiness and resets its position.
-The runtime exits after startup. There is no frame loop.
+The runtime drains startup deferred calls and queued deletions before shutdown.
+There is no frame loop.
 
 ## Conformance contract v1
 
@@ -43,6 +44,21 @@ The 4.6.3 research benchmarks retain their original reference version.
 Unsupported node types, properties and script instructions produce errors.
 The loader assumes valid projects within the contract. It does not implement
 Godot's full validation or diagnostics.
+
+## Conformance contract v2
+
+The same build and targets apply. The runner also compares the unchanged
+[mutation project](conformance/mutations) with inputs 3 and −5.
+
+| Area | Additional coverage | Still unverified or unsupported |
+| --- | --- | --- |
+| Tree | Relative get_node paths, move_child and indexed name lookup, deferred self reparent with both preserve modes, reverse exit and reentry without a second ready | Dynamic creation, name collisions, arbitrary mutation during notifications |
+| Translation | Ancestor changes, subtree reads during entry and exit, global restoration after entry | Rotation, scale, fractional coordinates |
+| Dispatch | Zero-argument local signals with ordered synchronous handlers, FIFO call_deferred, queue_free and deletion status | Signal arguments, external targets, work scheduled during shutdown, frame processing |
+
+Callbacks have a 32-level signal nesting limit and a 100,000-dispatch budget.
+These cases measure specific observations. They provide no estimate of the
+fraction of all Godot projects that can run.
 
 ## Reproduce the comparison
 

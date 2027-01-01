@@ -119,6 +119,7 @@ pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
                         .get(&parent)
                         .with_context(|| format!("unknown parent {parent}"))?;
                     nodes[id].children.push(index);
+                    node.parent = Some(id);
                     if parent == "." {
                         node.name.clone()
                     } else {

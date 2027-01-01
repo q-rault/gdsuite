@@ -5,16 +5,23 @@ use gdsyntax::{
 };
 
 use crate::Position;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
 pub struct Script {
-    pub enter: Vec<Instruction>,
-    pub ready: Vec<Instruction>,
+    pub methods: HashMap<String, Vec<Instruction>>,
+    pub signals: HashSet<String>,
 }
 
 pub enum Instruction {
     Print(Vec<Field>),
     Move { relative: bool, value: Position },
+    Connect(String, String),
+    Emit(String),
+    Defer(String),
+    Free,
+    Reparent(String, bool),
+    MoveChild(String, usize),
 }
 
 pub enum Field {
@@ -22,6 +29,8 @@ pub enum Field {
     Name,
     Local,
     Global,
+    Queued,
+    ChildName(usize),
 }
 
 // Only one user argument exists in this contract. Resolve this pure read once
@@ -51,6 +60,22 @@ fn coordinate(expr: &Expr, input: i32) -> Result<i32> {
 }
 
 fn field(expr: Expr) -> Result<Field> {
+    if let Expr::Attribute(a) = &expr
+        && a.name().is_some_and(|n| n.text() == "name")
+        && let Some(Expr::Call(c)) = a.base()
+        && named(c.callee(), "get_child")
+        && let [index] = c.arguments().collect::<Vec<_>>().as_slice()
+    {
+        return Ok(Field::ChildName(
+            index.syntax().text().to_string().trim().parse()?,
+        ));
+    }
+    if let Expr::Call(c) = &expr
+        && named(c.callee(), "is_queued_for_deletion")
+        && c.arguments().next().is_none()
+    {
+        return Ok(Field::Queued);
+    }
     if let Expr::Literal(literal) = &expr
         && let Some(LiteralValue::String(text)) = literal.value()
     {
@@ -71,6 +96,25 @@ fn named(expr: Option<Expr>, expected: &str) -> bool {
     matches!(expr, Some(Expr::Name(n)) if n.name().is_some_and(|t| t.text() == expected))
 }
 
+fn string(expr: &Expr) -> Result<String> {
+    if let Expr::Literal(l) = expr
+        && let Some(LiteralValue::String(s)) = l.value()
+    {
+        return Ok(s);
+    }
+    bail!("expected string literal")
+}
+
+fn path(expr: &Expr) -> Result<String> {
+    if let Expr::Call(c) = expr
+        && named(c.callee(), "get_node")
+        && let [arg] = c.arguments().collect::<Vec<_>>().as_slice()
+    {
+        return string(arg);
+    }
+    bail!("expected get_node with a relative path")
+}
+
 fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
     if let Stmt::Expr(s) = &stmt {
         match s.expr() {
@@ -78,6 +122,52 @@ fn instruction(stmt: Stmt, input: i32) -> Result<Instruction> {
                 return Ok(Instruction::Print(
                     c.arguments().map(field).collect::<Result<_>>()?,
                 ));
+            }
+            Some(Expr::Call(c)) => {
+                let args = c.arguments().collect::<Vec<_>>();
+                match (c.callee(), args.as_slice()) {
+                    (Some(Expr::Attribute(a)), args) => {
+                        let Some(Expr::Name(n)) = a.base() else {
+                            bail!("expected signal")
+                        };
+                        let signal = n.name().context("missing signal")?.text().to_owned();
+                        match (a.name().context("missing method")?.text(), args) {
+                            ("connect", [Expr::Name(method)]) => {
+                                return Ok(Instruction::Connect(
+                                    signal,
+                                    method.name().context("missing callback")?.text().to_owned(),
+                                ));
+                            }
+                            ("emit", []) => return Ok(Instruction::Emit(signal)),
+                            _ => {}
+                        }
+                    }
+                    (Some(Expr::Name(n)), args) => {
+                        match (n.name().context("missing method")?.text(), args) {
+                            ("queue_free", []) => return Ok(Instruction::Free),
+                            ("call_deferred", [method]) => {
+                                return Ok(Instruction::Defer(string(method)?));
+                            }
+                            ("move_child", [child, index]) => {
+                                return Ok(Instruction::MoveChild(
+                                    path(child)?,
+                                    index.syntax().text().to_string().trim().parse()?,
+                                ));
+                            }
+                            ("reparent", [parent]) => {
+                                return Ok(Instruction::Reparent(path(parent)?, true));
+                            }
+                            ("reparent", [parent, keep]) => {
+                                return Ok(Instruction::Reparent(
+                                    path(parent)?,
+                                    keep.syntax().text().to_string().trim().parse()?,
+                                ));
+                            }
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
             }
             Some(Expr::Assignment(a)) if named(a.target(), "position") => {
                 let relative = match a.operator().context("missing operator")?.text() {
@@ -117,6 +207,19 @@ pub fn compile(source: &str, input: i32) -> Result<Script> {
     );
     let mut script = Script::default();
     for member in file.members() {
+        if let Member::Signal(s) = &member {
+            ensure!(
+                s.params().is_none_or(|p| p.params().next().is_none()),
+                "signal parameters unsupported"
+            );
+            ensure!(
+                script
+                    .signals
+                    .insert(s.name().context("missing signal name")?.text().into()),
+                "duplicate signal"
+            );
+            continue;
+        }
         let Member::Func(f) = member else {
             bail!("unsupported script member: {}", member.syntax())
         };
@@ -131,15 +234,19 @@ pub fn compile(source: &str, input: i32) -> Result<Script> {
                 && f.return_type().is_none_or(|t| t.text().trim() == "void"),
             "expected instance callback with no parameters and void return"
         );
-        let body = match f.name().context("missing function name")?.text() {
-            "_enter_tree" => &mut script.enter,
-            "_ready" => &mut script.ready,
-            name => bail!("unsupported callback {name}"),
-        };
-        ensure!(body.is_empty(), "duplicate callback");
+        let name = f.name().context("missing function name")?;
+        ensure!(
+            !matches!(name.text(), "_init" | "_process" | "_physics_process"),
+            "unsupported callback"
+        );
+        let mut body = Vec::new();
         for stmt in f.body().context("missing body")?.statements() {
             body.push(instruction(stmt, input)?);
         }
+        ensure!(
+            script.methods.insert(name.text().into(), body).is_none(),
+            "duplicate callback"
+        );
     }
     Ok(script)
 }
@@ -152,7 +259,7 @@ mod tests {
     fn unsupported_code_is_not_silently_skipped() {
         for source in [
             "func _process(delta): print(name)",
-            "func _ready(): queue_free()",
+            "func _ready(): queue_free(1)",
             "func _ready(): rotation = 1",
             "func _ready(): print(scale)",
             "func _ready(): position += Vector2(1 + 1, 0)",

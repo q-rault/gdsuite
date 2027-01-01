@@ -26,6 +26,10 @@ tree mutations, reparenting, signals, deferred calls and `queue_free`. Check
 transform propagation across those operations. Measure native Godot 4.8
 reads, writes and cache behavior to establish a comparison baseline.
 
+The [v2 matrix](README.md#conformance-contract-v2) records the startup
+mutation cases and their limits. Dynamic node creation and general frame
+processing remain open.
+
 ## 2. Build the core runtime
 
 Implement Variant semantics, Object and RefCounted lifetimes, ClassDB,
