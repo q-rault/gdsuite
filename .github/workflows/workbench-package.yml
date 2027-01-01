@@ -1,0 +1,79 @@
+name: workbench package
+
+# The app for macOS that opens Workbench without Rust: makes it, then opens a project
+# with it as its user would, in a real window. Nothing is published: the app stays with
+# the run for 7 days, to be tried on a Mac.
+#
+# Like workbench-macos.yml, this runs code from pull requests, also from forks: it can
+# only read, and its actions are pinned to a commit.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/workbench-package.yml
+      - apps/workbench/package.sh
+      - apps/workbench/open.sh
+      - apps/workbench/preview_cache.py
+      - apps/workbench/launcher/**
+      - apps/workbench/tools/system.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workbench-package-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos:
+    name: macOS app
+    # Apple Silicon.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: '4.8'
+      - name: Make the app
+        working-directory: apps/workbench
+        run: GODOT_APP="${GODOT_EXE%/Contents/MacOS/Godot}" ./package.sh "$RUNNER_TEMP/package"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gdsuite-workbench-macos
+          path: ${{ runner.temp }}/package/*.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Open a project with it, without Rust
+        timeout-minutes: 8
+        run: |
+          # As for its user: Godot in Applications, and nothing of what compiled the app.
+          ditto "${GODOT_EXE%/Contents/MacOS/Godot}" /Applications/Godot.app
+          mv apps/workbench "$RUNNER_TEMP/hidden-workbench"
+          tried="$RUNNER_TEMP/tried here"
+          mkdir -p "$tried/game"
+          ditto -x -k "$RUNNER_TEMP"/package/*.zip "$tried"
+          rm -rf "$RUNNER_TEMP/package"
+          printf 'config_version=5\n\n[application]\nconfig/name="Game"\nrun/main_scene="res://main.tscn"\n' > "$tried/game/project.godot"
+          printf '[gd_scene format=3]\n\n[node name="Main" type="Node3D"]\n' > "$tried/game/main.tscn"
+          app="$tried/GDSuite Workbench.app"
+          logs="$HOME/Library/Logs/GDSuite Workbench"
+          env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin "$app/Contents/MacOS/launch-workbench" "$tried/game" &
+          launcher=$!
+          opened=
+          for _ in $(seq 240); do
+            if grep -qs 'WORKBENCH FIRST FRAME' "$logs"/launch.*.log; then opened=1; break; fi
+            kill -0 "$launcher" 2> /dev/null || break
+            sleep 1
+          done
+          cat "$logs"/launch.*.log || true
+          # It runs from the app, not from a build.
+          ps -axo command= | grep -F "$app/Contents/Resources/workbench/prebuilt/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench" | grep -v grep
+          pkill -f "$tried" || true
+          test -n "$opened"
+          # Opening a project writes nothing into the app, or its signature breaks.
+          codesign --verify --deep --strict "$app"

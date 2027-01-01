@@ -9,6 +9,7 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always, but only [the jobs the change can affect](#skipping-safely) |
 | `workbench` | GDSuite Workbench on Linux: end-to-end tests without a window, unit tests and Clippy | `apps/workbench/` or the code of a crate it uses changes. A pull request on the crates alone skips the end-to-end tests. On main, only what no pull request tested |
 | `workbench macos` | Workbench's build, unit tests and Clippy on macOS | Code that only macOS compiles changes; also [once a day](#macos) |
+| `workbench package` | The macOS app of Workbench opens a project without Rust; keeps the app for 7 days | What makes the app changes, or by hand on any branch |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
 | `docs` | Builds the GDSuite docs and Playground | On relevant pull requests. Deploys on dispatch to `main` from `Publish release` or by hand |
 | `Publish Workbench release` | Builds the standalone docs | On Workbench docs pull requests |
@@ -84,8 +85,8 @@ saves the build caches.
 
 ## After another workflow
 
-- `rerun no runner`: on pull requests, reruns a `ci`, `workbench` or `workbench macos`
-  run that only failed for want of a runner, up to its third attempt.
+- `rerun no runner`: on pull requests, reruns a `ci`, `workbench`, `workbench macos` or
+  `workbench package` run that only failed for want of a runner, up to its third attempt.
 
 ## Skipping safely
 
