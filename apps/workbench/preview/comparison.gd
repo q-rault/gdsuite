@@ -11,8 +11,9 @@ const POINT := 0.5
 
 var engine: Node
 var view := SubViewport.new()
-var old: Node
-## The commit and the file that `old` comes from.
+## The scene held apart.
+var held: Node
+## The commit and the file that `held` comes from.
 var version := ""
 var ghosts := Node3D.new()
 var flat := Node2D.new()
@@ -62,22 +63,36 @@ func show(payload: Dictionary) -> void:
 		view.size = Vector2i(int(ProjectSettings.get_setting("display/window/size/viewport_width", 1152)),
 			int(ProjectSettings.get_setting("display/window/size/viewport_height", 648)))
 		view.add_child(scene)
-		old = scene
+		held = scene
 		version = str(payload.version)
 	asked = payload.nodes
 	waiting = 2
 
+## What the scene was, and what it is. The marks say what changed from one to the other.
+func _before() -> Node:
+	return held
+
+func _after() -> Node:
+	return engine.world
+
+## Where the marks of a 2D scene go.
+func _flat_marks() -> Array[Dictionary]:
+	return engine.canvas.marks
+
+func _tell(marks: Array[Dictionary]) -> void:
+	engine._report({"kind": "compared", "marks": marks})
+
 func _forget() -> void:
-	if old:
-		engine._free_scene(old)
-	old = null
+	if held:
+		engine._free_scene(held)
+	held = null
 	version = ""
 
 ## The scene of today goes away, with the marks on its nodes.
 func clear() -> void:
 	waiting = 0
 	asked = []
-	engine.canvas.marks.clear()
+	_flat_marks().clear()
 	engine.canvas.queue_redraw()
 	for parent: Node in [ghosts, flat]:
 		for child in parent.get_children():
@@ -92,7 +107,8 @@ func settle() -> bool:
 	if waiting > 0:
 		return false
 	var marks: Array[Dictionary] = []
-	var world: Node = engine.world
+	var old := _before()
+	var world := _after()
 	mesh = ImmediateMesh.new()
 	lines = 0
 	var kinds := {}
@@ -119,7 +135,7 @@ func settle() -> bool:
 		outlines.mesh = mesh
 		outlines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ghosts.add_child(outlines)
-	engine._report({"kind": "compared", "marks": marks})
+	_tell(marks)
 	return true
 
 func _within(path: String, kind: String, kinds: Dictionary) -> bool:
@@ -181,7 +197,7 @@ func _mark_3d(kind: String, before: Node3D, after: Node3D) -> bool:
 	var moved := before == null or after == null or not before.transform.is_equal_approx(after.transform) \
 		or not _box(before, false).is_equal_approx(_box(after, false))
 	# The whole scene would hide what else changed.
-	if after and after != engine.world:
+	if after and after != _after():
 		_outline(after, _box(after, moved), COLORS[kind])
 	if before == null or not moved:
 		return false
@@ -199,20 +215,22 @@ func _mark_3d(kind: String, before: Node3D, after: Node3D) -> bool:
 		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ghosts.add_child(ghost)
 		ghost.global_transform = source.global_transform
+		# The next image comes before Godot would tell the renderer.
+		ghost.force_update_transform()
 	return true
 
 func _mark_2d(kind: String, before: CanvasItem, after: CanvasItem) -> bool:
 	var canvas: Node2D = engine.canvas
 	var moved: bool = before == null or after == null or not before.get_transform().is_equal_approx(after.get_transform()) \
 		or not canvas._rect(before).is_equal_approx(canvas._rect(after))
-	if after and after != engine.world:
-		canvas.marks.append({"item": after, "color": COLORS[kind]})
+	if after and after != _after():
+		_flat_marks().append({"item": after, "color": COLORS[kind]})
 	if before == null or not moved:
 		return false
 	var layer := before.get_canvas_layer_node() != null
 	var rect: Rect2 = canvas._rect(before)
 	var place := before.get_global_transform_with_canvas() if layer else before.get_global_transform()
-	canvas.marks.append({"points": PackedVector2Array([place * rect.position, place * Vector2(rect.end.x, rect.position.y),
+	_flat_marks().append({"points": PackedVector2Array([place * rect.position, place * Vector2(rect.end.x, rect.position.y),
 		place * rect.end, place * Vector2(rect.position.x, rect.end.y), place * rect.position]), "layer": layer, "color": COLORS.removed})
 	if layer or not before.is_visible_in_tree():
 		return true

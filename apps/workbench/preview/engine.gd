@@ -21,6 +21,7 @@ const AudioBuses = preload("audio_buses.gd")
 const ImportSettings = preload("import_settings.gd")
 const ExportSettings = preload("export_settings.gd")
 const Comparison = preload("comparison.gd")
+const Proposal = preload("proposal.gd")
 const NodeClasses = preload("node_classes.gd")
 const Guides = preload("guides.gd")
 const VertexSnap = preload("vertex_snap.gd")
@@ -92,6 +93,7 @@ var import_settings := ImportSettings.new(self)
 var audio_buses := AudioBuses.new(self)
 var export_settings := ExportSettings.new(self)
 var comparison := Comparison.new(self)
+var proposal := Proposal.new(self)
 var node_classes := NodeClasses.new(self)
 var actions := Actions.new(self)
 ## What the handlers say while `actions` asks them, or null: the host hears them.
@@ -332,6 +334,7 @@ func _ready() -> void:
 	tool_overlay.layer = 100
 	stage.add_child(tool_overlay)
 	comparison.attach(stage, tool_overlay)
+	proposal.attach(outer)
 	guides.attach(stage.find_world_3d())
 	tool_overlay.add_child(path_points)
 	handles.allowed = _handle_allowed
@@ -803,7 +806,7 @@ func _process(delta: float) -> void:
 	sounds.settle()
 	# Before new input: what the last `_process` deferred is done, its image is drawn and
 	# its messages are sent. A comparison takes more images.
-	while not turns.is_empty() and comparison.waiting == 0:
+	while not turns.is_empty() and comparison.waiting == 0 and not proposal.pending():
 		_report({"kind": "turned", "turn": turns.pop_front(), "images": sequence})
 	var levels: Variant = audio_buses.levels()
 	if levels != null:
@@ -832,6 +835,7 @@ func _process(delta: float) -> void:
 					(view.viewport as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
 				RenderingServer.force_sync()
 				guides.release()
+				proposal.release()
 				bridge.release_surfaces()
 				targets.clear()
 				# The copies of instanced scenes live outside the tree.
@@ -861,6 +865,7 @@ func _process(delta: float) -> void:
 				guides.show_grid = part[1] == "1"
 			"daylight":
 				daylight.apply(JSON.parse_string(tail), world)
+				proposal.relight()
 			"daylight_nodes":
 				_report({"kind": "daylight_nodes", "text": daylight.nodes(part[0] == "1", part[1] == "1", "res://__workbench/daylight.tscn")})
 			"guides_probe":
@@ -1177,6 +1182,10 @@ func _process(delta: float) -> void:
 				_answer(kind, tail, node_classes.convert_values)
 			"compare":
 				comparison.show(JSON.parse_string(tail))
+			"proposal":
+				proposal.show(JSON.parse_string(tail))
+			"proposal_side":
+				proposal.turn(part[0] == "1")
 			"property_live":
 				_show_live_value(JSON.parse_string(tail))
 			"live_end":
@@ -1253,7 +1262,7 @@ func _process(delta: float) -> void:
 					_frame_selection()
 		dirty = true
 		unfinished = _unfinished()
-	if comparison.settle():
+	if comparison.settle() or proposal.settle():
 		dirty = true
 	if unfinished > 0 and not draw_queued:
 		unfinished -= 1
@@ -1281,24 +1290,28 @@ func _process(delta: float) -> void:
 func _unfinished() -> int:
 	if not world or world is CanvasItem:
 		return 0
-	var environment := stage.find_world_3d().environment
-	var images := probe_images
+	return maxi(_unfinished_in(stage.find_world_3d(), probe_images), _unfinished_in(proposal.view.find_world_3d(), proposal.probe_images) if proposal.shown else 0)
+
+func _unfinished_in(space: World3D, images: int) -> int:
+	var environment := space.environment
 	if environment:
 		if environment.sdfgi_enabled:
 			images = maxi(images, 40)
 		if environment.volumetric_fog_enabled and environment.volumetric_fog_temporal_reprojection_enabled:
 			images = maxi(images, 30)
-	var attributes := stage.find_world_3d().camera_attributes
+	var attributes := space.camera_attributes
 	if attributes and attributes.auto_exposure_enabled:
 		images = maxi(images, 60)
 	return images
 
 func _count_probes() -> void:
-	probe_images = 0
-	if world is CanvasItem:
-		return
+	probe_images = _images_of_probes(world)
+
+func _images_of_probes(scene: Node) -> int:
+	if scene is CanvasItem:
+		return 0
 	# A probe takes one image per face, then one for its blurred copies.
-	probe_images = mini(world.find_children("*", "ReflectionProbe", true, false).size() * 8, 240)
+	return mini(scene.find_children("*", "ReflectionProbe", true, false).size() * 8, 240)
 
 func _draw_frame() -> void:
 	draw_queued = false
@@ -1309,12 +1322,13 @@ func _draw_frame() -> void:
 		comparison.flat.transform = stage.canvas_transform
 		canvas.queue_redraw()
 	guides.update(_guide_cameras(), world is CanvasItem)
+	proposal.follow()
 	sequence += 1
 	var slot := sequence % targets.size()
 	if metal_copy:
-		effect.views = views.map(func(view: Dictionary) -> Array:
-			var rect: Rect2i = view.rect
-			return [(view.viewport as SubViewport).get_texture().get_rid(), rect.position, rect.size])
+		effect.views = range(views.size()).map(func(index: int) -> Array:
+			var rect: Rect2i = views[index].rect
+			return [_drawn(index).get_texture().get_rid(), rect.position, rect.size])
 		effect.target = targets[slot]
 	for picture: Dictionary in previews.before_draw():
 		_report_preview(picture)
@@ -1330,10 +1344,9 @@ func _draw_frame() -> void:
 		bridge.announce(slot)
 	else:
 		# Compatibility has no CompositorEffect or RenderingDevice.
-		for view in views:
-			var viewport: SubViewport = view.viewport
-			var image := viewport.get_texture().get_image()
-			if image == null or not bridge.copy_image(slot, image, view.rect.position):
+		for index in views.size():
+			var image := _drawn(index).get_texture().get_image()
+			if image == null or not bridge.copy_image(slot, image, views[index].rect.position):
 				_error("Impossible de copier l’image de l’aperçu.")
 				return
 		bridge.image_ready(slot)
@@ -1350,7 +1363,7 @@ func _draw_frame() -> void:
 	if pixel_probe:
 		pixel_probe = false
 		RenderingServer.force_sync()
-		var image := stage.get_texture().get_image()
+		var image := _drawn(0).get_texture().get_image()
 		var pixel := image.get_pixelv(Vector2i(Vector2(image.get_size()) * pixel_probe_at))
 		_report({"kind": "pixels", "color": [pixel.r, pixel.g, pixel.b]})
 	if guides_probe and unfinished == 0:
@@ -1362,12 +1375,17 @@ func _draw_frame() -> void:
 			viewports.append(view.viewport)
 			cameras.append(view.camera)
 		_report({"kind": "guides", "views": guides.probe(viewports, cameras)})
+	proposal.drawn()
 	if probe_axis >= 0:
 		_verify_gizmo_pixels()
 	if probe_mirrors:
 		_verify_mirror_pixels()
 	if probe_marquee and marquee.dragged and marquee.bounds.has_area():
 		_verify_box_pixels()
+
+## What a view puts in the image: the open scene, or the one that an agent proposes.
+func _drawn(index: int) -> SubViewport:
+	return proposal.screen(index) if proposal.shown else views[index].viewport
 
 ## The cameras that show the guides, and null for the views that show the game.
 func _guide_cameras() -> Array[Camera3D]:

@@ -97,6 +97,10 @@ C’est le vrai éditeur : mêmes commandes, mêmes clics, mêmes touches. Chaqu
   un fichier de la copie, dans `/private/tmp/swb-session.NOM/project`.
 - `drag A B` prend un contrôle à la souris et le lâche sur un autre, comme `drag row:Mur row:Maison`.
   `save_branch FICHIER` enregistre la branche choisie sans le dialogue du système.
+- `hold A B` fait pareil sans lâcher, et donne la place où `drop X Y` lâche. `press_view` clique au milieu de la vue,
+  et `picture FICHIER.png` enregistre ce que Godot y a dessiné, sans l’interface.
+- `run AgentAccess` allume [la connexion d’un agent](docs/agent.md) : le client s’essaie alors sur la session,
+  avec le dossier `home` de la copie dans `HOME` et `USERPROFILE`.
 - `text` donne le texte de la scène, `resize LARGEUR HAUTEUR` change la taille, `shot FICHIER.png`
   photographie la fenêtre avec la vue 3D.
 - Une commande ou une modification refusée (`error`), ou une erreur de Godot (`errors`), sort avec le code 1.

@@ -54,14 +54,31 @@ func apply(next: Dictionary, world: Node) -> void:
 
 ## Turns the previews off where the scene has its own.
 func follow(world: Node) -> void:
-	var lit: bool = settings.get("sun", true) and world is Node3D and not _has(world, SUN)
+	var lit := _lit(world)
 	if lit and not sun.is_inside_tree():
 		stage.add_child(sun)
 	elif not lit and sun.get_parent():
 		sun.get_parent().remove_child(sun)
 	# The fallback gives way by itself to a WorldEnvironment of the scene.
-	var shown := environment if settings.get("environment", true) else bare
-	stage.find_world_3d().fallback_environment = flat if world is CanvasItem else shown
+	stage.find_world_3d().fallback_environment = _around(world)
+
+func _lit(world: Node) -> bool:
+	return settings.get("sun", true) and world is Node3D and not _has(world, SUN)
+
+func _around(world: Node) -> Environment:
+	if world is CanvasItem:
+		return flat
+	return environment if settings.get("environment", true) else bare
+
+## The same light for a scene held in another view. The caller frees the sun it gets, if any.
+func light(view: SubViewport, world: Node) -> Node:
+	# Its own sky: a shared one is filtered again for each view, and the open scene changes a little.
+	view.find_world_3d().fallback_environment = _around(world).duplicate(true)
+	if not _lit(world):
+		return null
+	var copy := sun.duplicate()
+	view.add_child(copy)
+	return copy
 
 func release() -> void:
 	stage.find_world_3d().fallback_environment = null

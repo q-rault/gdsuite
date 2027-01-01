@@ -33,6 +33,7 @@ impl Render for Workbench {
         self.follow_tile_set();
         self.follow_sprites();
         self.follow_comparison(cx);
+        self.follow_proposal(cx);
         self.follow_batch(cx);
         self.follow_node_classes();
         if std::mem::take(&mut self.naming_scene) {
@@ -303,6 +304,7 @@ impl Render for Workbench {
                     )
             }))
             .children(self.drop_preview(cx))
+            .children(self.proposal_card(window, cx))
             .children(self.workspace_controls(window, cx))
             .children(self.panel_menu(window, cx))
             .children(self.create_dialog(window, cx))

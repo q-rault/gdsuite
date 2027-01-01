@@ -44,7 +44,7 @@ trash = "5"
 anyhow = { version = "1", optional = true }
 gpui_renderer_d3d11 = { version = "=0.3.0", optional = true, features = ["test-support"] }
 windows = { version = "0.62", optional = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [features]
 # The test build: runs without a window, and records GIFs of the end-to-end

@@ -178,6 +178,14 @@ Dans ces quatre interfaces, un script, un shader, `project.godot`, un `.md`, un 
 - **Lignes qui restent en haut** : l’arbre de scène de Godot 4.8 le fait (`max_sticky_tree_items`), pas son éditeur de code : rien de tel dans `code_edit.cpp` ni `text_edit.cpp`.
 - **Autrement** : un éditeur externe.
 
+### Voir ce qu’un agent propose avant de l’accepter
+
+Un agent lancé sur le même ordinateur peut modifier la scène ouverte, ou proposer un changement. La vue montre le résultat sans toucher à la scène, avec une bascule **Avant / Après**, puis la personne accepte ou refuse. La connexion est éteinte tant qu’elle ne l’allume pas. Voir [agent.md](agent.md).
+
+- **Dans Godot** : deux serveurs acceptent un programme extérieur, l’un pour [les scripts](https://github.com/godotengine/godot/blob/6b1d9928d/modules/gdscript/language_server/gdscript_language_server.cpp), l’autre pour [le débogage](https://github.com/godotengine/godot/blob/6b1d9928d/editor/debugger/debug_adapter/debug_adapter_server.cpp). Aucun ne modifie la scène ouverte.
+- **Autrement** : un greffon peut ouvrir sa propre connexion, mais rien ne montre le résultat à part avant de l’appliquer.
+- **Pas encore de démo.**
+
 ### Éditer une scène sans lancer ses scripts
 
 L’aperçu lit les propriétés exportées, puis retire les scripts des nœuds avant de les afficher, même les `@tool`. Un script qui plante ou qui boucle n’empêche donc pas de modifier sa scène. *(Idée 4)*

@@ -293,6 +293,21 @@ impl<V: Named> Host<V> {
 
     /// Takes one control with the mouse and leaves it on another one.
     pub(crate) fn drag(&mut self, from: &str, to: &str) -> Result<(), String> {
+        let end = self.hold(from, to)?;
+        self.drop(end);
+        Ok(())
+    }
+
+    /// Lets go of what the mouse holds.
+    pub(crate) fn drop(&mut self, position: gpui::Point<gpui::Pixels>) {
+        self.act(|window, cx| {
+            let up = gpui::MouseUpEvent { button: MouseButton::Left, position, click_count: 1, ..Default::default() };
+            window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
+        });
+    }
+
+    /// Takes one control with the mouse, and brings it over another one: the place where it is.
+    pub(crate) fn hold(&mut self, from: &str, to: &str) -> Result<gpui::Point<gpui::Pixels>, String> {
         let mut center = |name: &str| {
             let hitbox = self.probe(name)?;
             let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
@@ -315,11 +330,7 @@ impl<V: Named> Host<V> {
             });
             self.draw();
         }
-        self.act(|window, cx| {
-            let up = gpui::MouseUpEvent { button, position: end, click_count: 1, ..Default::default() };
-            window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
-        });
-        Ok(())
+        Ok(end)
     }
 
     pub(crate) fn draw(&mut self) {
