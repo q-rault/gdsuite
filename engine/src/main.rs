@@ -1,6 +1,7 @@
 mod canvas;
 mod desktop;
 mod extension;
+mod gdscript;
 mod navigation;
 mod pack;
 mod project;
@@ -58,6 +59,11 @@ fn main() -> Result<()> {
         && mode == "--extension-trial"
     {
         return project::extension(Path::new(descriptor));
+    }
+    if let [mode, root, script] = args.as_slice()
+        && mode == "--gdscript-test"
+    {
+        return gdscript::test(Path::new(root), &script.to_string_lossy());
     }
     if let [mode, root, destination] = args.as_slice()
         && mode == "--export-pack"
