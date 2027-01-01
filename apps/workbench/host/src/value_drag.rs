@@ -272,7 +272,7 @@ impl Workbench {
             self.values.shown = None;
             self.end_live();
             if !error.is_empty() {
-                self.status = error;
+                self.refuse(error);
             }
         }
         true
@@ -458,7 +458,7 @@ impl Workbench {
                         cx.listener(move |this, _, _, cx| {
                             this.number_input = None;
                             if let Err(error) = this.edit_property(&name, value.clone()) {
-                                this.status = error;
+                                this.refuse(error);
                             }
                             cx.notify();
                         }),

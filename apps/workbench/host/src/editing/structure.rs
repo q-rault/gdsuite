@@ -102,7 +102,7 @@ impl Workbench {
                 let action = Action::Rename { node: input.path.clone(), name: input.text.clone() };
                 self.status.clear();
                 if let Err(error) = self.act(action) {
-                    self.status = error;
+                    self.refuse(error);
                     self.rename_input = Some(input);
                 }
             }
@@ -172,13 +172,13 @@ impl Workbench {
             return;
         }
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
             return;
         }
         self.number_input = None;
         self.rename_input = None;
         if let Err(error) = self.act(Action::Duplicate { nodes: self.selected_paths.to_vec(), labels: None }) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -194,7 +194,7 @@ impl Workbench {
                 true
             }
             Err(error) => {
-                self.status = error;
+                self.refuse(error);
                 false
             }
         }
@@ -202,7 +202,7 @@ impl Workbench {
 
     pub(crate) fn cut_nodes(&mut self) {
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
         } else if self.copy_nodes() {
             let cut = (self.scene.clone(), self.document.history_place().0);
             if let Some(clip) = &mut self.clipboard {
@@ -218,14 +218,14 @@ impl Workbench {
             return;
         }
         let Some(clip) = self.clipboard.clone() else {
-            self.status = "Copiez d’abord des nœuds.".into();
+            self.refuse("Copiez d’abord des nœuds.".into());
             return;
         };
         let chosen = match self.selected_paths.as_slice() {
             [] => ".",
             [path] => path,
             _ => {
-                self.status = "Sélectionnez un seul nœud où coller.".into();
+                self.refuse("Sélectionnez un seul nœud où coller.".into());
                 return;
             }
         }
@@ -240,7 +240,7 @@ impl Workbench {
         });
         if let Err(error) = result {
             self.pasting = None;
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -262,7 +262,7 @@ impl Workbench {
             return;
         }
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
             return;
         }
         let result = match self.document.reorder(&self.selected_paths, up) {
@@ -271,7 +271,7 @@ impl Workbench {
             Err(error) => Err(error),
         };
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -302,16 +302,16 @@ impl Workbench {
             [path] => path.as_str(),
             [] => ".",
             _ => {
-                self.status = "Sélectionnez un seul parent pour le nouveau nœud.".into();
+                self.refuse("Sélectionnez un seul parent pour le nouveau nœud.".into());
                 return None;
             }
         };
         let Some(row) = self.nodes.iter().find(|row| row.path == parent && row.canvas && row.local) else {
-            self.status = "Sélectionnez un parent 2D local.".into();
+            self.refuse("Sélectionnez un parent 2D local.".into());
             return None;
         };
         if row.container && !kind.is_control() {
-            self.status = "Choisissez un Control à ajouter dans ce conteneur.".into();
+            self.refuse("Choisissez un Control à ajouter dans ce conteneur.".into());
             return None;
         }
         Some(parent.to_owned())
@@ -351,13 +351,13 @@ impl Workbench {
             return;
         }
         if !self.can_edit_structure() {
-            self.status = "Sélectionnez des nœuds locaux autres que la racine.".into();
+            self.refuse("Sélectionnez des nœuds locaux autres que la racine.".into());
             return;
         }
         self.number_input = None;
         self.rename_input = None;
         if let Err(error) = self.act(Action::Delete { nodes: self.selected_paths.to_vec() }) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 }

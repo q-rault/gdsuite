@@ -117,8 +117,7 @@ impl Workbench {
             self.stage_instance(&relative, &text, InstancePlacement::Viewport(position))
         });
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "instancing failed: {error}");
-            self.status = error;
+            self.refuse_edit("instancing failed", error);
             self.update_gizmo();
         }
         cx.notify();
@@ -144,7 +143,7 @@ impl Workbench {
             Err("Godot n’a pas donné de nom à cette instance.".into())
         };
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
         }
         cx.notify();
         Flow::Continue(())
@@ -189,7 +188,7 @@ impl Workbench {
             self.document.create_node(kind, position, &self.selected_paths, &live)
         }.and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
             self.update_gizmo();
         }
         Flow::Continue(())
@@ -251,7 +250,7 @@ impl Workbench {
                     None => self.document.commit_reload(change),
                 };
                 if let Err(error) = kept {
-                    self.status = error;
+                    self.refuse(error);
                     cx.notify();
                     return Flow::Break(None);
                 }

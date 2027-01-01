@@ -81,12 +81,8 @@ impl Workbench {
             if !cancelled
                 && let Err(error) = self.apply_single_transform(&edit, pose, override_delta)
             {
-                assert!(
-                    self.verify.is_none(),
-                    "test could not apply the transform: {error}"
-                );
                 self.restore_pose(&edit.path, edit.before);
-                self.status = error;
+                self.refuse_edit("test could not apply the transform", error);
                 cx.notify();
                 return Flow::Break(None);
             }
@@ -156,7 +152,7 @@ impl Workbench {
                         panic!("{error}");
                     }
                     if self.restore_group(&before) {
-                        self.status = error;
+                        self.refuse(error);
                     }
                 }
             }

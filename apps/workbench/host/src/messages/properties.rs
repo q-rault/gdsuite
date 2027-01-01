@@ -56,8 +56,7 @@ impl Workbench {
                 .and_then(|change| self.stage_edit(change)),
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "canvas edit failed: {error}");
-            self.status = error;
+            self.refuse_edit("canvas edit failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -79,8 +78,7 @@ impl Workbench {
             self.resource_created();
         }
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "property edit failed: {error}");
-            self.status = error;
+            self.refuse_edit("property edit failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -98,8 +96,7 @@ impl Workbench {
             None => self.resource_saved(&path, &embedded, &file, &text, &uid, &kind),
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "resource save failed: {error}");
-            self.status = error;
+            self.refuse_edit("resource save failed", error);
         }
         cx.notify();
         Flow::Continue(())
@@ -120,9 +117,8 @@ impl Workbench {
         };
         let result = change.and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "resource file edit failed: {error}");
             self.discard_new_shader();
-            self.status = error;
+            self.refuse_edit("resource file edit failed", error);
         } else {
             self.open_new_shader(cx);
         }

@@ -138,7 +138,7 @@ impl Workbench {
         if let Some((actions, focus, then)) = self.actions.held.take()
             && let Err(error) = self.compute(actions, focus, then)
         {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -154,7 +154,7 @@ impl Workbench {
             write::write(&self.shown(), tree, &steps, &names, &answer.facts, focus)
         };
         if let Err(error) = then(self, plan) {
-            self.status = error;
+            self.refuse(error);
         }
         cx.notify();
         Flow::Continue(())

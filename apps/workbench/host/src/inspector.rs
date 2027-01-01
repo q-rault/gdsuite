@@ -152,7 +152,7 @@ impl Workbench {
         }
         let [position, rotation, scale] = Component::ALL.map(|one| (one == component).then(|| serde_json::json!(value)));
         if let Err(error) = self.act(Action::Transform { node: self.selection.clone(), position, rotation, scale }) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 
@@ -326,7 +326,7 @@ impl Workbench {
                             self.status.clear();
                         }
                     }
-                    Err(error) => self.status = error,
+                    Err(error) => self.refuse(error),
                 }
             }
             "backspace" | "delete" => {
@@ -476,7 +476,7 @@ impl Workbench {
                             if let Some(next) = next {
                                 this.number_input = None;
                                 if let Err(error) = this.set_optic(property, next) {
-                                    this.status = error;
+                                    this.refuse(error);
                                 }
                             } else {
                                 let text = match value {
@@ -845,7 +845,7 @@ impl Workbench {
                                     None => Ok(()),
                                 });
                                 if let Err(error) = result {
-                                    this.status = error;
+                                    this.refuse(error);
                                 }
                                 cx.notify();
                             }
@@ -913,7 +913,7 @@ impl Workbench {
                                         })
                                 };
                                 if let Err(error) = result {
-                                    this.status = error;
+                                    this.refuse(error);
                                 }
                                 cx.notify();
                             }
