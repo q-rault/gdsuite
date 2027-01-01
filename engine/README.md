@@ -1,0 +1,70 @@
+# GDSuite Engine
+
+GDSuite Engine is a standalone Rust runtime for a small subset of Godot
+standard projects. The [roadmap](ROADMAP.md) describes the compatibility goal
+and the milestones beyond this first headless project.
+
+This directory is its own Cargo workspace, with its own lockfile, build output
+and CI. It has no release integration with the CLI or Workbench. The binary
+uses the repository's gdsyntax parser for project settings, scenes and GDScript.
+It lowers supported statements to print and movement instructions and runs them
+without Godot. This subset needs no type inference or engine API database.
+
+## Run the project
+
+Run from the repository root with Rust 1.96 or later.
+
+```sh
+cargo build --locked --manifest-path engine/Cargo.toml
+engine/target/debug/gdsuite-engine --path engine/conformance/node2d -- 3
+```
+
+On Windows use the executable with the `.exe` suffix. The signed integer after
+`--` is the project's first user argument. Each node moves by that many units
+along X and one along Y on entry. The script prints the inherited translation,
+then prints local and global coordinates on readiness and resets its position.
+The runtime exits after startup. There is no frame loop.
+
+## Conformance contract v1
+
+The oracle is the official standard [Godot 4.8-stable release](https://github.com/godotengine/godot/releases/tag/4.8-stable),
+build `4.8.stable.official.6b1d9928d`. The CI target is Linux x86-64 headless.
+Windows x86-64 supports local comparison with the console executable.
+The 4.6.3 research benchmarks retain their original reference version.
+
+| Area | Covered by [the project](conformance/node2d) | Outside v1 |
+| --- | --- | --- |
+| Loading | Config v5, application name and main scene, format 3 text scene, project-local res:// script paths and external IDs | UID lookup, scene instancing, imports, autoloads |
+| Tree | Named Node2D nodes, parents declared first, nested descendants and siblings, shared script | Tree changes, signals, processing, shutdown |
+| Startup | All `_enter_tree` calls in preorder, then `_ready` in postorder, preserving sibling order | Other callbacks, deferred work |
+| Transforms | Local position, translated global position, self writes with `=` and `+=`, integer Vector2 components and sums from −99999 to 99999 | Fractional coordinates, rotation, scale, writes to other nodes |
+| GDScript | `extends Node2D`, zero-argument callbacks, `print` of strings, name and positions, `Vector2` with decimal integers or `OS.get_cmdline_user_args()[0].to_int()` | General expressions, control flow, arbitrary calls, device input |
+
+Unsupported node types, properties and script instructions produce errors.
+The loader assumes valid projects within the contract. It does not implement
+Godot's full validation or diagnostics.
+
+## Reproduce the comparison
+
+Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
+and the default Cargo target directory. Build as above, then run
+
+```sh
+cargo fmt --manifest-path engine/Cargo.toml --all --check
+cargo clippy --manifest-path engine/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path engine/Cargo.toml --locked
+python engine/conformance/compare.py
+```
+
+The [runner](conformance/compare.py) checks the build ID and launches both
+binaries on the same files with inputs `3` and `-5`. A third case changes a
+node name, initial translation, print label and reset vector in a temporary
+copy. Godot runs with `--headless --no-header --quit`. The runner compares all
+stdout in order, normalizing line endings only. It fails on an empty trace,
+a difference, unchanged input behavior, a nonzero exit, an error diagnostic
+or a 15-second process timeout. It ignores the Windows sandbox's certificate
+store error and keeps the original stderr.
+
+Find stdout and stderr for each run in `engine/target/conformance/`.
+The [engine workflow](../.github/workflows/engine.yml) uploads them even on
+failure and retains them for 14 days.

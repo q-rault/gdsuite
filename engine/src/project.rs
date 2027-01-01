@@ -1,0 +1,161 @@
+use std::{collections::HashMap, fs, path::Path, rc::Rc};
+
+use anyhow::{Context, Result, bail, ensure};
+use gdsyntax::resource::{self, Section};
+
+use crate::{Node, Position, script};
+
+fn read(root: &Path, uri: &str) -> Result<String> {
+    let relative = uri.strip_prefix("res://").context("expected res:// path")?;
+    let path = root
+        .join(relative)
+        .canonicalize()
+        .with_context(|| format!("resolve {uri}"))?;
+    ensure!(path.starts_with(root), "resource outside project: {uri}");
+    fs::read_to_string(path).with_context(|| format!("read {uri}"))
+}
+
+fn fields(section: &Section, allowed: &[&str]) -> Result<()> {
+    for field in section.header().context("missing header")?.fields() {
+        let key = field.name().context("missing field name")?;
+        ensure!(
+            allowed.contains(&key.as_str()),
+            "unsupported header field {key}"
+        );
+    }
+    Ok(())
+}
+
+pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
+    let root = path.canonicalize()?;
+    let config = resource::parse_config(read(&root, "res://project.godot")?);
+    ensure!(
+        !config.has_errors(),
+        "invalid project.godot: {:?}",
+        config.errors()
+    );
+    for property in config.file().properties() {
+        ensure!(
+            property.key() == "config_version"
+                && property.value().and_then(|v| v.as_int()) == Some(5),
+            "expected config_version=5, found {}",
+            property.key()
+        );
+    }
+    for section in config.file().sections() {
+        ensure!(
+            section.name().as_deref() == Some("application"),
+            "unsupported project section {:?}",
+            section.name()
+        );
+        for p in section.properties() {
+            ensure!(
+                matches!(p.key().as_str(), "config/name" | "run/main_scene"),
+                "unsupported project setting {}",
+                p.key()
+            );
+        }
+    }
+    let main = config
+        .file()
+        .section("application")
+        .and_then(|s| s.property("run/main_scene"))
+        .and_then(|v| v.as_str())
+        .context("missing application/run/main_scene")?;
+    let scene = resource::parse(read(&root, &main)?);
+    ensure!(!scene.has_errors(), "invalid {main}: {:?}", scene.errors());
+    let mut sections = scene.file().sections();
+    let header = sections.next().context("empty scene")?;
+    ensure!(
+        header.name().as_deref() == Some("gd_scene")
+            && header.field("format").and_then(|v| v.as_int()) == Some(3),
+        "expected gd_scene format 3"
+    );
+    fields(&header, &["format", "load_steps", "uid"])?;
+    let mut scripts = HashMap::new();
+    let mut paths = HashMap::new();
+    let mut nodes: Vec<Node> = Vec::new();
+    for section in sections {
+        match section.name().as_deref() {
+            Some("ext_resource") => {
+                fields(&section, &["type", "path", "id", "uid"])?;
+                ensure!(
+                    section.field_str("type").as_deref() == Some("Script"),
+                    "only Script resources supported"
+                );
+                let uri = section.field_str("path").context("missing script path")?;
+                let id = section.field_str("id").context("missing script id")?;
+                let script = script::compile(&read(&root, &uri)?, input).with_context(|| uri)?;
+                ensure!(
+                    scripts.insert(id, Rc::new(script)).is_none(),
+                    "duplicate script id"
+                );
+            }
+            Some("node") => {
+                fields(&section, &["name", "type", "parent", "unique_id"])?;
+                ensure!(
+                    section.field_str("type").as_deref() == Some("Node2D"),
+                    "only Node2D supported"
+                );
+                let name = section.field_str("name").context("missing node name")?;
+                ensure!(
+                    !name.is_empty() && !name.contains(['/', '.', ':', '@', '%', '"']),
+                    "invalid node name {name}"
+                );
+                let mut node = Node {
+                    name,
+                    ..Node::default()
+                };
+                let index = nodes.len();
+                let path = if index == 0 {
+                    ensure!(
+                        section.field("parent").is_none(),
+                        "root cannot have a parent"
+                    );
+                    ".".to_owned()
+                } else {
+                    let parent = section.field_str("parent").context("missing parent")?;
+                    let id: usize = *paths
+                        .get(&parent)
+                        .with_context(|| format!("unknown parent {parent}"))?;
+                    nodes[id].children.push(index);
+                    if parent == "." {
+                        node.name.clone()
+                    } else {
+                        format!("{parent}/{}", node.name)
+                    }
+                };
+                ensure!(paths.insert(path, index).is_none(), "duplicate node path");
+                for property in section.properties() {
+                    let value = property.value().context("missing property value")?;
+                    match property.key().as_str() {
+                        "position" => {
+                            let parts = value.items();
+                            ensure!(
+                                value.constructor().as_deref() == Some("Vector2")
+                                    && parts.len() == 2,
+                                "expected Vector2"
+                            );
+                            let component = |i: usize| -> Result<i32> {
+                                Ok(parts[i]
+                                    .as_int()
+                                    .context("expected integer coordinate")?
+                                    .try_into()?)
+                            };
+                            node.position = Position::new(component(0)?, component(1)?)?;
+                        }
+                        "script" => {
+                            let id = value.ext_resource_id().context("expected ExtResource")?;
+                            node.script = scripts.get(&id).context("unknown script id")?.clone();
+                        }
+                        key => bail!("unsupported node property {key}"),
+                    }
+                }
+                nodes.push(node);
+            }
+            other => bail!("unsupported scene section {other:?}"),
+        }
+    }
+    ensure!(!nodes.is_empty(), "scene has no root");
+    Ok(nodes)
+}

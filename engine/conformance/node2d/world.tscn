@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://motion.gd" id="1_move"]
+
+[node name="World" type="Node2D"]
+position = Vector2(10, -2)
+script = ExtResource("1_move")
+
+[node name="Rig" type="Node2D" parent="."]
+position = Vector2(-4, 8)
+script = ExtResource("1_move")
+
+[node name="Tip" type="Node2D" parent="Rig"]
+position = Vector2(1, 3)
+script = ExtResource("1_move")
+
+[node name="Marker" type="Node2D" parent="."]
+script = ExtResource("1_move")
