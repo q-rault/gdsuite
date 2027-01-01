@@ -19,9 +19,9 @@ jobs:
       - id: versions
         uses: ./.github/actions/godot-versions
         with:
-          # macOS runners are scarce: pull requests don't wait for one.
-          every-version-on: ${{ github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]' }}
-          latest-on: '[]'
+          every-version-on: '["ubuntu-latest", "windows-latest"]'
+          # macOS runners are scarce: one version, and pull requests don't wait for it.
+          latest-on: ${{ github.event_name == 'pull_request' && '[]' || '["macos-latest"]' }}
 
   setup:
     needs: versions

@@ -29,7 +29,9 @@ GESTURES = [
 def ask(editor, actions, *words):
     """What the session answers, refusals included."""
     done = subprocess.run([editor.program, "--do", editor.folder / "socket", "do", json.dumps(actions), *words], capture_output=True, text=True, encoding="utf-8")
-    return json.loads(done.stdout)
+    answer = json.loads(done.stdout)
+    assert done.returncode == ("error" in answer or "errors" in answer), f"code {done.returncode} : {answer}"
+    return answer
 
 
 def seen(editor):

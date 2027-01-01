@@ -5,7 +5,7 @@ name: rerun no runner
 
 on:
   workflow_run:
-    workflows: [ci, workbench]
+    workflows: [ci, workbench, workbench macos]
     types: [completed]
 
 permissions:
