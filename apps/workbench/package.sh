@@ -4,7 +4,7 @@
 # archive: FOLDER/GDSuite Workbench.app and FOLDER/gdsuite-workbench-macos-ARCH.zip.
 #
 # The app is the launcher, with open.sh and the compiled editor in its resources. It
-# still needs Python 3 and Godot 4.8. WORKBENCH_VERSION gives its version, by default
+# still needs Godot 4.8. WORKBENCH_VERSION gives its version, by default
 # the one of host/Cargo.toml.in.
 set -eu
 editor=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
@@ -28,7 +28,7 @@ inside="$app/Contents/Resources/workbench"
 mkdir -p "$app/Contents/MacOS" "$inside/prebuilt" "$inside/tools"
 cp "$editor/host/Workbench.icns" "$app/Contents/Resources/"
 cp "$editor/../../LICENSE"* "$app/Contents/Resources/"
-cp "$editor/open.sh" "$editor/preview_cache.py" "$inside/"
+cp "$editor/open.sh" "$inside/"
 cp -R "$editor/preview" "$inside/"
 cp "$editor/tools/system.sh" "$inside/tools/"
 cp "$target/release/libengine.dylib" "$inside/prebuilt/"
@@ -57,6 +57,7 @@ swiftc -O -target "$arch-apple-macos$MACOSX_DEPLOYMENT_TARGET" "$editor/launcher
 
 # Signed without an account, from the inside out. Apple Silicon asks for at least that.
 codesign --force --sign - "$inside/prebuilt/libengine.dylib"
+codesign --force --sign - "$inside/prebuilt/GDSuite Workbench.app/Contents/MacOS/kept-import"
 codesign --force --sign - "$inside/prebuilt/GDSuite Workbench.app"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"

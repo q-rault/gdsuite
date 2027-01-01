@@ -48,7 +48,7 @@ class Opened(unittest.TestCase):
 
     def test_a_source_that_left_the_repository_leaves_the_build(self):
         build = self.root / "cache/build"
-        gone = [build / folder / "gone.rs" for folder in ("engine/src", "shared/src", "host/src")]
+        gone = [build / folder / "gone.rs" for folder in ("engine/src", "kept_import/src", "shared/src", "host/src")]
         for path in gone:
             path.parent.mkdir(parents=True)
             path.touch()

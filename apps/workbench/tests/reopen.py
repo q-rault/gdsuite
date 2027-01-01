@@ -9,6 +9,7 @@ try:
 except ImportError:
     fcntl = None
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -23,12 +24,7 @@ import time
 SHELL = ["sh"] if sys.platform == "win32" else []
 editor = Path(__file__).resolve().parent.parent
 project, scene = Path(sys.argv[1]).resolve(), sys.argv[2]
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(editor))
-import preview_cache
-
 imports = Path(os.environ.get("WORKBENCH_CACHE") or editor / ".build").resolve() / "imports"
-entry = preview_cache.entry_of(imports, project)
 SAID = {
     "new": "Importation de la copie de prévisualisation…",
     "update": "Importation des changements…",
@@ -83,8 +79,18 @@ def result(copy):
     }
 
 
-def forget():
-    subprocess.run([sys.executable, editor / "preview_cache.py", "forget", project, imports], check=True)
+def kept_entry():
+    """Where open.sh keeps the import of this project."""
+    found = []
+    for state in imports.glob("*/state.json"):
+        try:
+            if Path(json.loads(state.read_text(encoding="utf-8"))["project"]) == project:
+                found.append(state.parent)
+        except (OSError, ValueError):
+            # Another test replaces its own.
+            continue
+    [entry] = found
+    return entry
 
 
 def check(name, expected):
@@ -130,7 +136,6 @@ def edit(path, change):
     file.write_text(change(file.read_text()))
 
 
-forget()
 script, picture = project / "reopen_probe.gd", project / "reopen_probe.png"
 original = (project / scene).read_bytes()
 script.write_text("class_name ReopenProbe\nextends Node\n")
@@ -142,6 +147,7 @@ settings = Path(f"{pictures[0]}.import").read_text().replace(pictures[0].name, p
 Path(f"{picture}.import").write_text(re.sub(r'uid="[^"]*"', 'uid="uid://b4reopenprobe2"', settings))
 
 check("first opening", "new")
+entry = kept_entry()
 check("no change", "ready")
 edit(scene, lambda text: text + "\n")
 script.write_text("class_name ReopenProbe\nextends Node\n\nvar speed := 2\n")

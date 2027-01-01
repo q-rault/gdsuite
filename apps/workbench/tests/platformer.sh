@@ -149,10 +149,13 @@ tmp=$(mktemp -d "$temporary/swb-test.XXXXXX")
 # mode began with: its import is kept between modes. See tools/check_import.py.
 # `scratch` for the modes that read what the import says of every file.
 import_project() {
-  if [ -n "${WORKBENCH_ISOLATED:-}" ] || [ "${2:-}" = scratch ]; then
+  kept="${WORKBENCH_CACHE:-"$tests/../.build"}"
+  tool="$kept/${WORKBENCH_HEADLESS:+demo/}GDSuite Workbench.app/Contents/MacOS/kept-import$exe"
+  # Nothing is compiled yet when this script runs alone for the first time.
+  if [ -n "${WORKBENCH_ISOLATED:-}" ] || [ "${2:-}" = scratch ] || [ ! -x "$tool" ]; then
     perl -e 'alarm 120; exec @ARGV' "$godot" --headless --path "$tmp/project" --import > "$1" 2>&1
   else
-    python3 "$tests/../tools/check_import.py" "$tmp/started" "$tmp/project" "${WORKBENCH_CACHE:-"$tests/../.build"}/imports-checks" "$godot" "$1"
+    python3 "$tests/../tools/check_import.py" "$tmp/started" "$tmp/project" "$kept/imports-checks" "$godot" "$1" "$tool"
   fi
 }
 # An editor that fails leaves the game it launched: it runs on this folder only.
@@ -1994,7 +1997,7 @@ if [ "$mode" = late ]; then
   WORKBENCH_STEP=prebuilt WORKBENCH_CACHE=${WORKBENCH_CACHE:-"$editor/.build"}
   export WORKBENCH_STEP WORKBENCH_CACHE
   mkdir "$tmp/editor"
-  cp -R "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview" "$editor/tools" "$tmp/editor/"
+  cp -R "$editor/open.sh" "$editor/preview" "$editor/tools" "$tmp/editor/"
   python3 "$tests/late_answers.py" "$tmp/editor/preview/engine.gd"
   cp -R "$tmp/project" "$tmp/late-before"
   open="$tmp/editor/open.sh"

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["engine", "shared"]
+members = ["engine", "kept_import", "shared"]
 exclude = ["host"]
 
 [profile.release]

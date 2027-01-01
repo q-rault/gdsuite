@@ -1,6 +1,6 @@
 name: workbench package
 
-# The app for macOS that opens Workbench without Rust: makes it, then opens a project
+# The app for macOS that opens Workbench without Rust or Python: makes it, then opens a project
 # with it as its user would, in a real window. Nothing is published: the app stays with
 # the run for 7 days, to be tried on a Mac.
 #
@@ -12,7 +12,7 @@ on:
       - .github/workflows/workbench-package.yml
       - apps/workbench/package.sh
       - apps/workbench/open.sh
-      - apps/workbench/preview_cache.py
+      - apps/workbench/kept_import/**
       - apps/workbench/launcher/**
       - apps/workbench/tools/system.sh
   workflow_dispatch:
@@ -48,7 +48,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
-      - name: Open a project with it, without Rust
+      - name: Open a project with it, without Rust or Python
         timeout-minutes: 8
         run: |
           # As for its user: Godot in Applications, and nothing of what compiled the app.
@@ -62,6 +62,12 @@ jobs:
           printf '[gd_scene format=3]\n\n[node name="Main" type="Node3D"]\n' > "$tried/game/main.tscn"
           app="$tried/GDSuite Workbench.app"
           logs="$HOME/Library/Logs/GDSuite Workbench"
+          # The launcher looks here first. macOS has no Python of its own: this one says who asks for it.
+          mkdir -p "$HOME/.cargo/bin"
+          for name in python python3; do
+            printf '#!/bin/sh\necho "$0 $*" >> "%s/python-used"\nexit 1\n' "$tried" > "$HOME/.cargo/bin/$name"
+            chmod +x "$HOME/.cargo/bin/$name"
+          done
           env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin "$app/Contents/MacOS/launch-workbench" "$tried/game" &
           launcher=$!
           opened=
@@ -75,5 +81,6 @@ jobs:
           ps -axo command= | grep -F "$app/Contents/Resources/workbench/prebuilt/GDSuite Workbench.app/Contents/MacOS/gdsuite-workbench" | grep -v grep
           pkill -f "$tried" || true
           test -n "$opened"
+          if [ -e "$tried/python-used" ]; then cat "$tried/python-used"; exit 1; fi
           # Opening a project writes nothing into the app, or its signature breaks.
           codesign --verify --deep --strict "$app"
