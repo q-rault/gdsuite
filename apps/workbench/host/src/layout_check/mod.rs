@@ -57,6 +57,21 @@ struct Screen {
     controls: BTreeMap<String, BTreeSet<String>>,
 }
 
+impl Screen {
+    /// Whether the width of a text alone can explain that this control is not
+    /// there: a row that fits has neither of its arrows, and a header shows its
+    /// other name. A row that does not fit still fails: its hidden tabs are problems.
+    fn fits_otherwise(&self, control: &str, size: &str) -> bool {
+        let seen = |name: &str| self.controls.get(name).is_some_and(|sizes| sizes.contains(size));
+        if let Some(row) = control.strip_prefix("strip:").and_then(|name| name.strip_suffix(":left").or_else(|| name.strip_suffix(":right"))) {
+            return ["left", "right"].iter().all(|side| !seen(&format!("strip:{row}:{side}")));
+        }
+        let Some((panel, _)) = control.strip_prefix("title:").and_then(|name| name.split_once(':')) else { return false };
+        let title = format!("title:{panel}:");
+        self.controls.keys().any(|name| name.starts_with(&title) && seen(name))
+    }
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 struct Entry {
     control: String,
@@ -114,7 +129,10 @@ impl Report {
     /// What the visit no longer sees, by name. A control is told once, with all
     /// the screens that lost it: a change of the toolbar is one line. New
     /// controls are only counted, since adding one is no fault.
-    fn lost(&self, before: &Screens) -> (Vec<String>, usize) {
+    ///
+    /// The list comes from macOS. Elsewhere (`other_font`), the interfaces in
+    /// the system's font have texts of another width: see `Screen::fits_otherwise`.
+    fn lost(&self, before: &Screens, other_font: bool) -> (Vec<String>, usize) {
         let mut lines = Vec::new();
         let mut lost = BTreeMap::<&str, Vec<String>>::new();
         let mut new = BTreeSet::new();
@@ -137,7 +155,9 @@ impl Report {
                     sizes = before.sizes.iter().map(String::as_str).collect();
                 }
                 let seen = |size: &str| screen.controls.get(control).is_some_and(|sizes| sizes.contains(size));
-                let gone: Vec<_> = sizes.into_iter().filter(|size| screen.sizes.contains(*size) && !screen.failed.contains(*size) && !seen(size)).collect();
+                // The Godot interface brings its own font.
+                let excused = |size: &str| other_font && !name.starts_with("Godot, ") && screen.fits_otherwise(control, size);
+                let gone: Vec<_> = sizes.into_iter().filter(|size| screen.sizes.contains(*size) && !screen.failed.contains(*size) && !seen(size) && !excused(size)).collect();
                 if !gone.is_empty() {
                     lost.entry(control).or_default().push(format!("{name}, {}", gone.join(", ")));
                 }
@@ -173,7 +193,7 @@ impl Report {
         let Visited { screens, controls, texts } = self.visited;
         let _ = writeln!(text, "layout: {screens} screens visited, {controls} controls and {texts} texts checked, and {} headers of narrow panels", self.headers);
         let mut failed = false;
-        let (lost, new) = self.lost(before);
+        let (lost, new) = self.lost(before, cfg!(not(target_os = "macos")));
         for line in lost {
             failed = true;
             let _ = writeln!(text, "FAIL {line}");

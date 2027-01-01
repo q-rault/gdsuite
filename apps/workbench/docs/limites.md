@@ -701,7 +701,7 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 - L’éditeur se compile et ses tests de bout en bout tournent sans fenêtre, mais rien n’est distribué : `open.sh` demande Git Bash, Python et Rust. GitHub ne vérifie pas encore Windows. *(Windows)*
 - La vraie fenêtre n’est pas testée. Elle n’a pas de boutons pour la réduire, l’agrandir et la fermer. *(Windows)*
 - L’image de la vue passe par le processeur, sans texture partagée. *(Windows)*
-- `layout` compare des mesures faites avec les polices de macOS : il échoue sur Windows. *(Windows)*
+- ~~`layout` compare des mesures faites avec les polices de macOS : il échoue sur Windows.~~ Levée : hors de macOS, une rangée qui tient en entier peut ne pas avoir de flèches, et un en-tête montrer l’autre nom de son panneau, sauf dans l’interface Godot, qui apporte sa police. Les tailles du Mac ne sont donc vérifiées que sur un Mac. *(Windows)*
 - Un jeu lancé par un test s’arrête avec son éditeur, mais pas au bout de deux minutes comme sur macOS et Linux. *(Windows)*
 - Un projet qui contient un lien symbolique ne s’ouvre que si Windows permet d’en créer, avec le mode développeur par exemple. *(Windows)*
 - Godot 4.8 s’arrête parfois pendant son démarrage ou un import, surtout quand plusieurs tournent à la fois. Son code de sortie est `0xc06d007f`, aussi avec `--version` seul, ou il signale une erreur de mémoire pendant l’import. Un mode peut donc échouer sans rapport avec le changement : lisez son journal, puis relancez-le. *(Windows)*
