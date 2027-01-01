@@ -49,7 +49,7 @@ class GodotTools(unittest.TestCase):
         self.assertEqual(gives("place rotation 30", "A"), {"action": "transform", "node": "A", "rotation": 30})
         self.assertEqual(gives("run Duplicate", "A", "B"), {"action": "duplicate", "nodes": ["A", "B"]})
         self.assertEqual(gives("run Delete", "A"), {"action": "delete", "nodes": ["A"]})
-        self.assertIsNone(gives("run Duplicate", "Mur"))
+        self.assertIsNone(gives("run Save", "Mur"))
         self.assertIsNone(gives("rename Porte", "Mur", "Lampe"))
 
     def test_the_list_of_actions_agrees_with_what_we_have(self):
