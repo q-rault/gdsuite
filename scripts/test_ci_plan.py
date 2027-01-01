@@ -180,7 +180,7 @@ class Plan(unittest.TestCase):
             ci_plan.main(ci_plan.gdsuite)
             ci_plan.main(ci_plan.workbench)
         self.assertEqual(self.out.read_text().splitlines(), [
-            "lint=true", 'unit=["ubuntu-latest", "windows-latest"]', "test=true", "install-scripts=true",
+            "lint=true", "package=true", 'unit=["ubuntu-latest", "windows-latest"]', "test=true", "install-scripts=true",
             "run=true", "modes=true",
         ])
 

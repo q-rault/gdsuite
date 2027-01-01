@@ -86,6 +86,7 @@ jobs:
       # Saves from main only: PR caches are not visible to other PRs.
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: clippy
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
       - run: python3 scripts/release.py check-version-sync
