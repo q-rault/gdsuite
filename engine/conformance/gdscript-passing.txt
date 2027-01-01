@@ -1,6 +1,7 @@
 parser/features/advanced_expression_matching
 parser/features/allow_id_similar_to_keyword_in_ascii
 parser/features/allowed_keywords_as_identifiers
+parser/features/annotations
 parser/features/array
 parser/features/arrays_dictionaries_nested_const
 parser/features/basic_expression_matching
@@ -18,6 +19,9 @@ parser/features/dictionary_mixed_syntax
 parser/features/dollar_and_percent_get_node
 parser/features/dollar_node_paths
 parser/features/enum
+parser/features/export_arrays
+parser/features/export_enum
+parser/features/export_variable
 parser/features/float_notation
 parser/features/for_range
 parser/features/function_default_parameter_type_inference
@@ -111,6 +115,7 @@ runtime/features/does_not_override_temp_values
 runtime/features/duplicate_resource
 runtime/features/emit_after_await
 runtime/features/emit_one_shot_is_non_recursive
+runtime/features/export_group_no_name_conflict_with_properties
 runtime/features/first_class_callable_and_signal
 runtime/features/for_loop_iterator_object
 runtime/features/for_loop_iterator_specified_types
@@ -127,6 +132,10 @@ runtime/features/lambda_use_self
 runtime/features/lua_assign
 runtime/features/match_test_null
 runtime/features/match_with_pattern_guards
+runtime/features/member_info
+runtime/features/member_info_abstract_methods
+runtime/features/member_info_inheritance
+runtime/features/metatypes
 runtime/features/native_static_method_as_callable
 runtime/features/object_constructor
 runtime/features/onready_base_before_subclass
@@ -169,12 +178,14 @@ runtime/features/typed_dictionary_init_with_untyped_in_literal
 runtime/features/untyped_override_return_compatible_value_coroutine
 runtime/features/use_conversion_assign_with_variant_value
 runtime/features/utility_func_as_callable
+runtime/features/variadic_functions
 runtime/errors/array_bad_index
 runtime/errors/assign_freed_instance
 runtime/errors/assign_to_read_only_property
 runtime/errors/bad_conversion_for_default_parameter
 runtime/errors/callable_call_after_free_object
 runtime/errors/callable_call_invalid_arg_type
+runtime/errors/compat_get_property_list
 runtime/errors/constant_collections
 runtime/errors/construct_abstract_class
 runtime/errors/division_by_zero
@@ -212,6 +223,7 @@ analyzer/features/class_from_parent
 analyzer/features/class_inference_is_weak
 analyzer/features/const_array_and_dictionary_constructors
 analyzer/features/const_conversions
+analyzer/features/constant_expressions
 analyzer/features/constants_from_parent
 analyzer/features/default_arg_convertable
 analyzer/features/enum_access_types
@@ -232,6 +244,7 @@ analyzer/features/enum_typecheck_inner_class
 analyzer/features/enum_unnamed_depend
 analyzer/features/enum_value_from_parent
 analyzer/features/enums_in_range_call
+analyzer/features/export_enum_as_dictionary
 analyzer/features/extend_abstract_class
 analyzer/features/external_enum_as_constant
 analyzer/features/external_inner_class_as_constant
@@ -243,6 +256,7 @@ analyzer/features/function_match_parent_signature_with_extra_parameters
 analyzer/features/function_param_type_contravariance
 analyzer/features/function_return_type_covariance
 analyzer/features/getter_return_type
+analyzer/features/global_builtin_and_native_enums
 analyzer/features/global_enums
 analyzer/features/hard_variants
 analyzer/features/infer_type_on_string_format

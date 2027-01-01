@@ -46,8 +46,9 @@ specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
 `features` suites on an interpreter of gdanalyzer's typed tree, and since
 [v10](README.md#conformance-contract-v10) projects run on it too. Since
 [v11](README.md#conformance-contract-v11) a runtime error leaves its function and
-lets the caller go on. Next are property, method and constant lists. ClassDB, binary resources and extension integration
-remain open.
+lets the caller go on. [v12](README.md#conformance-contract-v12) lists the properties,
+methods, signals and constants of objects and scripts. ClassDB, binary resources
+and extension integration remain open.
 
 ## 3. Run a playable 2D project
 

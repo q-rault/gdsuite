@@ -75,7 +75,7 @@ fn same_elements(ty: &DataType, v: &Value) -> bool {
 }
 
 /// The built-in type values of this type have.
-fn builtin(ty: &DataType) -> T {
+pub fn builtin(ty: &DataType) -> T {
     match ty.kind {
         TypeKind::Builtin => ty.builtin_type,
         TypeKind::Enum => T::Int,
@@ -111,7 +111,7 @@ fn fit(v: &Value, ty: &DataType) -> Result<Fit> {
 }
 
 /// `_get_element_type`.
-fn element_name(ty: &DataType) -> String {
+pub fn element_name(ty: &DataType) -> String {
     match ty.kind {
         TypeKind::Class | TypeKind::Script => {
             vm::class_of(ty).map_or_else(|_| ty.to_string_strict(), |c| c.short_name())

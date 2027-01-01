@@ -1,6 +1,7 @@
 //! Variant values, with Godot's equality, text and conversion rules.
 use super::{object::Obj, typing, vm};
 use anyhow::{Result, bail, ensure};
+use gdanalyzer::engine::engine;
 use gdanalyzer::types::{DataType, TypeKind, VariantType as T};
 use indexmap::IndexMap;
 use std::{
@@ -293,7 +294,7 @@ fn escape_multiline(s: &str) -> String {
 }
 
 /// A basis as Godot writes it: rows, where values hold columns.
-fn rows(c: &[f64]) -> Vec<f64> {
+pub fn rows(c: &[f64]) -> Vec<f64> {
     (0..3)
         .flat_map(|r| [c[r], c[r + 3], c[r + 6]])
         .chain(c.get(9..).unwrap_or(&[]).iter().copied())
@@ -668,6 +669,9 @@ impl Value {
             Self::Callable(_) => "Callable()".into(),
             Self::Signal(..) => "Signal()".into(),
             Self::Object(o) if o.freed.get() => "null".into(),
+            Self::Native(name) if engine().classes.contains_key(&**name) => {
+                "Object(GDScriptNativeClass,\"script\":null)\n".into()
+            }
             _ => bail!("text of an object is unsupported"),
         })
     }

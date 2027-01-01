@@ -42,6 +42,9 @@ const MAX_DEPTH: usize = 2048;
 /// What a call may still need below the point where it is checked.
 const STACK_RESERVE: usize = 512 << 10;
 
+/// How the paths of the scripts that have no file start.
+const UNSAVED: &str = "gdscript://";
+
 #[derive(Default)]
 struct Runtime {
     project: Cell<Option<&'static Project>>,
@@ -140,8 +143,12 @@ pub struct Class {
 }
 
 impl Class {
-    fn data(&self) -> &'static gdanalyzer::ast::ClassData {
+    pub fn data(&self) -> &'static gdanalyzer::ast::ClassData {
         self.script.tree.class(self.node)
+    }
+
+    pub fn tree(&self) -> &'static gdanalyzer::ast::Tree {
+        &self.script.tree
     }
 
     /// The class and the script classes it extends, nearest first.
@@ -156,7 +163,7 @@ impl Class {
 
     /// The classes a bare name is looked up in: the chain, then the classes
     /// around each of its members, the deepest base first.
-    fn scopes(self: &Rc<Self>) -> Vec<Rc<Class>> {
+    pub fn scopes(self: &Rc<Self>) -> Vec<Rc<Class>> {
         fn add(class: &Rc<Class>, found: &mut Vec<Rc<Class>>) {
             if found.iter().any(|c| Rc::ptr_eq(c, class)) {
                 return;
@@ -230,6 +237,14 @@ impl Class {
     pub fn path(&self) -> &str {
         &self.script.script_path
     }
+    /// The path Godot gives the script, which one without a file doesn't have.
+    pub fn resource_path(&self) -> &str {
+        if self.is_inner() || self.path().starts_with(UNSAVED) {
+            ""
+        } else {
+            self.path()
+        }
+    }
     pub fn name(&self) -> String {
         self.data()
             .identifier
@@ -263,6 +278,26 @@ impl Class {
             returns: None,
             line: self.script.tree[self.node].start_line,
         }
+    }
+
+    /// The value of a constant expression.
+    pub fn evaluate(self: &Rc<Self>, id: NodeId) -> Result<Value> {
+        self.frame(None).eval(id)
+    }
+
+    /// The constants of this very class. Godot adds the inner classes last.
+    pub fn constant_map(self: &Rc<Self>) -> Result<Value> {
+        let dict = Dict::default();
+        for inner in [false, true] {
+            for m in &self.data().members {
+                if (m.kind == MemberKind::Class) == inner
+                    && let Some(value) = self.constant(m)?
+                {
+                    dict.set(Value::Name(m.name.as_str().into()), value)?;
+                }
+            }
+        }
+        Ok(Value::Dict(dict.into()))
     }
 
     /// A constant, enum, enum value or inner class of this very class.
@@ -417,6 +452,12 @@ fn class_at(script: Script, node: NodeId) -> Result<Rc<Class>> {
 }
 
 pub fn class_of(ty: &DataType) -> Result<Rc<Class>> {
+    let (script, node) = declaration(ty)?;
+    class_at(script, node)
+}
+
+/// Where the class of this type is declared. This doesn't initialize the class.
+pub fn declaration(ty: &DataType) -> Result<(Script, NodeId)> {
     let script = load_script(&ty.script_path)?;
     let same = |id: NodeId| match &script.tree[id].kind {
         Kind::Class(c) => ty.class_fqcn.is_empty() || c.fqcn == ty.class_fqcn,
@@ -430,7 +471,7 @@ pub fn class_of(ty: &DataType) -> Result<Rc<Class>> {
             .with_context(|| format!("unknown class {}", ty.class_fqcn))?,
         None => script.head(),
     };
-    class_at(script, node)
+    Ok((script, node))
 }
 
 /// The engine class a script class extends.
@@ -468,7 +509,7 @@ fn load_script(path: &str) -> Result<Script> {
 
 /// Compiles the source of a `GDScript.new()`, under a path of its own.
 pub fn compile(source: &str) -> Result<Rc<Class>> {
-    let path = format!("gdscript://{}.gd", next_id());
+    let path = format!("{UNSAVED}{}.gd", next_id());
     let (script, _) = project()?.analyze_source(source, &path);
     if let Some(e) = script.errors.first() {
         bail!("{path}:{}: {}", e.start_line, e.message);
@@ -1004,6 +1045,9 @@ pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Val
             ("is_class", [name]) => Ok(Value::Bool(inherits("GDScript", &name.to_text()?))),
             _ if let Some(method) = native_method("GDScript", name) => {
                 typing::check_arguments(method, &args)?;
+                if let Some(listed) = class.listed(name)? {
+                    return Ok(listed);
+                }
                 bail!("GDScript.{name}() is unsupported")
             }
             _ => match native_method(&class.native(), name) {

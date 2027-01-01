@@ -67,6 +67,16 @@ fn required(section: &Section, name: &str) -> Result<String> {
         .with_context(|| format!("[{}] has no {name}", section.name().unwrap_or_default()))
 }
 
+/// A value that refers to no resource.
+pub fn written(v: &Written) -> Result<Value> {
+    let file = File {
+        path: String::new(),
+        external: HashMap::new(),
+        internal: HashMap::new(),
+    };
+    file.value(v)
+}
+
 impl File {
     fn value(&self, v: &Written) -> Result<Value> {
         if v.is_null() {
