@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v11](#conformance-contract-v11)
+`--replay` and `--gdscript-test` all use it. [Contract v12](#conformance-contract-v12)
 describes what projects can do today.
 
 ## Run the project
@@ -205,8 +205,8 @@ write the list again. The report with the reason of each failure is in
 | --- | --- | --- |
 | Language | Inner and outer classes, inheritance, static data, accessors, lambdas, `match`, iterators, typed containers, enums, `super` | See v11 for runtime errors |
 | Coroutines | `await` of signals and calls, each on a stack of its own, freed with the object that waits | Awaiting frames and timers in this mode: it has no main loop |
-| Built-in types | The constructors, operators, methods and text the cases use, seeded random numbers compared with Godot | Methods that no case uses, `hash()` |
-| Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, property and method lists, engine defaults not listed in the source |
+| Built-in types | The constructors, operators, methods and text the cases use, seeded random numbers compared with Godot | Methods that no case uses |
+| Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, engine defaults not listed in the source. See v12 for the lists of members |
 
 What is missing stops the script with an error instead of giving a guessed
 value.
@@ -259,7 +259,7 @@ that Godot has and the engine lacks stops the project.
 
 | Evidence | What is compared |
 | --- | --- |
-| Godot's `runtime/errors` suite | The exact output of 21 of its 24 cases. One needs property lists, and Godot itself disabled the other two |
+| Godot's `runtime/errors` suite | The exact output of 22 of its 24 cases. Godot itself disabled the other two |
 | [Our error scripts](conformance/gdscript/errors) | Every line and every error, with its text, function and line: calls, callables, operators, conversions, members, indexes, containers, recursion |
 | [Errors](conformance/errors) | The nineteenth project case: stdout, then each error on stderr, over the startup, frames, signals, deferred calls, coroutines and scene changes |
 
@@ -277,6 +277,40 @@ Known differences:
 - An operator that Godot compiled for other types, in the same place, refuses
   negative shifts. The engine never does.
 - A script that doesn't compile stops the project when it is loaded.
+
+## Conformance contract v12
+
+Objects and scripts list their members, with the content and the order of Godot.
+
+| Method | What it gives |
+| --- | --- |
+| `get_property_list` | The properties of each engine class, those of each script with their categories, groups and hints, what `_get_property_list` adds, then the metadata. `_validate_property` can change each one |
+| `get_method_list`, `get_signal_list` | The members of the engine classes and of the scripts, with their arguments, default values, flags, identifiers and hashes |
+| `get_script_property_list`, `get_script_method_list`, `get_script_signal_list` | The members of a script and of those it extends |
+| `get_script_constant_map` | The constants, enums and inner classes of the script alone |
+
+Called on a script itself, the first two give what the GDScript object has, with
+the static variables. `hash()` takes every value but callables and signals.
+
+[members.gd](conformance/gdscript/members.gd) prints each list in both engines, over
+3,000 lines. [Its errors](conformance/gdscript/errors/members.gd) are those of
+`_get_property_list` and `_validate_property`. With them, 306 of the 312 cases of
+Godot's GDScript tests pass.
+
+The engine classes come from [members.tres](src/gdscript/members.tres), which
+Godot writes. It has those the engine implements, with the classes they inherit.
+To add one, name it in [members.py](conformance/members.py), set `GODOT_EXE` and run
+
+```sh
+python -B engine/conformance/members.py
+```
+
+Known limits:
+
+- The lists of an engine class that isn't in this file stop the project with an
+  error, as do those of a script made with `GDScript.new()`.
+- The hash of an object comes from its identifier, as Godot's comes from its
+  address. Neither is the same in another run.
 
 ## Reproduce the comparison
 

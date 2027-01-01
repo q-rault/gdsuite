@@ -444,6 +444,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             (Dict(a), Dict(b)) => Rc::ptr_eq(a, b),
             _ => a.kind() == b.kind() && a.same(b),
         }),
+        ("hash", [v]) => Int(v.hash()?.into()),
         ("var_to_str", [v]) => text(v.write()?),
         ("abs", [v]) => match v {
             Int(i) => Int(i.wrapping_abs()),
@@ -1020,6 +1021,7 @@ fn string(s: &str, name: &str, args: &[Value]) -> Result<Option<Value>> {
     Ok(Some(match (name, other, args) {
         ("length", _, []) => Value::Int(count() as i64),
         ("is_empty", _, []) => Value::Bool(s.is_empty()),
+        ("hash", _, []) => Value::Int(super::hash::string(s).into()),
         ("begins_with", Some(o), [_]) => Value::Bool(s.starts_with(o)),
         ("ends_with", Some(o), [_]) => Value::Bool(s.ends_with(o)),
         ("contains", Some(o), [_]) => Value::Bool(s.contains(o)),
@@ -1498,6 +1500,7 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             a.readonly.set(true);
             Value::Nil
         }
+        ("hash", []) if packed.is_none() => Value::Int(v.hash()?.into()),
         ("is_typed", []) => Value::Bool(a.ty.is_some()),
         ("get_typed_builtin" | "get_typed_class_name" | "get_typed_script", []) => {
             element_type(a.ty.as_deref(), name.trim_start_matches("get_typed_"))?
@@ -1646,6 +1649,7 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
             Value::Nil
         }
         ("is_read_only", []) => Value::Bool(d.readonly.get()),
+        ("hash", []) => Value::Int(v.hash()?.into()),
         ("make_read_only", []) => {
             d.readonly.set(true);
             Value::Nil

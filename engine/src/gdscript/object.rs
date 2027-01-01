@@ -257,6 +257,10 @@ impl Obj {
         }
     }
 
+    pub fn metadata(&self) -> Vec<(Rc<str>, Value)> {
+        let meta = self.meta.borrow();
+        meta.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+    }
     pub fn set_meta(&self, name: &str, value: Value) {
         self.meta.borrow_mut().insert(name.into(), value);
     }
@@ -650,6 +654,7 @@ impl Obj {
                 self.copy(false)?
             }
             ("duplicate_deep", []) if is_resource => self.copy(true)?,
+            (_, []) if let Some(listed) = self.listed(name)? => listed,
             (_, args) => match self.call_class(name, args)? {
                 Some(value) => value,
                 None => bail!("{}.{name}() is unsupported", self.native),

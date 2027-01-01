@@ -67,6 +67,10 @@ VERIFIED = [
     ("Object", ["call_deferred", "is_queued_for_deletion"], "mutations/carrier.gd"),
     ("Object", ["connect", "notification"], "changes/world.gd"),
     ("Object", ["get_meta"], "scenes/world.gd"),
+    ("Object", ["get_property_list", "get_method_list", "get_signal_list", "set_meta"],
+     "gdscript/members.gd"),
+    ("Script", ["get_script_property_list", "get_script_method_list", "get_script_signal_list",
+                "get_script_constant_map"], "gdscript/members.gd"),
     ("Node", ["name", "get_node", "get_child", "move_child", "reparent", "queue_free",
               "_enter_tree", "_ready", "_exit_tree"], "mutations/carrier.gd"),
     ("Node", ["add_child", "add_sibling", "remove_child", "get_children", "get_child_count", "get_parent",
@@ -118,11 +122,15 @@ BUILTIN_METHODS = [
     ("Callable", ["call_deferred"], "frames/world.gd"),
     ("Array", ["map"], "scenes/world.gd"),
     ("Rect2", ["has_point"], "relay/relay.gd"),
+    ("String", ["hash"], "gdscript/members.gd"),
+    ("Array", ["hash"], "gdscript/members.gd"),
+    ("Dictionary", ["hash"], "gdscript/members.gd"),
 ]
 FUNCTIONS = [
     (["print", "var_to_bytes", "bytes_to_var"], "core/values.gd"),
     (["maxi", "mini", "str"], "relay/relay.gd"),
     (["is_instance_valid"], "changes/world.gd"),
+    (["hash", "type_string"], "gdscript/members.gd"),
 ]
 
 
