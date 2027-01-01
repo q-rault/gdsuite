@@ -68,14 +68,30 @@ jobs:
           - runner: windows-latest
             platform: windows-x86_64
             extension: zip
-          - runner: macos-latest
+          # Built on Linux: a macOS runner can take 15 minutes to come, or never does.
+          - runner: ubuntu-latest
             platform: macos-arm64
             extension: tar.gz
+            target: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --manifest-path engine/Cargo.toml --release --locked
-      - name: Package and smoke-test the example
+        with:
+          targets: ${{ matrix.target }}
+      - if: ${{ !matrix.target }}
+        run: cargo build --manifest-path engine/Cargo.toml --release --locked
+      # Zig links with its own list of the system library's symbols. Never add Apple's
+      # SDK here: its licence forbids using it on anything but a Mac. So the Engine can
+      # only be built this way while it needs no framework, such as AppKit.
+      - name: Build for macOS
+        if: matrix.target
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q ziglang==0.17.1 cargo-zigbuild==0.25.1
+          PATH="$RUNNER_TEMP/zig/bin:$PATH" cargo zigbuild --manifest-path engine/Cargo.toml --release --locked --target ${{ matrix.target }}
+          mkdir -p engine/target/release
+          cp engine/target/${{ matrix.target }}/release/gdsuite-engine engine/target/release/
+      - name: Package the example, and run it where it was built
         shell: pwsh
         env:
           PLATFORM: ${{ matrix.platform }}
@@ -83,8 +99,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $arch = if ($env:PLATFORM -eq 'macos-arm64') { 'Arm64' } else { 'X64' }
-          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne $arch) {
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') {
             throw "Unexpected runner architecture for $env:PLATFORM"
           }
           $bin = if ($IsWindows) { 'gdsuite-engine.exe' } else { 'gdsuite-engine' }
@@ -97,6 +112,10 @@ jobs:
             Compress-Archive -Path staging/* -DestinationPath $archive
           } else {
             tar -czf $archive -C staging .
+          }
+          if ($env:PLATFORM -eq 'macos-arm64') {
+            if ((file "staging/$bin") -notmatch 'Mach-O 64-bit arm64 executable') { throw 'Not a macOS program' }
+            exit 0
           }
           New-Item -ItemType Directory smoke | Out-Null
           if ($IsWindows) {
@@ -112,14 +131,48 @@ jobs:
           path: gdsuite-engine-${{ matrix.platform }}.${{ matrix.extension }}
           if-no-files-found: error
 
+  # A failure here stops the release. When no macOS runner comes, it goes on.
+  macos:
+    name: try the macOS package
+    needs: package
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: engine-package-macos-arm64
+      - run: |
+          mkdir smoke
+          tar -xzf gdsuite-engine-macos-arm64.tar.gz -C smoke
+          codesign --verify --verbose smoke/gdsuite-engine
+          trace=$(./smoke/gdsuite-engine --path smoke/example -- 3)
+          echo "$trace"
+          test -n "$trace"
+
   publish:
-    needs: [plan, conformance, package]
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+    needs: [plan, conformance, package, macos]
+    # always(), as a job that no runner takes is cancelled, and would skip this one.
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && !inputs.dry_run
+      && needs.plan.result == 'success' && needs.conformance.result == 'success' && needs.package.result == 'success'
+      && ((needs.macos.result == 'success' && !cancelled()) || needs.macos.result == 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: write
     steps:
+      # GitHub gives up on a runner after 15 minutes. A job cancelled by hand has waited
+      # less, or has started.
+      - name: Check that no Mac came
+        if: needs.macos.result == 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" | jq -e '
+            .jobs[] | select(.name == "try the macOS package")
+            | (.steps | length) == 0 and (.completed_at | fromdate) - (.created_at | fromdate) >= 840' ||
+            { echo "::error::The run was cancelled: nothing is published"; exit 1; }
+          echo "::warning::No macOS runner came: this release was not tried on a Mac"
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
