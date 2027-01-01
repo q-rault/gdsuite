@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: &paths
       - engine/**
+      - examples/starter/**
       - crates/gdsyntax/src/**
       - crates/gdsyntax/Cargo.toml
       - Cargo.toml
@@ -19,7 +20,11 @@ permissions:
 
 jobs:
   conformance:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -28,15 +33,21 @@ jobs:
           components: rustfmt, clippy
       - run: cargo fmt --manifest-path engine/Cargo.toml --all --check
       - run: cargo clippy --manifest-path engine/Cargo.toml --locked --all-targets -- -D warnings
-      - run: cargo test --manifest-path engine/Cargo.toml --locked
       - run: cargo build --manifest-path engine/Cargo.toml --locked
+      - run: cargo fmt --manifest-path engine/extension/Cargo.toml --all --check
+      - run: cargo clippy --manifest-path engine/extension/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path engine/extension/Cargo.toml --locked
+      - run: cargo build --manifest-path engine/extension/Cargo.toml --locked
       - uses: ./.github/actions/setup-godot
         with:
           version: '4.8'
-      - run: python3 engine/conformance/compare.py
+      - run: python -B engine/conformance/gate.py
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: engine-conformance
-          path: engine/target/conformance/
+          name: engine-conformance-${{ matrix.os }}
+          path: |
+            engine/target/conformance/
+            engine/target/pack/*.log
+            engine/extension/target/logs/
           retention-days: 14

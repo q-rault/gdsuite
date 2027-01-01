@@ -155,6 +155,25 @@ v7's eleven project cases. Normal project loading never opens native code.
 There is no general class registration, Variant bridge or third-party
 extension compatibility claim.
 
+## Conformance contract v8
+
+The [case inventory](conformance/compare.py) has twelve named headless
+comparisons on Windows and Linux x86-64. The additional edited tree case
+reverses signal connection order and queues the same node twice.
+Report a passing count only with the contract, oracle build, target and
+revision from a completed run. The two upstream tests, PCK interchange,
+native probe and starter discrepancy are separate observations.
+
+The [gate](conformance/gate.py) writes gate.json and results.json under
+engine/target/conformance. A failed or interrupted run has no complete
+passing report. The repository's [starter](../examples/starter) deliberately
+uses a missing static method. Godot reports that error during import, while
+the engine rejects config/description first. The ordinary gate checks
+that these diagnostics remain reproducible. The stricter
+`--require-corpus` option blocks on this known difference. A passing
+ordinary gate does not imply the starter runs or that the full Godot
+test suite passes.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -164,7 +183,8 @@ and the default Cargo target directory. Build as above, then run
 cargo fmt --manifest-path engine/Cargo.toml --all --check
 cargo clippy --manifest-path engine/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path engine/Cargo.toml --locked
-python engine/conformance/compare.py
+cargo build --manifest-path engine/extension/Cargo.toml --locked
+python -B engine/conformance/gate.py
 ```
 
 The [runner](conformance/compare.py) checks the build ID and launches both

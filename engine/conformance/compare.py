@@ -1,18 +1,42 @@
 """Compare the complete stdout of the two runtimes, retaining raw logs."""
 
 import difflib
+import json
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import wave
+from time import perf_counter_ns
 
 HERE = Path(__file__).resolve().parent
 TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
+CASES = {
+    "positive": "startup", "negative": "startup", "edited": "scene and script edits",
+    "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
+    "core": "values and resources", "relay": "input and persistence",
+    "relay-wav": "WAV import and replay", "pack": "PCK", "spatial": "3D and navigation",
+    "loopback": "UDP",
+}
+passed = {}
+elapsed = {}
+
+
+def report(status):
+    results = {
+        "contract": "v8", "oracle": BUILD, "system": platform.system(),
+        "architecture": platform.machine(), "status": status,
+        "revision": os.getenv("GITHUB_SHA"), "passed": len(passed), "total": len(CASES),
+        "cases": [{"id": name, "feature": feature, "matched_lines": passed.get(name)}
+                  for name, feature in CASES.items()],
+        "process_ns": elapsed,
+    }
+    (LOGS / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 
 def run(label, command, env):
@@ -20,7 +44,9 @@ def run(label, command, env):
     stderr = LOGS / f"{label}.stderr.log"
     print(f"{label}: {command}", flush=True)
     with stdout.open("wb") as out, stderr.open("wb") as err:
+        start = perf_counter_ns()
         subprocess.run(command, env=env, stdout=out, stderr=err, timeout=15, check=True)
+        elapsed[label] = perf_counter_ns() - start
     diagnostics = stderr.read_text(encoding="utf-8")
     # Windows sandboxes can deny access to the system certificate store.
     if os.name == "nt" and label.startswith("godot"):
@@ -44,6 +70,7 @@ def compare(label, project, value, env):
                                     fromfile="Godot", tofile="GDSuite Engine")
         raise SystemExit(f"{label}: trace mismatch\n{''.join(diff)}")
     print(f"{label}: matched {len(expected.splitlines())} lines")
+    passed[label] = len(expected.splitlines())
     return expected
 
 
@@ -64,6 +91,7 @@ def replay(tmp, env, project, label):
             raise SystemExit("non-repeatable framebuffer")
         previous = frame
     print(f"{label}: matched {len(expected.splitlines())} actions and save bytes")
+    passed[label] = len(expected.splitlines())
 
 
 def imported_replay(tmp, env):
@@ -107,6 +135,18 @@ def main():
             raise SystemExit("scene or script edit did not reach the trace")
         for value in ("3", "-5"):
             compare(f"mutations-{value}", HERE / "mutations", value, env)
+        changed = shutil.copytree(HERE / "mutations", Path(tmp) / "changed",
+                                  ignore=shutil.ignore_patterns(".godot"))
+        carrier = changed / "carrier.gd"
+        script_text = carrier.read_text(encoding="utf-8")
+        # Reverse synchronous handlers and queue deletion twice.
+        carrier.write_text(script_text.replace("connect(report)", "connect(TEMP)")
+                           .replace("connect(shift)", "connect(report)")
+                           .replace("connect(TEMP)", "connect(shift)")
+                           .replace("queue_free()", "queue_free()\n\tqueue_free()"), encoding="utf-8")
+        reordered = compare("mutations-edited", changed, "3", env)
+        if "report (-10.0, 7.0) (1.0, 10.0) false" not in reordered:
+            raise SystemExit("signal edits did not reach the trace")
         compare("core", HERE / "core", "0", env)
         replay(tmp, env, HERE / "relay", "relay")
         imported_replay(Path(tmp) / "import", env)
@@ -118,9 +158,19 @@ def main():
         if packed != positive or actual != packed:
             raise SystemExit("packed trace differs from source project")
         print("pack: matched source and packed traces")
+        passed["pack"] = len(packed.splitlines())
         compare("spatial", HERE / "spatial", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
+        if passed.keys() != CASES.keys():
+            raise SystemExit("incomplete case inventory")
 
 
 if __name__ == "__main__":
-    main()
+    LOGS.mkdir(parents=True, exist_ok=True)
+    report("running")
+    try:
+        main()
+    except BaseException:
+        report("failed")
+        raise
+    report("passed")
