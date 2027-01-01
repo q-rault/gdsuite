@@ -6,6 +6,43 @@ use gdsyntax::resource::{self, Section};
 use crate::value::{Expression, Value};
 use crate::{Node, Position, script};
 
+pub fn extension(descriptor: &Path) -> Result<()> {
+    let config = resource::parse_config(fs::read_to_string(descriptor)?);
+    ensure!(!config.has_errors(), "invalid extension descriptor");
+    let setting = |section: &str, key: &str| {
+        config
+            .file()
+            .section(section)
+            .and_then(|s| s.property(key))
+            .and_then(|v| v.as_str())
+            .with_context(|| format!("missing {section}/{key}"))
+    };
+    let symbol = setting("configuration", "entry_symbol")?;
+    ensure!(
+        !symbol.is_empty()
+            && symbol
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'_'),
+        "invalid entry symbol"
+    );
+    ensure!(
+        setting("configuration", "compatibility_minimum")? == "4.8",
+        "expected a 4.8 descriptor"
+    );
+    let target = format!("{}.{}", std::env::consts::OS, std::env::consts::ARCH);
+    let uri = setting("libraries", &target)?;
+    let root = descriptor
+        .canonicalize()?
+        .parent()
+        .context("missing project root")?
+        .to_owned();
+    let library = root
+        .join(uri.strip_prefix("res://").context("expected res://")?)
+        .canonicalize()?;
+    ensure!(library.starts_with(root), "library outside project");
+    crate::extension::run(&library, symbol.as_bytes()).map_err(|e| anyhow::anyhow!("{e}"))
+}
+
 pub(crate) enum Source {
     Directory(std::path::PathBuf),
     Pack(HashMap<String, Vec<u8>>),

@@ -68,6 +68,8 @@ backends and validation of third-party native extensions remain open.
 [v7](README.md#conformance-contract-v7) exercises Node3D translation, shader
 mode metadata, AStar3D routes and one UDP loopback datagram. Rendering,
 shader execution, navigation meshes and multiplayer remain open.
+The [native trial](extension) adds explicit descriptor handling for one
+trusted probe. Normal runtime extension discovery is still outstanding.
 
 ## 5. Close remaining discrepancies
 
