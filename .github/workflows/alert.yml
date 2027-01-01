@@ -22,6 +22,7 @@ on:
       - workbench
       - workbench godot tools
       - workbench macos
+      - Workbench nightly
       - Cache cleanup
       - Nightly
       - Cut release

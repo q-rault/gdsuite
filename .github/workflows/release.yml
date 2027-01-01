@@ -52,11 +52,34 @@ jobs:
           name: gdsuite-vscode
           path: editors/vscode/gdsuite-*.vsix
 
+  # Before anything is published, like the archives: a failure releases nothing.
+  notes:
+    name: Write the release notes
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.')
+    runs-on: ubuntu-latest
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/release_notes.py gdsuite "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'body<<END_OF_RELEASE_NOTES'
+            cat "$RUNNER_TEMP/notes.md"
+            echo END_OF_RELEASE_NOTES
+          } >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish to crates.io
     # After the addon zip: once on crates.io, a version cannot be published
     # again, so whatever can fail runs first.
-    needs: [artifacts, vscode]
+    needs: [artifacts, vscode, notes]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -88,7 +111,7 @@ jobs:
 
   release:
     name: Create GitHub release
-    needs: [artifacts, vscode, publish, vscode-marketplaces]
+    needs: [artifacts, vscode, notes, publish, vscode-marketplaces]
     if: >-
       !cancelled() && needs.artifacts.result == 'success' &&
       needs.vscode.result == 'success' && needs.publish.result == 'success' &&
@@ -142,7 +165,7 @@ jobs:
           name: GDSuite ${{ github.ref_name }}
           files: artifacts/*
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          body: ${{ needs.notes.outputs.body }}
           prerelease: ${{ contains(github.ref_name, '-') }}
 
   # The same .vsix on the VS Code Marketplace and Open VSX, once their tokens

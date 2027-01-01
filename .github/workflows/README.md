@@ -57,6 +57,7 @@ saves the build caches.
 | Workflow | Does | When |
 | --- | --- | --- |
 | `Nightly` | Publishes a nightly when main has something new to ship, at most every 12 hours | Checks hourly |
+| `Workbench nightly` | Publishes the Workbench that passed on Linux and macOS, if it changed: a source prerelease | After each `workbench macos` on main, so once a day |
 | `differential` | Measures gdanalyzer against Godot on real projects, and opens a pull request with the totals | Mondays |
 | `godot-releases` | Opens a pull request for a new Godot patch, an issue for a new series | Mondays |
 | `Cache cleanup` | Deletes caches unused for 3 days | Mondays |
