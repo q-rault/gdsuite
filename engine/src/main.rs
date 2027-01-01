@@ -1,56 +1,25 @@
-mod canvas;
 mod desktop;
 mod extension;
 mod gdscript;
 mod navigation;
 mod pack;
 mod project;
-mod script;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod sdl;
-mod tree;
 mod udp;
-mod value;
 mod wav;
 
-use anyhow::{Result, bail, ensure};
-use script::{Field, Instruction, Script};
-use std::{env, io, path::Path, rc::Rc};
+use anyhow::{Context, Result, bail, ensure};
+use gdscript::{Options, Output};
+use std::{env, ffi::OsString, path::Path};
 
-#[derive(Clone, Copy, Default)]
-struct Position(i32, i32);
+const USAGE: &str = "usage: gdsuite-engine --path PROJECT [--quit-after FRAMES] [--fixed-fps FPS] \
+                     [-- ARGUMENTS...]";
 
-impl Position {
-    fn new(x: i32, y: i32) -> Result<Self> {
-        ensure!(
-            x.unsigned_abs() <= 99999 && y.unsigned_abs() <= 99999,
-            "coordinate outside supported range"
-        );
-        Ok(Self(x, y))
-    }
-
-    fn translated(self, offset: Self) -> Result<Self> {
-        Self::new(self.0 + offset.0, self.1 + offset.1)
-    }
-}
-
-impl std::fmt::Display for Position {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "({}.0, {}.0)", self.0, self.1)
-    }
-}
-
-#[derive(Default)]
-struct Node {
-    spatial: Option<[i32; 3]>,
-    name: String,
-    children: Vec<usize>,
-    parent: Option<usize>,
-    order: Vec<usize>,
-    connections: std::collections::HashMap<String, Vec<String>>,
-    queued: bool,
-    position: Position,
-    script: Rc<Script>,
+fn strings(args: &[OsString]) -> Vec<String> {
+    args.iter()
+        .map(|s| s.to_string_lossy().into_owned())
+        .collect()
 }
 
 fn main() -> Result<()> {
@@ -77,23 +46,46 @@ fn main() -> Result<()> {
     if let [mode, path, save, actions @ ..] = args.as_slice()
         && (mode == "--play" || mode == "--replay")
     {
-        return canvas::run(
-            Path::new(path),
-            Path::new(save),
-            mode == "--play",
-            actions
-                .iter()
-                .map(|s| s.to_string_lossy().into_owned())
-                .collect(),
-        );
+        return gdscript::run(Options {
+            project: path.into(),
+            args: strings(actions),
+            frames: 1,
+            fixed_fps: None,
+            output: if mode == "--play" {
+                Output::Play(save.into())
+            } else {
+                Output::Replay(save.into())
+            },
+        });
     }
-    let [flag, path, separator, input] = args.as_slice() else {
-        bail!("usage: gdsuite-engine --path PROJECT -- INTEGER");
+    let mut options = Options {
+        project: "".into(),
+        args: vec![],
+        frames: 1,
+        fixed_fps: None,
+        output: Output::Headless,
     };
-    ensure!(
-        flag == "--path" && separator == "--",
-        "expected --path PROJECT -- INTEGER"
-    );
-    let mut nodes = project::load(Path::new(path), input.to_string_lossy().parse()?)?;
-    tree::run(&mut nodes, &mut io::stdout().lock())
+    let mut rest = args.as_slice();
+    while let [flag, after @ ..] = rest {
+        if flag == "--" {
+            options.args = strings(after);
+            break;
+        }
+        let [value, after @ ..] = after else {
+            bail!(USAGE);
+        };
+        let number = || -> Result<u32> {
+            let value = value.to_str().and_then(|v| v.parse().ok());
+            value.with_context(|| format!("expected a number after {}", flag.to_string_lossy()))
+        };
+        match flag.to_str() {
+            Some("--path") => options.project = value.into(),
+            Some("--quit-after") => options.frames = number()?.into(),
+            Some("--fixed-fps") => options.fixed_fps = Some(number()?.max(1)),
+            _ => bail!(USAGE),
+        }
+        rest = after;
+    }
+    ensure!(!options.project.as_os_str().is_empty(), USAGE);
+    gdscript::run(options)
 }

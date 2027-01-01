@@ -50,8 +50,8 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   - la suite complète, si la PR touche le code propre à macOS (`system/macos.rs`, les fichiers `*_macos.rs`,
     un `cfg` de macOS), la fenêtre, un script lancé sur Mac, ou le dessin par la carte graphique : Linux
     dessine avec le processeur. Lancez-la aussi avant chaque release ;
-  - `./check.sh layout`, si la PR change ce que l’interface montre : aucun job ne le lance, et ses tailles
-    sont mesurées avec les polices de macOS ;
+  - `./check.sh layout`, si la PR change ce que l’interface montre : aucun job ne le lance. Il
+    passe aussi sur Windows, où les polices sont autres : les tailles du Mac ne se vérifient que sur un Mac ;
   - au moins les modes concernés, si la PR touche `keys.rs` ou les touches d’une commande : Linux teste
     les raccourcis avec Ctrl, pas ceux avec ⌘ ;
   - les modes de `tests/linux-known.txt` que la PR peut toucher.

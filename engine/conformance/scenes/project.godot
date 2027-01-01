@@ -1,0 +1,9 @@
+config_version=5
+
+[application]
+config/name="Scene files"
+run/main_scene="res://world.tscn"
+
+[autoload]
+Registry="*res://registry.gd"
+Quiet="res://quiet.tscn"

@@ -881,7 +881,7 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                     );
                     let n = v.to_float()?;
                     let digits = if n.is_finite() {
-                        format!("{:.*}", decimals.min(32), n.abs())
+                        super::value::fixed(n.abs(), decimals.min(32))
                     } else {
                         super::value::num(n.abs(), 0)
                     };
@@ -898,7 +898,7 @@ fn format(f: &str, args: &[Value]) -> Result<String> {
                     let parts: Vec<_> = parts
                         .iter()
                         .map(|n| {
-                            let digits = format!("{:.*}", decimals.min(32), n.abs());
+                            let digits = super::value::fixed(n.abs(), decimals.min(32));
                             pad(digits, if *n < 0. { "-" } else { "" }, zeros)
                         })
                         .collect();

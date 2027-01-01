@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://cstrong0000001"]
+
+[ext_resource type="Script" path="res://stats.gd" id="1"]
+
+[sub_resource type="Resource" id="extra"]
+script = ExtResource("1")
+power = 5
+
+[resource]
+script = ExtResource("1")
+resource_name = "Strong"
+power = 40
+tags = Array[String](["red", "tall"])
+bonus = SubResource("extra")

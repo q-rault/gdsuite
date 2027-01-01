@@ -1,4 +1,4 @@
-"""Run the v8 verification suite and preserve the status of each required check."""
+"""Run the verification suite and preserve the status of each required check."""
 
 import argparse
 import json
@@ -9,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from compare import BUILD, CASES, ENGINE, HERE, LOGS, TARGET
+import gdscript
+from compare import BUILD, CASES, CONTRACT, ENGINE, HERE, LOGS, TARGET
 
 ROOT = HERE.parents[1]
 CARGO = ["cargo", "test", "--locked", "--manifest-path", "engine/Cargo.toml"]
@@ -38,7 +39,7 @@ def starter():
         with (LOGS / "starter-engine.log").open("wb") as stream:
             result = subprocess.run([ENGINE, "--path", project, "--", "0"], env=env,
                                     stdout=stream, stderr=subprocess.STDOUT, timeout=15)
-        if result.returncode != 1 or "unsupported project setting config/description" not in (
+        if result.returncode != 1 or "unsupported project setting input/move_left" not in (
                 LOGS / "starter-engine.log").read_text(encoding="utf-8"):
             raise SystemExit("Starter project behavior changed. Review the retained discrepancy.")
     return "known gap"
@@ -47,18 +48,20 @@ def starter():
 def projects():
     run("projects", [sys.executable, HERE / "compare.py"], timeout=300)
     result = json.loads((LOGS / "results.json").read_text(encoding="utf-8"))
-    if (result["oracle"] != BUILD or result["contract"] != "v8" or result["status"] != "passed"
+    if (result["oracle"] != BUILD or result["contract"] != CONTRACT or result["status"] != "passed"
             or result["passed"] != result["total"] or result["total"] != len(CASES)
             or {case["id"] for case in result["cases"] if case["matched_lines"]} != CASES.keys()):
         raise SystemExit("incomplete project evidence")
 
 
 def upstream():
-    log = run("upstream", [*CARGO, "--bin", "gdsuite-engine", "tree::tests::upstream::"])
-    cases = sorted(file.stem for file in (HERE / "upstream").glob("*.gd"))
-    if not cases or any(f"tree::tests::upstream::{name} ... ok" not in log for name in cases):
-        raise SystemExit("incomplete upstream case inventory")
-    (LOGS / "upstream.json").write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
+    scripts = sorted((HERE / "upstream").glob("*.gd"))
+    results = [gdscript.run(HERE / "upstream", script) for script in scripts]
+    failed = [result for result in results if result[1] != "passed"]
+    if not results or failed:
+        raise SystemExit(f"upstream cases failed: {failed}")
+    (LOGS / "upstream.json").write_text(json.dumps([name for name, *_ in results], indent=2) + "\n",
+                                        encoding="utf-8")
 
 
 def main():

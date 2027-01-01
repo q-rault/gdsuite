@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3 uid="uid://cunit00000001"]
+
+[ext_resource type="Script" path="res://unit.gd" id="1_unit"]
+
+[node name="Unit" type="Node2D" groups=["units"]]
+script = ExtResource("1_unit")
+
+[node name="Tip" type="Node2D" parent="."]
+position = Vector2(4, -2.5)
+
+[node name="Mark" type="Node2D" parent="Tip" groups=["marks"]]
+unique_name_in_owner = true
+rotation = 0.5
+metadata/color = Color(1, 0.5, 0, 1)
+metadata/list = [1, 2.5, "three", null, true, &"name", NodePath("a/b"), {"k": Vector3(1, 2, 3)}]
