@@ -127,6 +127,27 @@ fn with_file(text: &str, file: &FileText, name: &str) -> String {
 }
 
 impl Workbench {
+    /// The longest card that an agent can ask for, for `check.sh layout`.
+    #[cfg(feature = "testing")]
+    pub(crate) fn show_long_proposal(&mut self, node: &str, stale: bool) -> Result<(), String> {
+        let names = (1..=12).map(|index| format!("PlancherSupplémentaire{index}"));
+        let mut old = node.to_owned();
+        let actions: Vec<_> = names.map(|name| Action::Rename { node: std::mem::replace(&mut old, name.clone()), name }).collect();
+        let why = "Donner aux planchers des noms qui disent où ils sont. ".repeat(20).chars().take(super::WHY).collect();
+        self.compute(
+            actions.clone(),
+            Focus::Keep,
+            Box::new(move |this, plan| {
+                let plan = plan.map_err(|refusal| refusal.to_string())?;
+                this.agent.proposal = Some(Proposal::new(0, why, actions, this.scene.clone(), plan));
+                if stale {
+                    this.stale_proposal("La scène a changé depuis. Action 1 (rename) : Aucun nœud de ce nom dans la scène.");
+                }
+                Ok(())
+            }),
+        )
+    }
+
     fn write_preview(&self, text: &str, suffix: &str) -> std::io::Result<(NamedTempFile, String)> {
         let mut file = tempfile::Builder::new().prefix("__workbench_proposed_").suffix(suffix).tempfile_in(&self.preview)?;
         file.write_all(text.as_bytes())?;

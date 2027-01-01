@@ -23,6 +23,11 @@ DONE, REFUSED, USAGE, ABSENT, BUSY, WAITING, STALE = range(7)
 MATERIAL = '[gd_resource type="StandardMaterial3D" format=3 uid="uid://b0is1agent"]\n\n[resource]\nalbedo_color = Color(0.1, 0.2, 0.9, 1)\n'
 GROW = [{"action": "create", "class": "MeshInstance3D", "parent": "Jardin", "name": "Rocher", "as": "r"},
         {"action": "set_property", "node": "Maison/Mur", "property": "mesh›size", "value": [4, 9, 1]}]
+# The second copy is taken away: what the next action names is not in the open scene.
+ARRANGE = [{"action": "transform", "node": "Maison/Mur", "position": [0, 0, 3], "rotation": [0, 45, 0]},
+           {"action": "duplicate", "nodes": ["Maison/Mur", "Jardin/Arbre"], "as": ["mur", "arbre"]},
+           {"action": "transform", "node": "@mur", "position": [0, 2.5, 3], "scale": [0.5, 1, 1]},
+           {"action": "delete", "nodes": ["@arbre", "Maison/Lampe"]}]
 LAMP = [{"action": "create", "class": "OmniLight3D", "parent": "Jardin", "name": "Phare"}]
 
 
@@ -179,6 +184,44 @@ def accepts_as_one_edit(editor):
     assert editor.text() == accepted, "the same actions, applied, give another scene"
 
 
+def places_copies_and_deletes(editor):
+    start = editor.start_again()
+    before = editor.shot()
+    number = editor.propose(ARRANGE)
+    assert editor.seen() == start, "the preview changed something"
+    shown = editor.shot()
+    assert shown != before, "the view does not show the result"
+    editor.do("press", "agent:refuse")
+    assert editor.ask(REFUSED, "decision", number)["state"] == "refused"
+    assert editor.seen() == start and editor.shot() == before, "the refusal left something"
+    number = editor.propose(ARRANGE)
+    editor.accept(number)
+    state = editor.seen()
+    assert len(state["undo"]) == 1 and state["undo"][0].startswith("Agent · "), state["undo"]
+    assert state["selection"] == ["Maison/Mur"] == start["selection"], state["selection"]
+    text = state["text"]
+    assert 'name="Mur2"' in text and 'name="Arbre2"' not in text and 'name="Lampe"' not in text and "Lampe/Minuteur" not in text, text
+    editor.do("run", "Undo")
+    assert editor.seen() == start and editor.shot() == before, "the undo left something"
+    editor.ask(DONE, "apply", json.dumps(ARRANGE))
+    assert editor.text() == text, "the same actions, applied, give another scene"
+    # One placement alone is an edit of the agent too, and not the gesture of an inspector.
+    start = editor.start_again()
+    answer = editor.ask(DONE, "apply", json.dumps(ARRANGE[:1]))
+    state = editor.do("state")
+    assert answer["changes"] and len(state["undo"]) == 1 and state["undo"][0].startswith("Agent · "), state["undo"]
+    editor.do("run", "Undo")
+    assert editor.seen() == start
+    # The person had chosen what goes away: nothing is chosen in its place, and the undo gives it back.
+    number = editor.propose([{"action": "delete", "nodes": ["Maison/Mur"]}])
+    assert editor.seen() == start
+    editor.accept(number)
+    state = editor.seen()
+    assert state["selection"] == [] and 'name="Mur"' not in state["text"], state["selection"]
+    editor.do("run", "Undo")
+    assert editor.seen() == start and editor.shot() == before
+
+
 def follows_the_scene(editor):
     editor.start_again()
     rename = [{"action": "rename", "node": "Jardin/Banc", "name": "Siège"}]
@@ -289,7 +332,7 @@ def closing_takes_the_proposal_back(editor):
     assert editor.ask(REFUSED, "decision")["state"] == "withdrawn"
 
 
-TESTS = [closed_at_first, reads_and_refuses, applies_as_one_edit, shows_without_a_trace, a_click_gives_the_scene_back, accepts_as_one_edit, follows_the_scene,
+TESTS = [closed_at_first, reads_and_refuses, applies_as_one_edit, shows_without_a_trace, a_click_gives_the_scene_back, accepts_as_one_edit, places_copies_and_deletes, follows_the_scene,
          waits_for_the_person, a_gesture_leaves_the_preview, shows_a_resource_file, closing_takes_the_proposal_back]
 
 

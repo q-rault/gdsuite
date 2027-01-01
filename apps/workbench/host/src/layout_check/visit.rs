@@ -175,6 +175,22 @@ fn surfaces(profile: ProfileId) -> Vec<Surface> {
             this.external.asked = Some(vec![Newer { file: "stage/stage.tscn".into(), edited: true }, Newer { file: "stage/stage.gd".into(), edited: false }]);
         }),
         Surface::state_only("silent preview", view, "Godot has to stop answering for several seconds", &["banner:restart"], |this| this.revival.silent = true),
+        Surface::new("a proposal", view, &["agent:access", "agent:card", "agent:before", "agent:after", "agent:refuse", "agent:accept"], |host| {
+            host.command(Command::AgentAccess);
+            host.with(|this, _, _| {
+                // As before any other screen: a status may be cut.
+                this.status.clear();
+                this.show_long_proposal(NODE, false)
+            })
+        }),
+        Surface::new("a stale proposal", view, &["agent:access", "agent:card", "agent:close"], |host| {
+            host.command(Command::AgentAccess);
+            host.with(|this, _, _| {
+                // As before any other screen: a status may be cut.
+                this.status.clear();
+                this.show_long_proposal(NODE, true)
+            })
+        }),
         Surface::new(NODE_MENU, tree, MENU, |host| {
             let first = host.edge("row:", false)?;
             host.menu(&first)
@@ -309,6 +325,10 @@ impl Host<Workbench> {
 
     /// Closes what the last screen opened.
     fn close(&mut self) -> Result<(), String> {
+        if self.with(|this, _, _| this.agent_allowed()) {
+            self.command(Command::AgentAccess);
+            self.with(|this, _, _| this.agent.proposal = None);
+        }
         let emptied = self.with(|this, _, _| {
             this.external.asked = None;
             this.revival.silent = false;

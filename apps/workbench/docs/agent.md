@@ -78,7 +78,7 @@ prend pas le focus et ne change ni la taille ni le cadrage de la vue. Une seule 
 
 - Un bouton de souris enfoncé, un geste, une touche toute récente, un champ ouvert, un menu, un dialogue, un nœud à placer ou un aperçu
   d’animation font attendre l’agent trois secondes, puis lui donnent un refus qui dit pourquoi (code `4`). Rien n’est mis en file.
-- L’agent utilise `Focus::Keep` : la sélection suit ses nœuds. Le focus, le cadrage et les panneaux ne changent pas.
+- L’agent utilise `Focus::Keep` : la sélection suit ses nœuds. Un nœud supprimé en sort, et l’annulation l’y remet. Le focus, le cadrage et les panneaux ne changent pas.
 - L’historique reste commun, et Ctrl+Z annule la dernière étape, quel qu’en soit l’auteur. Une étape de l’agent commence par « Agent · ».
   L’agent ne peut rien annuler.
 

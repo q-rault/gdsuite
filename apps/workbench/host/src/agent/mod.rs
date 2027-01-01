@@ -128,7 +128,7 @@ impl Workbench {
             Some("la personne place un nœud")
         } else if self.animation.previewing {
             Some("un aperçu d’animation est affiché")
-        } else if self.nodes.is_empty() || self.busy() || self.goal.is_some() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() || self.revival.active() {
+        } else if self.nodes.is_empty() || self.busy() || self.goal.is_some() || self.properties.pending_edit.is_some() || self.revival.active() {
             Some("Workbench finit une opération")
         } else {
             None

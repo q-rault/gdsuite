@@ -78,8 +78,18 @@ impl Workbench {
                 .child(self.cover(Cover::Menu, cx))
                 .children(self.point_of("agent:card".into(), cx))
                 .child(text(11., palette.muted).child("PROPOSITION DE L’AGENT"))
-                .child(text(13., palette.text).font_weight(FontWeight::SEMIBOLD).child(proposal.why.clone()))
-                .children(note.map(|note| text(11., palette.warning).child(note)))
+                // Long words scroll in a small window: the buttons always show.
+                .child(
+                    div()
+                        .id("agent-why")
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .min_h(px(20.))
+                        .overflow_y_scroll()
+                        .child(text(13., palette.text).font_weight(FontWeight::SEMIBOLD).child(proposal.why.clone()))
+                        .children(note.map(|note| text(11., palette.warning).child(note))),
+                )
                 .child(div().id("agent-changes").flex_1().min_h(px(20.)).max_h(px(170.)).overflow_y_scroll().flex().flex_col().gap_1().children(changes))
                 .child(
                     div()
