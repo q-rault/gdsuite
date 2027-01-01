@@ -243,6 +243,10 @@ function GDSuite({ release, nightly }: { release?: Release; nightly: boolean }) 
         <p>
           On an Intel Mac? <a href={link('-x86_64-apple-darwin.tar.gz')}>Download the x86_64 version</a>.
         </p>
+        <p>
+          The first time, macOS may say that it can&apos;t open GDSuite, because we haven&apos;t registered it with
+          Apple. <Link href="/troubleshooting#common-problems">How to allow it</Link>.
+        </p>
       </Section>
       <Section icon="windows" name="Windows">
         <div className="download-cards">
@@ -276,15 +280,32 @@ function GDSuite({ release, nightly }: { release?: Release; nightly: boolean }) 
 function Workbench({ release }: { release?: Release }) {
   const archive = (format: string) =>
     release ? `${REPO}/archive/refs/tags/${release.tag_name}.${format}` : RELEASES;
+  // Made by apps/workbench/package.sh. Releases from before it only have the source.
+  const app = release?.assets.find((asset) => asset.name === 'gdsuite-workbench-macos-arm64.zip');
   return (
     <>
+      {app && (
+        <Section icon="macos" name="macOS">
+          <div className="download-cards">
+            <Card href={app.browser_download_url} name="Apple Silicon (arm64)" format=".zip" />
+          </div>
+          <p>It needs macOS 13 or newer, and Godot 4.8 in your Applications folder.</p>
+          <p>
+            The first time, macOS will refuse to open the app, because we haven&apos;t registered it with Apple. To
+            allow it, go to <strong>System Settings → Privacy &amp; Security</strong> and choose{' '}
+            <strong>Open Anyway</strong>. You only do this once.
+          </p>
+        </Section>
+      )}
       <Section icon="source" name="Source code">
         <div className="download-cards">
           <Card href={archive('zip')} name="Windows" format=".zip" />
           <Card href={archive('tar.gz')} name="macOS and Linux" format=".tar.gz" />
         </div>
         <p>
-          There is no ready-made app yet: you build Workbench from its source, with Rust and Godot 4.8.{' '}
+          {app
+            ? 'Or build Workbench from its source code, on any system, with Rust and Godot 4.8.'
+            : 'There is no ready-made app yet: you build Workbench from its source, with Rust and Godot 4.8.'}{' '}
           <Link href="/install">See how</Link>.
         </p>
       </Section>
