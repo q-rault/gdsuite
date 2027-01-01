@@ -187,6 +187,28 @@ def copies_like_the_originals(editor, start, say):
         editor.undo_all()
 
 
+def godot_takes_back_its_tries(editor, start, say):
+    """The scene of Workbench never saw the tries, and only Godot could keep one. So it answers the same
+    question before and after each: about the node deleted, the name of the copy, and the pose left."""
+    # Godot does not do the last action of a list: nothing looks at the scene after it.
+    last = {"action": "create", "class": "Node3D", "parent": "Jardin"}
+    for tried, question in [
+        ({"action": "delete", "nodes": ["Maison"]}, [{"action": "transform", "node": "Maison/Lampe", "position": [1, 2, 3]}]),
+        ({"action": "duplicate", "nodes": ["Maison/Mur"]}, [
+            {"action": "create", "class": "OmniLight3D", "parent": "Maison", "name": "Mur2", "as": "feu"},
+            {"action": "set_property", "node": "@feu", "property": "omni_range", "value": 7.5},
+        ]),
+        ({"action": "transform", "node": "Jardin", "position": [1, 2, 3], "scale": [2, 2, 2]}, [{"action": "transform", "node": "Jardin", "rotation": [0, 30, 0]}]),
+    ]:
+        before = ask(editor, question, "--plan")
+        for done in (before, ask(editor, [tried, last], "--plan")):
+            if "error" in done:
+                say(f"refusé : {done['error']}")
+        after = ask(editor, question, "--plan")
+        if {**after, "ms": 0} != {**before, "ms": 0}:
+            say(f"Godot a gardé l’essai de {tried} : {after.get('error') or after['changes']}")
+
+
 def refused_targets(editor, start, say):
     before = seen(editor)
     for actions, place, part in [
@@ -218,6 +240,7 @@ def prove(editor, start):
         "Calculer sans appliquer ne change rien": computing_changes_nothing,
         "Créer, placer, dupliquer, déplacer la copie, supprimer l’original": whole_life,
         "Une copie encore à l’essai dans Godot est comme l’original": copies_like_the_originals,
+        "Ce que Godot essaie pour un calcul est défait": godot_takes_back_its_tries,
         "Une cible supprimée, la racine et un nœud d’une instance sont refusés": refused_targets,
     }.items():
         problems = []
