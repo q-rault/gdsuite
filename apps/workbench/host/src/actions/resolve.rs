@@ -57,7 +57,13 @@ pub(super) enum Step {
         #[serde(skip)]
         class_of: Class,
     },
-    Rename { node: String, name: String },
+    Rename {
+        node: String,
+        name: String,
+        /// The name before its number: the document checks it too.
+        #[serde(skip)]
+        asked: String,
+    },
     Reparent { node: String, parent: String, name: String },
     Set { node: String, property: String, value: Value },
     /// The node already has this name, or this parent.
@@ -73,7 +79,7 @@ impl Step {
     /// The path that a node leaves, and the one it takes.
     pub(super) fn moved(&self) -> Option<(String, String)> {
         match self {
-            Self::Rename { node, name } => Some((node.clone(), join_path(split_path(node).0, name))),
+            Self::Rename { node, name, .. } => Some((node.clone(), join_path(split_path(node).0, name))),
             Self::Reparent { node, parent, name } => Some((node.clone(), join_path(parent, name))),
             _ => None,
         }
@@ -233,14 +239,14 @@ fn step(action: &Action, tree: &Tree, labels: &mut Labels, class_of: &dyn Fn(&st
         }
         Action::Rename { node, name } => {
             let node = labels.path(node)?;
-            let name = checked_name(name)?;
+            let asked = checked_name(name)?;
             if node == "." {
                 return Err("La racine de la scène est en lecture seule pour cette action.".into());
             }
             tree.row(&node)?;
             let (parent, old) = split_path(&node);
-            let name = tree.free(parent, name, Some(old));
-            Ok(if name == old { Step::Nothing { node } } else { Step::Rename { node, name } })
+            let name = tree.free(parent, asked, Some(old));
+            Ok(if name == old { Step::Nothing { node } } else { Step::Rename { node, name, asked: asked.to_owned() } })
         }
         Action::Reparent { node, parent } => {
             let (node, parent) = (labels.path(node)?, labels.path(parent)?);

@@ -216,7 +216,7 @@ impl Workbench {
         }
     }
 
-    /// Pastes under the selected node, or beside it. Without a selection, under the root.
+    /// Pastes under the selected node, or right after it. Without a selection, the root is.
     pub(crate) fn paste_nodes(&mut self, beside: bool) {
         if self.busy() {
             return;
@@ -225,9 +225,8 @@ impl Workbench {
             self.status = "Copiez d’abord des nœuds.".into();
             return;
         };
-        let parent = match self.selected_paths.as_slice() {
+        let chosen = match self.selected_paths.as_slice() {
             [] => ".",
-            [path] if beside => path.rsplit_once('/').map_or(".", |(parent, _)| parent),
             [path] => path,
             _ => {
                 self.status = "Sélectionnez un seul nœud où coller.".into();
@@ -238,7 +237,8 @@ impl Workbench {
         self.number_input = None;
         self.rename_input = None;
         let scene = format!("res://{}", self.scene);
-        let result = self.document.paste(&clip, &scene, &parent, &self.selected_paths, &self.live_paths()).and_then(|change| {
+        let place = if beside { crate::document::Place::Beside(&chosen) } else { crate::document::Place::Under(&chosen) };
+        let result = self.document.paste(&clip, &scene, place, &self.selected_paths, &self.live_paths()).and_then(|change| {
             self.pasting = self.moved_by_paste(&clip, &change.after);
             self.stage_edit(change)
         });

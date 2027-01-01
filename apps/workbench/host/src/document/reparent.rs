@@ -1,3 +1,4 @@
+use super::names::free_name;
 use super::duplicate::{
     copy_block, is_instance, join_path, remap_scene_path, replace_string_field, resolve_scene_path,
     split_path, visit_paths,
@@ -70,10 +71,11 @@ pub(super) fn plan(
     if source_node.field("index").is_some() {
         return Err("La scène fixe explicitement l’ordre de ce nœud sous son parent.".into());
     }
-    let destination = join_path(parent, name);
-    if nodes.contains_key(&destination) || live_paths.contains(&destination) {
-        return Err("Un nœud du même nom existe déjà sous ce parent.".into());
-    }
+    let new_name = free_name(name, |name| {
+        let path = join_path(parent, name);
+        nodes.contains_key(&path) || live_paths.contains(&path)
+    });
+    let destination = join_path(parent, &new_name);
     let mapping = HashMap::from([(source, destination.clone())]);
     let mapped = |path: &str| remap_scene_path(path, &mapping).unwrap_or_else(|| path.into());
     let rewrite = |origin: Option<&str>, path: &str| -> Result<String, String> {
@@ -150,6 +152,9 @@ pub(super) fn plan(
             _ => &[],
         };
         let mut section_edits = Vec::new();
+        if origin.as_deref() == Some(source) && new_name != name {
+            replace_string_field(section, "name", &new_name, &mut section_edits);
+        }
         for field in fields {
             if let Some(value) = section.field_str(field) {
                 let updated = if *field == "parent" && origin.as_deref() == Some(source) {
@@ -522,7 +527,18 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)"#
     }
 
     #[test]
-    fn rejects_root_cycles_missing_nodes_collisions_and_unknown_transforms() {
+    fn a_name_already_taken_there_is_numbered() {
+        let scene = SIMPLE.replace("[node name=\"Child\"", "[node name=\"A\"") + "metadata/a = NodePath(\"../A\")\n";
+        let change = move_a(&scene, &[]).unwrap();
+        assert_eq!(change.after, ["B/A2"]);
+        assert!(change.text.contains("[node name=\"A2\" type=\"Node3D\" parent=\"B\" unique_id=12]"), "{}", change.text);
+        assert!(change.text.contains("metadata/a = NodePath(\"../B/A2\")"), "{}", change.text);
+        let change = plan(SIMPLE, "A", "B", &["B/A".into()], pose(5.), pose(3.), &[]).unwrap().unwrap();
+        assert_eq!(change.after, ["B/A2"], "a node that only Godot has counts too");
+    }
+
+    #[test]
+    fn rejects_root_cycles_missing_nodes_and_unknown_transforms() {
         for (src, dst) in [
             (".", "B"),
             ("A", "A"),
@@ -535,7 +551,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)"#
                 "{src} -> {dst}"
             );
         }
-        assert!(plan(SIMPLE, "A", "B", &["B/A".into()], pose(5.), pose(3.), &[]).is_err());
         assert!(move_a(&SIMPLE.replace("position = ", "global_position = "), &[]).is_err());
         assert!(
             move_a(

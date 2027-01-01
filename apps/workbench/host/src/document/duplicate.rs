@@ -1,6 +1,7 @@
+use super::names::free_name;
 use super::{SceneChange, SceneOperation, is_local_section, scene_node_path, span};
 use gdsyntax::resource::{self, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 pub(super) fn plan(
@@ -33,10 +34,13 @@ pub(super) fn plan(
         }
     }
     occupied.extend(nodes.keys().map(String::as_str));
-    let roots = duplication_roots(selection);
+    // In the order of the tree, not of the clicks.
+    let mut roots = duplication_roots(selection);
+    roots.sort_by_key(|path| nodes.get(*path).map(|node| span(*node).start));
     let mut replacement_roots = HashMap::new();
-    let mut new_paths = HashSet::new();
-    let mut copies = Vec::new();
+    let mut copies: Vec<String> = Vec::new();
+    // For each parent, the last node to copy, which the copies follow, and the first sections of these.
+    let mut groups: BTreeMap<&str, (&str, Vec<&str>)> = BTreeMap::new();
     for path in roots {
         if !nodes
             .get(path)
@@ -45,21 +49,16 @@ pub(super) fn plan(
             return Err(format!("Le nœud {path} est hérité ou en lecture seule."));
         }
         let (parent, name) = split_path(path);
-        let mut serial = 1;
-        loop {
-            let name = if serial == 1 {
-                format!("{name}Copy")
-            } else {
-                format!("{name}Copy{serial}")
-            };
-            let candidate = join_path(parent, &name);
-            if !occupied.contains(candidate.as_str()) && new_paths.insert(candidate.clone()) {
-                copies.push(candidate.clone());
-                replacement_roots.insert(path, candidate);
-                break;
-            }
-            serial += 1;
-        }
+        let name = free_name(name, |name| {
+            let copy = join_path(parent, name);
+            occupied.contains(copy.as_str()) || copies.contains(&copy)
+        });
+        let copy = join_path(parent, &name);
+        copies.push(copy.clone());
+        replacement_roots.insert(path, copy);
+        let group = groups.entry(parent).or_insert((path, Vec::new()));
+        group.0 = path;
+        group.1.push(path);
     }
 
     let root_paths = replacement_roots.keys().copied().collect::<HashSet<_>>();
@@ -78,7 +77,12 @@ pub(super) fn plan(
     }
 
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut node_blocks = Vec::new();
+    let mut output_edits = Vec::new();
+    let mut places = HashMap::new();
+    for (parent, (last, copied)) in &groups {
+        places.insert(*parent, super::order::after(text, &sections, last, copied.len(), &mut output_edits)?);
+    }
+    let mut node_blocks: HashMap<&str, Vec<String>> = HashMap::new();
     let mut connections = Vec::new();
     let mut editable = Vec::new();
     let mut editable_end = 0;
@@ -122,7 +126,13 @@ pub(super) fn plan(
                     remap_value(&value, &path, copy, &remapped, &mut edits);
                 }
             }
-            node_blocks.push(copy_block(text, span(section), edits));
+            let root = *root_paths.iter().find(|root| path.strip_prefix(**root).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))).expect("a node to copy");
+            let (parent, _) = split_path(root);
+            let mut block = copy_block(text, span(section), edits);
+            if let Some(nth) = groups[parent].1.iter().position(|root| *root == path) {
+                block = places[parent].place(&block, nth)?;
+            }
+            node_blocks.entry(parent).or_default().push(block);
         } else if section.name().as_deref() == Some("connection") {
             connection_end = span(section).end;
             let Some(source) = section.field_str("from") else {
@@ -165,10 +175,15 @@ pub(super) fn plan(
             &format!("{gap}{}{newline}", connections.join(&gap)),
         );
     }
-    output.insert_str(
-        insertion,
-        &format!("{gap}{}{newline}", node_blocks.join(&gap)),
-    );
+    for (parent, blocks) in node_blocks {
+        let at = places[parent].at;
+        output_edits.push((at..at, format!("{gap}{}", blocks.join(&gap))));
+    }
+    // The connections and the instances come after the nodes: these places did not move.
+    output_edits.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+    for (range, text) in output_edits {
+        output.replace_range(range, &text);
+    }
     if resource::parse(&output).has_errors() {
         return Err("Impossible de générer une copie valide de la sélection.".into());
     }
@@ -393,9 +408,9 @@ metadata/sibling = NodePath("../..")
     #[test]
     fn copies_roots_once_and_remaps_references_between_them() {
         let selection = ["A", "A/Child", "B"].map(str::to_owned);
-        let existing = ["ACopy".to_owned()];
+        let existing = ["A2".to_owned()];
         let result = plan(SCENE, &selection, &existing).unwrap();
-        assert_eq!(result.after, ["ACopy2", "BCopy"]);
+        assert_eq!(result.after, ["A3", "B2"]);
         let parsed = resource::parse(&result.text);
         let sections = parsed.file().sections().collect::<Vec<_>>();
         let by_path = |path| {
@@ -406,14 +421,14 @@ metadata/sibling = NodePath("../..")
         };
         assert_eq!(by_path("A").field("unique_id").unwrap().as_int(), Some(2));
         assert_eq!(
-            by_path("ACopy2")
+            by_path("A3")
                 .property("metadata/target")
                 .unwrap()
                 .node_path()
                 .as_deref(),
-            Some("../BCopy/N:position.x")
+            Some("../B2/N:position.x")
         );
-        let child = by_path("ACopy2/Child");
+        let child = by_path("A3/Child");
         assert_eq!(
             child
                 .property("metadata/sibling")
@@ -425,12 +440,12 @@ metadata/sibling = NodePath("../..")
         assert!(
             result
                 .text
-                .contains(r#"metadata/refs = {"peer": [NodePath("../../BCopy/N")]}"#)
+                .contains(r#"metadata/refs = {"peer": [NodePath("../../B2/N")]}"#)
         );
         assert!(
             result
                 .text
-                .contains(r#"from="ACopy2/Child" to="BCopy/N" method="show""#)
+                .contains(r#"from="A3/Child" to="B2/N" method="show""#)
         );
         let ids = sections
             .iter()
@@ -440,15 +455,49 @@ metadata/sibling = NodePath("../..")
         assert_eq!(ids.len(), 9);
     }
 
+    fn paths(text: &str) -> Vec<String> {
+        resource::parse(text).file().sections().filter_map(|section| scene_node_path(&section)).collect()
+    }
+
+    /// As the real Godot 4.8 does: after the last node chosen of each parent, in the order of the tree.
+    #[test]
+    fn copies_follow_the_last_node_chosen_under_their_parent() {
+        let scene = "[gd_scene format=3]\n\n[node name=\"W\" type=\"Node\"]\n\n[node name=\"A\" type=\"Node\" parent=\".\"]\n\n[node name=\"In\" type=\"Node\" parent=\"A\"]\n\n[node name=\"A2\" type=\"Node\" parent=\".\"]\n\n[node name=\"B\" type=\"Node\" parent=\".\"]\n";
+        let copied = |selection: &[&str]| {
+            let selection: Vec<String> = selection.iter().map(|path| (*path).to_owned()).collect();
+            plan(scene, &selection, &[]).unwrap()
+        };
+        let one = copied(&["A"]);
+        assert_eq!(paths(&one.text), [".", "A", "A/In", "A3", "A3/In", "A2", "B"]);
+        assert!(one.text.contains("parent=\"A\"]\n\n[node name=\"A3\" type=\"Node\" parent=\".\"]\n\n[node name=\"In\" type=\"Node\" parent=\"A3\"]\n\n[node name=\"A2\""), "{}", one.text);
+        let two = copied(&["A2", "A"]);
+        assert_eq!(two.after, ["A3", "A4"]);
+        assert_eq!(paths(&two.text), [".", "A", "A/In", "A2", "A3", "A3/In", "A4", "B"]);
+        let apart = copied(&["A2", "A/In"]);
+        assert_eq!(paths(&apart.text), [".", "A", "A/In", "A/In2", "A2", "A3", "B"]);
+        assert!(copied(&["B"]).text.ends_with("[node name=\"B2\" type=\"Node\" parent=\".\"]\n"));
+    }
+
+    /// An inherited scene writes the place of each node: the copy and the next ones get theirs.
+    #[test]
+    fn a_copy_in_an_inherited_scene_has_its_own_place() {
+        let scene = "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://base.tscn\" id=\"1\"]\n\n[node name=\"W\" instance=ExtResource(\"1\")]\n\n[node name=\"Base\" parent=\".\" index=\"0\"]\nvisible = false\n\n[node name=\"A\" type=\"Node\" parent=\".\" index=\"1\" unique_id=3]\n\n[node name=\"B\" type=\"Node\" parent=\".\" index=\"2\" unique_id=4]\n";
+        let text = plan(scene, &["A".into()], &[]).unwrap().text;
+        assert_eq!(paths(&text), [".", "Base", "A", "A2", "B"]);
+        for header in ["name=\"Base\" parent=\".\" index=\"0\"]", "name=\"A\" type=\"Node\" parent=\".\" index=\"1\"", "name=\"A2\" type=\"Node\" parent=\".\" index=\"2\"", "name=\"B\" type=\"Node\" parent=\".\" index=\"3\""] {
+            assert!(text.contains(header), "{header}\n{text}");
+        }
+    }
+
     #[test]
     fn keeps_links_to_nodes_outside_the_single_duplicated_subtree() {
         let selection = ["A".to_owned()];
         let result = plan(SCENE, &selection, &[]).unwrap();
-        assert_eq!(result.after, ["ACopy"]);
+        assert_eq!(result.after, ["A2"]);
         assert!(
             result
                 .text
-                .contains(r#"from="ACopy/Child" to="B/N" method="show""#)
+                .contains(r#"from="A2/Child" to="B/N" method="show""#)
         );
         assert_eq!(
             result
@@ -457,7 +506,7 @@ metadata/sibling = NodePath("../..")
                 .count(),
             2
         );
-        assert!(!result.text.contains(r#"name="BCopy""#));
+        assert!(!result.text.contains(r#"name="B2""#));
     }
 
     #[test]

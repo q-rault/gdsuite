@@ -9,8 +9,8 @@ use gpui::{App, WeakEntity, Window};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-const STAGE_COPY: &str = "ExtraFloor1Copy";
-const COIN_COPY: &str = "CircleCopy";
+const STAGE_COPY: &str = "ExtraFloor3";
+const COIN_COPY: &str = "Circle2";
 const SCRIPT_END: &str = "\n# Pas encore enregistré\n";
 
 /// What a step waits for, besides the editor being idle.

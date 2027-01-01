@@ -1148,7 +1148,7 @@ impl Workbench {
         self.test.step += 1;
         let copies = self.test.step != 5;
         let expected = if copies {
-            ["ExtraFloor1Copy", "ExtraFloor2Copy"]
+            ["ExtraFloor3", "ExtraFloor4"]
         } else {
             ["ExtraFloor1", "ExtraFloor2"]
         };
@@ -1158,7 +1158,7 @@ impl Workbench {
         assert_eq!(
             self.nodes
                 .iter()
-                .any(|node| node.path == "ExtraFloor1Copy/DupProbe"),
+                .any(|node| node.path == "ExtraFloor3/DupProbe"),
             copies
         );
         match self.test.step {

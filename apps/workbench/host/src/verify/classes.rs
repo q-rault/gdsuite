@@ -10,7 +10,7 @@ use gpui::{App, WeakEntity, Window};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-const COPY: &str = "ExtraFloor1Copy";
+const COPY: &str = "ExtraFloor3";
 const BASE: &str = "stage/plateforme.gd";
 const STEPS: usize = 15;
 

@@ -164,7 +164,7 @@ pub(crate) fn verify(entity: &WeakEntity<Workbench>, window: &mut Window, cx: &m
                                 return;
                             }
                             assert!(this.document.dirty() && this.document.can_undo());
-                            assert!(this.nodes.iter().any(|row| row.path == "BoxCopy"));
+                            assert!(this.nodes.iter().any(|row| row.path == "Box2"));
                             println!("RENDERER RESTART PASS unsaved scene edits survived");
                             std::fs::write(file, &project_before).unwrap();
                         }

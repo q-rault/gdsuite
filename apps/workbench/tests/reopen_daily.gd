@@ -6,7 +6,7 @@ func _init() -> void:
 	var floor_node := coin.get_node("ExtraFloor1") as MeshInstance3D
 	assert(floor_node and floor_node.mesh and floor_node.mesh.resource_path == "res://stage/meshes/floor.res", "the pasted node has its mesh")
 	var copy: Node = load("res://stage/copie.tscn").instantiate()
-	if coin.get_child(coin.get_child_count() - 1) != floor_node or copy.get_node_or_null("ExtraFloor1") == null:
+	if floor_node.get_index() != coin.get_node("Circle").get_index() + 1 or copy.get_node_or_null("ExtraFloor1") == null:
 		printerr("ERROR: the nodes are not in place")
 		quit(1)
 		return

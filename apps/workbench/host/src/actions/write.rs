@@ -34,7 +34,7 @@ impl Step {
     fn label(&self) -> String {
         match self {
             Self::Create { name, .. } => format!("Création de {name}"),
-            Self::Rename { node, name } => format!("Renommage de {} en {name}", last(node)),
+            Self::Rename { node, name, .. } => format!("Renommage de {} en {name}", last(node)),
             Self::Reparent { node, parent, .. } => format!("Déplacement de {} sous {}", last(node), last(parent)),
             Self::Set { node, property, .. } => format!("{property} de {}", last(node)),
             Self::Nothing { node } => last(node).to_owned(),
@@ -45,7 +45,7 @@ impl Step {
     fn told(&self, written: &[String]) -> String {
         match self {
             Self::Create { parent, name, asked, .. } => format!("Crée {name} ({asked}) sous {parent}"),
-            Self::Rename { node, name } => format!("Renomme {node} en {name}"),
+            Self::Rename { node, name, .. } => format!("Renomme {node} en {name}"),
             Self::Reparent { node, parent, name } if split_path(node).1 == name => format!("Déplace {node} sous {parent}"),
             Self::Reparent { node, parent, name } => format!("Déplace {node} sous {parent}, avec le nom {name}"),
             Self::Set { node, property, .. } if written.is_empty() => format!("{node} · {property} a déjà cette valeur"),
@@ -75,7 +75,7 @@ fn change(draft: &Document, tree: &Tree, step: &Step, fact: Option<&Value>, sele
             };
             Some(if script.is_empty() { change } else { with_script(change, script, uid)? })
         }
-        Step::Rename { node, name } => draft.rename(node, name, &live)?,
+        Step::Rename { node, asked, .. } => draft.rename(node, asked, &live)?,
         Step::Reparent { node, parent, .. } => {
             let payload::Reparent { before, after, tracks, .. } = read(fact)?;
             let (Some(before), Some(after)) = (before, after) else {
