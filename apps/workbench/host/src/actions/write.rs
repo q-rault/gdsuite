@@ -1,11 +1,13 @@
 //! Last, with what Godot said: the text that the steps leave, one after the other, on a
 //! draft of the document. The functions are those of every other edit.
 
-use super::resolve::{Step, Tree, follow};
+use super::resolve::{Part, Step, Tree, follow};
 use super::{Change, Focus, Move, Plan, Refusal};
-use crate::document::{Document, NodeKind, inherited, split_path, with_script};
+use crate::document::{Document, NodeKind, TransformChange, inherited, split_path, with_script};
 use crate::messages::payload;
+use crate::transform::{Component, Pose};
 use crate::{SceneChange, SceneOperation};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -29,6 +31,22 @@ fn last(path: &str) -> &str {
     if path == "." { "la racine" } else { split_path(path).1 }
 }
 
+/// The only node, or how many there are.
+fn several(nodes: &[String]) -> String {
+    match nodes {
+        [node] => last(node).to_owned(),
+        nodes => format!("{} nœuds", nodes.len()),
+    }
+}
+
+/// `(1, 2.5, 3)`, and `45°` for an angle.
+fn numbers(value: &Value, unit: &str) -> String {
+    match value.as_array() {
+        Some(items) => format!("({})", items.iter().map(|item| format!("{item}{unit}")).collect::<Vec<_>>().join(", ")),
+        None => format!("{value}{unit}"),
+    }
+}
+
 impl Step {
     /// What the history says of it.
     fn label(&self) -> String {
@@ -37,6 +55,9 @@ impl Step {
             Self::Rename { node, name, .. } => format!("Renommage de {} en {name}", last(node)),
             Self::Reparent { node, parent, .. } => format!("Déplacement de {} sous {}", last(node), last(parent)),
             Self::Set { node, property, .. } => format!("{property} de {}", last(node)),
+            Self::Transform { node, .. } => format!("Pose de {}", last(node)),
+            Self::Duplicate { nodes, .. } => format!("Duplication de {}", several(nodes)),
+            Self::Delete { nodes, .. } => format!("Suppression de {}", several(nodes)),
             Self::Nothing { node } => last(node).to_owned(),
         }
     }
@@ -50,6 +71,13 @@ impl Step {
             Self::Reparent { node, parent, name } => format!("Déplace {node} sous {parent}, avec le nom {name}"),
             Self::Set { node, property, .. } if written.is_empty() => format!("{node} · {property} a déjà cette valeur"),
             Self::Set { node, .. } => format!("{node} · {}", written.join(" · ")),
+            Self::Transform { node, .. } if written.is_empty() => format!("{node} est déjà à cette place"),
+            Self::Transform { node, .. } => format!("Place {node} : {}", written.join(" · ")),
+            Self::Duplicate { .. } => {
+                let copies: Vec<_> = self.copies().into_iter().map(|(node, copy)| format!("{node} en {copy}")).collect();
+                format!("Duplique {}", copies.join(", "))
+            }
+            Self::Delete { nodes, .. } => format!("Supprime {}{}", nodes.join(", "), written.concat()),
             Self::Nothing { node } => format!("{node} est déjà ainsi"),
         }
     }
@@ -84,6 +112,26 @@ fn change(draft: &Document, tree: &Tree, step: &Step, fact: Option<&Value>, sele
             draft.reparent(node, parent, &live, before, after, &tracks)?
         }
         Step::Set { .. } => return property(draft, read(fact)?, selection),
+        Step::Transform { node, parts } => return placed(draft, node, parts, read(fact)?),
+        Step::Duplicate { asked, .. } => {
+            let change = draft.duplicate(asked, &live)?;
+            let mut chosen: Vec<_> = step.copies().into_iter().map(|(_, copy)| copy).collect();
+            let mut made = change.after.clone();
+            chosen.sort_unstable();
+            made.sort_unstable();
+            if made != chosen {
+                return Err(format!("Les copies seraient {}, et non {}.", made.join(", "), chosen.join(", ")));
+            }
+            Some(change)
+        }
+        Step::Delete { nodes, asked } => {
+            let others = match tree.inside(nodes) - nodes.len() {
+                0 => String::new(),
+                1 => " et le nœud à l’intérieur".to_owned(),
+                count => format!(" et les {count} nœuds à l’intérieur"),
+            };
+            return Ok((Some(draft.delete(asked, &live)?), vec![others]));
+        }
         Step::Nothing { .. } => None,
     };
     // The next steps, and Godot, have this path already.
@@ -101,6 +149,63 @@ fn target(step: &Step) -> Option<String> {
         Step::Create { parent, name, .. } => Some(crate::document::join_path(parent, name)),
         step => step.moved().map(|(_, to)| to),
     }
+}
+
+/// What Godot says of a node that `transform` places.
+#[derive(Deserialize)]
+struct Placed {
+    parts: Vec<PlacedPart>,
+}
+
+/// One component. The lines are those that Godot writes: a 3D node of this scene has none,
+/// since the document keeps the form that the file already has.
+#[derive(Deserialize)]
+struct PlacedPart {
+    #[serde(default)]
+    before: Option<Pose>,
+    #[serde(default)]
+    after: Option<Pose>,
+    #[serde(default)]
+    lines: Option<Vec<payload::NodeProperty>>,
+}
+
+fn placed(draft: &Document, node: &str, parts: &[Part], fact: Placed) -> Result<(Option<SceneChange>, Vec<String>), String> {
+    if fact.parts.len() != parts.len() {
+        return Err("Godot n’a pas répondu pour chaque partie de la pose.".into());
+    }
+    let mut placing = draft.draft();
+    let mut told = Vec::new();
+    for (part, said) in parts.iter().zip(fact.parts) {
+        let before = placing.text().to_owned();
+        match (said.lines, said.before, said.after) {
+            (Some(lines), ..) => {
+                for line in lines {
+                    if let Some(change) = placing.set_node_property(node, &line.property, line.before.as_deref(), line.after.as_deref(), &line.order, None)? {
+                        placing.commit_reload(change)?;
+                    }
+                }
+            }
+            (None, Some(before), Some(after)) => placing.apply_transform(node, part.component, before, after)?,
+            _ => return Err("Godot n’a pas fourni la transformation du nœud.".into()),
+        }
+        if placing.text() != before {
+            let unit = if part.component == Component::Rotation { "°" } else { "" };
+            told.push(format!("{} {}", part.component.label().to_lowercase(), numbers(&part.asked, unit)));
+        }
+    }
+    let selection = vec![node.to_owned()];
+    let text = placing.text().to_owned();
+    Ok(((text != draft.text()).then(|| SceneChange { text, before: selection.clone(), after: selection, operation: SceneOperation::Property, file: None }), told))
+}
+
+/// What a gesture placed, when Godot only has to move the node.
+fn only_moved(step: &Step, fact: Option<&Value>) -> Option<TransformChange> {
+    let Step::Transform { node, .. } = step else { return None };
+    let Placed { parts } = serde_json::from_value(fact?.clone()).ok()?;
+    if parts.iter().any(|part| part.lines.is_some()) {
+        return None;
+    }
+    Some(TransformChange { path: node.clone(), before: parts.first()?.before?, after: parts.last()?.after? })
 }
 
 fn property(draft: &Document, fact: payload::NodeProperty, selection: &[String]) -> Result<(Option<SceneChange>, Vec<String>), String> {
@@ -162,6 +267,10 @@ pub(super) fn write(shown: &Shown<'_>, mut tree: Tree, steps: &[Step], names: &[
         if let Step::Create { .. } = step {
             created.extend(target(step));
         }
+        created.extend(step.copies().into_iter().map(|(_, copy)| copy));
+        for paths in [&mut created, &mut kept_selection] {
+            paths.retain(|path| !step.removes(path));
+        }
         alone = Some((change.before.clone(), change.after.clone(), change.operation));
         draft.commit_reload(change).map_err(refused)?;
         tree.advance(step);
@@ -170,6 +279,7 @@ pub(super) fn write(shown: &Shown<'_>, mut tree: Tree, steps: &[Step], names: &[
     let file = file.and_then(|path| draft.files().into_iter().find(|file| file.path == path));
     let gesture = alone.filter(|_| focus == Focus::Touched && steps.len() == 1);
     let world = gesture.as_ref().and_then(|_| serde_json::from_value::<payload::Reparent>(facts.first()?.clone()).ok()?.world_pose);
+    let placed = gesture.as_ref().and_then(|_| only_moved(&steps[0], facts.first()));
     let done: Vec<_> = changes.iter().filter(|change| change.changes).map(|change| &steps[change.action]).collect();
     let label = (gesture.is_none() && !done.is_empty()).then(|| match done[1..].len() {
         0 => done[0].label(),
@@ -185,6 +295,7 @@ pub(super) fn write(shown: &Shown<'_>, mut tree: Tree, steps: &[Step], names: &[
         moves,
         label,
         world,
+        placed,
         changes,
         created,
     })
@@ -292,6 +403,50 @@ mod tests {
         assert_eq!((asked.change.after.as_slice(), asked.text()), (["Maison/Lampe".to_owned()].as_slice(), gesture.text()));
         let same = plan(&document, json!([{"action": "rename", "node": "Jardin", "name": "Jardin"}]), &[], Focus::Keep).unwrap();
         assert!(same.is_empty() && same.text() == SCENE);
+    }
+
+    fn pose(x: f64) -> Value {
+        json!({"position": [x, 0, 0], "basis": [1, 0, 0, 0, 1, 0, 0, 0, 1], "rotation": [0, 0, 0], "rotation_degrees": [0, 0, 0], "scale": [1, 1, 1]})
+    }
+
+    #[test]
+    fn a_pose_is_written_as_a_gesture_does_and_told() {
+        let (_folder, mut document) = document();
+        let list = json!([{"action": "transform", "node": "Maison/Lampe", "position": [2.5, 0, 0], "scale": [1, 1, 1]}]);
+        let facts = [json!({"parts": [{"before": pose(1.), "after": pose(2.5)}, {"before": pose(2.5), "after": pose(2.5)}]})];
+        let asked = plan(&document, list.clone(), &facts, Focus::Keep).unwrap();
+        assert_eq!(asked.text(), SCENE.replace("Vector3(1, 0, 0)", "Vector3(2.5, 0, 0)"));
+        assert_eq!(asked.changes[0].text, "Place Maison/Lampe : position (2.5, 0, 0)");
+        assert!(asked.placed.is_none() && asked.label.as_deref() == Some("Pose de Lampe"));
+        // A handle writes the same, with the same words in the history.
+        let Plan { change, placed, .. } = plan(&document, list.clone(), &facts, Focus::Touched).unwrap();
+        document.commit_transform(change.text, placed.unwrap()).unwrap();
+        let (text, steps) = (document.text().to_owned(), document.steps().0);
+        document.undo();
+        let read = |fact: &str| serde_json::from_value(facts[0]["parts"][0][fact].clone()).unwrap();
+        document.apply_transform("Maison/Lampe", Component::Position, read("before"), read("after")).unwrap();
+        assert_eq!((document.text(), document.steps().0), (text.as_str(), steps));
+        document.undo();
+        let same = json!([{"action": "transform", "node": "Maison/Lampe", "position": [1, 0, 0]}]);
+        let same = plan(&document, same, &[json!({"parts": [{"before": pose(1.), "after": pose(1.)}]})], Focus::Keep).unwrap();
+        assert!(same.is_empty() && same.changes[0].text == "Maison/Lampe est déjà à cette place");
+    }
+
+    #[test]
+    fn a_copy_is_created_and_what_is_deleted_is_neither_created_nor_selected() {
+        let (_folder, document) = document();
+        let list = json!([
+            {"action": "duplicate", "nodes": ["Maison"], "as": ["copie"]},
+            {"action": "create", "class": "Node3D", "parent": "Maison", "name": "Neuf"},
+            {"action": "rename", "node": "@copie", "name": "Villa"},
+            {"action": "delete", "nodes": ["Maison"]},
+        ]);
+        let plan = plan(&document, list, &[], Focus::Keep).unwrap();
+        assert_eq!(plan.created, ["Villa"]);
+        assert!(plan.change.after.is_empty(), "the lamp chosen was in the house");
+        assert!(plan.text().contains("name=\"Lampe\" type=\"Node3D\" parent=\"Villa\"") && !plan.text().contains("Maison"), "{}", plan.text());
+        let told: Vec<_> = plan.changes.iter().map(|change| change.text.as_str()).collect();
+        assert_eq!((told[0], told[3]), ("Duplique Maison en Maison2", "Supprime Maison et les 3 nœuds à l’intérieur"));
     }
 
     #[test]

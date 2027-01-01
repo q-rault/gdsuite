@@ -34,6 +34,10 @@ ne change, ni ici ni dans Godot. Voir [les explications](LISEZMOI.md).
 | Coller deux nœuds à côté | `select Jardin/Banc Jardin/Fleur` `run CopyNodes` `select Jardin/Arbre` `run PasteBeside` | identique |
 | Couper et coller à côté | `select Jardin/Fleur` `run CutNodes` `select Maison/Mur` `run PasteBeside` | identique |
 | Supprimer un nœud, ses enfants et leurs connexions | `select Maison/Lampe` `run Delete` | identique |
+| Supprimer deux nœuds | `select Jardin/Banc Maison/Mur` `run Delete` | identique |
+| Supprimer un nœud et son enfant | `select Maison Maison/Lampe` `run Delete` | identique |
+| Supprimer une instance | `select Coffre` `run Delete` | identique |
+| Dupliquer une instance | `select Coffre` `run Duplicate` | identique |
 | Renommer un nœud | `select Maison/Lampe` `rename Lanterne` | identique |
 | Renommer avec un nom déjà pris | `select Jardin/Banc` `rename Arbre` | identique |
 | Renommer avec un nom numéroté déjà pris | `select Jardin/Arbre` `run Duplicate` `select Jardin/Banc` `rename Arbre2` | identique |

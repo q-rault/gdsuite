@@ -182,7 +182,7 @@ impl Workbench {
         if self.revival.state == State::Stopped {
             return;
         }
-        self.revival.lost_edit |= self.pending_edit.is_some()
+        self.revival.lost_edit |= self.actions.waiting()
             || self.properties.pending_edit.is_some()
             || self.animation.pending_keys.is_some()
             || self.pending_reload.as_ref().is_some_and(|pending| matches!(pending.action, ReloadAction::Edit(_)));
@@ -269,7 +269,6 @@ impl Workbench {
             self.revert_history(redo);
         }
         self.pending_pose = false;
-        self.pending_edit = None;
         self.viewport_drag = None;
         self.camera_view = None;
         self.cells = Default::default();

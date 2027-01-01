@@ -601,7 +601,7 @@ impl Workbench {
     }
 
     pub(super) fn create_inherited_scene(&mut self, name: &str) -> Result<(), String> {
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         let info = self.files.inheritance.as_ref().ok_or("Choisissez une scène de base.")?;

@@ -80,7 +80,7 @@ impl Workbench {
     /// answered. Nothing changes: neither the scene, nor the history, nor the selection.
     /// An error says that it cannot be asked now, or is what `then` answered at once.
     pub(crate) fn compute(&mut self, actions: Vec<Action>, focus: Focus, then: Then) -> Result<(), String> {
-        if self.busy() || self.actions.waiting() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.actions.waiting() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         if actions.iter().any(|action| matches!(action, Action::Create { .. })) && self.ask_node_classes() {
@@ -118,7 +118,13 @@ impl Workbench {
         if plan.is_empty() {
             return Ok(());
         }
-        let Plan { change, moves, label, world, .. } = plan;
+        let Plan { change, moves, label, world, placed, .. } = plan;
+        if let Some(placed) = placed {
+            if !self.restore_pose(&placed.path, placed.after) {
+                return Err(std::mem::take(&mut self.status));
+            }
+            return self.document.commit_transform(change.text, placed);
+        }
         self.stage_edit_with_world_pose(change, world)?;
         self.actions.applying = label.map(|label| (label, moves));
         Ok(())

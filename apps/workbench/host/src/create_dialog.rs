@@ -330,7 +330,7 @@ impl Workbench {
     }
 
     fn new_node_of(&mut self, name: &str) -> Result<(), String> {
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         let change = self.node_classes.dialog.as_ref().is_some_and(|dialog| dialog.change);

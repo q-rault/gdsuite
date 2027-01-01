@@ -79,17 +79,21 @@ L’ordre suit ce que la limite coûte à la personne qui utilise l’éditeur. 
 
 Voir [les actions](actions.md).
 
-- Créer, renommer, changer de parent et modifier une propriété sont des actions. Dupliquer, supprimer, modifier la pose et tout le reste n’en sont pas encore.
+- Créer, renommer, changer de parent, modifier une propriété, placer, dupliquer et supprimer sont des actions. Le reste n’en est pas encore.
+- `transform` place un seul nœud : pour plusieurs, écrivez plusieurs actions. Il ne place pas dans le repère du monde.
 - `set_property` ne crée pas de ressource, n’en choisit pas une autre et ne change pas les ancres d’un Control. La visibilité d’un nœud 3D, qui a sa propre case, passe encore par son ancien chemin.
 - `reparent` ne prend que des nœuds 3D de la scène, comme le glisser dans l’arbre.
 - Un enchaînement modifie un seul fichier de ressource au plus.
-- Après un renommage ou un changement de parent, le même enchaînement ne peut pas toujours modifier une propriété qui contient un chemin de nœud, ni déplacer un autre nœud animé : Godot répond avec l’ancien chemin, l’action est refusée et rien ne change. Faites-le dans un second enchaînement.
+- Après un renommage, un changement de parent, une duplication ou une suppression, le même enchaînement ne peut pas toujours modifier une propriété qui contient un chemin de nœud, ni déplacer un autre nœud animé : Godot répond avec l’ancien chemin, l’action est refusée et rien ne change. Faites-le dans un second enchaînement.
 - Le calcul réserve l’éditeur le temps d’une réponse de Godot, comme une modification ordinaire.
 
 ## Ressources et inspecteur
 
 - Une ressource dans un tableau reste en lecture seule.
 - Les ressources intégrées d’un fichier `.res` ou importé restent en lecture seule.
+- ~~Un emplacement vide qui accepte plus de 16 classes, comme **Mesh**, ne peut rien créer.~~ Levée : la liste se filtre. *(nouvelle ressource)*
+- **Nouveau** ne propose pas les classes de ressource du projet (`class_name`), que Godot liste sous la classe qu’elles étendent. *(nouvelle ressource)*
+- **Nouveau** ne propose pas les textures vides que seul un import ou du code remplit, comme `ImageTexture` ou `CompressedTexture2D`, ni `VisualShader`. Godot les propose. *(nouvelle ressource)*
 
 ## Animation
 

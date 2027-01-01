@@ -37,7 +37,10 @@ static func _node(node: Node, scene: Node, out: PackedStringArray) -> void:
 			notes.append("échelle " + _short(node.scale))
 	for info in node.get_property_list():
 		var name := str(info.name)
-		if not int(info.usage) & PROPERTY_USAGE_STORAGE or name in ["unique_name_in_owner", "position", "rotation", "scale", "transform", "scene_file_path", "owner", "name", "multiplayer"]:
+		if not int(info.usage) & PROPERTY_USAGE_STORAGE or name in ["unique_name_in_owner", "scene_file_path", "owner", "name", "multiplayer"]:
+			continue
+		# Said above, in degrees. A 2D node has them as plain properties.
+		if node is Node3D and name in ["position", "rotation", "scale", "transform"]:
 			continue
 		var value: Variant = node.get(name)
 		if value == null or value == node.property_get_revert(name) and node.property_can_revert(name) or value == ClassDB.class_get_property_default_value(node.get_class(), name):

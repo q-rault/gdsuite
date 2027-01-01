@@ -182,7 +182,7 @@ impl Workbench {
     }
 
     fn check_idle(&self) -> Result<(), String> {
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() || self.project.waiting() || self.imports.importing() || self.exports.working() {
+        if self.busy() || self.properties.pending_edit.is_some() || self.project.waiting() || self.imports.importing() || self.exports.working() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         Ok(())

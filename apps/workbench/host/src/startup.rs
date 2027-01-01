@@ -387,6 +387,10 @@ impl Workbench {
                                     verify::sliders::verify(&entity, window, cx);
                                     return;
                                 }
+                                TestInput::NewResource => {
+                                    verify::new_resource::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::Materials => {
                                     verify::materials::verify(&entity, window, cx);
                                     return;
@@ -645,7 +649,6 @@ impl Workbench {
             inspector_pane: Bounds::default(),
             last_pointer: None,
             pending_pose: false,
-            pending_edit: None,
             pending_group_history: None,
             pending_reload: None,
             add_palette: false,

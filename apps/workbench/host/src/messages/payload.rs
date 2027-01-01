@@ -391,7 +391,6 @@ pub(crate) struct Selection {
 pub(crate) struct Pose {
     pub(crate) path: String,
     pub(crate) pose: transform::Pose,
-    pub(crate) override_delta: Option<OverrideDelta>,
 }
 
 #[derive(Deserialize)]

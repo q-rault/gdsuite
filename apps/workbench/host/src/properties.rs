@@ -3,6 +3,7 @@
 //! value and answers with the scene line before and after the edit.
 
 use crate::actions::{Action, Focus, Plan};
+use crate::animation::calls::{LISTED, named};
 use crate::fit::Fit;
 use crate::inspector::{InputTarget, NumberInput};
 use crate::{audio, export, import};
@@ -12,6 +13,9 @@ use crate::system::PathText as _;
 use gpui::{Context, Div, MouseButton, Pixels, Point, div, prelude::*, px, rgb};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
+
+/// A longer list of classes has a filter.
+const FILTERED: usize = 10;
 
 /// The Transform group of the Godot interface, once closed.
 const TRANSFORM_CLOSED: &str = "Node3D›Transform closed";
@@ -240,6 +244,8 @@ pub struct Properties {
     pub open: HashSet<String>,
     /// The choice property whose options are listed.
     pub choosing: Option<String>,
+    /// What filters the classes it lists.
+    pub class_filter: String,
     /// Embedded resources, arrays and dictionaries opened in place, by chained name.
     pub expanded: HashSet<String>,
     /// What stays open on the other nodes, like Godot's inspector: dragging a
@@ -343,7 +349,7 @@ impl Workbench {
         self.read_layer_names();
         if self.properties.path.as_deref() != Some(path.as_str()) {
             self.properties.choosing = None;
-            if matches!(self.number_input.as_ref().map(|input| input.target), Some(InputTarget::NodeProperty(..) | InputTarget::NodePropertyText(..) | InputTarget::LayerName(..))) {
+            if matches!(self.number_input.as_ref().map(|input| input.target), Some(InputTarget::NodeProperty(..) | InputTarget::NodePropertyText(..) | InputTarget::LayerName(..) | InputTarget::ClassFilter)) {
                 self.number_input = None;
             }
             let class = self.nodes.iter().find(|row| row.path == path).map(|row| row.class.clone());
@@ -640,7 +646,7 @@ impl Workbench {
     }
 
     pub(crate) fn property_point(&self, name: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        (self.modes.session || self.modes.properties || self.modes.materials || self.modes.sliders || self.modes.cells || self.modes.tile_set || self.modes.particles || self.modes.cells_edit || self.modes.sprites || self.modes.region || self.modes.compare || self.modes.batch || self.modes.project || self.modes.import || self.modes.model || self.modes.export || self.modes.scripts || self.modes.magnet || self.modes.layers || self.modes.groups || self.modes.daylight || self.modes.audio || self.modes.comfort).then(|| {
+        (self.modes.session || self.modes.properties || self.modes.materials || self.modes.new_resource || self.modes.sliders || self.modes.cells || self.modes.tile_set || self.modes.particles || self.modes.cells_edit || self.modes.sprites || self.modes.region || self.modes.compare || self.modes.batch || self.modes.project || self.modes.import || self.modes.model || self.modes.export || self.modes.scripts || self.modes.magnet || self.modes.layers || self.modes.groups || self.modes.daylight || self.modes.audio || self.modes.comfort).then(|| {
             let entity = cx.entity();
             crate::workspaces::hit_box(move |hitbox, cx| {
                 entity.update(cx, |this, _| {
@@ -876,7 +882,9 @@ impl Workbench {
             .path
             .as_ref()
             .filter(|_| property.kind == "resource")
-            .and_then(|node| self.previews.picture(&crate::previews::node_key(node, &property.name)));
+            .and_then(|node| self.previews.picture(&crate::previews::node_key(node, &property.name)))
+            // The picture of the last resource stays until Godot draws again: an empty slot has none.
+            .filter(|_| property.display() != "Vide");
         let room = self.value_room(property, picture.is_some());
         let row = div()
             .flex()
@@ -1002,24 +1010,9 @@ impl Workbench {
             return row;
         }
         if property.kind == "resource" {
-            return row.child(div().flex().flex_wrap().gap_1().pl(under).children(property.choices.iter().map(|class| {
-                let (name, class) = (property.name.clone(), class.clone());
-                theme::control(class.clone(), false)
-                    .relative()
-                    .h(px(theme::field().0))
-                    .text_size(px(theme::field().1))
-                    .children(self.property_point(format!("new:{name}:{class}"), cx))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, _, cx| {
-                            this.properties.choosing = None;
-                            if let Err(error) = this.new_resource(&name, &class) {
-                                this.refuse(error);
-                            }
-                            cx.notify();
-                        }),
-                    )
-            })));
+            // A long list takes the width of the panel: some names are long too.
+            let start = if property.choices.len() > FILTERED { px(12.) } else { under };
+            return row.child(self.class_list(property, cx).pl(start));
         }
         let current = property.value.as_i64();
         row.child(div().flex().flex_wrap().gap_1().pl(match group {
@@ -1048,6 +1041,94 @@ impl Workbench {
                     }),
                 )
         })))
+    }
+
+    /// Shows a slot of the node as an empty one with more classes than the list holds, for the layout check.
+    #[cfg(feature = "testing")]
+    pub(crate) fn list_test_classes(&mut self, name: &str, first: [&str; 2]) {
+        let property = self.properties.groups.iter_mut().flat_map(|group| &mut group.properties).find(|property| property.name == name).expect("a listed slot");
+        property.text = "Vide".into();
+        property.embedded = false;
+        property.file.clear();
+        property.editable = true;
+        property.choices = first.iter().map(|class| (*class).to_owned()).chain((0..LISTED).map(|number| format!("Class{number}Mesh"))).collect();
+        self.properties.choosing = Some(name.to_owned());
+        self.number_input = Some(NumberInput { target: InputTarget::ClassFilter, text: String::new(), select_all: false });
+    }
+
+    /// Opens or closes the classes an empty slot can create. A long list takes the keys for its filter.
+    fn toggle_classes(&mut self, name: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        self.number_input.take_if(|input| input.target == InputTarget::ClassFilter);
+        self.properties.class_filter.clear();
+        if self.properties.choosing.as_deref() == Some(name) {
+            self.properties.choosing = None;
+            self.status.clear();
+            return;
+        }
+        self.properties.choosing = Some(name.to_owned());
+        if self.find_property(name).is_some_and(|property| property.choices.len() > FILTERED) {
+            self.number_input = Some(NumberInput { target: InputTarget::ClassFilter, text: String::new(), select_all: false });
+            self.status = "Tapez pour filtrer · Entrée prend le premier choix · Échap pour annuler".into();
+            window.focus(&self.focus, cx);
+        }
+    }
+
+    /// Entrée in the filter: the first class it leaves.
+    pub(crate) fn take_first_class(&mut self, filter: &str) -> Result<(), String> {
+        let name = self.properties.choosing.clone().ok_or("Cette liste est fermée.")?;
+        let class = self.find_property(&name).and_then(|property| property.choices.iter().find(|class| named(class, filter))).cloned().ok_or("Rien ne correspond.")?;
+        self.new_resource(&name, &class)?;
+        self.properties.choosing = None;
+        Ok(())
+    }
+
+    /// The classes of this slot that the filter leaves.
+    fn found_classes<'a>(&self, property: &'a NodeProperty) -> Vec<&'a String> {
+        let filter = self.filter_text(InputTarget::ClassFilter, &self.properties.class_filter);
+        property.choices.iter().filter(|class| named(class, filter)).collect()
+    }
+
+    /// Their names, for the tests.
+    pub(crate) fn shown_classes(&self, name: &str) -> Vec<String> {
+        self.find_property(name).map(|property| self.found_classes(property).into_iter().take(LISTED).cloned().collect()).unwrap_or_default()
+    }
+
+    /// The classes an empty slot can create, under its row.
+    fn class_list(&self, property: &NodeProperty, cx: &mut Context<Self>) -> Div {
+        let found = self.found_classes(property);
+        let left = found.len().saturating_sub(LISTED);
+        let note = |text: String| div().text_size(theme::text(10.)).text_color(rgb(theme::get().disabled)).child(text);
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .when(property.choices.len() > FILTERED, |list| {
+                list.child(div().flex().child(self.filter_field(InputTarget::ClassFilter, &self.properties.class_filter, "Filtrer les classes", cx)))
+            })
+            .when(found.is_empty(), |list| list.child(note("Rien ne correspond.".into())))
+            .child(div().flex().flex_wrap().gap_1().children(found.into_iter().take(LISTED).map(|class| {
+                let (name, class) = (property.name.clone(), class.clone());
+                theme::short_control(class.clone())
+                    .id(format!("new-{class}"))
+                    .relative()
+                    .tooltip(theme::hint(class.clone()))
+                    .h(px(theme::field().0))
+                    .text_size(px(theme::field().1))
+                    .children(self.property_point(format!("new:{name}:{class}"), cx))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            this.properties.choosing = None;
+                            this.number_input.take_if(|input| input.target == InputTarget::ClassFilter);
+                            this.status.clear();
+                            if let Err(error) = this.new_resource(&name, &class) {
+                                this.refuse(error);
+                            }
+                            cx.notify();
+                        }),
+                    )
+            })))
+            .when(left > 0, |list| list.child(note(format!("{left} autres classes : tapez une partie de leur nom."))))
     }
 
     /// A resource slot takes a file dragged from Fichiers, such as a texture or a material.
@@ -1294,8 +1375,8 @@ impl Workbench {
                         .when(editable, |button| {
                             button.on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(move |this, _, _, cx| {
-                                    this.properties.choosing = if this.properties.choosing.as_deref() == Some(name.as_str()) { None } else { Some(name.clone()) };
+                                cx.listener(move |this, _, window, cx| {
+                                    this.toggle_classes(&name, window, cx);
                                     cx.notify();
                                 }),
                             )

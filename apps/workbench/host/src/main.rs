@@ -338,7 +338,6 @@ struct Workbench {
     inspector_pane: Bounds<Pixels>,
     last_pointer: Option<Point<Pixels>>,
     pending_pose: bool,
-    pending_edit: Option<PendingEdit>,
     pending_group_history: Option<bool>,
     pending_reload: Option<PendingReload>,
     add_palette: bool,
@@ -440,7 +439,7 @@ impl Workbench {
         if self.animation.previewing
             && matches!(
                 kind,
-                "select" | "edit" | "restore" | "restore_group" | "reload_scene" | "place_node" | "pointer_down"
+                "select" | "restore" | "restore_group" | "reload_scene" | "place_node" | "pointer_down"
             )
         {
             self.animation.halt();

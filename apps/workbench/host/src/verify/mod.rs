@@ -34,6 +34,7 @@ pub(crate) mod model;
 pub(crate) mod project;
 pub(crate) mod editable;
 pub(crate) mod materials;
+pub(crate) mod new_resource;
 pub(crate) mod sliders;
 pub(crate) mod previews;
 pub(crate) mod profiles;
@@ -124,6 +125,8 @@ pub(crate) struct Modes {
     pub(crate) previews: bool,
     /// Shader parameters, a new shader, a gradient and a curve.
     pub(crate) materials: bool,
+    /// New resources in slots that accept many classes.
+    pub(crate) new_resource: bool,
     /// Numbers dragged, the color picker and the defaults.
     pub(crate) sliders: bool,
     /// The cells of a TileMapLayer and of a GridMap.
@@ -247,6 +250,7 @@ impl Modes {
                 | "shader-editor"
                 | "previews"
                 | "materials"
+                | "new-resource"
                 | "sliders"
                 | "cells"
                 | "tileset"
@@ -333,6 +337,7 @@ impl Modes {
         modes.shader_editor = mode == "shader-editor";
         modes.previews = mode == "previews";
         modes.materials = mode == "materials";
+        modes.new_resource = mode == "new-resource";
         modes.sliders = mode == "sliders";
         modes.cells = mode == "cells";
         modes.tile_set = mode == "tileset";
@@ -386,6 +391,7 @@ impl Modes {
             && !modes.shader_editor
             && !modes.previews
             && !modes.materials
+            && !modes.new_resource
             && !modes.sliders
             && !modes.cells
             && !modes.tile_set

@@ -1,7 +1,8 @@
+use crate::actions::Action;
 use crate::optics::{Optics, Property, PropertyValue, color_swatch};
 use crate::fit::Fit;
 use crate::transform::{Axes, Component};
-use crate::{PendingEdit, SceneNode, Workbench, layout::Panel, panels::node_color, theme};
+use crate::{SceneNode, Workbench, layout::Panel, panels::node_color, theme};
 use gpui::{App, ClipboardItem, Context, Div, MouseButton, canvas, div, prelude::*, px, rgb};
 
 /// Below this width, the sections of the Inspector leave less room around their texts.
@@ -62,6 +63,8 @@ pub(crate) enum InputTarget {
     /// The filters of the Scene and Inspector docks.
     NodeFilter,
     PropertyFilter,
+    /// The filter of a long list of classes, for a new resource.
+    ClassFilter,
     FileFilter,
     /// The filters of the script editor's lists, or of the shader editor's.
     CodeFilter(bool),
@@ -103,7 +106,7 @@ fn godot_number(value: f64) -> String {
 
 impl NumberInput {
     fn insert(&mut self, text: &str) {
-        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) || matches!(self.target, InputTarget::Sprite(field) if field.text()) || matches!(self.target, InputTarget::BatchRename(_)) {
+        if matches!(self.target, InputTarget::ClipName(_) | InputTarget::TrackProperty | InputTarget::AnimationCall(_) | InputTarget::NodePropertyText(..) | InputTarget::ResourceSave(..) | InputTarget::ShaderFile(..) | InputTarget::LayerName(..) | InputTarget::InheritedSceneName | InputTarget::FileName(_) | InputTarget::NodeFilter | InputTarget::PropertyFilter | InputTarget::ClassFilter | InputTarget::FileFilter | InputTarget::CodeFilter(_) | InputTarget::MethodFilter | InputTarget::ExportSearch | InputTarget::Audio(crate::audio::Field::Name(_)) | InputTarget::Project(_) | InputTarget::Groups(_) | InputTarget::FindFiles(_) | InputTarget::Batch(_) | InputTarget::Debugger(_)) || matches!(self.target, InputTarget::TileSet(field) if field.text()) || matches!(self.target, InputTarget::Sprite(field) if field.text()) || matches!(self.target, InputTarget::BatchRename(_)) {
             if std::mem::take(&mut self.select_all) {
                 self.text.clear();
             }
@@ -149,16 +152,9 @@ impl Workbench {
         if before.axes(component) == Some(value) {
             return;
         }
-        let command = format!(
-            "edit {}",
-            serde_json::json!({"path": self.selection, "component": component.key(), "value": value})
-        );
-        if self.send_pose(&command) {
-            self.pending_edit = Some(PendingEdit {
-                path: self.selection.clone(),
-                component,
-                before,
-            });
+        let [position, rotation, scale] = Component::ALL.map(|one| (one == component).then(|| serde_json::json!(value)));
+        if let Err(error) = self.act(Action::Transform { node: self.selection.clone(), position, rotation, scale }) {
+            self.refuse(error);
         }
     }
 
@@ -175,6 +171,9 @@ impl Workbench {
         };
         match key.key.as_str() {
             "escape" => {
+                if input.target == InputTarget::ClassFilter {
+                    self.properties.choosing = None;
+                }
                 self.number_input = None;
                 self.status.clear();
             }
@@ -228,6 +227,10 @@ impl Workbench {
                         let text = input.text.clone();
                         self.set_filter(target, &text);
                         Ok(())
+                    }
+                    InputTarget::ClassFilter => {
+                        let text = input.text.clone();
+                        self.take_first_class(&text)
                     }
                     InputTarget::ExportSearch => {
                         self.exports.search = input.text.trim().to_owned();
