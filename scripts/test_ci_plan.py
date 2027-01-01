@@ -96,7 +96,7 @@ class Plan(unittest.TestCase):
         ]:
             with self.subTest(names):
                 self.assertEqual(self.in_pull_request(ci_plan.gdsuite, *names),
-                                 {"lint": lint, "unit": unit, "test": godot, "install-scripts": install})
+                                 {"lint": lint, "package": lint, "unit": unit, "test": godot, "install-scripts": install})
 
     def test_a_file_that_is_gone_can_break_a_link_of_the_docs(self):
         passed = self.change("rfcs/install.md")
@@ -180,7 +180,7 @@ class Plan(unittest.TestCase):
             ci_plan.main(ci_plan.gdsuite)
             ci_plan.main(ci_plan.workbench)
         self.assertEqual(self.out.read_text().splitlines(), [
-            "lint=true", 'unit=["ubuntu-latest", "windows-latest"]', "test=true", "install-scripts=true",
+            "lint=true", "package=true", 'unit=["ubuntu-latest", "windows-latest"]', "test=true", "install-scripts=true",
             "run=true", "modes=true",
         ])
 

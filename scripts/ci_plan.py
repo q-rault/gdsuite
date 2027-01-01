@@ -46,7 +46,7 @@ def changes(base):
 
 # The jobs of ci.yml that a change to a file can affect: the first line that matches.
 # A file that no line knows affects them all.
-#   lint     fmt, Clippy, versions, packaging, the addon
+#   lint     fmt, Clippy, versions, and in the package job, packaging and the addon
 #   linux    the workspace's tests without gdcompile's, on Linux
 #   windows  the same, on Windows
 #   godot    gdcompile's and gdtest's tests, on every supported Godot
@@ -86,6 +86,7 @@ def gdsuite_outputs(jobs):
     # Each output has the name of its job.
     return {
         "lint": "lint" in jobs,
+        "package": "lint" in jobs,
         "unit": [runners[name] for name in systems],
         "test": "godot" in jobs,
         "install-scripts": "install" in jobs,
