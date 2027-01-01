@@ -108,7 +108,7 @@ jobs:
           if (-not $trace) { throw 'The packaged example produced an empty trace' }
       - uses: actions/upload-artifact@v6
         with:
-          name: engine-${{ matrix.platform }}
+          name: engine-package-${{ matrix.platform }}
           path: gdsuite-engine-${{ matrix.platform }}.${{ matrix.extension }}
           if-no-files-found: error
 
@@ -126,7 +126,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          pattern: engine-*-*
+          pattern: engine-package-*
           path: packages
           merge-multiple: true
       - name: Publish Engine release in GDSuite
