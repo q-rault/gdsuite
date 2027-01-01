@@ -181,9 +181,7 @@ error is now in code they don't exercise.
   constants as types; abstract native classes; cyclic references, within
   a script and through a member of another script.
 
-Not ported yet: scene autoloads as types, the values of resources, a
-constant built from a packed array's constructor (`const A :=
-PackedInt32Array([1, 2])`, not a constant expression for Godot), the
+Not ported yet: scene autoloads as types, the values of resources, the
 `REDUNDANT_STATIC_UNLOAD` and `DEPRECATED_KEYWORD` warnings, and Godot's
 downgrade of a weakly typed member to `Variant`
 (`downgrade_node_type_source`): methods are looked up on a weak base only

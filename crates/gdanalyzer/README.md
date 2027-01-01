@@ -88,7 +88,9 @@ for w in &script.warnings {
 ```
 
 Every node of `script.tree` then has its type (`datatype`) and, for
-constant expressions, its value (`reduced_value`). Analyzed alone, a
+constant expressions, its value (`reduced_value`). `folded` says whether
+Godot folds an expression into a constant, even when gdanalyzer doesn't
+hold its value, as for `Vector2(1, 2)`. Analyzed alone, a
 script knows other scripts' `class_name`s by name only
 (`analyzer::set_global_classes`); `project::Project` analyzes a whole
 project, with its script classes, autoloads and resources.

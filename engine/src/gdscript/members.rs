@@ -11,7 +11,7 @@ use super::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
-    ast::{Kind, Member, MemberKind, NodeId, PropertyStyle},
+    ast::{Kind, MemberKind, NodeId, PropertyStyle},
     engine::engine,
     types::{DataType, TypeKind, TypeSource, VariantType as T},
 };
@@ -393,11 +393,6 @@ fn enum_name(ty: &DataType) -> String {
     ty.native_type.replace("::", ".")
 }
 
-/// `Variant::is_type_shared`.
-fn is_shared(t: T) -> bool {
-    matches!(t, T::Object | T::Array | T::Dictionary) || packed_element(t).0 != T::Nil
-}
-
 /// `String::capitalize`, for the names an enum can have.
 fn capitalize(name: &str) -> String {
     let chars: Vec<char> = name.chars().collect();
@@ -486,46 +481,6 @@ fn property_of(ty: &DataType, name: &str) -> Result<Property> {
     }
     Ok(found)
 }
-
-/// The global functions Godot never calls while it analyzes a script.
-const NOT_MATH: &[&str] = &[
-    "bytes_to_var",
-    "bytes_to_var_with_objects",
-    "error_string",
-    "hash",
-    "instance_from_id",
-    "is_instance_id_valid",
-    "is_instance_valid",
-    "is_same",
-    "print",
-    "print_rich",
-    "print_verbose",
-    "printerr",
-    "printraw",
-    "prints",
-    "printt",
-    "push_error",
-    "push_warning",
-    "rand_from_seed",
-    "randf",
-    "randf_range",
-    "randfn",
-    "randi",
-    "randi_range",
-    "randomize",
-    "rid_allocate_id",
-    "rid_from_int64",
-    "seed",
-    "str",
-    "str_to_var",
-    "type_convert",
-    "type_string",
-    "typeof",
-    "var_to_bytes",
-    "var_to_bytes_with_objects",
-    "var_to_str",
-    "weakref",
-];
 
 // ---- Exports ----
 
@@ -819,119 +774,6 @@ impl Class {
         }
     }
 
-    /// Whether Godot folds an expression into a constant, here the default
-    /// value of a parameter, that can use the parameters before it.
-    fn is_constant(self: &Rc<Self>, id: NodeId, parameters: &[&str]) -> Result<bool> {
-        let tree = self.tree();
-        let constant = |id: Option<NodeId>| match id {
-            Some(id) => self.is_constant(id, parameters),
-            None => Ok(false),
-        };
-        let all = |ids: &[Option<NodeId>]| -> Result<bool> {
-            for id in ids {
-                if !constant(*id)? {
-                    return Ok(false);
-                }
-            }
-            Ok(true)
-        };
-        // A member of a class, or something that isn't one.
-        let member = |m: &Member| {
-            matches!(
-                m.kind,
-                MemberKind::Constant | MemberKind::Enum | MemberKind::EnumValue | MemberKind::Class
-            )
-        };
-        if tree[id].is_constant {
-            return Ok(true);
-        }
-        Ok(match &tree[id].kind {
-            Kind::Literal { .. } | Kind::Preload { .. } => true,
-            Kind::Identifier { name, .. } => {
-                if parameters.contains(&name.as_str()) {
-                    return Ok(false);
-                }
-                let scopes = self.scopes();
-                match scopes.iter().find_map(|c| c.data().get_member(name)) {
-                    Some(m) => member(m),
-                    // The class of a script, when it isn't a constant gdanalyzer knows.
-                    None => matches!(self.evaluate(id)?, Value::Class(_)),
-                }
-            }
-            Kind::UnaryOp { operand, .. }
-            | Kind::Cast { operand, .. }
-            | Kind::TypeTest { operand, .. } => constant(*operand)?,
-            Kind::BinaryOp { left, right, .. } => {
-                all(&[*left, *right])?
-                    && [left, right]
-                        .iter()
-                        .all(|id| id.is_some_and(|id| !is_shared(builtin(&tree[id].datatype))))
-            }
-            Kind::TernaryOp {
-                condition,
-                true_expr,
-                false_expr,
-            } => all(&[*condition, *true_expr, *false_expr])?,
-            Kind::Subscript {
-                base,
-                index,
-                is_attribute: false,
-            } => all(&[*base, *index])?,
-            Kind::Subscript {
-                base: Some(base),
-                index: Some(index),
-                ..
-            } => {
-                let name = tree.name_of(*index);
-                let of = &tree[*base].datatype;
-                match of.kind {
-                    TypeKind::Builtin if of.is_meta_type => {
-                        let methods = engine().builtins.get(of.builtin_type.name());
-                        !methods.is_some_and(|b| b.methods.contains_key(&name))
-                    }
-                    _ => match self.is_constant(*base, parameters)? {
-                        true => match self.evaluate(*base)? {
-                            Value::Class(class) => class
-                                .chain()
-                                .iter()
-                                .find_map(|c| c.data().get_member(&name))
-                                .is_some_and(member),
-                            _ => true,
-                        },
-                        false => false,
-                    },
-                }
-            }
-            Kind::Call {
-                callee: Some(callee),
-                arguments,
-                function_name,
-                is_super: false,
-                ..
-            } if matches!(tree[*callee].kind, Kind::Identifier { .. }) => {
-                let folded = match T::from_name(function_name) {
-                    Some(t) => !is_shared(t),
-                    None => {
-                        matches!(
-                            function_name.as_str(),
-                            "convert"
-                                | "type_exists"
-                                | "char"
-                                | "ord"
-                                | "Color8"
-                                | "len"
-                                | "is_instance_of"
-                        ) || engine().utility_functions.contains_key(function_name)
-                            && !NOT_MATH.contains(&function_name.as_str())
-                    }
-                };
-                let arguments: Vec<_> = arguments.iter().copied().map(Some).collect();
-                folded && all(&arguments)?
-            }
-            _ => false,
-        })
-    }
-
     fn method(self: &Rc<Self>, node: NodeId, name: &str) -> Result<Method> {
         let tree = self.tree();
         let f = tree.function(node);
@@ -957,8 +799,12 @@ impl Class {
                 &tree.name_of(a.identifier),
             )?);
             if let Some(init) = a.initializer {
-                let earlier: Vec<_> = args.iter().map(|a| &*a.name).collect();
-                defaults.push(match self.is_constant(init, &earlier)? {
+                // Godot only has the default values it folds into constants.
+                let folded = tree[init].folded.with_context(|| {
+                    let parameter = tree.name_of(a.identifier);
+                    format!("whether the default value of \"{parameter}\" in {name}() is constant is unknown")
+                })?;
+                defaults.push(match folded {
                     true => self.evaluate(init)?.convert(&tree[*id].datatype)?,
                     false => Value::Nil,
                 });

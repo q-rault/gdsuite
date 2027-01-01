@@ -221,7 +221,14 @@ before and after a change (`just lowering-dump`).
   (an operator it doesn't evaluate) is an unknown type. Constants hold
   scalars, strings and arrays (folded only in `const` initializers, as
   Godot does); dictionaries and other constant values are opaque: known
-  to be constant, not folded.
+  to be constant, without their value.
+- Whether an expression is constant doesn't depend on its value being
+  held. `analyzer/folding.rs` has Godot's two rules: what
+  `reduce_expression` folds at once (`Node::folded`), and what a `const` or
+  an annotation also takes (`make_expression_reduced_value`), such as array
+  literals. Each answers yes, no or unknown, and an error needs a no.
+  `tests/folding.txt` has what Godot 4.6.3, 4.7.2 and 4.8 answer for each
+  kind of expression.
 - Cyclic references are reported within a script. Through another
   script, a member of its main class reached by an attribute (`S.x`,
   where `S` is a preload, a constant holding one or a `class_name`) is

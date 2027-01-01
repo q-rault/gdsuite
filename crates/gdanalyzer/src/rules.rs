@@ -34,9 +34,9 @@ pub struct Rules {
     /// Godot 4.8 takes the type of an untyped getter as a hard type
     /// (`as_hard_type`): an inferred one is a Variant.
     pub untyped_getter_is_hard: bool,
-    /// Godot 4.6 folds an operation on a null object at once
-    /// (`reduce_binary_op`); 4.7 doesn't fold objects, shared values.
-    pub folds_null_object_operations: bool,
+    /// Godot 4.6 folds an operation on an object, an array or a dictionary at
+    /// once (`reduce_binary_op`); 4.7 doesn't fold shared values.
+    pub folds_shared_operations: bool,
     /// Godot 4.7 reduces an operation on an array or dictionary literal
     /// later, once the literal is constant; 4.6 leaves it not constant.
     pub reduces_container_operations_later: bool,
@@ -94,7 +94,7 @@ const GODOT_4_6: Rules = Rules {
     confusable_temporary_modification: false,
     extends_skips_own_class: false,
     untyped_getter_is_hard: false,
-    folds_null_object_operations: true,
+    folds_shared_operations: true,
     reduces_container_operations_later: false,
     export_enum_takes_string_name: false,
     member_as_type_names_its_kind: false,
@@ -111,7 +111,7 @@ const GODOT_4_6: Rules = Rules {
 
 const GODOT_4_7: Rules = Rules {
     confusable_temporary_modification: true,
-    folds_null_object_operations: false,
+    folds_shared_operations: false,
     reduces_container_operations_later: true,
     tokenizer_errors_at_previous_token: false,
     ..GODOT_4_6

@@ -1,0 +1,279 @@
+# What Godot finds constant: `folding.rs` reads this. For each expression, two
+# letters for Godot 4.7.2 and 4.8, then two for 4.6.3 where they differ:
+# - is it folded as the default value of a parameter (y, n, or - when Godot
+#   rejects the script)?
+# - is it accepted as the value of a constant, as far as being constant goes?
+yy    1
+yy    "a"
+yy    null
+ny    [1]
+ny    {a = 1}
+yy    NAMES
+yy    NAMES[0]
+yy    NAMES[-1]
+yy    NAMES.size
+nn    NAMES.size()
+yy    DICT
+yy    DICT.a
+yy    DICT["a"]
+nn    DICT.missing
+yy    VECTOR
+yy    VECTOR.x
+yy    VECTOR[1]
+yy    VECTOR["y"]
+yy    VECTOR.length
+nn    VECTOR.length()
+yy    Vector2(1, -2)
+yy    Vector2(1, LIMIT)
+yy    Vector2(1, 2).x
+nn    Vector2(p, 2)
+yy    Color("red")
+yy    Color.RED
+yy    Color.RED.r
+yy    Vector2.AXIS_X
+-n    Vector2.Axis
+-n    Vector2.from_angle
+nn    Vector2.from_angle(1.0)
+ny    Array()
+ny    Array([1, 2])
+ny    Dictionary()
+ny    Dictionary({})
+nn    PackedInt32Array()
+nn    PackedInt32Array([1])
+-n    PACKED
+-n    String(1)
+yy    Callable()
+yy    Signal()
+yy    RID()
+yy    NodePath("a")
+yy    absf(-2.5)
+yy    absf
+yy    maxi(1, 2)
+yy    max(1, 2)
+yy    lerp(1, 2, 0.5)
+yy    lerp(Vector2(1, 2), Vector2(3, 4), 0.5)
+nn    randi()
+nn    str(1)
+yy    str
+nn    typeof(1)
+nn    hash(1)
+nn    error_string(1)
+nn    type_string(1)
+nn    type_convert(1, TYPE_FLOAT)
+nn    is_same(1, 1)
+nn    is_instance_valid(null)
+-n    convert(1, TYPE_STRING)
+yy    type_exists("Node")
+yy    char(65)
+yy    ord("a")
+yy    Color8(1, 2, 3)
+yy    len("abc")
+nn    len([1])
+yy    len(NAMES)
+yy    len
+yy    is_instance_of(1, TYPE_INT)
+nn    range(3)
+nn    get_stack()
+nn    load("res://empty.gd")
+yy    preload("res://empty.gd")
+yy    preload("res://empty.gd").DEEP
+-n    GLOBAL
+nn    GlobalOne
+yy    GlobalOne.DEEP
+yy    GlobalOne.Mood
+yy    GlobalOne.Mood.BAD
+yy    GlobalOne.Deeper
+yy    GlobalOne.Deeper.NUMBER
+nn    Node
+yy    Node.PROCESS_MODE_ALWAYS
+-n    Node.ProcessMode
+yy    Node.ProcessMode.PROCESS_MODE_ALWAYS
+yy    PROCESS_MODE_ALWAYS
+yy    NOTIFICATION_READY
+-n    ProcessMode
+yy    TYPE_INT
+-n    Variant.Type
+yy    Variant.Type.TYPE_INT
+yy    KEY_A | KEY_B
+yy    PI
+yy    NAN
+yy    OK
+yy    Error.OK
+nn    Engine
+yy    Inner
+yy    Inner.DEPTH
+yy    Inner.Mood
+yy    Inner.Mood.BAD
+ny    Inner.new
+nn    Inner.new()
+yy    instance.DEPTH
+nn    instance.own
+nn    p.DEPTH
+nn    self
+yy    self.LIMIT
+yy    self.Kind
+nn    variable
+nn    shared
+nn    method
+nn    some_signal
+nn    p
+yy    Kind
+yy    Kind.PLAIN
+nn    Kind.size()
+-n    PLAIN
+yy    FIRST
+yy    LIMIT
+yy    -LIMIT
+yy    -VECTOR
+yy    not true
+nn    not []
+yy    not NAMES
+yy    ~LIMIT
+yy    LIMIT + 1
+nn    LIMIT + p
+yy    VECTOR * 2
+yy    VECTOR + Vector2(1, 2)
+yy    "a" + "b"
+yy    "%d" % 3
+ny nn "%d" % [3]
+nn -y "%s" % NAMES
+ny yy NAMES + NAMES
+ny nn [1] + [2]
+ny yy 1 in NAMES
+ny nn 1 in [1, 2]
+ny yy "a" in DICT
+yy    null == null
+ny yy NAMES == null
+nn -y NAMES and true
+nn    [] and true
+ny yy preload("res://empty.gd") == null
+yy    1 if LIMIT else 2
+nn    1 if true else p
+ny nn 1 if true else [1]
+ny nn [1] if true else [2]
+yy    NAMES if true else NAMES
+yy    LIMIT as float
+yy    LIMIT as Variant
+yy    VECTOR as Vector2i
+yy    NAMES as Array
+ny nn [1] as Array
+ny nn [1] as Array[int]
+ny nn {} as Dictionary
+-n    null as Node
+nn    preload("res://empty.gd") as GDScript
+nn    preload("res://empty.gd") as Script
+nn    preload("res://empty.gd") as Resource
+yy    1 as Kind
+yy    Color.RED as Color
+yy    "a" as StringName
+yy    LIMIT is int
+-y    LIMIT is String
+yy    NAMES is Array
+ny nn [1] is Array
+yy    null is Node
+nn    p is int
+yy    NAMES is Array[String]
+nn    func(): pass
+ny    [1][0]
+ny    [1, 2][-1]
+ny    {a = 1}.a
+ny    {a = 1}["a"]
+nn    {a = 1}.b
+ny    [VECTOR][0].x
+ny    [VECTOR, 1]
+-n    [PACKED]
+nn    [p]
+ny    [absf(1)]
+nn    [str(1)]
+ny    [[1], {a = [2]}]
+ny    {VECTOR: NAMES}
+nn    {1: p}
+ny    [Inner]
+nn    [GlobalOne]
+nn    [Node]
+ny    [Kind.PLAIN]
+ny    [not true]
+nn    [not []]
+ny    [-LIMIT]
+nn    [NAMES.size()]
+ny    [1 if true else 2]
+nn    Vector2([1][0], 1)
+yy    Vector2i(VECTOR)
+nn    str([1])
+yy    (LIMIT)
+yy    &"a"
+yy    ^"a/b"
+nn    $Node
+nn    %Node
+yy    "abc"[1]
+nn    "abc".length()
+yy    LATE
+yy    LATE_ARRAY
+yy    LATE_ARRAY[0]
+yy    LATE_ARRAY[0].x
+yy    TYPED[0]
+yy    TYPED_DICT.a
+yy    TYPED_DICT["a"]
+yy    TYPED_DICT
+yy    TYPED
+ny    Array(TYPED)
+ny    Array([], TYPE_INT, "", null)
+ny    Array(NAMES, TYPE_STRING, &"", null)
+yy    Basis.IDENTITY.x.y
+yy    Basis.IDENTITY[0][1]
+yy    Transform2D.IDENTITY * VECTOR
+yy    Rect2(0, 0, 1, 1).end
+yy    Rect2(0, 0, 1, 1).end.x
+yy    GlobalOne.LIST
+yy    GlobalOne.LIST[0]
+yy    GlobalOne.LIST[1].x
+yy    GlobalOne.DATA.a
+nn    GlobalOne.DATA.missing
+nn    GlobalOne.make
+nn    Inner.make
+nn    Inner.make()
+nn    preload("res://global.gd").DATA.missing
+-y    "a" and true
+nn    [1][5]
+-n    DICT["missing"]
+-n    NAMES[LIMIT]
+ny    {1: 2}[1]
+ny    {VECTOR: 1}[VECTOR]
+-n    [1] + 1
+ny nn [1] == [1]
+ny nn {} == {}
+ny nn [1] < [2]
+nn    not {a = 1}
+ny nn [] == null
+yy    VECTOR == null
+-n    VECTOR as String
+nn    "%d" % [1, 2]
+ny yy TYPED + TYPED
+-y    Inner.resource_path
+-y    preload("res://empty.gd").resource_path
+yy    Vector2i.MAX
+ny    [LIMIT][FIRST]
+yy    Kind["PLAIN"]
+-n    Kind.size
+nn    DICT.size
+yy    "abc".length
+nn    "abc".length.call()
+nn    DICT.keys()
+nn    instance
+yy    instance.Mood
+yy    instance.Mood.BAD
+ny    [1].size
+ny nn [1] + NAMES
+ny yy 1 in DICT
+yy    DICT.a + 1
+ny    [DICT.a]
+nn    PackedInt32Array([1])[0]
+nn    [PackedInt32Array()]
+yy    Vector2(VECTOR.x, LIMIT)
+yy    Inner is GDScript
+-y    Kind is Dictionary
+-y -n 1.0 as Kind
+nn    Engine.get_version_info()
+yy    Input.MOUSE_MODE_HIDDEN
+yy    IP.TYPE_ANY
+yy    ^"a" == null

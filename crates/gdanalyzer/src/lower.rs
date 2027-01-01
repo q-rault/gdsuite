@@ -2489,6 +2489,7 @@ impl Lowerer<'_> {
                     });
                     if lua_style && let Some(k) = key {
                         self.p.tree[k].is_constant = true;
+                        self.p.tree[k].folded = Some(true);
                         let v = match &self.p.tree[k].kind {
                             Kind::Identifier { name, .. } => {
                                 Some(Variant::StringName(name.clone()))

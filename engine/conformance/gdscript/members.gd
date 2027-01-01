@@ -4,6 +4,7 @@ extends Node
 
 const LIMIT = 4
 const NAMES: Array[String] = ["a", "b"]
+const VALUES = {a = 1}
 enum { FIRST, SECOND = 7 }
 enum Kind { PLAIN, WITH_2_WORDS = 3, HTTPRequest, x1y }
 
@@ -131,6 +132,10 @@ func folded_too(a = TYPE_INT, b = Vector2.AXIS_X, c = Kind.size(), d = KEY_A | K
 		g = shared, h = [LIMIT][0], i = Color.RED.r, j = NAMES.size(), k: float = LIMIT, l: Vector2 = Vector2i(1, 2),
 		m: Array[int] = [], n: PackedStringArray = ["a"], o = -LIMIT, p = 1 in NAMES, q = {a = 1}.a, r = NAN) -> void:
 	prints(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r)
+func folded_last(a = self.LIMIT, b = VALUES.a, c = VALUES.missing, d = NAMES == null, e = NAMES as Array,
+		f = not NAMES, g = inner.DEPTH, h = [1][0], i = {a = 1}.a, j = VALUES["a"] + 1, k = null == null,
+		l = self.Kind, m = "a".length(), n = NAMES if true else [], o = Vector2(VALUES.a, 1)) -> void:
+	prints(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o)
 func types(_a: Kind, _b: Array[Kind], _c: Dictionary[int, Node], _d: Inner, _e: Callable, _f: Variant.Type) -> Inner.Mood:
 	return Inner.Mood.BAD
 func rest(_a: int, ..._others: Array) -> void: pass

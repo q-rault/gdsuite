@@ -13,6 +13,8 @@
 //! Every check that involves an unknown type is skipped, so the port stays
 //! silent where it isn't sure instead of reporting a false error.
 
+mod folding;
+
 use crate::ast::*;
 use crate::engine::{Engine, GodotVersion, MethodKind, engine, engine_for};
 use crate::project::Project;
@@ -320,9 +322,8 @@ pub struct Analyzer<'a> {
     owner_class: HashMap<NodeId, NodeId>,
     /// Classes in the lowered tree, including classes kept by parser recovery.
     class_nodes: Vec<NodeId>,
-    /// Constant expressions whose value the port doesn't hold, only the
-    /// type (`Color.RED`): constant for checks, never folded.
-    opaque_constants: HashSet<NodeId>,
+    /// The constant an identifier names, in this script or another.
+    constant_sources: HashMap<NodeId, (Option<Rc<ParsedScript>>, NodeId)>,
     /// A class's inheritance failed with an error: Godot analyzes no further.
     inheritance_failed: bool,
     /// Identifiers reported as not declared.
@@ -435,6 +436,21 @@ fn type_from_variant(v: &Variant) -> DataType {
     let mut t = DataType::builtin(variant_type_of(v), TypeSource::AnnotatedExplicit);
     t.is_constant = true;
     t
+}
+
+/// Whether a built-in type has a constructor for arguments of these types.
+fn constructs(info: &crate::engine::BuiltinClass, types: &[DataType]) -> bool {
+    info.constructors.iter().any(|ctor| {
+        ctor.len() == types.len()
+            && ctor
+                .iter()
+                .zip(types)
+                .all(|(par, arg)| match VariantType::from_name(par) {
+                    Some(to) => can_convert_strict(arg.builtin_type, to),
+                    // "Variant" and the like take anything.
+                    None => true,
+                })
+    })
 }
 
 /// `Variant::can_convert_strict`.
@@ -659,7 +675,7 @@ impl<'a> Analyzer<'a> {
             resolved: HashSet::new(),
             owner_class: HashMap::new(),
             class_nodes: Vec::new(),
-            opaque_constants: HashSet::new(),
+            constant_sources: HashMap::new(),
             inheritance_failed: false,
             undeclared: HashSet::new(),
             inferred_returns: HashMap::new(),
@@ -2229,8 +2245,16 @@ impl<'a> Analyzer<'a> {
                         .remove(&(enum_node, element.index));
                     let t = self.dt(cv);
                     if !self.node(cv).is_constant {
-                        if !t.unknown && !self.enum_refs.contains(&cv) {
-                            self.push_error("Enum values must be constant.", cv);
+                        let known = !t.unknown && !self.enum_refs.contains(&cv);
+                        let is_int = t.is_variant() || t.builtin_type == VariantType::Int;
+                        match self.node(cv).folded {
+                            Some(true) if known && !is_int => {
+                                self.push_error("Enum values must be integers.", cv)
+                            }
+                            Some(true) => {}
+                            // Without an answer, a cyclic reference.
+                            None if !known => {}
+                            _ => self.push_error("Enum values must be constant.", cv),
                         }
                         None
                     } else {
@@ -2819,50 +2843,6 @@ impl<'a> Analyzer<'a> {
         Some(Variant::Array(values))
     }
 
-    /// `make_call_reduced_value` on a builtin constructor whose arguments
-    /// all reduce: a constant Godot builds, though the port doesn't.
-    fn reduced_construction(&self, expr: NodeId) -> bool {
-        let Kind::Call {
-            arguments,
-            function_name,
-            ..
-        } = &self.node(expr).kind
-        else {
-            return false;
-        };
-        let t = self.dt(expr);
-        t.kind == TypeKind::Builtin
-            && !t.unknown
-            && t.builtin_type.name() == function_name
-            && arguments.iter().all(|&a| {
-                self.array_reduced_value(a).is_some()
-                    || self.opaque_constants.contains(&a)
-                    || self.reduced_construction(a)
-            })
-    }
-
-    /// Whether Godot 4.6 has `expr` constant when it reduces it: a
-    /// constant, or a built-in constructor of such constants (an array
-    /// literal is only constant later).
-    fn folded_at_once(&self, expr: NodeId) -> bool {
-        if self.node(expr).is_constant || self.opaque_constants.contains(&expr) {
-            return true;
-        }
-        let Kind::Call {
-            arguments,
-            function_name,
-            ..
-        } = &self.node(expr).kind
-        else {
-            return false;
-        };
-        let t = self.dt(expr);
-        t.kind == TypeKind::Builtin
-            && !t.unknown
-            && t.builtin_type.name() == function_name
-            && arguments.iter().all(|&a| self.folded_at_once(a))
-    }
-
     /// `make_binary_op_reduced_value` on a constant null object, which only
     /// compares with `null` or an object, or is tested as a boolean: `None` when `expr` isn't such an
     /// operation, `Some(None)` when Godot's evaluation fails.
@@ -2880,9 +2860,7 @@ impl<'a> Analyzer<'a> {
             // A constant whose value the port doesn't hold (`Vector2(1, 2)`):
             // its type tells whether it can hold an object.
             let rt = self.dt(r);
-            let opaque = self.node(r).is_constant
-                || self.opaque_constants.contains(&r)
-                || self.reduced_construction(r);
+            let opaque = self.reduces(r) == Some(true);
             let container = matches!(
                 rt.builtin_type,
                 VariantType::Array | VariantType::Dictionary
@@ -2896,7 +2874,7 @@ impl<'a> Analyzer<'a> {
                 .then_some(None);
         };
         // Godot 4.6 folds the others at once (`reduce_binary_op`), or never.
-        if self.rules().folds_null_object_operations
+        if self.rules().folds_shared_operations
             || lv != Variant::NullObject && rv != Variant::NullObject
         {
             return None;
@@ -2919,17 +2897,19 @@ impl<'a> Analyzer<'a> {
         })
     }
 
-    /// `resolve_annotation`, for the constant check only: an argument is
-    /// reported as not constant only when it is a variable, the one case
-    /// the port is sure of. Returns whether the annotation can be applied.
+    /// `resolve_annotation`, for the constant check only. Returns whether the
+    /// annotation can be applied.
     fn resolve_annotation(&mut self, name: &str, arguments: &[NodeId]) -> bool {
         for (i, &arg) in arguments.iter().enumerate() {
             self.reduce_expression(arg, false);
             if self.node(arg).is_constant {
                 continue;
             }
-            let is_variable = self.surely_not_constant(arg);
-            if is_variable {
+            let constant = match self.rules().reduces_container_operations_later {
+                true => self.reduces(arg),
+                false => self.node(arg).folded,
+            };
+            if constant == Some(false) {
                 self.push_error(
                     format!(
                         "Argument {} of annotation \"{name}\" isn't a constant expression.",
@@ -2942,73 +2922,6 @@ impl<'a> Analyzer<'a> {
             return false;
         }
         true
-    }
-
-    /// Whether an expression the port didn't reduce is surely not constant:
-    /// it reads a variable, a parameter or an iterator. Other expressions
-    /// (calls, built-in constants) may be constant in Godot.
-    fn surely_not_constant(&mut self, expr: NodeId) -> bool {
-        if self.null_object_operation(expr) == Some(None) {
-            return true;
-        }
-        let children: Vec<NodeId> = match self.node(expr).kind.clone() {
-            Kind::Identifier { .. } if self.undeclared.contains(&expr) => return true,
-            Kind::Identifier {
-                source:
-                    IdentifierSource::MemberVariable
-                    | IdentifierSource::LocalVariable
-                    | IdentifierSource::FunctionParameter
-                    | IdentifierSource::LocalIterator
-                    | IdentifierSource::LocalBind
-                    | IdentifierSource::StaticVariable,
-                ..
-            } => return true,
-            // Members are found at analysis, not at lowering.
-            Kind::Identifier {
-                name,
-                source: IdentifierSource::Undefined,
-                ..
-            } => {
-                let base = self.current_class_instance_type();
-                return match self.lookup_in_class(&base, &name, false) {
-                    Lookup::Found(hit) => matches!(
-                        hit.kind,
-                        HitKind::Member(MemberKind::Variable) | HitKind::NativeProperty
-                    ),
-                    _ => false,
-                };
-            }
-            Kind::BinaryOp { left, right, .. } => {
-                let operands: Vec<NodeId> = [left, right].into_iter().flatten().collect();
-                // Godot 4.6 doesn't reduce an operation later: one on an
-                // array or dictionary literal, not constant until then, stays
-                // not constant.
-                if !self.rules().reduces_container_operations_later
-                    && operands.iter().any(|&o| {
-                        matches!(
-                            self.node(o).kind,
-                            Kind::Array { .. } | Kind::Dictionary { .. }
-                        )
-                    })
-                {
-                    return true;
-                }
-                operands
-            }
-            // Constant only when its base and its index are.
-            Kind::Subscript { base, index, .. } => [base, index].into_iter().flatten().collect(),
-            Kind::UnaryOp { operand, .. } => operand.into_iter().collect(),
-            Kind::TernaryOp {
-                condition,
-                true_expr,
-                false_expr,
-            } => [condition, true_expr, false_expr]
-                .into_iter()
-                .flatten()
-                .collect(),
-            _ => return false,
-        };
-        children.into_iter().any(|c| self.surely_not_constant(c))
     }
 
     /// `resolve_datatype`, where a type Godot doesn't find (an error was
@@ -3925,15 +3838,20 @@ impl<'a> Analyzer<'a> {
                 self.p.tree[init].is_constant = true;
                 self.p.tree[init].reduced_value = v;
             }
-            let init_constant =
-                self.node(init).is_constant || self.opaque_constants.contains(&init);
-            if is_constant && !init_constant && self.surely_not_constant(init) {
-                self.p.nil_values.insert(init);
-                self.push_error(
-                    format!("Assigned value for {kind} \"{name}\" isn't a constant expression."),
-                    init,
-                );
+            if is_constant {
+                let constant = self.reduces(init) != Some(false);
+                self.p.tree[init].folded = Some(constant);
+                if !constant {
+                    self.p.nil_values.insert(init);
+                    self.push_error(
+                        format!(
+                            "Assigned value for {kind} \"{name}\" isn't a constant expression."
+                        ),
+                        init,
+                    );
+                }
             }
+            let init_constant = self.is_folded(init);
             if has_specified && init_constant && Self::checkable(&specified) {
                 self.update_const_expression_builtin_type(init, &specified, "assign");
             }
@@ -4086,39 +4004,26 @@ impl<'a> Analyzer<'a> {
 
     /// `update_const_expression_builtin_type`, for built-in and enum types.
     /// A match pattern's expression must be constant, an identifier or an
-    /// attribute access. Reported only when the port is sure it isn't
-    /// constant.
+    /// attribute access.
     fn check_pattern_expression(&mut self, expr: NodeId) {
-        if self.p.has_syntax_errors
-            || self.node(expr).is_constant
-            || self.opaque_constants.contains(&expr)
-            || self.dt(expr).unknown
-        {
+        if self.p.has_syntax_errors || self.node(expr).folded != Some(false) {
             return;
         }
         const MSG: &str = "Expression in match pattern must be a constant expression, an identifier, or an attribute access (\"A.B\").";
         let mut e = expr;
         while let Kind::Subscript {
-            base,
-            index,
-            is_attribute,
+            base, is_attribute, ..
         } = self.node(e).kind
         {
             if !is_attribute {
                 // Godot reports it without a node: at its parser's last
                 // token, the end of the file.
-                let sure = [base, index]
-                    .into_iter()
-                    .flatten()
-                    .any(|c| self.surely_not_constant(c));
-                if sure {
-                    let line = self.p.eof_line;
-                    self.p.errors.push(crate::script::ParserError {
-                        message: MSG.into(),
-                        start_line: line,
-                        start_column: 1,
-                    });
-                }
+                let line = self.p.eof_line;
+                self.p.errors.push(crate::script::ParserError {
+                    message: MSG.into(),
+                    start_line: line,
+                    start_column: 1,
+                });
                 return;
             }
             let Some(b) = base else {
@@ -4126,7 +4031,7 @@ impl<'a> Analyzer<'a> {
             };
             e = b;
         }
-        if !matches!(self.node(e).kind, Kind::Identifier { .. }) && self.surely_not_constant(e) {
+        if !matches!(self.node(e).kind, Kind::Identifier { .. }) {
             self.push_error(MSG, e);
         }
     }
@@ -4168,7 +4073,7 @@ impl<'a> Analyzer<'a> {
                 let Some(element) = element else {
                     continue;
                 };
-                if self.node(element).is_constant || self.opaque_constants.contains(&element) {
+                if self.is_folded(element) {
                     self.update_const_expression_builtin_type(element, expected, "include");
                 }
                 let actual = self.dt(element);
@@ -4232,7 +4137,7 @@ impl<'a> Analyzer<'a> {
             );
             return;
         }
-        if self.opaque_constants.contains(&expr) {
+        if !self.node(expr).is_constant {
             return;
         }
         let value = self.node(expr).reduced_value.clone();
@@ -5126,9 +5031,9 @@ impl<'a> Analyzer<'a> {
         if ct.unknown || !Self::checkable(&ct) {
             return;
         }
-        if self.node(o).is_constant {
+        if self.is_folded(o) {
             self.update_const_expression(o, &ct, "cast", true);
-            if ct.is_variant() || self.dt(o).same_as(&ct) {
+            if self.node(o).is_constant && (ct.is_variant() || self.dt(o).same_as(&ct)) {
                 self.p.tree[expr].is_constant = true;
                 self.p.tree[expr].reduced_value = self.node(o).reduced_value.clone();
             }
@@ -5336,6 +5241,19 @@ impl<'a> Analyzer<'a> {
         }
         self.p.tree[expr].reduced = true;
         let kind = self.node(expr).kind.clone();
+        self.reduce_operands(&kind);
+        let errors = self.p.errors.len();
+        self.reduce_expression_kind(expr, kind, is_root, can_be_builtin);
+        self.p.tree[expr].folded = self.folds(expr, self.p.errors.len() > errors);
+    }
+
+    fn reduce_expression_kind(
+        &mut self,
+        expr: NodeId,
+        kind: Kind,
+        is_root: bool,
+        can_be_builtin: bool,
+    ) {
         match kind {
             Kind::Literal { value } => {
                 self.p.tree[expr].reduced_value = value.clone();
@@ -5426,6 +5344,7 @@ impl<'a> Analyzer<'a> {
                                 false,
                                 true,
                             );
+                            self.p.tree[t].folded = self.folds(t, false);
                         }
                         _ => self.reduce_expression(t, false),
                     }
@@ -5570,6 +5489,7 @@ impl<'a> Analyzer<'a> {
             IdentifierSource::FunctionParameter
             | IdentifierSource::LocalVariable
             | IdentifierSource::LocalConstant => {
+                self.p.tree[id].folded = Some(source == IdentifierSource::LocalConstant);
                 let Some(src) = source_node else {
                     return self.set_dt(id, DataType::unknown());
                 };
@@ -5616,6 +5536,7 @@ impl<'a> Analyzer<'a> {
                 return;
             }
             IdentifierSource::LocalIterator => {
+                self.p.tree[id].folded = Some(false);
                 if self.counts_usages()
                     && let Some(v) = source_node
                 {
@@ -5635,6 +5556,7 @@ impl<'a> Analyzer<'a> {
                 return;
             }
             IdentifierSource::LocalBind => {
+                self.p.tree[id].folded = Some(false);
                 if self.counts_usages()
                     && let Some(b) = source_node
                 {
@@ -5681,6 +5603,7 @@ impl<'a> Analyzer<'a> {
                 // Declared before, with a value the port can't compute.
                 self.set_dt(id, DataType::unknown());
             } else {
+                self.p.tree[id].folded = Some(false);
                 self.push_error(
                     "Cannot use another enum element before it was declared.",
                     id,
@@ -5693,6 +5616,9 @@ impl<'a> Analyzer<'a> {
         if self.reduce_identifier_from_classes(id, &name) {
             return;
         }
+        // A type, a singleton or nothing, but for the global constants and
+        // functions.
+        self.p.tree[id].folded = Some(false);
 
         if let Some(builtin) = VariantType::from_name(&name) {
             if can_be_builtin {
@@ -5783,6 +5709,8 @@ impl<'a> Analyzer<'a> {
             return;
         }
         if self.e.utility_functions.contains_key(&name) || gdscript_function(&name).is_some() {
+            // A constant Callable.
+            self.p.tree[id].folded = Some(true);
             self.set_dt(
                 id,
                 DataType::builtin(VariantType::Callable, TypeSource::AnnotatedExplicit),
@@ -5909,6 +5837,27 @@ impl<'a> Analyzer<'a> {
             // A member in a cyclic reference: no type.
             return self.set_dt(id, t);
         }
+        self.p.tree[id].folded = match hit.kind {
+            HitKind::OwnClass
+            | HitKind::Member(
+                MemberKind::Constant | MemberKind::Enum | MemberKind::EnumValue | MemberKind::Class,
+            ) => Some(true),
+            // An engine's enum is a type.
+            HitKind::NativeConstant => match &hit.value {
+                Some(_) => Some(true),
+                None => (!t.unknown).then_some(false),
+            },
+            _ => Some(false),
+        };
+        if hit.kind == HitKind::Member(MemberKind::Constant) {
+            let source = match &hit.external {
+                Some((script, node)) => Some((Some(Rc::clone(script)), *node)),
+                None => hit.local_node.map(|node| (None, node)),
+            };
+            if let Some(source) = source {
+                self.constant_sources.insert(id, source);
+            }
+        }
         match hit.kind {
             HitKind::Member(MemberKind::Variable) => {
                 if let Some(n) = hit.local_node
@@ -5931,28 +5880,21 @@ impl<'a> Analyzer<'a> {
                     // A preloaded script: a constant without a value here.
                 } else {
                     self.enum_refs.insert(id);
-                    match &hit.value {
-                        Some(v) => {
-                            self.p.tree[id].is_constant = true;
-                            self.p.tree[id].reduced_value = v.clone();
-                            if hit.nil_value {
-                                self.p.nil_values.insert(id);
-                                if t.unknown {
-                                    // Its failed initializer has no type
-                                    // here; Godot's is a Variant.
-                                    t = DataType {
-                                        kind: TypeKind::Variant,
-                                        type_source: TypeSource::Undetected,
-                                        is_constant: true,
-                                        ..Default::default()
-                                    };
-                                }
+                    if let Some(v) = &hit.value {
+                        self.p.tree[id].is_constant = true;
+                        self.p.tree[id].reduced_value = v.clone();
+                        if hit.nil_value {
+                            self.p.nil_values.insert(id);
+                            if t.unknown {
+                                // Its failed initializer has no type
+                                // here; Godot's is a Variant.
+                                t = DataType {
+                                    kind: TypeKind::Variant,
+                                    type_source: TypeSource::Undetected,
+                                    is_constant: true,
+                                    ..Default::default()
+                                };
                             }
-                        }
-                        // A constant whose value the port doesn't hold:
-                        // its type, and constant, without the value.
-                        None => {
-                            self.opaque_constants.insert(id);
                         }
                     }
                 }
@@ -6030,15 +5972,14 @@ impl<'a> Analyzer<'a> {
             self.warn(expr, "INTEGER_DIVISION", vec![]);
         }
         // An object is a shared value: Godot 4.7 and newer don't fold it here.
-        let folds_objects = self.rules().folds_null_object_operations;
+        let folds_objects = self.rules().folds_shared_operations;
         // Godot 4.6 evaluates a null object `in` a constant the port doesn't
         // hold (`Vector2(1, 2)`): nothing but a container has it.
         if folds_objects
             && op == BinaryOp::ContentTest
             && self.node(l).is_constant
             && self.node(l).reduced_value == Variant::NullObject
-            && self.folded_at_once(r)
-            && !self.node(r).is_constant
+            && self.is_opaque_constant(r)
             && !rt.unknown
             && rt.kind == TypeKind::Builtin
             && !matches!(
@@ -7224,8 +7165,13 @@ impl<'a> Analyzer<'a> {
 
     /// The checks Godot's utility functions make when called on constants
     /// (the call itself, while analyzing), for those whose outcome only
-    /// depends on the arguments' types. Whether the call succeeds.
-    fn call_utility_on_constants(&mut self, function_name: &str, arguments: &[NodeId]) -> bool {
+    /// depends on the arguments' types.
+    fn call_utility_on_constants(
+        &mut self,
+        call: NodeId,
+        function_name: &str,
+        arguments: &[NodeId],
+    ) {
         use VariantType::*;
         // On numbers, `min`, `max`, `clamp` and the math functions taking
         // `int` or `float` succeed: Godot folds them.
@@ -7246,7 +7192,7 @@ impl<'a> Analyzer<'a> {
                     });
         if takes_numbers && !arguments.is_empty() && arguments.iter().all(|a| numeric(&self.dt(*a)))
         {
-            return true;
+            return;
         }
         if let Some((i, expected)) = self.invalid_math_argument(function_name, arguments) {
             let t = self.dt(arguments[i]);
@@ -7257,14 +7203,17 @@ impl<'a> Analyzer<'a> {
                 ),
                 arguments[i],
             );
-            return false;
+            return;
+        }
+        if let ("convert", [value, to]) = (function_name, arguments) {
+            return self.convert_constant(call, *value, *to);
         }
         let [arg] = arguments else {
-            return false;
+            return;
         };
         let t = self.dt(*arg);
         if t.unknown || t.kind != TypeKind::Builtin || !t.is_hard_type() {
-            return false;
+            return;
         }
         let ty = t.builtin_type;
         let message = match function_name {
@@ -7273,33 +7222,51 @@ impl<'a> Analyzer<'a> {
                     ty,
                     Int | Float | Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i
                 ) {
-                    return true;
+                    return;
                 }
                 r#"Argument "x" must be "int", "float", "Vector2", "Vector2i", "Vector3", "Vector3i", "Vector4", or "Vector4i"."#.to_string()
             }
             "len" => {
                 if matches!(ty, String | StringName | Dictionary | Array) || is_type_shared(ty) {
-                    return true;
+                    return;
                 }
                 format!("Value of type '{}' can't provide a length.", ty.name())
             }
             // Godot 4.8 (GH-120049).
             "char" if self.rules().checks_char_code => {
                 let Variant::Int(code) = self.node(*arg).reduced_value else {
-                    return true;
+                    return;
                 };
                 if code > 0 && (code & 0xFFFF_F800) != 0xD800 && code <= 0x10FFFF {
-                    return true;
+                    return;
                 }
                 format!("{code} is not a valid character code.")
             }
-            _ => return false,
+            _ => return,
         };
         self.push_error(
             format!("Invalid argument for \"{function_name}()\" function: {message}"),
             *arg,
         );
-        false
+    }
+
+    /// `convert()` on constants: `Variant::construct` of the type asked for.
+    fn convert_constant(&mut self, call: NodeId, value: NodeId, to: NodeId) {
+        let from = self.dt(value);
+        let Variant::Int(to) = self.node(to).reduced_value else {
+            return;
+        };
+        let to = usize::try_from(to)
+            .ok()
+            .and_then(|to| crate::types::ALL_VARIANT_TYPES.get(to));
+        let Some((to, info)) = to.and_then(|(t, name)| Some((*t, self.e.builtins.get(*name)?)))
+        else {
+            return;
+        };
+        let known = !from.unknown && from.is_hard_type() && from.kind == TypeKind::Builtin;
+        if known && from.builtin_type != to && !constructs(info, &[from]) {
+            self.push_error("Invalid call for function \"convert\".", call);
+        }
     }
 
     /// The first argument a math utility function called on constants
@@ -7449,18 +7416,7 @@ impl<'a> Analyzer<'a> {
         let Some(info) = self.e.builtins.get(builtin.name()) else {
             return;
         };
-        let matches = info.constructors.iter().any(|ctor| {
-            ctor.len() == types.len()
-                && ctor
-                    .iter()
-                    .zip(types)
-                    .all(|(par, arg)| match VariantType::from_name(par) {
-                        Some(to) => can_convert_strict(arg.builtin_type, to),
-                        // "Variant" and the like take anything.
-                        None => true,
-                    })
-        });
-        if matches {
+        if constructs(info, types) {
             return;
         }
         let signature: Vec<String> = types
@@ -7642,11 +7598,10 @@ impl<'a> Analyzer<'a> {
         is_root: bool,
         is_await: bool,
     ) {
-        let mut all_constant = true;
         for a in &arguments {
             self.reduce_expression(*a, false);
-            all_constant &= self.node(*a).is_constant || self.opaque_constants.contains(a);
         }
+        let all_constant = arguments.iter().all(|a| self.is_folded(*a));
         // `emit_signal("x")`, `connect("x", ...)`: implicit uses of a signal.
         if matches!(
             function_name.as_str(),
@@ -7701,22 +7656,17 @@ impl<'a> Analyzer<'a> {
                     &arguments,
                     all_constant,
                 );
-                if all_constant && !is_type_shared(t) {
-                    // Godot constructs it here: a constant, of a value the
-                    // port doesn't compute.
-                    self.opaque_constants.insert(expr);
-                }
                 return self.set_dt(expr, ty);
             }
             let utility = match self.gdscript_function_sig(&function_name) {
-                Some(sig) => Some((sig, true)),
+                Some(sig) => Some(sig),
                 None => self
                     .e
                     .utility_functions
                     .get(&function_name)
-                    .map(|m| (self.sig_from_engine(m, true), false)),
+                    .map(|m| self.sig_from_engine(m, true)),
             };
-            if let Some((sig, is_gdscript)) = utility {
+            if let Some(sig) = utility {
                 let is_void =
                     sig.ret.kind == TypeKind::Builtin && sig.ret.builtin_type == VariantType::Nil;
                 if !is_root && !is_await && is_void {
@@ -7725,32 +7675,15 @@ impl<'a> Analyzer<'a> {
                         expr,
                     );
                 }
-                let is_const_function = if is_gdscript {
-                    matches!(
-                        function_name.as_str(),
-                        "convert"
-                            | "type_exists"
-                            | "char"
-                            | "ord"
-                            | "Color8"
-                            | "len"
-                            | "is_instance_of"
-                    )
-                } else {
-                    // The others are only checked, constants or not.
-                    MATH_UTILITIES.contains(&function_name.as_str())
-                };
-                if !(all_constant && is_const_function) {
+                if !(all_constant && folding::is_constant_function(&function_name)) {
                     self.validate_call_arg(expr, &function_name, &sig, &arguments);
-                } else if !self.utility_argument_count_on_constants(
+                } else if self.utility_argument_count_on_constants(
                     expr,
                     &function_name,
                     &sig,
                     &arguments,
                 ) {
-                    // Godot calls it, which fails on the argument count.
-                } else if self.call_utility_on_constants(&function_name, &arguments) {
-                    self.opaque_constants.insert(expr);
+                    self.call_utility_on_constants(expr, &function_name, &arguments);
                 }
                 let ret = if sig.ret.kind == TypeKind::Variant || is_void {
                     sig.ret.clone()
@@ -8273,7 +8206,7 @@ impl<'a> Analyzer<'a> {
                         .and_then(|b| b.constants.get(name))
                         .and_then(|t| VariantType::from_name(t))
                     {
-                        self.opaque_constants.insert(expr);
+                        self.p.tree[attr].folded = Some(true);
                         let mut t = DataType::builtin(t, TypeSource::AnnotatedExplicit);
                         t.is_constant = true;
                         return t;
@@ -8291,6 +8224,7 @@ impl<'a> Analyzer<'a> {
                             if !t.unknown {
                                 for n in [attr, expr] {
                                     self.p.tree[n].is_constant = true;
+                                    self.p.tree[n].folded = Some(true);
                                     self.p.tree[n].reduced_value = Variant::Int(v);
                                 }
                                 self.enum_refs.insert(expr);
@@ -8311,7 +8245,7 @@ impl<'a> Analyzer<'a> {
                         );
                         return variant;
                     }
-                    VariantType::Dictionary if self.opaque_constants.contains(&base) => {
+                    VariantType::Dictionary if self.is_opaque_constant(base) => {
                         // Godot reads the key of the constant: no value here.
                         return DataType::unknown();
                     }
@@ -8550,8 +8484,9 @@ impl<'a> Analyzer<'a> {
         if bt.unknown || !Self::checkable(&bt) || bt.is_meta_type {
             return DataType::unknown();
         }
-        if self.opaque_constants.contains(&base)
-            && (self.node(index).is_constant || self.opaque_constants.contains(&index))
+        if self.is_folded(base)
+            && self.is_folded(index)
+            && !(self.node(base).is_constant && self.node(index).is_constant)
         {
             // Godot reads the element of the constant: no value here.
             return DataType::unknown();
