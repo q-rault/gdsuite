@@ -23,9 +23,10 @@ tempfile = "3"
 # Reads the pictures of resources that Godot renders, in the tests.
 image = { version = "0.25", default-features = false, features = ["png"] }
 gif = { version = "0.14", optional = true }
+# Reads actions.toml, in a session and in the unit tests.
+toml = { version = "1", optional = true }
 
 [dev-dependencies]
-# Reads actions.toml.
 toml = "1"
 
 [target.'cfg(unix)'.dependencies]
@@ -48,7 +49,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 [features]
 # The test build: runs without a window, and records GIFs of the end-to-end
 # tests. It contains GPUI's code for tests, so it is not what users run.
-testing = ["dep:gif", "dep:anyhow", "dep:gpui_renderer_d3d11", "dep:windows", "gpui_platform/test-support"]
+testing = ["dep:gif", "dep:toml", "dep:anyhow", "dep:gpui_renderer_d3d11", "dep:windows", "gpui_platform/test-support"]
 
 [workspace]
 

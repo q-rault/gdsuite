@@ -125,9 +125,8 @@ impl Workbench {
                 .and_then(|change| change.map_or(Ok(()), |change| self.stage_edit(change)))
         };
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "handle edit failed: {error}");
             self.send("handle_restore");
-            self.status = error;
+            self.refuse_edit("handle edit failed", error);
         }
         cx.notify();
         Flow::Continue(())

@@ -134,7 +134,7 @@ impl Workbench {
             self.stage_edit(change)
         })();
         if let Err(error) = result {
-            self.status = error;
+            self.refuse(error);
         }
         cx.notify();
         Flow::Continue(())
@@ -176,7 +176,7 @@ impl Workbench {
             let _ = entity.update(cx, |this, cx| {
                 let result = path.strip_prefix(this.files.root()).map(Path::to_path_buf).map_err(|_| "Choisissez un dossier du projet.".to_owned()).and_then(|file| this.save_branch(&file));
                 if let Err(error) = result {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             });
@@ -272,7 +272,7 @@ impl Workbench {
         let result = self.document.rename_all(&names, &self.live_paths()).and_then(|change| change.map_or(Err("Aucun nom ne change.".into()), |change| self.stage_edit(change)));
         match result {
             Ok(()) => self.close_batch_rename(),
-            Err(error) => self.status = error,
+            Err(error) => self.refuse(error),
         }
     }
 
@@ -380,7 +380,7 @@ impl Workbench {
     /// Runs one of these commands, and says why it could not.
     pub(crate) fn try_tree(&mut self, act: impl FnOnce(&mut Self) -> Result<(), String>) {
         if let Err(error) = act(self) {
-            self.status = error;
+            self.refuse(error);
         }
     }
 }

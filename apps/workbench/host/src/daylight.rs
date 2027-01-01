@@ -207,8 +207,7 @@ impl Workbench {
             .and_then(|clip| self.document.paste(&clip, &scene, ".", &self.selected_paths, &self.live_paths()))
             .and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
-            assert!(self.verify.is_none(), "daylight was not added: {error}");
-            self.status = error;
+            self.refuse_edit("daylight was not added", error);
         }
         cx.notify();
         Flow::Continue(())

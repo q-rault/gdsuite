@@ -295,7 +295,7 @@ impl Workbench {
                     self.status = format!("Impossible d’enregistrer les nœuds récents. {error}");
                 }
             }
-            Err(error) => self.status = error,
+            Err(error) => self.refuse(error),
         }
     }
 
@@ -676,7 +676,7 @@ impl Workbench {
                     return;
                 }
                 if let Err(error) = this.create_root(root.scene(root.class()), None) {
-                    this.status = error;
+                    this.refuse(error);
                 }
                 cx.notify();
             }))
