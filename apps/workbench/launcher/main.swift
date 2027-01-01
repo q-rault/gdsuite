@@ -11,7 +11,10 @@ final class Launcher: NSObject, NSApplicationDelegate {
     override init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let config = Bundle.main.object(forInfoDictionaryKey: "WorkbenchOpenScript") as? String
+        // The app of package.sh has its own open.sh, next to the compiled editor.
+        let packaged = Bundle.main.resourceURL?.appendingPathComponent("workbench/open.sh")
         executable = config.map { URL(fileURLWithPath: $0) }
+            ?? packaged.flatMap { FileManager.default.isExecutableFile(atPath: $0.path) ? $0 : nil }
             ?? home.appendingPathComponent("Projects/gdsuite/apps/workbench/open.sh")
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = home.appendingPathComponent(".cargo/bin").path

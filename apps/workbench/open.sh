@@ -65,9 +65,32 @@ if path.resolve() != path or (root / "__workbench").exists():
 PY
 }
 if [ -n "$scene" ]; then check_scene; fi
-godot_app=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
+# In the app that package.sh makes, the editor is compiled already: see below.
+packaged=
+[ ! -d "$editor/prebuilt" ] || packaged=1
+if [ -n "$packaged" ]; then
+  [ "${WORKBENCH_STEP:-}" = import ] || WORKBENCH_STEP=prebuilt
+  # Without Apple's command-line tools, macOS has a python3 that only offers them.
+  python3 -c '' 2> /dev/null || {
+    printf 'Python 3 est nécessaire. Installez-le avec : xcode-select --install\n' >&2; exit 2;
+  }
+  godot_app=${GODOT_APP:-}
+  if [ -z "$godot_app" ]; then
+    for found in /Applications/Godot*.app "$HOME/Applications"/Godot*.app; do
+      case "$("$found/Contents/MacOS/Godot" --version 2> /dev/null || true)" in
+        4.8.*) godot_app=$found; break ;;
+      esac
+    done
+  fi
+  [ -n "$godot_app" ] || {
+    printf 'Godot 4.8 est introuvable. Placez-le dans le dossier Applications.\n' >&2; exit 2;
+  }
+  cache=${WORKBENCH_CACHE:-"$HOME/Library/Caches/GDSuite Workbench"}
+else
+  godot_app=${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}
+  cache=${WORKBENCH_CACHE:-"$editor/.build"}
+fi
 gdsuite=$(CDPATH= cd -- "$editor/../.." && pwd)
-cache=${WORKBENCH_CACHE:-"$editor/.build"}
 mkdir -p "$cache"
 cache=$(CDPATH= cd -- "$cache" && pwd -P)
 target=${CARGO_TARGET_DIR:-"$cache/target"}
@@ -86,6 +109,10 @@ if [ "${WORKBENCH_STEP:-}" != sources ]; then
     4.8.*) ;;
     *) printf 'Godot 4.8 is required. Set GODOT_APP to its .app bundle.\n' >&2; exit 2 ;;
   esac
+  # Whoever uses the app updates Godot without knowing of this copy.
+  if [ -n "$packaged" ] && [ "$("$cache/Godot.app/Contents/MacOS/Godot" --version 2> /dev/null || true)" != "$original_version" ]; then
+    rm -rf "$cache/Godot.app"
+  fi
   if [ ! -x "$cache/Godot.app/Contents/MacOS/Godot" ]; then
     ditto "$godot_app" "$cache/Godot.app"
   fi
@@ -99,6 +126,11 @@ fi
 workbench="$cache/GDSuite Workbench.app"
 # The test build has its own app, so both builds can run side by side.
 [ -n "$features" ] && workbench="$cache/demo/GDSuite Workbench.app"
+engine_library="$target/release/$library"
+if [ -n "$packaged" ]; then
+  workbench="$editor/prebuilt/GDSuite Workbench.app"
+  engine_library="$editor/prebuilt/$library"
+fi
 executable="$workbench/Contents/MacOS/gdsuite-workbench"
 # WORKBENCH_STEP=sources stops before compiling, for the checks that compile
 # something else. WORKBENCH_STEP=build compiles and stops. WORKBENCH_STEP=prebuilt reuses that
@@ -168,7 +200,7 @@ else
   trap 'remove "$scratch"' EXIT
 fi
 # What the kept import depends on, besides the project itself.
-key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$target/release/$library"; } | shasum | cut -d ' ' -f 1)
+key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$engine_library"; } | shasum | cut -d ' ' -f 1)
 imports="$cache/imports"
 # The tests keep theirs apart, found by content: see preview_cache.py.
 [ -z "${WORKBENCH_IMPORT_BY_CONTENT:-}" ] || imports="$cache/imports-tests"
@@ -176,7 +208,7 @@ mark found
 import=$(python3 "$editor/preview_cache.py" copy "$project" "$scratch" "$imports" "$key")
 mkdir -p "$scratch/project/__workbench/bin"
 cp "$editor/preview/"* "$scratch/project/__workbench/"
-cp "$target/release/$library" "$scratch/project/__workbench/bin/"
+cp "$engine_library" "$scratch/project/__workbench/bin/"
 mark copied
 if [ "$import" = ready ]; then
   printf 'Importation inchangée depuis la dernière ouverture.\n'

@@ -688,7 +688,7 @@ La liste des outils absents ou partiels est dans [Couverture de Godot](couvertur
 ## Dépôt et distribution
 
 - GitHub lance les tests de bout en bout sans fenêtre sous Linux, avec rendu logiciel. Le job macOS compile Workbench et lance les tests unitaires et Clippy. Les essais avec une vraie fenêtre restent à faire sur la plateforme concernée.
-- Aucune version n’est distribuée : il faut compiler l’éditeur. Il n’est ni signé, ni notarisé. *(entrée dans GDSuite)*
+- Aucune version compilée n’est distribuée : il faut compiler l’éditeur. `package.sh` prépare une application pour les Mac Apple Silicon, que GitHub garde comme essai. Elle demande encore Python 3, n’est pas signée avec un compte Apple et n’est pas notarisée : macOS la bloque après un téléchargement, jusqu’à ce qu’on l’autorise dans ses réglages. *(application compilée)*
 - Les réglages et les onglets de Scene Workbench, l’ancien nom, sont repris au premier lancement, mais pas ses copies de secours : rouvrez l’ancienne version pour les récupérer. *(entrée dans GDSuite)*
 - Les démos sont dans une release de GitHub et non dans Git : une ancienne version de la page montre donc les démos d’aujourd’hui. *(entrée dans GDSuite)*
 
