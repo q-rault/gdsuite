@@ -63,16 +63,17 @@ impl Step {
     }
 
     /// What the person reads before a preview is done.
-    fn told(&self, written: &[String]) -> String {
+    fn told(&self, tree: &Tree, written: &[String]) -> String {
+        let said = |path| tree.told(path);
         match self {
-            Self::Create { parent, name, asked, .. } => format!("Crée {name} ({asked}) sous {parent}"),
+            Self::Create { parent, name, asked, .. } => format!("Crée {name} ({asked}) sous {}", said(parent)),
             Self::Rename { node, name, .. } => format!("Renomme {node} en {name}"),
-            Self::Reparent { node, parent, name } if split_path(node).1 == name => format!("Déplace {node} sous {parent}"),
-            Self::Reparent { node, parent, name } => format!("Déplace {node} sous {parent}, avec le nom {name}"),
-            Self::Set { node, property, .. } | Self::Resource { node, property, .. } if written.is_empty() => format!("{node} · {property} a déjà cette valeur"),
-            Self::Set { node, .. } | Self::Resource { node, .. } => format!("{node} · {}", written.join(" · ")),
-            Self::Transform { node, .. } if written.is_empty() => format!("{node} est déjà à cette place"),
-            Self::Transform { node, .. } => format!("Place {node} : {}", written.join(" · ")),
+            Self::Reparent { node, parent, name } if split_path(node).1 == name => format!("Déplace {node} sous {}", said(parent)),
+            Self::Reparent { node, parent, name } => format!("Déplace {node} sous {}, avec le nom {name}", said(parent)),
+            Self::Set { node, property, .. } | Self::Resource { node, property, .. } if written.is_empty() => format!("{} · {property} a déjà cette valeur", said(node)),
+            Self::Set { node, .. } | Self::Resource { node, .. } => format!("{} · {}", said(node), written.join(" · ")),
+            Self::Transform { node, .. } if written.is_empty() => format!("{} est déjà à cette place", said(node)),
+            Self::Transform { node, .. } => format!("Place {} : {}", said(node), written.join(" · ")),
             Self::Duplicate { .. } => {
                 let copies: Vec<_> = self.copies().into_iter().map(|(node, copy)| format!("{node} en {copy}")).collect();
                 format!("Duplique {}", copies.join(", "))
@@ -292,7 +293,7 @@ pub(super) fn write(shown: &Shown<'_>, mut tree: Tree, steps: &[Step], names: &[
     for (index, step) in steps.iter().enumerate() {
         let refused = |reason| Refusal { index, name: names[index].to_owned(), reason };
         let (change, written) = change(&draft, &tree, step, facts.get(index), selection, index, &mut made).map_err(refused)?;
-        changes.push(Change { action: index, text: step.told(&written), changes: change.is_some() });
+        changes.push(Change { action: index, text: step.told(&tree, &written), changes: change.is_some() });
         let Some(change) = change else { continue };
         if let Some(changed) = &change.file
             && *file.get_or_insert_with(|| changed.path.clone()) != changed.path
@@ -471,6 +472,36 @@ mod tests {
         let same = json!([{"action": "transform", "node": "Maison/Lampe", "position": [1, 0, 0]}]);
         let same = plan(&document, same, &[json!({"parts": [{"before": pose(1.), "after": pose(1.)}]})], Focus::Keep).unwrap();
         assert!(same.is_empty() && same.changes[0].text == "Maison/Lampe est déjà à cette place");
+    }
+
+    #[test]
+    fn the_root_has_its_name_in_every_sentence() {
+        let (_folder, document) = document();
+        let list = json!([
+            {"action": "create", "class": "OmniLight3D", "parent": ".", "name": "Phare"},
+            {"action": "reparent", "node": "Maison/Lampe", "parent": "."},
+            {"action": "set_property", "node": ".", "property": "visible", "value": false},
+            {"action": "set_property", "node": ".", "property": "visible", "value": false},
+            {"action": "transform", "node": ".", "position": [2, 0, 0]},
+            {"action": "transform", "node": ".", "position": [2, 0, 0]},
+        ]);
+        let set = |before: Value| json!({"path": ".", "property": "visible", "before": before, "after": "false", "order": ["visible"]});
+        let place = |from: f64| json!({"parts": [{"before": pose(from), "after": pose(2.)}]});
+        let facts = [json!({}), json!({"before": pose(1.), "after": pose(1.)}), set(Value::Null), set(json!("false")), place(0.), place(2.)];
+        let plan = plan(&document, list, &facts, Focus::Keep).unwrap();
+        let told: Vec<_> = plan.changes.iter().map(|change| change.text.as_str()).collect();
+        let expected = [
+            "Crée Phare (OmniLight3D) sous Monde",
+            "Déplace Maison/Lampe sous Monde",
+            "Monde · visible : valeur par défaut → false",
+            "Monde · visible a déjà cette valeur",
+            "Place Monde : position (2, 0, 0)",
+            "Monde est déjà à cette place",
+        ];
+        assert_eq!(told, expected);
+        for step in resolve(&actions(json!([{"action": "set_property", "node": ".", "property": "visible", "value": true}, {"action": "transform", "node": ".", "scale": [2, 2, 2]}])), tree(), &class_of).unwrap() {
+            assert!(!step.label().contains('.'), "{}", step.label());
+        }
     }
 
     #[test]

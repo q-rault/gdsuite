@@ -339,7 +339,9 @@ def shows_and_accepts_new_resources(editor):
     editor.propose([action for action in PLATFORM if action.get("node") != "@forme"])
     empty = editor.shot()
     editor.do("press", "agent:refuse")
-    number = editor.propose(PLATFORM)
+    answer = editor.ask(DONE, "propose", json.dumps(PLATFORM), "--why", "Une plateforme")
+    number = answer["proposal"]
+    assert answer["changes"][0]["text"] == "Crée Plateforme (StaticBody3D) sous Monde", answer
     assert editor.seen() == start, "the preview changed something"
     result = editor.shot()
     assert result not in (before, empty), "the view does not show the new mesh"
