@@ -1,13 +1,14 @@
 name: vscode
 
 # The VS Code extension (editors/vscode) in a real VS Code, with the gdsuite
-# of this commit: its diagnostics must reach an open script.
+# of this commit: its diagnostics must reach an open script. The analyzer's own tests
+# check what it reports, so a change to it only runs this on main.
 on:
   push:
     branches: [main]
     paths: ['editors/vscode/**', 'editors/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
   pull_request:
-    paths: ['editors/vscode/**', 'editors/vscode-gdtest/**', 'src/lsp.rs', 'crates/gdanalyzer/src/**', 'crates/gdsyntax/src/**', '.github/workflows/vscode.yml']
+    paths: ['editors/vscode/**', 'editors/vscode-gdtest/**', 'src/lsp.rs', '.github/workflows/vscode.yml']
   workflow_dispatch:
 
 concurrency:
