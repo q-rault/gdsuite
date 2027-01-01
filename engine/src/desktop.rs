@@ -1,7 +1,10 @@
 //! Event-driven desktop host for the 320 × 180 software framebuffer.
 
 #[cfg(not(windows))]
-pub fn play(_: impl FnMut(&str) -> anyhow::Result<(Vec<u32>, bool)>) -> anyhow::Result<()> {
+pub fn play(
+    _: &[u8],
+    _: impl FnMut(&str) -> anyhow::Result<(Vec<u32>, bool)>,
+) -> anyhow::Result<()> {
     anyhow::bail!("desktop play is currently supported only on Windows")
 }
 
@@ -32,21 +35,24 @@ mod windows {
         }
     }
 
-    fn frame((pixels, sound): (Vec<u32>, bool)) -> Result<Vec<u32>> {
+    fn frame(wav: &[u8], (pixels, sound): (Vec<u32>, bool)) -> Result<Vec<u32>> {
         ensure!(
             pixels.len() == (WIDTH * HEIGHT) as usize,
             "expected a 320x180 frame"
         );
         if sound {
-            // SND_MEMORY | SND_ASYNC | SND_NODEFAULT. The buffer lives for the
-            // entire process, including if the window closes during playback.
-            unsafe { PlaySoundW(CLICK.as_ptr().cast(), ptr::null_mut(), 7) };
+            // SND_MEMORY | SND_NODEFAULT. Synchronous playback keeps the
+            // project-owned PCM buffer alive for the entire call.
+            ensure!(
+                unsafe { PlaySoundW(wav.as_ptr().cast(), ptr::null_mut(), 6) } != 0,
+                "audio playback failed"
+            );
         }
         Ok(pixels)
     }
 
-    pub fn play(mut step: impl FnMut(&str) -> Result<(Vec<u32>, bool)>) -> Result<()> {
-        let mut pixels = frame(step("start")?)?;
+    pub fn play(wav: &[u8], mut step: impl FnMut(&str) -> Result<(Vec<u32>, bool)>) -> Result<()> {
+        let mut pixels = frame(wav, step("start")?)?;
         let window = Window::open()?;
         // SAFETY: this thread owns the window until the guard drops. All input
         // and game code runs outside the Win32 callback, including on errors.
@@ -65,7 +71,10 @@ mod windows {
                     WM_KEYDOWN if msg.wparam == ESCAPE => return Ok(()),
                     WM_KEYDOWN => {
                         if let Some(name) = action(msg.wparam) {
-                            pixels = frame(step(name)?)?;
+                            if msg.lparam & (1 << 30) != 0 {
+                                continue;
+                            }
+                            pixels = frame(wav, step(name)?)?;
                             InvalidateRect(window.handle, ptr::null(), 0);
                         }
                     }
@@ -213,25 +222,6 @@ mod windows {
         }
     }
 
-    // 50 ms of fading noise, mono unsigned 8-bit PCM at 8 kHz.
-    static CLICK: [u8; 444] = {
-        let header = b"RIFF\xb4\x01\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x90\x01\0\0";
-        let mut wav = [0; 444];
-        let mut i = 0;
-        while i < header.len() {
-            wav[i] = header[i];
-            i += 1;
-        }
-        let mut seed = 1u32;
-        while i < wav.len() {
-            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            let noise = (seed >> 25) as i32 - 64;
-            wav[i] = (128 + noise * (444 - i as i32) / 400) as u8;
-            i += 1;
-        }
-        wav
-    };
-
     type Handle = *mut c_void;
 
     #[repr(C)]
@@ -359,13 +349,15 @@ mod windows {
 
         #[test]
         fn click_has_a_complete_pcm_payload() {
-            let field = |i| u32::from_le_bytes(CLICK[i..i + 4].try_into().unwrap()) as usize;
-            assert_eq!(field(4) + 8, CLICK.len());
-            assert_eq!(&CLICK[36..40], b"data");
-            assert_eq!(field(40) + 44, CLICK.len());
+            let click =
+                crate::canvas::wave(include_str!("../conformance/relay/click.tres")).unwrap();
+            let field = |i| u32::from_le_bytes(click[i..i + 4].try_into().unwrap()) as usize;
+            assert_eq!(field(4) + 8, click.len());
+            assert_eq!(&click[36..40], b"data");
+            assert_eq!(field(40) + 44, click.len());
             assert_eq!(field(40) * 1000 / field(28), 50);
-            assert!(CLICK[44..].iter().any(|&sample| sample != 128));
-            assert_eq!(CLICK.last(), Some(&128));
+            assert!(click[44..].iter().any(|&sample| sample != 128));
+            assert_eq!(click.last(), Some(&128));
         }
 
         #[test]
@@ -385,7 +377,7 @@ mod windows {
         #[test]
         fn malformed_start_frame_fails_before_opening_a_window() {
             let mut calls = Vec::new();
-            let result = play(|name| {
+            let result = play(&[], |name| {
                 calls.push(name.to_owned());
                 Ok((vec![], false))
             });

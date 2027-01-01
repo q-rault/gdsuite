@@ -50,6 +50,10 @@ Exercise real input, rendering, UI, audio, physics, persistence and imported
 assets together. Replay inputs and compare state, output and saved data
 across runs of the same project.
 
+[Lantern Relay](README.md#conformance-contract-v4) runs a scripted grid game
+with a Windows desktop host and headless replay. Physics servers, general
+UI, imported assets and cross-runtime audiovisual comparison remain open.
+
 ## 4. Broaden project and platform support
 
 Cover 3D, shaders, navigation, networking, file formats and PCK loading.

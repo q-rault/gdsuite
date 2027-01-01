@@ -24,7 +24,7 @@ On Windows use the executable with the `.exe` suffix. The signed integer after
 along X and one along Y on entry. The script prints the inherited translation,
 then prints local and global coordinates on readiness and resets its position.
 The runtime drains startup deferred calls and queued deletions before shutdown.
-There is no frame loop.
+This startup mode has no frame loop.
 
 ## Conformance contract v1
 
@@ -77,6 +77,30 @@ Six named headless cases use the v1 oracle and targets. The sixth runs
 Two [upstream cases](conformance/upstream) run separately in Cargo tests.
 The [Windows extension experiment](extension) compares a single DLL in a
 standalone host. Neither contributes to the six project comparisons.
+
+## Conformance contract v4
+
+The seventh case runs [Lantern Relay](conformance/relay). On Windows x86-64
+play with the arrow keys and press Escape to exit. Walk around the middle
+barrier to reach the amber lantern. Each delivery fills a segment of the bar
+and moves the target to the other side. Use a dedicated output directory.
+
+```sh
+engine/target/debug/gdsuite-engine --play engine/conformance/relay engine/target/play
+engine/target/debug/gdsuite-engine --replay engine/conformance/relay engine/target/replay ui_right ui_up
+```
+
+| Area | Evidence | Gaps |
+| --- | --- | --- |
+| Input and state | 16 user arguments, scripted grid collision and score, exact action trace and user save bytes against Godot | OS events tested at the action boundary only, no physics server |
+| Rendering and UI | 320×180 software rectangles, score bar and pixel assertions, repeatable final PPM across two Rust runs | No Godot framebuffer comparison, Control layout or GPU rendering |
+| Audio | 8 kHz mono PCM from a text AudioStreamWAV, tested sound trigger | Synchronous Windows playback, no mixer or acoustic comparison |
+
+The canvas path accepts a single AudioStreamPlayer2D root. The script drives
+input, state and drawing. The host writes user text files in the supplied
+directory. Replay writes frame.ppm there too. Window and speaker behavior
+still need manual verification. Godot runs for 30 frames capped at 60 FPS
+in the replay check so that playback finishes before shutdown.
 
 ## Reproduce the comparison
 

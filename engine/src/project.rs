@@ -31,7 +31,7 @@ fn resource_name(root: &Path, path: &str) -> Result<String> {
         .context("expected resource_name")
 }
 
-fn read(root: &Path, uri: &str) -> Result<String> {
+pub(crate) fn read(root: &Path, uri: &str) -> Result<String> {
     let relative = uri.strip_prefix("res://").context("expected res:// path")?;
     let path = root
         .join(relative)

@@ -46,6 +46,26 @@ def compare(label, project, value, env):
     return expected
 
 
+def replay(tmp, env):
+    project = HERE / "relay"
+    actions = ["ui_right"] * 6 + ["ui_up"] * 2 + ["ui_right"] * 6 + ["ui_down"] * 2
+    expected = run("godot-relay", [env["GODOT_EXE"], "--headless", "--no-header",
+                   "--quit-after", "30", "--max-fps", "60", "--path", project, "--", *actions], env)
+    saves = list(Path(tmp).rglob("relay.txt"))
+    if len(saves) != 1 or saves[0].read_bytes() != b"260,90,1":
+        raise SystemExit(f"unexpected oracle save: {saves}")
+    for attempt in range(2):
+        destination = Path(tmp) / f"save-{attempt}"
+        actual = run(f"engine-relay-{attempt}", [ENGINE, "--replay", project, destination, *actions], env)
+        if not expected.strip() or actual != expected or (destination / "relay.txt").read_bytes() != saves[0].read_bytes():
+            raise SystemExit("replay trace or save mismatch")
+        frame = (destination / "frame.ppm").read_bytes()
+        if attempt and frame != previous:
+            raise SystemExit("non-repeatable framebuffer")
+        previous = frame
+    print(f"relay: matched {len(expected.splitlines())} actions and save bytes")
+
+
 def main():
     LOGS.mkdir(parents=True, exist_ok=True)
     print(f"Logs in {LOGS}")
@@ -73,6 +93,7 @@ def main():
         for value in ("3", "-5"):
             compare(f"mutations-{value}", HERE / "mutations", value, env)
         compare("core", HERE / "core", "0", env)
+        replay(tmp, env)
 
 
 if __name__ == "__main__":
