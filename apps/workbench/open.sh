@@ -55,14 +55,13 @@ check_scene() {
     *) printf 'Choose a .tscn scene.\n' >&2; exit 2 ;;
   esac
   test -f "$project/$scene"
-  python3 - "$project" "$scene" <<'PY'
-from pathlib import Path
-import sys
-root, scene = Path(sys.argv[1]), sys.argv[2]
-path = root / scene
-if path.resolve() != path or (root / "__workbench").exists():
-    raise SystemExit("Scene symlinks and the reserved __workbench directory are unsupported.")
-PY
+  part=$project/$scene
+  while [ "$part" != "$project" ]; do
+    if [ -L "$part" ] || [ -e "$project/__workbench" ]; then
+      printf 'Scene symlinks and the reserved __workbench directory are unsupported.\n' >&2; exit 1
+    fi
+    part=$(dirname -- "$part")
+  done
 }
 if [ -n "$scene" ]; then check_scene; fi
 # In the app that package.sh makes, the editor is compiled already: see below.
@@ -70,10 +69,6 @@ packaged=
 [ ! -d "$editor/prebuilt" ] || packaged=1
 if [ -n "$packaged" ]; then
   [ "${WORKBENCH_STEP:-}" = import ] || WORKBENCH_STEP=prebuilt
-  # Without Apple's command-line tools, macOS has a python3 that only offers them.
-  python3 -c '' 2> /dev/null || {
-    printf 'Python 3 est nécessaire. Installez-le avec : xcode-select --install\n' >&2; exit 2;
-  }
   godot_app=${GODOT_APP:-}
   if [ -z "$godot_app" ]; then
     for found in /Applications/Godot*.app "$HOME/Applications"/Godot*.app; do
@@ -132,6 +127,7 @@ if [ -n "$packaged" ]; then
   engine_library="$editor/prebuilt/$library"
 fi
 executable="$workbench/Contents/MacOS/gdsuite-workbench"
+kept_import="$workbench/Contents/MacOS/kept-import"
 # WORKBENCH_STEP=sources stops before compiling, for the checks that compile
 # something else. WORKBENCH_STEP=build compiles and stops. WORKBENCH_STEP=prebuilt reuses that
 # build, so several tests can run at once without compiling over each other.
@@ -141,7 +137,7 @@ prebuilt|import) ;;
 *)
   mkdir -p "$cache/build/host"
   # --delete: a file that left the repository must not compile here any more.
-  rsync -a --delete "$editor/engine" "$editor/shared" "$cache/build/"
+  rsync -a --delete "$editor/engine" "$editor/kept_import" "$editor/shared" "$cache/build/"
   rsync -a --delete "$editor/host/src" "$cache/build/host/"
   rsync -a --delete "$editor/host/icons/" "$cache/build/host/icons/"
   cp "$editor/Cargo.toml" "$editor/Cargo.lock" "$cache/build/"
@@ -163,17 +159,20 @@ PY
     fi
   done
   [ "${WORKBENCH_STEP:-}" != sources ] || exit 0
-  CARGO_TARGET_DIR="$target" cargo build --locked --release --manifest-path "$cache/build/Cargo.toml" -p engine
+  CARGO_TARGET_DIR="$target" cargo build --locked --release --manifest-path "$cache/build/Cargo.toml" -p engine -p kept-import
   CARGO_TARGET_DIR="$target" cargo build --locked --release --manifest-path "$cache/build/host/Cargo.toml" $features
   mkdir -p "$workbench/Contents/MacOS" "$workbench/Contents/Resources"
   cp "$editor/host/Info.plist" "$workbench/Contents/"
   cp "$editor/host/Workbench.icns" "$workbench/Contents/Resources/"
   rsync -a --delete --exclude=update-godot.sh "$editor/host/icons/" "$workbench/Contents/Resources/icons/"
-  if ! cmp -s "$target/release/gdsuite-workbench$exe" "$executable$exe"; then
-    staged=$(mktemp "$workbench/Contents/MacOS/workbench.XXXXXX")
-    cp -p "$target/release/gdsuite-workbench$exe" "$staged"
-    mv -f "$staged" "$executable$exe"
-  fi
+  for program in "$executable" "$kept_import"; do
+    built="$target/release/$(basename -- "$program")$exe"
+    if ! cmp -s "$built" "$program$exe"; then
+      staged=$(mktemp "$workbench/Contents/MacOS/workbench.XXXXXX")
+      cp -p "$built" "$staged"
+      mv -f "$staged" "$program$exe"
+    fi
+  done
   ;;
 esac
 if [ "${WORKBENCH_STEP:-}" = build ]; then
@@ -200,12 +199,12 @@ else
   trap 'remove "$scratch"' EXIT
 fi
 # What the kept import depends on, besides the project itself.
-key=$({ "$godot" --version; cat "$editor/open.sh" "$editor/preview_cache.py" "$editor/preview/"* "$engine_library"; } | shasum | cut -d ' ' -f 1)
+key=$({ "$godot" --version; cat "$editor/open.sh" "$kept_import$exe" "$editor/preview/"* "$engine_library"; } | shasum | cut -d ' ' -f 1)
 imports="$cache/imports"
-# The tests keep theirs apart, found by content: see preview_cache.py.
+# The tests keep theirs apart, found by content: see kept_import.
 [ -z "${WORKBENCH_IMPORT_BY_CONTENT:-}" ] || imports="$cache/imports-tests"
 mark found
-import=$(python3 "$editor/preview_cache.py" copy "$project" "$scratch" "$imports" "$key")
+import=$("$kept_import" copy "$project" "$scratch" "$imports" "$key")
 mkdir -p "$scratch/project/__workbench/bin"
 cp "$editor/preview/"* "$scratch/project/__workbench/"
 cp "$engine_library" "$scratch/project/__workbench/bin/"
@@ -219,23 +218,8 @@ else
     --script "$editor/preview/prepare.gd" -- "$scratch/project/project.godot"
   # Godot 4.8 can crash when its first import finds an extension it has not
   # loaded: name them all first, ours included, as its own list would.
-  list_extensions() {
-    python3 - "$scratch/project" <<'PY'
-import os, sys
-root, found = sys.argv[1], []
-for folder, folders, files in os.walk(root):
-    if ".gdignore" in files:
-        folders.clear()
-        continue
-    folders[:] = [name for name in folders if not name.startswith(".")]
-    found += [os.path.relpath(os.path.join(folder, name), root).replace(os.sep, "/") for name in files if name.endswith(".gdextension")]
-os.makedirs(os.path.join(root, ".godot"), exist_ok=True)
-with open(os.path.join(root, ".godot", "extension_list.cfg"), "w") as extensions:
-    extensions.writelines(f"res://{path}\n" for path in sorted(found))
-PY
-  }
   import_copy() {
-    list_extensions
+    "$kept_import" extensions "$scratch/project"
     "$godot" --headless --path "$scratch/project" --log-file "$scratch/import.log" --import > "$scratch/import-output.log" 2>&1
   }
   if [ "$import" = update ]; then
@@ -253,7 +237,7 @@ PY
   fi
   "$godot" --headless --path "$scratch/project" --log-file "$scratch/check.log" --script res://__workbench/engine.gd --check-only
   # Only speed depends on it: a full disk must not prevent opening the project.
-  python3 "$editor/preview_cache.py" save "$project" "$scratch" "$imports" "$key" ||
+  "$kept_import" save "$project" "$scratch" "$imports" "$key" ||
     printf 'L’importation n’a pas pu être gardée pour la prochaine ouverture.\n' >&2
 fi
 if [ "${WORKBENCH_STEP:-}" = import ]; then
@@ -270,6 +254,6 @@ fi
 "$executable" "$godot" "$scratch/project" "$scene" "$project/$scene" "$@" || {
   status=$?
   # In case the kept import is what went wrong.
-  python3 "$editor/preview_cache.py" forget "$project" "$imports" "$scratch"
+  "$kept_import" forget "$project" "$imports" "$scratch"
   exit "$status"
 }

@@ -17,6 +17,7 @@ on:
       - .github/workflows/workbench-macos.yml
       - apps/workbench/Cargo.*
       - apps/workbench/engine/**
+      - apps/workbench/kept_import/**
       - apps/workbench/shared/**
       - apps/workbench/launcher/**
       - apps/workbench/host/Cargo.*

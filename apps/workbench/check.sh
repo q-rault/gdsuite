@@ -105,20 +105,24 @@ cargo_host() {
 
 unit() {
   local test
-  for test in preview_cache e2e_modes e2e_tools check seed_build open unnamed_controls e2e_report; do
+  sources || return 1
+  if ! CARGO_TARGET_DIR="$cache/target" cargo test --locked --release -p shared -p kept-import \
+    --manifest-path "$cache/build/Cargo.toml" > "$logs/unit-shared.log" 2>&1 ||
+    ! CARGO_TARGET_DIR="$cache/target" cargo build --locked --release -p kept-import \
+    --manifest-path "$cache/build/Cargo.toml" >> "$logs/unit-shared.log" 2>&1; then
+    tail -n 30 "$logs/unit-shared.log"
+    echo "unit FAILED (log: $logs/unit-shared.log)"
+    return 1
+  fi
+  # The tests of tools/check_import.py run it.
+  export WORKBENCH_KEPT_IMPORT="$cache/target/release/kept-import$exe"
+  for test in e2e_modes e2e_tools check seed_build open unnamed_controls e2e_report; do
     if ! python3 -B "$editor/tests/${test}_test.py" > "$logs/unit-$test.log" 2>&1; then
       tail -n 30 "$logs/unit-$test.log"
       echo "unit FAILED (log: $logs/unit-$test.log)"
       return 1
     fi
   done
-  sources || return 1
-  if ! CARGO_TARGET_DIR="$cache/target" cargo test --locked --release -p shared \
-    --manifest-path "$cache/build/Cargo.toml" > "$logs/unit-shared.log" 2>&1; then
-    tail -n 30 "$logs/unit-shared.log"
-    echo "unit FAILED (log: $logs/unit-shared.log)"
-    return 1
-  fi
   if cargo_host test > "$logs/unit.log" 2>&1; then
     echo "unit ok: $(grep '^test result' "$logs/unit.log" | head -n 1)"
   else

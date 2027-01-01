@@ -9,10 +9,14 @@ import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+EDITOR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(EDITOR / "tools"))
 import check_import
 import e2e_times
 import kept_shaders
+
+# `check.sh unit` compiles it first.
+KEPT_IMPORT = os.environ.get("WORKBENCH_KEPT_IMPORT") or str(EDITOR / ".build/target/release/kept-import")
 
 # Lists what it is given to import, like Godot's cache, and counts its runs.
 GODOT = '''#!/usr/bin/env python3
@@ -63,7 +67,7 @@ class Imports(Folder):
                 self.write(folder / name / path, text)
         said = io.StringIO()
         with redirect_stdout(said):
-            check_import.main(folder / "started", folder / "project", self.root / "kept", str(self.godot), self.log)
+            check_import.main(folder / "started", folder / "project", self.root / "kept", str(self.godot), self.log, KEPT_IMPORT)
         return said.getvalue().strip(), (folder / "project/.godot/list").read_text()
 
     def runs(self):
@@ -110,7 +114,7 @@ class Imports(Folder):
     def test_an_import_made_by_other_code_is_not_used(self):
         code = check_import.CODE
         self.addCleanup(setattr, check_import, "CODE", code)
-        self.assertEqual({path.name for path in code}, {"check_import.py", "preview_cache.py"})
+        self.assertEqual({path.name for path in code}, {"check_import.py"})
         self.check({}, {})
         self.assertEqual(self.runs(), 1)
         check_import.CODE = (*code, self.write("changed.py", "x"))

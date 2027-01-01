@@ -22,7 +22,7 @@ Sur macOS Apple Silicon, avec Rust et Godot 4.8, lancer depuis `apps/workbench`.
 
 Sans argument, une fenêtre propose les projets récents, d’en ouvrir un autre ou d’en créer un : voir [Ouvrir et créer un projet](#ouvrir-et-créer-un-projet). On peut aussi passer directement le chemin d’un fichier `.tscn` ou d’un `project.godot`. Sur macOS, `./launcher/install.sh` installe **Ouvrir GDSuite Workbench** dans `~/Applications`, qui ouvre cette fenêtre avec une barre de progression au lancement. Le premier lancement compile le pont et l’interface et prépare l’import. Godot est cherché dans `~/Projects/godot-builds/4.8/Godot.app` : la variable `GODOT_APP` donne un autre chemin. `WORKBENCH_CACHE` permet de choisir un autre dossier pour le cache de compilation.
 
-`./package.sh DOSSIER` prépare pour macOS une application déjà compilée, **GDSuite Workbench**, et son archive. Elle s’ouvre sans Rust ni ce dépôt, mais demande encore Python 3 et Godot 4.8, qu’elle cherche dans les dossiers Applications. Elle n’est pas encore publiée : voir [ses limites](docs/limites.md#dépôt-et-distribution).
+`./package.sh DOSSIER` prépare pour macOS une application déjà compilée, **GDSuite Workbench**, et son archive. Elle s’ouvre sans Rust ni ce dépôt, mais demande encore Godot 4.8, qu’elle cherche dans les dossiers Applications. Elle n’est pas encore publiée : voir [ses limites](docs/limites.md#dépôt-et-distribution).
 
 - L’**Arbre de scène** est à gauche, la **Vue 3D** au centre et l’**Inspecteur** à droite. À l’ouverture, le prototype sélectionne un premier maillage modifiable si la scène en contient. Un clic sur un autre nœud de l’arbre actualise l’inspecteur. Le clic dans la vue 3D sélectionne les maillages par leur boîte englobante.
 - Faire glisser avec le bouton droit pour orbiter, utiliser la molette pour zoomer et **Cadrer** ou **F** pour cadrer la sélection ou revenir à une vue d’ensemble.
@@ -523,7 +523,7 @@ La première ouverture d’un projet importe ses fichiers avec Godot. `open.sh` 
 - **Import des changements** si un fichier est ajouté ou supprimé, si une image, un modèle, un son ou `project.godot` change, ou si un script change de `class_name` ou de classe parente.
 - **Import complet** si Godot 4.8 ou les fichiers de l’aperçu changent, ou si l’import gardé est illisible ou abîmé.
 
-Chaque fenêtre travaille toujours sur sa propre copie temporaire. L’import est gardé avant que l’éditeur s’ouvre : une session, même interrompue, ne peut pas l’abîmer. Si l’éditeur s’arrête sur une erreur, l’import gardé de ce projet est effacé. Workbench garde ceux des 12 derniers projets et retire ceux des projets disparus. On peut effacer `imports/` sans rien perdre. `preview_cache.py` contient ces règles.
+Chaque fenêtre travaille toujours sur sa propre copie temporaire. L’import est gardé avant que l’éditeur s’ouvre : une session, même interrompue, ne peut pas l’abîmer. Si l’éditeur s’arrête sur une erreur, l’import gardé de ce projet est effacé. Workbench garde ceux des 12 derniers projets et retire ceux des projets disparus. On peut effacer `imports/` sans rien perdre. Le programme `kept_import` contient ces règles.
 
 ## Survivre à un plantage
 
