@@ -61,6 +61,8 @@ func _step(step: Dictionary) -> String:
 		return "rejeu : no button " + name
 	elif way == "property":
 		return await _set_property(step.answer)
+	elif way == "pose":
+		return await _place(step.answer)
 	elif way.begins_with("dock "):
 		menu.id_pressed.emit(int(name))
 	else:
@@ -113,6 +115,19 @@ func _set_property(answer: String) -> String:
 			line.emit_changed(name, str_to_var(answer.trim_prefix(name + " ")))
 			return ""
 	return "rejeu : no property " + name
+
+## Three numbers in 3D, two in 2D, and an angle in degrees: the inspector shows it so, and holds radians.
+func _place(answer: String) -> String:
+	var name := answer.get_slice(" ", 0)
+	var numbers := Array(answer.get_slice(" ", 1).split_floats(","))
+	if name == "rotation":
+		numbers = numbers.map(func(number: float) -> float: return deg_to_rad(number))
+	var value: Variant = numbers[0]
+	if numbers.size() == 2:
+		value = Vector2(numbers[0], numbers[1])
+	elif numbers.size() == 3:
+		value = Vector3(numbers[0], numbers[1], numbers[2])
+	return await _set_property(name + " " + var_to_str(value))
 
 func _drag(what: String, onto: String) -> String:
 	var tree: Node = dock.get_tree_editor()

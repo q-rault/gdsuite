@@ -1235,6 +1235,11 @@ impl Document {
         )
     }
 
+    /// Keeps the text of a node that an action places. Godot only has to move it.
+    pub(crate) fn commit_transform(&mut self, text: String, change: TransformChange) -> Result<(), String> {
+        self.record(text, EditKind::Transform { changes: vec![change], group: false })
+    }
+
     fn moved_text(&self, text: &str, path: &str, component: Component, before: Pose, after: Pose) -> Result<String, String> {
         let (source, node) = self.node_section(text, path)?;
         if scene_node(text, path).is_err() && !has_transform(&node) {

@@ -345,7 +345,6 @@ impl Workbench {
         !self.busy()
             && !self.revival.active()
             && !self.nodes.is_empty()
-            && self.pending_edit.is_none()
             && self.properties.pending_edit.is_none()
             && self.number_input.is_none()
             && !self.project.waiting()

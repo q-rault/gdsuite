@@ -101,7 +101,7 @@ pub(super) fn verify_step(step: &str, entity: &gpui::WeakEntity<Workbench>, wind
             run_test_input(TestInput::Click(field), window, cx);
             crate::test_text("24", window, cx);
             crate::test_key("enter", window, cx);
-            entity.update(cx, |this, _| assert!(this.pending_pose, "the X field sent no edit: {}", this.status)).unwrap();
+            entity.update(cx, |this, _| assert!(this.actions.waiting(), "the X field sent no edit: {}", this.status)).unwrap();
         }
         step => panic!("unknown level step {step}"),
     }

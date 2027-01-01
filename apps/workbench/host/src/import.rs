@@ -503,7 +503,7 @@ impl Workbench {
             };
         }
         // The scene loads again after the import: an edit under way ends first.
-        let Some(success) = job.done.filter(|_| !self.busy() && self.properties.pending_edit.is_none() && self.pending_edit.is_none()) else { return };
+        let Some(success) = job.done.filter(|_| !self.busy() && self.properties.pending_edit.is_none()) else { return };
         let job = self.imports.job.take().expect("active import");
         if let Err(error) = self.finish_import(&job, success) {
             self.output.stream.note(true, error.clone());

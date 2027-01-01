@@ -223,7 +223,7 @@ impl Workbench {
     pub(crate) fn restore_pose(&mut self, path: &str, pose: Pose) -> bool {
         let command = format!(
             "restore {}",
-            serde_json::json!({"path": path, "position": pose.position, "basis": pose.basis})
+            serde_json::json!({"path": path, "position": pose.position, "basis": pose.basis, "rotation": pose.rotation, "scale": pose.scale})
         );
         self.send_pose(&command)
     }
@@ -248,8 +248,8 @@ impl Workbench {
         self.send_pose(&format!("restore_group {}", serde_json::json!(payload)))
     }
 
-    /// Edits that Godot computes as a delta against the base scene: nodes of an
-    /// inherited scene and editable children of an instance.
+    /// Keeps what a handle dragged: the text is that of the action `transform`. Godot computes
+    /// some edits as a delta against the base scene: nodes of an inherited scene and editable children of an instance.
     pub(crate) fn apply_single_transform(&mut self, edit: &PendingEdit, pose: Pose, delta: Option<OverrideDelta>) -> Result<(), String> {
         let overridden = self.nodes.iter().any(|row| row.path == edit.path && (row.inherited || row.editable));
         if overridden {

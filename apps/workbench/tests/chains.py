@@ -25,6 +25,17 @@ GESTURES = [
     ("select", "Villa"), ("create", "Marker3D"), ("rename", "Guet"),
 ]
 
+# A node made, placed, copied; then its copy moved, and the first one deleted.
+LIFE = [
+    {"action": "create", "class": "OmniLight3D", "parent": "Jardin", "name": "Phare", "as": "phare"},
+    {"action": "transform", "node": "@phare", "position": [1, 2.5, -3], "rotation": [0, 90, 0]},
+    {"action": "duplicate", "nodes": ["@phare"], "as": ["copie"]},
+    {"action": "transform", "node": "@copie", "position": [4, 2.5, -3]},
+    {"action": "set_property", "node": "@copie", "property": "omni_range", "value": 7.5},
+    {"action": "delete", "nodes": ["@phare"]},
+    {"action": "reparent", "node": "@copie", "parent": "Maison"},
+]
+
 
 def ask(editor, actions, *words):
     """What the session answers, refusals included."""
@@ -129,6 +140,97 @@ def computing_changes_nothing(editor, start, say):
     print("PLAN " + " | ".join(change["text"] for change in plan["changes"]))
 
 
+def whole_life(editor, start, say):
+    before = seen(editor)
+    plan = ask(editor, LIFE, "--plan")
+    if "error" in plan:
+        return say(f"refusé : {plan['error']}")
+    if seen(editor) != before or {**ask(editor, LIFE, "--plan"), "ms": 0} != {**plan, "ms": 0}:
+        say("calculer a changé la scène, l’historique, la sélection, ou ce que Godot répond")
+    print("LIFE " + " | ".join(change["text"] for change in plan["changes"]))
+    done = ask(editor, LIFE)
+    after = seen(editor)
+    if after["text"] != plan["text"] or done["created"] != ["Maison/Phare2"]:
+        say(f"appliquer ne donne pas le calcul : {done.get('created')}")
+    if after["undo"] != ["Création de Phare et 6 autres actions"]:
+        say(f"l’historique n’a pas une seule étape : {after['undo']}")
+    editor.do("run", "Undo")
+    if editor.text() != start:
+        say("annuler une fois ne rend pas la scène de départ")
+    editor.do("run", "Redo")
+    if editor.text() != after["text"]:
+        say("rétablir ne rend pas le résultat")
+    editor.undo_all()
+    # One by one, Godot loads the scene again between two: what it tried on the scene shown was right.
+    places = {"@phare": "Jardin/Phare", "@copie": "Jardin/Phare2"}
+    for action in LIFE:
+        alone = {name: [places.get(node, node) for node in value] if name == "nodes" else places.get(value, value) if name == "node" else value
+                 for name, value in action.items() if name != "as"}
+        done = ask(editor, [alone])
+        if "error" in done:
+            say(f"seule, l’action est refusée : {done['error']}")
+    if editor.text() != after["text"]:
+        say("les mêmes actions, une par une, donnent une autre scène")
+
+
+def copies_like_the_originals(editor, start, say):
+    """A copy that Godot only tried has all that the scene gives: a branch, an instance, and the node shown as selected."""
+    for node, child in [("Maison", "/Lampe"), ("Coffre", ""), ("Maison/Mur", "")]:
+        editor.do("select", node)
+        copied = {"action": "duplicate", "nodes": [node], "as": ["copie"]}
+        then = {"action": "transform", "position": [1, 2, 3], "rotation": [10, 20, 30], "scale": [2, 2, 2]}
+        together = ask(editor, [copied, then | {"node": "@copie" + child}], "--plan")
+        ask(editor, [{name: value for name, value in copied.items() if name != "as"}])
+        ask(editor, [then | {"node": node + "2" + child}])
+        if "error" in together or together["text"] != editor.text():
+            say(f"la copie de {node} n’est pas la même dans un enchaînement : {together.get('error')}")
+        editor.undo_all()
+
+
+def godot_takes_back_its_tries(editor, start, say):
+    """The scene of Workbench never saw the tries, and only Godot could keep one. So it answers the same
+    question before and after each: about the node deleted, the name of the copy, and the pose left."""
+    # Godot is asked only when an action needs it, such as this one. It does all those before.
+    last = {"action": "transform", "node": "Coffre", "position": [0, 0, 1]}
+    for tried, question in [
+        ({"action": "delete", "nodes": ["Maison"]}, [{"action": "transform", "node": "Maison/Lampe", "position": [1, 2, 3]}]),
+        ({"action": "duplicate", "nodes": ["Maison/Mur"]}, [
+            {"action": "create", "class": "OmniLight3D", "parent": "Maison", "name": "Mur2", "as": "feu"},
+            {"action": "set_property", "node": "@feu", "property": "omni_range", "value": 7.5},
+        ]),
+        ({"action": "transform", "node": "Jardin", "position": [1, 2, 3], "scale": [2, 2, 2]}, [{"action": "transform", "node": "Jardin", "rotation": [0, 30, 0]}]),
+    ]:
+        before = ask(editor, question, "--plan")
+        for done in (before, ask(editor, [tried, last], "--plan")):
+            if "error" in done:
+                say(f"refusé : {done['error']}")
+        after = ask(editor, question, "--plan")
+        if {**after, "ms": 0} != {**before, "ms": 0}:
+            say(f"Godot a gardé l’essai de {tried} : {after.get('error') or after['changes']}")
+
+
+def refused_targets(editor, start, say):
+    before = seen(editor)
+    for actions, place, part in [
+        ([{"action": "delete", "nodes": ["Maison"]}, {"action": "transform", "node": "Maison/Lampe", "position": [0, 0, 0]}], 1, "l’a supprimé"),
+        ([LIFE[0], LIFE[1], {"action": "delete", "nodes": ["Jardin"]}, LIFE[3] | {"node": "@phare"}], 3, "l’a supprimé"),
+        ([{"action": "delete", "nodes": ["."]}], 0, "racine"),
+        ([{"action": "duplicate", "nodes": ["."]}], 0, "racine"),
+        ([{"action": "delete", "nodes": ["Coffre/Couvercle"]}], 0, "autre scène"),
+        ([{"action": "duplicate", "nodes": ["Coffre/Couvercle"]}], 0, "autre scène"),
+        ([{"action": "transform", "node": "Coffre/Couvercle", "position": [0, 1, 0]}], 0, "autre scène"),
+        ([{"action": "transform", "node": "Jardin", "scale": [1, 0, 1]}], 0, "non nuls"),
+        ([{"action": "transform", "node": "Maison/Lampe/Minuteur", "position": [0, 1, 0]}], 0, "pas de pose"),
+    ]:
+        for words in ([], ["--plan"]):
+            done = ask(editor, actions, *words)
+            refused = done.get("refused", {})
+            if (refused.get("index"), refused.get("name")) != (place, actions[place]["action"]) or part not in refused["reason"]:
+                say(f"il fallait un refus de l’action {place + 1}, avec « {part} » : {done}")
+            if seen(editor) != before:
+                say(f"{actions[place]} est refusée, mais l’éditeur a changé")
+
+
 def prove(editor, start):
     found = []
     for name, proof in {
@@ -136,6 +238,10 @@ def prove(editor, start):
         "Une action refusée au milieu : rien ne change": nothing_when_one_fails,
         "Le même enchaînement deux fois donne le même fichier": twice_the_same,
         "Calculer sans appliquer ne change rien": computing_changes_nothing,
+        "Créer, placer, dupliquer, déplacer la copie, supprimer l’original": whole_life,
+        "Une copie encore à l’essai dans Godot est comme l’original": copies_like_the_originals,
+        "Ce que Godot essaie pour un calcul est défait": godot_takes_back_its_tries,
+        "Une cible supprimée, la racine et un nœud d’une instance sont refusés": refused_targets,
     }.items():
         problems = []
         editor.undo_all()

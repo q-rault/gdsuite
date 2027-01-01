@@ -547,7 +547,6 @@ impl Workbench {
             self.revert_history(redo);
         }
         self.pending_pose = false;
-        self.pending_edit = None;
         if self.verify.is_some() && !self.modes.session {
             panic!("{message}");
         }

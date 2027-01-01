@@ -15,18 +15,19 @@
 #   tests     the mode, or "unit:" and a test, that proves it when tests/features/ does not
 #   action    its action with arguments (actions/mod.rs), which the interface does too. The unit
 #             tests check that both have the same names
-#   args      where a gesture takes each argument: "selected", the node chosen; "dragged" and
-#             "onto", the two ends of a drag; "answer", what the person gives; "property" and
-#             "value", its two words; "", nothing: the action can be told more
+#   args      where a gesture takes each argument: "selected", the node chosen, or "selection",
+#             all of them; "dragged" and "onto", the two ends of a drag; "answer", what the person
+#             gives; "property" and "value", its two words; "position", "rotation" and "scale",
+#             the value when it is the word; "", nothing: the action can be told more
 #
 # For the readable tests:
 #   drag      it is a gesture: "node" or "scene" says what is dropped on a node
 #   verb      the word of the step, when the action asks for something
-#   asks      what the dialog of Godot asks: "class", "name", "file" or "confirm"
+#   asks      what the dialog of Godot asks: "class", "name", "value", "pose", "file" or "confirm"
 #   quiet     it changes nothing in the scene
 #   replay    how Godot does it: "dock N", as editor/docks/scene_tree_dock.h numbers its tools,
 #             "button TEXT", the first words of its tooltip, "eye", at the end of a row, or
-#             "property", a line of the inspector
+#             "property", a line of the inspector, or "pose", one of its three for the place of a node
 
 "Scenes and files" = [
   { name = "Save the scene", command = "Save", godot = ["shortcut:editor/save_scene"], keys = "ctrl-s", mac = "cmd-s" },
@@ -93,8 +94,8 @@
   { name = "Paste as sibling", command = "PasteBeside", godot = ["shortcut:scene_tree/paste_node_as_sibling"], keys = "ctrl-shift-v", mac = "cmd-shift-v", replay = "dock 6" },
   { name = "Paste in an empty scene", godot = ["dock:Scene > Paste From Clipboard"] },
   { name = "Paste as replacement", godot = ["shortcut:scene_tree/paste_node_as_replacement"] },
-  { name = "Duplicate", command = "Duplicate", godot = ["shortcut:scene_tree/duplicate"], keys = "ctrl-d", mac = "cmd-d", by = ["menu"], replay = "dock 16" },
-  { name = "Delete", command = "Delete", asks = "confirm", godot = ["shortcut:scene_tree/delete", "shortcut:scene_tree/delete_no_confirm"], keys = "delete", mac = "delete", by = ["menu"], replay = "dock 22" },
+  { name = "Duplicate", command = "Duplicate", godot = ["shortcut:scene_tree/duplicate"], keys = "ctrl-d", mac = "cmd-d", by = ["menu"], replay = "dock 16", action = "duplicate", args = { nodes = "selection", as = "" } },
+  { name = "Delete", command = "Delete", asks = "confirm", godot = ["shortcut:scene_tree/delete", "shortcut:scene_tree/delete_no_confirm"], keys = "delete", mac = "delete", by = ["menu"], replay = "dock 22", action = "delete", args = { nodes = "selection" } },
   # Name, order, reparent
   { name = "Rename", command = "Rename", verb = "rename", asks = "name", godot = ["shortcut:scene_tree/rename"], keys = "f2", mac = "enter", by = ["menu", "button"], replay = "dock 8", action = "rename", args = { node = "selected", name = "answer" } },
   { name = "Batch rename", command = "BatchRename", godot = ["shortcut:scene_tree/batch_rename"], keys = "shift-f2", mac = "shift-enter", by = ["menu"], tests = ["tree"] },
@@ -136,6 +137,7 @@
 
 "Inspector" = [
   { name = "Change a property", verb = "set", asks = "value", godot = ["dock:Inspector"], replay = "property", action = "set_property", args = { node = "selected", property = "property", value = "value" }, tests = ["properties"] },
+  { name = "Place a node by its position, rotation or scale", verb = "place", asks = "pose", godot = [], replay = "pose", action = "transform", args = { node = "selected", position = "position", rotation = "rotation", scale = "scale" }, tests = ["inspector"] },
   # The properties and the objects
   { name = "Options of the properties", godot = ["dock:Inspector > Manage object properties."], tests = ["interface"] },
   { name = "Go back to the object edited before", godot = ["dock:Inspector > Go to*"] },

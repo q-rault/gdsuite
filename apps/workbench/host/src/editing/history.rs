@@ -297,7 +297,7 @@ impl Workbench {
 
     /// Saves the scene shown in another file, which its tab shows from now on.
     pub(crate) fn save_as(&mut self, relative: &Path) -> Result<(), String> {
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         if relative.extension().is_none_or(|extension| extension != "tscn") {
@@ -346,7 +346,7 @@ impl Workbench {
             return false;
         }
         let imports = self.imports.unapplied();
-        if !self.any_dirty() && imports == 0 && self.number_input.is_none() && self.pending_edit.is_none() {
+        if !self.any_dirty() && imports == 0 && self.number_input.is_none() && !self.actions.waiting() {
             self.recovery.close();
             return true;
         }

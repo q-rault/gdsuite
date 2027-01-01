@@ -649,7 +649,6 @@ impl Workbench {
             inspector_pane: Bounds::default(),
             last_pointer: None,
             pending_pose: false,
-            pending_edit: None,
             pending_group_history: None,
             pending_reload: None,
             add_palette: false,

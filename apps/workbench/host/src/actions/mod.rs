@@ -10,7 +10,7 @@ mod resolve;
 mod run;
 mod write;
 
-use crate::document::{Document, FileText};
+use crate::document::{Document, FileText, TransformChange};
 use crate::transform::Pose;
 use crate::SceneChange;
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,26 @@ pub(crate) enum Action {
     Reparent { node: String, parent: String },
     /// `value` is what the inspector sends: `property` may go on into a resource of the scene, as `mesh›size`.
     SetProperty { node: String, property: String, value: serde_json::Value },
+    /// Places a node under its parent, as the inspector shows it: three numbers in 3D, two in 2D
+    /// and one angle, in degrees. What is not said stays as it is.
+    Transform {
+        node: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        position: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rotation: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scale: Option<serde_json::Value>,
+    },
+    /// Copies nodes with their children, each group after its last one, as Godot does.
+    Duplicate {
+        nodes: Vec<String>,
+        /// How the next actions call each copy, in the order of `nodes`.
+        #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
+        labels: Option<Vec<String>>,
+    },
+    /// Takes nodes away with their children, and what connects or names them.
+    Delete { nodes: Vec<String> },
 }
 
 impl Action {
@@ -49,6 +69,9 @@ impl Action {
             Self::Rename { .. } => "rename",
             Self::Reparent { .. } => "reparent",
             Self::SetProperty { .. } => "set_property",
+            Self::Transform { .. } => "transform",
+            Self::Duplicate { .. } => "duplicate",
+            Self::Delete { .. } => "delete",
         }
     }
 }
@@ -104,8 +127,10 @@ pub(crate) struct Plan {
     label: Option<String>,
     /// Where the only node that moves must still be.
     pub(crate) world: Option<Pose>,
+    /// The only 3D node that a gesture places: Godot shows it without loading the scene again.
+    placed: Option<TransformChange>,
     pub(crate) changes: Vec<Change>,
-    /// The paths of the nodes created, in the scene that results.
+    /// The paths of the nodes created, copies included, in the scene that results.
     pub(crate) created: Vec<String>,
 }
 
@@ -150,10 +175,14 @@ mod tests {
             Action::Rename { node: "@a".into(), name: "B".into() },
             Action::Reparent { node: "@a".into(), parent: "C".into() },
             Action::SetProperty { node: "@a".into(), property: "visible".into(), value: false.into() },
+            Action::Transform { node: "@a".into(), position: Some(serde_json::json!([1, 2, 3])), rotation: Some(serde_json::json!([0, 90, 0])), scale: Some(serde_json::json!([1, 1, 2])) },
+            Action::Duplicate { nodes: vec!["@a".into()], labels: Some(vec!["b".into()]) },
+            Action::Delete { nodes: vec!["@a".into()] },
         ];
         for action in &all {
             match action {
                 Action::Create { .. } | Action::Rename { .. } | Action::Reparent { .. } | Action::SetProperty { .. } => {}
+                Action::Transform { .. } | Action::Duplicate { .. } | Action::Delete { .. } => {}
             }
         }
         all

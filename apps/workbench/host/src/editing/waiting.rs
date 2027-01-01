@@ -141,7 +141,7 @@ impl Workbench {
     fn unknown(&self) -> bool {
         let loading = matches!(self.revival.state, revival::State::Starting | revival::State::Loading) || self.revival.stopping();
         let gesture = self.viewport_drag.as_ref().is_some_and(|drag| !drag.ending);
-        !loading && !gesture && (self.busy_with_godot() || self.pending_edit.is_some() || self.properties.pending_edit.is_some())
+        !loading && !gesture && (self.busy_with_godot() || self.properties.pending_edit.is_some())
     }
 
     /// Whether what the user does now must wait.

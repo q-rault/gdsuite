@@ -54,15 +54,27 @@ class Step:
 
     def as_action(self, selected):
         """The action with arguments that gives the same, when there is one."""
-        if not self.action or not self.action.action or len(selected) != 1 and not self.action.drag:
+        # The menu of a node chooses it first.
+        selected = self.nodes if self.words[0] == "menu" else selected
+        if not self.action or not self.action.action or len(selected) != 1 and not self.action.drag and "selection" not in dict(self.action.args).values():
             return None
-        given = {"answer": self.answer, **dict(zip(["selected"], selected))}
+        given = {"answer": self.answer, "selection": list(selected), **dict(zip(["selected"], selected))}
         if self.action.drag:
             given |= dict(zip(["dragged", "onto"], self.nodes))
         if self.action.asks == "value":
             name, _, value = self.answer.partition(" ")
             given |= {"property": name, "value": json.loads(value)}
+        if self.action.asks == "pose":
+            component, value = self.pose()
+            # An angle alone is that of a 2D node.
+            given[component] = value[0] if component == "rotation" and len(value) == 1 else value
+            return {"action": self.action.action} | {name: given[source] for name, source in self.action.args if source in given}
         return {"action": self.action.action} | {name: given[source] for name, source in self.action.args if source}
+
+    def pose(self):
+        """What `place position 1,2,3` says: the component, and its numbers."""
+        component, _, value = self.answer.partition(" ")
+        return component, [float(number) for number in value.split(",")]
 
 
 @dataclass
@@ -94,7 +106,7 @@ def read_step(text, known):
     if verb == "drag" and len(words) == 2:
         kind = "scene" if words[0].endswith(".tscn") else "node"
         return Step([verb, *words], words, next(action for action in known if action.drag == kind))
-    if verb in verbs and len(words) == (2 if verbs[verb].asks == "value" else 1):
+    if verb in verbs and len(words) == (2 if verbs[verb].asks in ("value", "pose") else 1):
         return Step([verb, *words], [], verbs[verb], " ".join(words))
     raise ValueError(f"étape inconnue, {text}")
 
