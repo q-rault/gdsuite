@@ -1,0 +1,140 @@
+namespace motion
+
+@derive(Copy)
+priv struct Transform {
+    x: f32
+    y: f32
+    sx: f32
+    sy: f32
+}
+
+@derive(Copy)
+priv struct Node {
+    parent: Option<u64>
+    local: Transform
+}
+
+@derive(Copy)
+priv struct Actor {
+    id: u64
+    vx: f32
+    vy: f32
+}
+
+priv struct Scene {
+    nodes: Vec<Node>
+    groups: Vec<u64>
+    actors: Vec<Actor>
+}
+
+priv fn global(nodes: Vec<Node>, id: u64) -> Transform {
+    let node = nodes[id]
+    let t = node.local
+    let .Some(parent) = node.parent else { return t }
+    let p = global(nodes, parent)
+    Transform {
+        x: p.x + p.sx * t.x
+        y: p.y + p.sy * t.y
+        sx: p.sx * t.sx
+        sy: p.sy * t.sy
+    }
+}
+
+priv fn build(count: u64, seed: i64) -> Scene {
+    let nodes: Vec<Node> = []
+    let groups: Vec<u64> = []
+    let actors: Vec<Actor> = []
+    for index in 0..count {
+        if index % 16 == 0 {
+            let g = groups.len()
+            groups.push(nodes.len())
+            let scale: f32 = if g % 2 == 0 { 2.0 } else { -1.0 }
+            nodes.push(Node {
+                parent: .None
+                local: Transform { x: g.to_f32(), y: -g.to_f32(), sx: scale, sy: 0.5 }
+            })
+        }
+        let i = index.to_i64()
+        let id = nodes.len()
+        let x = ((i * 17 + seed) % 65 - 32).to_f32()
+        let y = ((i * 31 + seed) % 65 - 32).to_f32()
+        nodes.push(Node {
+            parent: .Some(groups[index / 16])
+            local: Transform { x: x, y: y, sx: 1.0, sy: 2.0 }
+        })
+        actors.push(Actor {
+            id: id
+            vx: ((i + seed) % 7 - 3).to_f32() * 0.25
+            vy: ((i * 3 + seed) % 9 - 4).to_f32() * 0.25
+        })
+        // The marker follows its actor in storage even when top-level.
+        nodes.push(Node {
+            parent: if i % 11 == 0 { .None } else { .Some(id) }
+            local: Transform { x: 1.0, y: -2.0, sx: 1.0, sy: 1.0 }
+        })
+    }
+    Scene { nodes: move nodes, groups: move groups, actors: move actors }
+}
+
+priv fn bounce(p: f32, v: f32) -> f32 {
+    let next = p + v
+    if next > 32.0 || next < -32.0 { -v } else { v }
+}
+
+priv fn eighths(x: f32) -> i64 {
+    (x * 8.0).to_i64()
+}
+
+priv fn simulate(mut scene: Scene, ticks: u64, trace: bool) -> i64
+    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let checksum: i64 = 0
+    for tick in 0..ticks {
+        for id in scene.groups {
+            scene.nodes[id].local.x += 0.5
+            scene.nodes[id].local.y -= 0.25
+        }
+        for i in 0..scene.actors.len() {
+            let a = scene.actors[i]
+            let t = scene.nodes[a.id].local
+            a.vx = bounce(t.x, a.vx)
+            a.vy = bounce(t.y, a.vy)
+            t.x += a.vx
+            t.y += a.vy
+            scene.actors[i] = a
+            scene.nodes[a.id].local = t
+            let world = global(scene.nodes, a.id + 1)
+            let wx = eighths(world.x)
+            let wy = eighths(world.y)
+            checksum = (checksum * 31 + wx * 17 + wy) & 2147483647
+            if trace {
+                std.sys.Stdio.write_out("T $tick $i ${eighths(t.x)} ${eighths(t.y)} ${eighths(a.vx)} ${eighths(a.vy)} $wx $wy\n")?
+            }
+        }
+    }
+    checksum
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let count = std.num.parse_u64(args[0])?
+        let seed = std.num.parse_i64(args[1])?
+        let ticks = std.num.parse_u64(args[2])?
+        let runs = std.num.parse_u64(args[3])? + std.num.parse_u64(args[4])?
+        let trace = args[5] == "1"
+        for k in 0..runs {
+            let scene = build(count, seed)
+            let timer = std.time.Timer.start()
+            let sum = simulate(mut scene, ticks, trace)?
+            let us = timer.elapsed_ns() / 1000
+            // Blood drops locals at last use. Keep teardown outside the timer.
+            assert scene.actors.len() == count
+            std.sys.Stdio.write_out("R $k $us $sum\n")?
+        }
+    }
+}
+
+test "inclusive wall" {
+    assert bounce(31.5, 0.5) == 0.5
+    assert bounce(-32.0, -0.5) == 0.5
+}
