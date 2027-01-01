@@ -21,3 +21,255 @@
     radial-gradient(circle at top, rgba(90, 130, 200, 0.12), transparent 40%),
     var(--color-fd-background);
 }
+
+/* The download page: components/download.tsx. */
+.download {
+  --download-line: color-mix(in srgb, var(--color-fd-foreground) 12%, transparent);
+  --download-fill: color-mix(in srgb, var(--color-fd-foreground) 2.5%, transparent);
+  --download-accent: var(--color-fd-muted-foreground);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.download[data-nightly="true"] {
+  --download-line: color-mix(in srgb, #696fea 45%, transparent);
+  --download-fill: color-mix(in srgb, #696fea 8%, transparent);
+  --download-accent: #4d52c4;
+}
+
+.dark .download[data-nightly="true"] {
+  --download-accent: #b9bdff;
+}
+
+.download-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  padding: 3.5rem 1rem 2rem;
+}
+
+.download-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 1rem;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 12% 75%, rgb(81 130 216 / 0.45), transparent 32%),
+    radial-gradient(circle at 88% 70%, rgb(168 91 234 / 0.4), transparent 34%),
+    linear-gradient(115deg, rgb(60 95 190 / 0.3), rgb(105 111 234 / 0.35) 55%, rgb(140 80 210 / 0.35));
+  mask-image: linear-gradient(#000 45%, transparent);
+  transition: opacity 0.6s;
+}
+
+.download[data-nightly="true"] .download-sky {
+  opacity: 1;
+}
+
+.download-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.download-title h1 {
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.download-toggle {
+  position: relative;
+  display: inline-flex;
+  margin-top: 1.5rem;
+  padding: 3px;
+  border: 1px solid var(--download-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-fd-background) 50%, transparent);
+}
+
+.download-thumb {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-fd-foreground) 13%, transparent);
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.download[data-nightly="true"] .download-thumb {
+  transform: translateX(100%);
+}
+
+.download-toggle button {
+  position: relative;
+  width: 5.5rem;
+  padding: 7px 0;
+  border-radius: 999px;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.download-toggle button:hover,
+.download-toggle button[aria-selected="true"] {
+  color: var(--color-fd-foreground);
+}
+
+.download-toggle button[aria-selected="true"] {
+  font-weight: 500;
+}
+
+.download-version {
+  min-height: 1.25rem;
+  margin-top: 1rem;
+  font-size: 0.8125rem;
+}
+
+.download-version a {
+  color: var(--download-accent);
+}
+
+.download-version a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.download-platforms {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  width: 100%;
+  max-width: 45rem;
+}
+
+.download-platforms section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.download-platforms p,
+.download-all {
+  color: var(--color-fd-muted-foreground);
+}
+
+.download-platforms p a,
+.download-all a {
+  color: var(--color-fd-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.download-platform {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-fd-border);
+  font-size: 1.1rem;
+}
+
+.download-platform h2 {
+  font-weight: 500;
+}
+
+.download-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.download-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--download-line);
+  border-radius: 10px;
+  background: var(--download-fill);
+  transition: background 0.3s, border-color 0.3s, transform 0.2s;
+}
+
+.download-card:hover {
+  border-color: color-mix(in srgb, var(--color-fd-foreground) 35%, transparent);
+  transform: translateY(-1px);
+}
+
+.download-card span:first-child {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.download-card span:last-child {
+  color: var(--download-accent);
+  font-size: 0.8rem;
+}
+
+.download-command {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+  border: 1px solid var(--download-line);
+  border-radius: 10px;
+  background: var(--download-fill);
+}
+
+.download-command code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.download-command button {
+  flex-shrink: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.download-command button:hover {
+  background: color-mix(in srgb, var(--color-fd-foreground) 8%, transparent);
+  color: var(--color-fd-foreground);
+}
+
+.download-all {
+  margin-top: 3rem;
+}
+
+/* The page's own text, under the component. */
+.download ~ p {
+  max-width: 45rem;
+  margin-inline: auto;
+}
+
+@media (width <= 640px) {
+  .download-title {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .download-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download-sky,
+  .download-thumb,
+  .download-card {
+    transition: none;
+  }
+}
