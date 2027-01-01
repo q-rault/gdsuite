@@ -69,7 +69,7 @@ pub(super) fn settle(Brought { mut text, added, ids }: Brought, donor: &str, rep
 }
 
 /// A field in the header of a section that stands alone.
-fn header_field(block: &str, name: &str, wanted: Option<&str>, followers: &[&str]) -> Result<String, String> {
+pub(super) fn header_field(block: &str, name: &str, wanted: Option<&str>, followers: &[&str]) -> Result<String, String> {
     write_header_field(block, sections_of(block).first().ok_or(UNSAFE)?, name, wanted, followers)
 }
 
@@ -517,19 +517,9 @@ pub(super) fn rename_all(source: &str, names: &[(String, String)], live_paths: &
     let mut order: Vec<&(String, String)> = names.iter().collect();
     order.sort_by_key(|(path, _)| std::cmp::Reverse(path.matches('/').count()));
     for (path, name) in order {
-        let (parent, old) = split_path(path);
-        if old == name {
-            continue;
-        }
-        let stem = name.trim_end_matches(|letter: char| letter.is_ascii_digit());
-        let from = name[stem.len()..].parse::<u32>().map_or(2, |number| number.saturating_add(1));
-        let free = std::iter::once(name.clone())
-            .chain((from..).map(|number| format!("{stem}{number}")))
-            .find(|name| name == old || !live.contains(&join_path(parent, name)))
-            .ok_or("Aucun nom n’est libre.")?;
-        let Some(change) = rename::plan(&text, path, &free, &live)? else { continue };
+        let Some(mut change) = rename::plan(&text, path, name, &live)? else { continue };
         text = change.text;
-        let to = join_path(parent, &free);
+        let to = change.after.remove(0);
         for live in &mut live {
             if within(live, path) {
                 *live = format!("{to}{}", &live[path.len()..]);

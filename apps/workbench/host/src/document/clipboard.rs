@@ -7,6 +7,7 @@ use super::duplicate::{
 };
 use super::external::{ExternalFile, declare, place_external, references};
 use super::library::new_id;
+use super::names::free_name;
 use super::{SceneChange, SceneOperation, is_local_section, scene_node_path, span};
 use gdsyntax::resource::{self, Section};
 use std::collections::{HashMap, HashSet};
@@ -19,6 +20,15 @@ pub struct Clip {
     roots: Vec<String>,
     /// The scene they were cut from, and how many edits it had before.
     pub cut: Option<(String, usize)>,
+}
+
+/// Where a paste puts the nodes.
+#[derive(Clone, Copy)]
+pub enum Place<'a> {
+    /// The last children of this node.
+    Under(&'a str),
+    /// The next siblings of this node.
+    Beside(&'a str),
 }
 
 fn named(section: &Section, kind: &str) -> bool {
@@ -36,16 +46,6 @@ fn nodes(sections: &[Section]) -> Result<HashMap<String, &Section>, String> {
         }
     }
     Ok(nodes)
-}
-
-/// Godot's next free name: `Coin`, then `Coin2`.
-fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
-    if !taken(name) {
-        return name.to_owned();
-    }
-    let stem = name.trim_end_matches(|ch: char| ch.is_ascii_digit());
-    let first = name[stem.len()..].parse::<u32>().map_or(2, |number| number.saturating_add(1));
-    (first..).map(|number| format!("{stem}{number}")).find(|name| !taken(name)).expect("a free name")
 }
 
 /// `text` with the ids of the resources it names replaced.
@@ -178,7 +178,7 @@ impl Clip {
         let mut back = text.to_owned();
         for root in &self.roots {
             let alone = Self { text: self.text.clone(), roots: vec![root.clone()], cut: None };
-            match alone.paste(&back, scene, split_path(root).0, &[], &[]) {
+            match alone.paste(&back, scene, Place::Under(split_path(root).0), &[], &[]) {
                 Ok(change) if change.after == [root.clone()] => back = change.text,
                 _ => return self.text.clone(),
             }
@@ -186,9 +186,14 @@ impl Clip {
         back
     }
 
-    /// Pastes under `parent`. `scene` is the target's `res://` path, which
+    /// Pastes at `place`. `scene` is the target's `res://` path, which
     /// cannot hold an instance of itself.
-    pub(super) fn paste(&self, text: &str, scene: &str, parent: &str, selection: &[String], live_paths: &[String]) -> Result<SceneChange, String> {
+    pub(super) fn paste(&self, text: &str, scene: &str, place: Place, selection: &[String], live_paths: &[String]) -> Result<SceneChange, String> {
+        let (parent, beside) = match place {
+            Place::Under(parent) => (parent, None),
+            Place::Beside(".") => return Err("Un nœud ne peut pas être collé à côté de la racine de la scène.".into()),
+            Place::Beside(path) => (split_path(path).0, Some(path)),
+        };
         let source = resource::parse(&self.text);
         let source: Vec<Section> = source.file().sections().collect();
         let source_nodes = nodes(&source)?;
@@ -218,6 +223,7 @@ impl Clip {
         let mut unique_names: HashSet<String> = sections.iter().filter(|section| is_unique(section)).filter_map(|section| section.field_str("name")).collect();
         let mut next_id = 1;
         let (mut blocks, mut connections, mut editable) = (Vec::new(), Vec::new(), Vec::new());
+        let mut beside_blocks = vec![Vec::new(); self.roots.len()];
         for section in &source {
             let mut edits = Vec::new();
             if let Some(path) = scene_node_path(section)
@@ -249,7 +255,12 @@ impl Clip {
                         remap_value(&value, &path, copy, &remapped, &mut edits);
                     }
                 }
-                blocks.push(copy_block(&self.text, span(section), edits));
+                let block = copy_block(&self.text, span(section), edits);
+                match self.roots.iter().position(|root| within(&path, std::slice::from_ref(root))) {
+                    // Godot puts each one right after the node chosen: the last one copied comes first.
+                    Some(root) if beside.is_some() => beside_blocks[self.roots.len() - 1 - root].push(block),
+                    _ => blocks.push(block),
+                }
             } else if named(section, "connection") {
                 // Both ends must come along: the other scene has no such node.
                 let end = |field: &str| section.field_str(field).and_then(|path| remap_scene_path(&path, &remapped));
@@ -266,10 +277,29 @@ impl Clip {
             }
         }
 
-        let used = blocks.iter().chain(&connections).flat_map(|block| references(block)).collect();
+        let used = blocks.iter().chain(beside_blocks.iter().flatten()).chain(&connections).flat_map(|block| references(block)).collect();
         let gap = if text.contains("\r\n") { "\r\n" } else { "\n" }.repeat(2);
         let Brought { text: mut output, ids, added } = bring_resources(text.to_owned(), &self.text, &source, used, scene, "")?;
 
+        if let Some(anchor) = beside {
+            let parsed = resource::parse(&output);
+            let sections: Vec<Section> = parsed.file().sections().collect();
+            let mut edits = Vec::new();
+            let after = super::order::after(&output, &sections, anchor, self.roots.len(), &mut edits)?;
+            let mut pasted = String::new();
+            for (nth, node) in beside_blocks.iter().enumerate() {
+                for (row, block) in node.iter().enumerate() {
+                    let block = rename_references(block, &ids);
+                    pasted.push_str(&gap);
+                    pasted.push_str(&if row == 0 { after.place(&block, nth)? } else { block });
+                }
+            }
+            edits.push((after.at..after.at, pasted));
+            edits.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+            for (range, text) in edits {
+                output.replace_range(range, &text);
+            }
+        }
         for (kind, before, blocks) in [("node", None, &blocks), ("connection", Some("node"), &connections), ("editable", Some("connection"), &editable)] {
             if blocks.is_empty() {
                 continue;
@@ -340,7 +370,7 @@ metadata/up = NodePath("..")
     fn a_paste_brings_the_resources_to_another_scene() {
         let clip = Clip::new(SOURCE, &["A/Child".into(), "A".into()]).unwrap();
         let target = "[gd_scene format=3]\n\n[sub_resource type=\"SphereMesh\" id=\"Box_1\"]\n\n[node name=\"Room\" type=\"Node3D\" unique_id=2]\n\n[node name=\"A\" type=\"Node3D\" parent=\".\" unique_id=9]\n\n[node name=\"A2\" type=\"Node3D\" parent=\".\"]\n";
-        let change = clip.paste(target, "res://room.tscn", ".", &[], &[]).unwrap();
+        let change = clip.paste(target, "res://room.tscn", Place::Under("."), &[], &[]).unwrap();
         assert_eq!(change.after, ["A3"]);
         assert_eq!(paths(&change.text), [".", "A", "A2", "A3", "A3/Child"]);
         let text = &change.text;
@@ -362,15 +392,34 @@ metadata/up = NodePath("..")
     #[test]
     fn a_paste_in_the_same_scene_shares_the_resources() {
         let clip = Clip::new(SOURCE, &["A".into()]).unwrap();
-        let change = clip.paste(SOURCE, "res://world.tscn", "B", &["B".into()], &[]).unwrap();
+        let change = clip.paste(SOURCE, "res://world.tscn", Place::Under("B"), &["B".into()], &[]).unwrap();
         assert_eq!((change.after.as_slice(), change.before.as_slice()), (["B/A".to_owned()].as_slice(), ["B".to_owned()].as_slice()));
         assert_eq!(change.text.matches("[sub_resource").count(), 2);
         assert_eq!(change.text.matches("[ext_resource").count(), 2);
         assert_eq!(change.text.matches("mesh = SubResource(\"Box_1\")").count(), 2);
         assert_eq!(change.text.matches("unique_name_in_owner = true").count(), 1, "one node answers to %A");
         let text = SOURCE.replace("[node name=\"A\" type=\"MeshInstance3D\" parent=\".\" unique_id=2]\nunique_name_in_owner = true\nmesh = SubResource(\"Box_1\")\n\n[node name=\"Child\" type=\"Node3D\" parent=\"A\" unique_id=3]\nmetadata/up = NodePath(\"..\")\n\n", "").replace("[connection signal=\"ready\" from=\"A/Child\" to=\"A\" method=\"show\"]\n[connection signal=\"ready\" from=\"A\" to=\"B\" method=\"show\"]\n", "");
-        let change = clip.paste(&text, "res://world.tscn", ".", &[], &[]).unwrap();
+        let change = clip.paste(&text, "res://world.tscn", Place::Under("."), &[], &[]).unwrap();
         assert!(change.text.contains("[node name=\"A\" type=\"MeshInstance3D\" parent=\".\" unique_id=2]\nunique_name_in_owner = true"), "cut, then pasted as it was: {}", change.text);
+    }
+
+    /// As the real Godot 4.8 does: each one right after the node chosen, so the last one comes first.
+    #[test]
+    fn a_paste_beside_a_node_comes_right_after_it() {
+        let clip = Clip::new(SOURCE, &["A/Child".into(), "B".into()]).unwrap();
+        let change = clip.paste(SOURCE, "res://world.tscn", Place::Beside("A"), &["A".into()], &[]).unwrap();
+        assert_eq!(change.after, ["Child", "B2"]);
+        assert_eq!(paths(&change.text), [".", "A", "A/Child", "B2", "Child", "B"]);
+        assert!(change.text.contains("\n\n[node name=\"B2\" type=\"Node3D\" parent=\".\" unique_id=6]\n\n[node name=\"Child\"") && !change.text.contains("\n\n\n"), "{}", change.text);
+        let change = clip.paste(SOURCE, "res://world.tscn", Place::Beside("A/Child"), &[], &[]).unwrap();
+        assert_eq!(paths(&change.text), [".", "A", "A/Child", "A/B", "A/Child2", "B"]);
+        assert!(clip.paste(SOURCE, "res://world.tscn", Place::Beside("."), &[], &[]).is_err());
+        // In an inherited scene, the place is written.
+        let scene = "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://base.tscn\" id=\"1\"]\n\n[node name=\"W\" instance=ExtResource(\"1\")]\n\n[node name=\"X\" type=\"Node\" parent=\".\" index=\"1\" unique_id=30]\n\n[node name=\"Y\" type=\"Node\" parent=\".\" index=\"2\" unique_id=40]\n";
+        let text = clip.paste(scene, "res://other.tscn", Place::Beside("X"), &[], &[]).unwrap().text;
+        for header in ["\"B\" type=\"Node3D\" parent=\".\" index=\"2\" unique_id=4]", "\"Child\" type=\"Node3D\" parent=\".\" index=\"3\" unique_id=3]", "\"Y\" type=\"Node\" parent=\".\" index=\"4\""] {
+            assert!(text.contains(header), "{header}\n{text}");
+        }
     }
 
     #[test]
@@ -379,9 +428,9 @@ metadata/up = NodePath("..")
         let scene = "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://coin.tscn\" id=\"1\"]\n\n[node name=\"W\" type=\"Node3D\"]\n\n[node name=\"Coin\" parent=\".\" instance=ExtResource(\"1\")]\n";
         let clip = Clip::new(scene, &["Coin".into()]).unwrap();
         let coin = "[gd_scene format=3]\n\n[node name=\"Coin\" type=\"Node3D\"]\n";
-        assert!(clip.paste(coin, "res://coin.tscn", ".", &[], &[]).is_err());
-        let change = clip.paste(coin, "res://other.tscn", ".", &[], &[]).unwrap();
+        assert!(clip.paste(coin, "res://coin.tscn", Place::Under("."), &[], &[]).is_err());
+        let change = clip.paste(coin, "res://other.tscn", Place::Under("."), &[], &[]).unwrap();
         assert_eq!(paths(&change.text), [".", "Coin"]);
-        assert!(clip.paste(coin, "res://other.tscn", "Nope", &[], &[]).is_err());
+        assert!(clip.paste(coin, "res://other.tscn", Place::Under("Nope"), &[], &[]).is_err());
     }
 }

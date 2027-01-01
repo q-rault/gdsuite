@@ -204,7 +204,7 @@ impl Workbench {
         let roots: Vec<String> = ["DirectionalLight3D", "WorldEnvironment"].into_iter().filter(|class| text.contains(&format!("type=\"{class}\""))).map(str::to_owned).collect();
         let scene = format!("res://{}", self.scene);
         let result = crate::document::Clip::new(text, &roots)
-            .and_then(|clip| self.document.paste(&clip, &scene, ".", &self.selected_paths, &self.live_paths()))
+            .and_then(|clip| self.document.paste(&clip, &scene, crate::document::Place::Under("."), &self.selected_paths, &self.live_paths()))
             .and_then(|change| self.stage_edit(change));
         if let Err(error) = result {
             self.refuse_edit("daylight was not added", error);
