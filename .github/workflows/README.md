@@ -8,7 +8,7 @@ What each workflow is for, and when it runs. Each file's comments say more.
 | --- | --- | --- |
 | `ci` | Format, Clippy, packaging, all tests on every supported Godot, the install scripts | Always, but only [the jobs the change can affect](#skipping-safely) |
 | `engine` | Engine and extension checks, Godot 4.8 headless traces, PCK interchange and known corpus differences on Linux and Windows | Engine, starter project, gdsyntax, root manifest, Godot setup action or workflow changes |
-| `workbench` | GDSuite Workbench on Linux: end-to-end tests without a window, unit tests and Clippy | `apps/workbench/` or the code of a crate it uses changes. A pull request on the crates alone skips the end-to-end tests. On main, only what no pull request tested |
+| `workbench` | GDSuite Workbench on Linux: end-to-end tests without a window, the layout check, unit tests and Clippy | `apps/workbench/` or the code of a crate it uses changes. A pull request on the crates alone skips the end-to-end tests. On main, only what no pull request tested |
 | `workbench macos` | Workbench's build, unit tests and Clippy on macOS | Code that only macOS compiles changes; also [once a day](#macos) |
 | `workbench package` | The macOS app of Workbench opens a project without Rust; keeps the app for 7 days | What makes the app changes, or by hand on any branch |
 | `workbench godot tools` | `godot-tools.toml` against the code; on Mondays, against the latest Godot | Workbench's code or tool lists change |
@@ -42,6 +42,11 @@ and `modes` sums them up: its summary names each mode that failed, and why. The
 logs, and the last picture of each failed mode, are in the `modes-N` artifacts.
 No mode is run again by itself. A `modes N of 9` job stays green when a mode fails:
 only `modes` turns red, once.
+
+`layout` runs beside them, with the same build: it visits every screen and looks for
+texts and controls that are cut, covered or out of reach (`./check.sh layout`). It
+also stays green when it finds some, and `modes` turns red. Its log and its lists are
+in the `layout` artifact. It uses Linux's fonts: the sizes on macOS need a Mac.
 
 A new push doesn't cancel the jobs of the one before: push a fix as soon as it is ready.
 

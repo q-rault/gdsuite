@@ -498,7 +498,8 @@ Voir [les actions](actions.md).
 - Dans un Inspecteur de moins de 150 px, le pas des boutons − et + s’affiche sans le mot « Pas ». Un nombre trop long pour son champ est coupé après sa partie entière, ou disparaît : une infobulle le donne. Dans l’arbre de scène, un nom sans place pour une lettre disparaît aussi. *(contrôle de mise en page)*
 - Le contrôle ne lit que ce qui est à l’écran : ce qu’un panneau qui défile cache plus bas n’est cherché que par son nom. Il ne regarde l’Inspecteur jusqu’au bout que pour deux nœuds, à côté de Recherche dans la plus petite fenêtre. *(contrôle de mise en page)*
 - Les couleurs et les contrastes ne sont pas contrôlés. *(contrôle de mise en page)*
-- GitHub ne le lance pas : il faudrait compiler une deuxième fois Workbench, avec `testing`, puis y installer Godot et le projet Platformer. *(contrôle de mise en page)*
+- ~~GitHub ne le lance pas : il faudrait compiler une deuxième fois Workbench, avec `testing`, puis y installer Godot et le projet Platformer.~~ Levée : le job `layout` reprend l’éditeur compilé pour les tests de bout en bout. *(contrôle de mise en page)*
+- GitHub le lance sur Linux, avec les polices de Linux : un texte trop long seulement avec celles de macOS n’y est pas vu. *(contrôle de mise en page)*
 
 ## Code du host (découpage)
 

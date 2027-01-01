@@ -50,8 +50,8 @@ Chaque commande n’affiche qu’un résumé. Les journaux complets restent dans
   - la suite complète, si la PR touche le code propre à macOS (`system/macos.rs`, les fichiers `*_macos.rs`,
     un `cfg` de macOS), la fenêtre, un script lancé sur Mac, ou le dessin par la carte graphique : Linux
     dessine avec le processeur. Lancez-la aussi avant chaque release ;
-  - `./check.sh layout`, si la PR change ce que l’interface montre : aucun job ne le lance. Il
-    passe aussi sur Windows, où les polices sont autres : les tailles du Mac ne se vérifient que sur un Mac ;
+  - `./check.sh layout`, si la PR change ce que l’interface montre : le job `layout` le lance sur Linux,
+    où les polices sont autres. Les tailles du Mac ne se vérifient que sur un Mac ;
   - au moins les modes concernés, si la PR touche `keys.rs` ou les touches d’une commande : Linux teste
     les raccourcis avec Ctrl, pas ceux avec ⌘ ;
   - les modes de `tests/linux-known.txt` que la PR peut toucher.
@@ -138,6 +138,10 @@ ce `Godot.app` à `GODOT_APP`.
 `./check.sh layout` ouvre une session sans fenêtre et visite les panneaux, les menus, les listes
 et les dialogues à trois tailles de fenêtre. Il échoue si un contrôle ou un texte est coupé, couvert,
 hors de l’écran ou hors d’atteinte. Lancez-le quand un changement touche l’interface.
+
+Sur une PR qui change Workbench, le job `layout` le lance aussi, sur Linux. Il reste vert s’il trouve
+un problème : c’est `modes` qui échoue. Son résumé donne les problèmes, et l’artefact `layout` contient
+le journal, `layout-found.json` et `layout-screens.json`.
 
 - Il commence par des petites interfaces au défaut connu (`host/src/layout_check/planted.rs`) : il
   prouve ainsi qu’il voit encore chaque sorte de problème.
