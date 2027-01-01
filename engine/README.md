@@ -161,7 +161,7 @@ The [case inventory](conformance/compare.py) has twelve named headless
 comparisons on Windows and Linux x86-64. The additional edited tree case
 reverses signal connection order and queues the same node twice.
 Report a passing count only with the contract, oracle build, target and
-revision from a completed run. The two upstream tests, PCK interchange,
+revision from a completed run. The seven upstream tests, PCK interchange,
 native probe and starter discrepancy are separate observations.
 
 The [gate](conformance/gate.py) writes gate.json and results.json under
@@ -173,6 +173,13 @@ that these diagnostics remain reproducible. The stricter
 `--require-corpus` option blocks on this known difference. A passing
 ordinary gate does not imply the starter runs or that the full Godot
 test suite passes.
+
+The upstream inventory includes signed literals, a shift into the sign
+bit, array indexing, object construction and null equality and inequality
+in both operand orders. Several built-ins only have a default type tag for
+null comparison. Non-default construction, formatting and general operations
+on these types remain unsupported. The gate records the upstream names
+in upstream.json separately from the twelve project cases.
 
 ## Reproduce the comparison
 

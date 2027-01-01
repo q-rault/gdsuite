@@ -1,5 +1,8 @@
 use anyhow::{Context, Result, bail, ensure};
-use gdsyntax::{ast::Expr, literal::LiteralValue};
+use gdsyntax::{
+    ast::{AstNode, Expr},
+    literal::LiteralValue,
+};
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +39,11 @@ impl Class {
 #[derive(Clone)]
 pub enum Value {
     Nil,
+    Array(Rc<Vec<Value>>),
+    StringName(String),
+    NodePath(String),
+    // Payload-free default values expose only their type and null comparison.
+    DefaultKind(&'static str),
     Bool(bool),
     Int(i64),
     Float(f64),
@@ -59,6 +67,8 @@ pub struct Instance {
 
 pub enum Expression {
     Constant(Value),
+    Array(Vec<Self>),
+    Index(Box<Self>, Box<Self>),
     Local(String),
     Preload(String),
     New(String),
@@ -73,6 +83,15 @@ pub type Locals = HashMap<String, Value>;
 impl Expression {
     pub fn compile(expr: Expr) -> Result<Self> {
         Ok(match expr {
+            Expr::Array(a) => Self::Array(a.elements().map(Self::compile).collect::<Result<_>>()?),
+            Expr::Dict(d) if d.entries().next().is_none() => {
+                Self::Constant(Value::DefaultKind("Dictionary"))
+            }
+            Expr::Paren(p) => Self::compile(p.inner().context("missing expression")?)?,
+            Expr::Subscript(s) => Self::Index(
+                Box::new(Self::compile(s.base().context("missing array")?)?),
+                Box::new(Self::compile(s.index().context("missing index")?)?),
+            ),
             Expr::Preload(p) => {
                 let Some(Expr::Literal(l)) = p.path() else {
                     bail!("expected path")
@@ -88,9 +107,23 @@ impl Expression {
                 LiteralValue::String(s) => Value::Text(s),
                 LiteralValue::Bool(b) => Value::Bool(b),
                 LiteralValue::Null => Value::Nil,
-                _ => bail!("unsupported literal"),
+                LiteralValue::StringName(s) => Value::StringName(s),
+                LiteralValue::NodePath(s) => Value::NodePath(s),
             }),
+            Expr::Name(n) if n.name().is_some_and(|t| t.text() == "PI") => {
+                Self::Constant(Value::Float(std::f64::consts::PI))
+            }
             Expr::Name(n) => Self::Local(n.name().context("missing local")?.text().into()),
+            Expr::Unary(u)
+                if u.operator().is_some_and(|op| op.text() == "-")
+                    && let Some(Expr::Literal(l)) = u.operand()
+                    && let Some(i) = gdsyntax::literal::int_value(&format!(
+                        "-{}",
+                        l.syntax().text().to_string().trim()
+                    )) =>
+            {
+                Self::Constant(Value::Int(i))
+            }
             Expr::Unary(u) if u.operator().is_some_and(|op| op.text() == "-") => Self::Negate(
                 Box::new(Self::compile(u.operand().context("missing operand")?)?),
             ),
@@ -142,6 +175,22 @@ impl Expression {
         use Value::*;
         Ok(match self {
             Self::Constant(v) => v.clone(),
+            Self::Array(items) => Array(Rc::new(
+                items
+                    .iter()
+                    .map(|e| e.eval(locals))
+                    .collect::<Result<_>>()?,
+            )),
+            Self::Index(array, index) => {
+                let (Array(items), Int(i)) = (array.eval(locals)?, index.eval(locals)?) else {
+                    bail!("expected indexed array")
+                };
+                let i = if i < 0 { items.len() as i64 + i } else { i };
+                items
+                    .get(usize::try_from(i)?)
+                    .context("index out of range")?
+                    .clone()
+            }
             Self::Preload(path) => locals.get(path).context("unresolved preload")?.clone(),
             Self::Builtin(name, args) => {
                 let args = args
@@ -153,6 +202,15 @@ impl Expression {
                         Vector3([*x as f32, *y as f32, *z as f32])
                     }
                     ("maxi", [Int(a), Int(b)]) => Int(*a.max(b)),
+                    ("floor", [Float(n)]) => Float(n.floor()),
+                    ("Vector2", []) => Point(0, 0),
+                    ("Rect2", []) => Rect(0, 0, 0, 0),
+                    ("Vector3", []) => Vector3([0.; 3]),
+                    ("PackedByteArray", []) => Bytes(Vec::new()),
+                    ("PackedInt64Array", []) => Ids(Vec::new()),
+                    (kind, []) if let Some(&known) = DEFAULTS.iter().find(|&&k| k == kind) => {
+                        DefaultKind(known)
+                    }
                     ("Vector2", [Int(x), Int(y)]) => Point((*x).try_into()?, (*y).try_into()?),
                     ("Rect2", [Int(x), Int(y), Int(w), Int(h)]) => Rect(
                         (*x).try_into()?,
@@ -211,6 +269,10 @@ impl Expression {
             {
                 (Int(a), "+", Int(b)) => Int(a.wrapping_add(b)),
                 (Int(a), "-", Int(b)) => Int(a.wrapping_sub(b)),
+                (Int(a), "<<", Int(b)) if (0..64).contains(&b) => Int(a << b),
+                (Float(a), "-", Int(b)) => Float(a - b as f64),
+                (Nil, "==", v) | (v, "==", Nil) => Bool(matches!(v, Nil)),
+                (Nil, "!=", v) | (v, "!=", Nil) => Bool(!matches!(v, Nil)),
                 (Int(a), "*", Int(b)) => Int(a.wrapping_mul(b)),
                 (Int(a), "==", Int(b)) => Bool(a == b),
                 (Int(a), ">", Int(b)) => Bool(a > b),
@@ -299,6 +361,33 @@ impl Expression {
     }
 }
 
+const DEFAULTS: &[&str] = &[
+    "Vector2i",
+    "Rect2i",
+    "Vector3i",
+    "Transform2D",
+    "Vector4",
+    "Vector4i",
+    "Plane",
+    "Quaternion",
+    "AABB",
+    "Basis",
+    "Transform3D",
+    "Projection",
+    "Color",
+    "RID",
+    "Callable",
+    "Signal",
+    "PackedInt32Array",
+    "PackedFloat32Array",
+    "PackedFloat64Array",
+    "PackedStringArray",
+    "PackedVector2Array",
+    "PackedVector3Array",
+    "PackedColorArray",
+    "PackedVector4Array",
+];
+
 impl Value {
     pub fn shader(source: &str) -> Result<Self> {
         let declaration = source.split_once(';').context("missing shader type")?.0;
@@ -333,6 +422,9 @@ impl Value {
     pub fn display(&self) -> Result<String> {
         Ok(match self {
             Self::Nil => "<null>".into(),
+            Self::Array(_) => bail!("array formatting unsupported"),
+            Self::StringName(s) | Self::NodePath(s) => s.clone(),
+            Self::DefaultKind(kind) => bail!("{kind} formatting unsupported"),
             Self::Bool(b) => b.to_string(),
             Self::Int(i) => i.to_string(),
             Self::Float(f) => format!("{f:?}"),
