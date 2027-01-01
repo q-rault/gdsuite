@@ -203,6 +203,7 @@ impl Workbench {
         self.selecting.answered();
         // The marks went away with the scene Godot had.
         self.compare.drawn = false;
+        self.preview_proposal_again();
         let visibility = matches!(&pending.action,
             ReloadAction::Edit(change) if matches!(change.operation, SceneOperation::Visibility)
         ) || matches!(&pending.action,
@@ -255,6 +256,7 @@ impl Workbench {
                     cx.notify();
                     return Flow::Break(None);
                 }
+                self.actions.commits += u64::from(asked.is_some());
                 if renamed {
                     // The last undo gives the paths back.
                     let back = self.document.renamed_by(false).into_iter().rev().map(|(to, from)| (from, to)).collect();

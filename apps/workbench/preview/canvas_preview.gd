@@ -672,11 +672,7 @@ func _draw() -> void:
 	draw_rect(viewport.canvas_transform * Rect2(Vector2.ZERO, Vector2(
 		ProjectSettings.get_setting("display/window/size/viewport_width", 1152),
 		ProjectSettings.get_setting("display/window/size/viewport_height", 648))), SCREEN_COLOR, false)
-	for mark in marks:
-		var points: PackedVector2Array = _corners(mark.item) if mark.has("item") and is_instance_valid(mark.item) \
-			else (PackedVector2Array() if mark.has("item") else (mark.points if mark.layer else viewport.canvas_transform * (mark.points as PackedVector2Array)))
-		if not points.is_empty():
-			draw_polyline(points, mark.color, 2.0, true)
+	draw_marks(self, marks)
 	for path in selected:
 		var item := scene.get_node_or_null(NodePath(path)) as CanvasItem
 		if not item or not item.is_visible_in_tree():
@@ -689,6 +685,14 @@ func _draw() -> void:
 	if marquee.has_area():
 		draw_rect(marquee, Color(MARQUEE_COLOR, 0.24))
 		draw_rect(marquee, MARQUEE_COLOR, false, 2.0)
+
+## The marks of a comparison, on this view or on that of a proposal: both move together.
+func draw_marks(on: Node2D, drawn: Array[Dictionary]) -> void:
+	for mark in drawn:
+		var points: PackedVector2Array = _corners(mark.item) if mark.has("item") and is_instance_valid(mark.item) \
+			else (PackedVector2Array() if mark.has("item") else (mark.points if mark.layer else viewport.canvas_transform * (mark.points as PackedVector2Array)))
+		if not points.is_empty():
+			on.draw_polyline(points, mark.color, 2.0, true)
 
 ## A line across the view, where one coordinate of the canvas has this value.
 func _draw_across(axis: int, value: float, color: Color) -> void:

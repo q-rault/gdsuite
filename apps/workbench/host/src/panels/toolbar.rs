@@ -85,6 +85,7 @@ impl Workbench {
                     })),
             )
             .children(interface.modern().then(|| self.space_tabs(cx)))
+            .children(self.agent_button(cx))
             .child(
                 theme::tool_group()
                     .child(

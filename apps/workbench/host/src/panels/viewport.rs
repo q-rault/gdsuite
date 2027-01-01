@@ -226,6 +226,10 @@ impl Workbench {
                                 cx.listener(
                                     move |this, event: &gpui::MouseDownEvent, window, cx| {
                                         window.focus(&this.focus, cx);
+                                        if this.leave_after() {
+                                            cx.notify();
+                                            return;
+                                        }
                                         if this.modal_click(MouseButton::Left, event.position, scale, event.modifiers) {
                                             cx.notify();
                                             return;
@@ -284,7 +288,10 @@ impl Workbench {
                                         return;
                                     }
                                     this.last_pointer = Some(event.position);
-                                    this.erase_point(event.position, scale);
+                                    // In the view that shows a proposal, it only turns the view.
+                                    if !this.shows_after() {
+                                        this.erase_point(event.position, scale);
+                                    }
                                 }),
                             )
                             .on_mouse_move(cx.listener(

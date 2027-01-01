@@ -28,6 +28,8 @@ pub(crate) struct Actions {
     held: Option<(Vec<Action>, Focus, Then)>,
     /// What the history says of those that Godot loads now.
     applying: Option<(String, Vec<Move>)>,
+    /// How many were done, for those who wait for theirs.
+    pub(crate) commits: u64,
 }
 
 struct Pending {

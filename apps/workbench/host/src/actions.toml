@@ -185,6 +185,7 @@
   { name = "Sun and environment settings", command = "DaylightSettings", godot = ["dock:3D > Edit Sun and Environment settings."] },
   { name = "Place a cube, a light and the like", command = "PlaceNode", godot = [] },
   { name = "Restart the preview", command = "RestartPreview", godot = [] },
+  { name = "Let a local agent in", command = "AgentAccess", godot = [], tests = ["agent"] },
 ]
 
 "2D view" = [

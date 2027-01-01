@@ -302,6 +302,7 @@ impl Workbench {
                     .flex()
                     .justify_end()
                     .gap_1()
+                    .children(self.agent_button(cx))
                     .child(self.command_button("MainPlay", "Lancer le projet", Command::RunProject, true, cx))
                     .child(if self.debugger.stopped() {
                         self.command_button(icons::DEBUG_CONTINUE, "Continuer le jeu", Command::DebugContinue, true, cx)

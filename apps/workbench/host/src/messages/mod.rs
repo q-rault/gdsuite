@@ -123,6 +123,11 @@ pub(crate) enum Message {
         #[serde(default)]
         marks: Vec<crate::compare::Mark>,
     },
+    /// An image has shown the scene that an agent proposes.
+    Proposed {
+        version: u64,
+        error: String,
+    },
     NodeResourceNew(payload::NodeResourceNew),
     NodeResourceSave(payload::NodeResourceSave),
     NodeResourceFile(payload::NodeResourceFile),
@@ -312,6 +317,11 @@ impl Workbench {
                     }
                     Message::Compared { error, marks } => {
                         self.on_compared(error, marks);
+                        cx.notify();
+                        Flow::Break(None)
+                    }
+                    Message::Proposed { version, error } => {
+                        self.on_proposed(version, &error);
                         cx.notify();
                         Flow::Break(None)
                     }

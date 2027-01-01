@@ -261,7 +261,7 @@ def known_tests():
     units = set()
     for path in (EDITOR / "host/src").rglob("*.rs"):
         units |= {f"unit:{name}" for name in re.findall(r"#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn (\w+)", path.read_text(encoding="utf-8"))}
-    return {"inspector", "features", *re.search(r"\[(.*)\]", usage)[1].split("|")} | units
+    return {"inspector", "features", "agent", *re.search(r"\[(.*)\]", usage)[1].split("|")} | units
 
 
 def check_tools(tools):

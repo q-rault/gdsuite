@@ -216,6 +216,24 @@ impl Host<Workbench> {
             "press" => self.click(word(1)?, MouseButton::Left)?,
             "menu" => self.click(word(1)?, MouseButton::Right)?,
             "drag" => self.drag(word(1)?, word(2)?)?,
+            // A drag in two words: what comes in the middle of it.
+            "hold" => {
+                let at = self.hold(word(1)?, word(2)?)?;
+                return Ok(json!({ "at": [f32::from(at.x), f32::from(at.y)] }));
+            }
+            "drop" => {
+                let side = |index| word(index).and_then(|side| side.parse::<f32>().map(px).map_err(|error| error.to_string()));
+                self.drop(gpui::point(side(1)?, side(2)?));
+            }
+            // A click in the middle of the 2D or 3D view.
+            "press_view" => {
+                let position = self.with(|this, _, _| this.view.center());
+                self.act(|window, cx| {
+                    let down = gpui::MouseDownEvent { button: MouseButton::Left, position, click_count: 1, ..Default::default() };
+                    window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx);
+                });
+                self.drop(position);
+            }
             // What `ask_branch` does with the answer of the file dialog, which a test cannot open.
             "save_branch" => {
                 let file = std::path::PathBuf::from(word(1)?);
@@ -259,6 +277,17 @@ impl Host<Workbench> {
                 }
                 image.save(file).map_err(|error| error.to_string())?;
                 return Ok(json!({ "shot": file }));
+            }
+            // What Godot drew, without the window: the same scene seen the same way gives the same file.
+            "picture" => {
+                self.settle();
+                let (view, room) = self.with(|this, window, _| (this.view, window.viewport_size()));
+                let side = |side: Pixels| (f32::from(side) * SCALE).round() as u32;
+                let mut image = image::RgbaImage::new(side(room.width), side(room.height));
+                demo::under(&mut image, view, None, SCALE);
+                let seen = image::imageops::crop_imm(&image, side(view.left()), side(view.top()), side(view.size.width), side(view.size.height));
+                seen.to_image().save(word(1)?).map_err(|error| error.to_string())?;
+                return Ok(json!({}));
             }
             "layout" => {
                 let read = |index| word(index).and_then(|file| std::fs::read_to_string(file).map_err(|error| format!("{file}: {error}")));
