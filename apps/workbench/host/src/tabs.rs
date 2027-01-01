@@ -330,7 +330,7 @@ impl Workbench {
         if index == self.tabs.active || index >= self.tabs.entries.len() {
             return Ok(());
         }
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         let back = self.tabs.active;
@@ -526,7 +526,7 @@ impl Workbench {
         if self.new_scene_title(index).is_none() {
             self.tabs.closed = Some(self.tab_scene(index).to_owned());
         }
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.properties.pending_edit.is_some() {
             return Err("Attendez la fin de l’opération en cours.".into());
         }
         if index != self.tabs.active {

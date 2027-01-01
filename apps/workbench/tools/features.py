@@ -54,6 +54,8 @@ class Step:
 
     def as_action(self, selected):
         """The action with arguments that gives the same, when there is one."""
+        # The menu of a node chooses it first.
+        selected = self.nodes if self.words[0] == "menu" else selected
         if not self.action or not self.action.action or len(selected) != 1 and not self.action.drag and "selection" not in dict(self.action.args).values():
             return None
         given = {"answer": self.answer, "selection": list(selected), **dict(zip(["selected"], selected))}

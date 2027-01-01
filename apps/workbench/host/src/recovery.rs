@@ -303,7 +303,7 @@ impl Workbench {
     /// Brings back the work found at launch. Every text is an edit that undo
     /// takes away, over the file as it is now.
     pub(crate) fn recover(&mut self, cx: &mut Context<Self>) {
-        if self.busy() || self.pending_edit.is_some() || self.properties.pending_edit.is_some() {
+        if self.busy() || self.properties.pending_edit.is_some() {
             self.status = "Attendez la fin de l’opération en cours.".into();
             return;
         }

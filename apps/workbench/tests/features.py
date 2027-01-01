@@ -61,10 +61,14 @@ class Workbench:
     """A session of check.sh, and what a person does in it."""
 
     program = PROGRAM
+    # What the last action created, for the next one.
+    made = ()
 
     def __init__(self):
         self.name = check("open", str(PROJECT), SCENE).split()[1]
         self.folder = Path(os.environ["WORKBENCH_TEMPORARY"], f"swb-session.{self.name}")
+        # Room for the whole inspector: a click on what is out of the window is refused.
+        self.do("resize", "1240", "1400")
         self.labels = dict(line.split(" — ", 1) for line in self.do("commands")["commands"])
 
     def do(self, *words):
@@ -93,12 +97,14 @@ class Workbench:
 
     def step(self, step, way=None):
         verb, action = step.words[0], step.action
-        asked = step.as_action(self.do("state")["selection"]) if way == "action" and action else None
+        asked = step.as_action(self.do("state")["selection"] or self.made) if way == "action" and action else None
         if asked:
             done = self.do("do", json.dumps([asked]))
             # A gesture chooses the node that it makes, and an action never does.
             if done["created"]:
                 self.do("select", *done["created"])
+                # A 3D scene refuses to choose a 2D node. Its creation alone does.
+                self.made = done["created"]
         elif verb == "set":
             self.do("press", f"prop:{step.words[1]}")
             self.do("type", step.words[2])
@@ -107,10 +113,12 @@ class Workbench:
             component, value = step.pose()
             label = {"position": "Position", "rotation": "Rotation", "scale": "Échelle"}[component]
             named = lambda text: self.do("elements", text)["elements"]
+            spatial = bool(named("axis:"))
+            # A 2D node has its pose among its other properties, in a section closed at first.
+            if not spatial and not named(f"prop:{component}"):
+                self.do("press", next(name for name in named("section:") if name.endswith("›Transform")))
             for axis, number in enumerate(value):
-                spatial = f"axis:{label}:{axis}"
-                # A 2D node has its pose among its other properties.
-                self.do("press", spatial if spatial in named("axis:") else f"prop:{component}" + (f":{axis}" if len(value) > 1 else ""))
+                self.do("press", f"axis:{label}:{axis}" if spatial else f"prop:{component}" + (f":{axis}" if len(value) > 1 else ""))
                 self.do("type", f"{number:g}")
                 self.do("key", "enter")
         elif verb == "select":
