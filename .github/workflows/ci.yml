@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       lint: ${{ steps.plan.outputs.lint }}
+      package: ${{ steps.plan.outputs.package }}
       unit: ${{ steps.plan.outputs.unit }}
       test: ${{ steps.plan.outputs.test }}
       install-scripts: ${{ steps.plan.outputs.install-scripts }}
@@ -99,18 +100,30 @@ jobs:
             grep -A1 '^name = "gd' Cargo.lock
             exit 1
           fi
-      - name: clippy (Linux)
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: clippy (Windows)
-        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-      - name: clippy (macOS)
-        run: cargo clippy --workspace --all-targets --locked --target aarch64-apple-darwin -- -D warnings
-      # In its own folder: packaging points the build tracking in target/ at the
-      # packaged sources, and the cache would then keep later builds stale.
+      # The three at once: one alone leaves cores idle while it waits for gdsyntax.
+      - name: clippy (Linux, Windows, macOS)
+        run: >-
+          cargo clippy --workspace --all-targets --locked
+          --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc --target aarch64-apple-darwin
+          -- -D warnings
+
+  package:
+    needs: plan
+    if: needs.plan.outputs.package == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # The dependencies the unit job built. Never saved from here: packaging points
+      # the build tracking in target/ at the packaged sources, and later builds
+      # would be stale.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: unit
+          save-if: false
       # The packaged contents do not depend on the OS. Before the addon step,
       # which writes the addon's files.sha256 record into editor/.
       - name: Packaged workspace crates build
-        run: cargo package --workspace --locked --target-dir "${{ runner.temp }}/package"
+        run: cargo package --workspace --locked
       # The editor addon is GDScript: gdsuite checks it like any project's.
       # Compile-checking needs Godot, so it runs locally (see editor/).
       - name: Format and lint the editor addon
@@ -220,7 +233,7 @@ jobs:
   # One status for branch protection, including failures in the plan.
   check:
     if: always()
-    needs: [plan, lint, test, unit, install-scripts]
+    needs: [plan, lint, package, test, unit, install-scripts]
     runs-on: ubuntu-latest
     steps:
       # alert-on-failure.yml knows this step by its name.
