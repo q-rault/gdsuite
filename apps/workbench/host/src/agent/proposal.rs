@@ -133,7 +133,14 @@ impl Workbench {
         let names = (1..=12).map(|index| format!("PlancherSupplémentaire{index}"));
         let mut old = node.to_owned();
         let actions: Vec<_> = names.map(|name| Action::Rename { node: std::mem::replace(&mut old, name.clone()), name }).collect();
-        let why = "Donner aux planchers des noms qui disent où ils sont. ".repeat(20).chars().take(super::WHY).collect();
+        // No sentence twice: the check tells the lines of a text apart by their letters.
+        let why = "Renommer chaque plancher pour savoir où il se trouve quand on lit l’arbre de la scène. Les noms actuels viennent d’une copie et se \
+                   ressemblent tous, ce qui oblige à cliquer dessus un par un. Rien ne bouge dans le niveau : ni les positions, ni les couleurs, ni les \
+                   collisions. Les scripts qui citent ces objets suivent automatiquement. Si un mot ne convient pas, refusez et donnez-moi votre \
+                   préférence, je recommencerai avec elle dès que possible."
+            .chars()
+            .take(super::WHY)
+            .collect();
         self.compute(
             actions.clone(),
             Focus::Keep,
