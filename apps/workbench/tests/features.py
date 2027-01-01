@@ -67,8 +67,9 @@ class Workbench:
     def __init__(self):
         self.name = check("open", str(PROJECT), SCENE).split()[1]
         self.folder = Path(os.environ["WORKBENCH_TEMPORARY"], f"swb-session.{self.name}")
-        # Room for the whole inspector: a click on what is out of the window is refused.
-        self.do("resize", "1240", "1400")
+        # High enough for the pose of a node: a click on what is out of the window is refused. Less wide,
+        # since Linux draws each pixel with the processor.
+        self.do("resize", "1000", "900")
         self.labels = dict(line.split(" — ", 1) for line in self.do("commands")["commands"])
 
     def do(self, *words):

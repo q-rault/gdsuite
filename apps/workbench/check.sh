@@ -166,7 +166,7 @@ run_mode() {
   # This one opens the project several times before its test.
   [ "$mode" = reopen ] && limit=240
   # This one does each test several times, in step with a real Godot.
-  [ "$mode" = features ] && limit=240
+  [ "$mode" = features ] && limit=300
   limit=$((limit * WORKBENCH_PATIENCE))
   rm -rf "$home" && mkdir -p "$home"
   [ -n "${WORKBENCH_ISOLATED:-}" ] || python3 -B "$editor/tools/kept_shaders.py" give "$cache/shaders-tests" "$home" || true
