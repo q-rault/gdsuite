@@ -48,6 +48,10 @@ func show(payload: Dictionary) -> void:
 		shown = false
 		_turn_on()
 		return
+	# The proposal was taken back before Godot came to it: the next message says what to show.
+	if not FileAccess.file_exists(payload.file):
+		turn(false)
+		return
 	untold = str(payload.version)
 	var packed := ResourceLoader.load(payload.file, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var scene := packed.instantiate() if packed else null
