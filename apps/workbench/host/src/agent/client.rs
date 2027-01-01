@@ -142,8 +142,12 @@ fn run_words(words: impl Iterator<Item = String>) -> Value {
         Ok(asked) => asked,
         Err(error) => return refused(code::USAGE, format!("{error} Aide : gdsuite-workbench agent help")),
     };
-    let Some(folder) = crate::projects::support() else { return refused(code::ABSENT, "Dossier de l’utilisateur introuvable.") };
-    let socket = match editor(&folder.join(link::FOLDER), words.project.as_deref()) {
+    let Some(settings) = crate::projects::support() else { return refused(code::ABSENT, "Dossier de l’utilisateur introuvable.") };
+    let folder = match link::folder(&settings) {
+        Ok(folder) => folder,
+        Err(error) => return refused(code::ABSENT, error),
+    };
+    let socket = match editor(&folder, words.project.as_deref()) {
         Ok(socket) => socket,
         Err(answer) => return answer,
     };

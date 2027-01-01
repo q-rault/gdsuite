@@ -23,6 +23,13 @@ pub(crate) fn only_me(folder: &Path) -> std::io::Result<()> {
     std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
 }
 
+/// Whether this is a folder of this user, and not a link, where nobody else can write.
+pub(crate) fn mine(folder: &Path) -> bool {
+    // SAFETY: it only reads the user of this process.
+    let me = unsafe { libc::geteuid() };
+    folder.symlink_metadata().is_ok_and(|found| found.is_dir() && found.uid() == me && found.mode() & 0o022 == 0)
+}
+
 pub(crate) fn executable(info: &std::fs::Metadata) -> bool {
     info.permissions().mode() & 0o111 != 0
 }

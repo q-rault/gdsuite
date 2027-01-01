@@ -32,6 +32,16 @@ pub(crate) fn support(home: &Path) -> PathBuf {
     home.join("AppData/Roaming")
 }
 
+/// Windows has no folder of this user with a shorter path than that of the settings.
+pub(crate) fn short_folder() -> Option<PathBuf> {
+    None
+}
+
+/// Whether nobody else can write there: only asked of a `short_folder`.
+pub(crate) fn mine(_: &Path) -> bool {
+    false
+}
+
 /// The projects that Godot's own list knows.
 pub(crate) fn godot_projects(home: &Path) -> PathBuf {
     support(home).join("Godot/projects.cfg")

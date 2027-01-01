@@ -166,6 +166,20 @@ pub(crate) fn support(home: &Path) -> PathBuf {
     home.join("Library/Application Support")
 }
 
+/// A folder with a short path that the system gives to this user alone: /var/folders/…/0. The
+/// temporary one beside it is emptied after a few days, and an editor may stay open longer.
+pub(crate) fn short_folder() -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let mut path = vec![0u8; 1024];
+    // SAFETY: the system writes at most this length, its final zero included.
+    let length = unsafe { libc::confstr(libc::_CS_DARWIN_USER_DIR, path.as_mut_ptr().cast(), path.len()) };
+    if length < 2 || length > path.len() {
+        return None;
+    }
+    path.truncate(length - 1);
+    Some(std::ffi::OsString::from_vec(path).into())
+}
+
 /// The projects that Godot's own list knows.
 pub(crate) fn godot_projects(home: &Path) -> PathBuf {
     support(home).join("Godot/projects.cfg")
