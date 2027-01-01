@@ -120,7 +120,7 @@ def refusals(session):
     assert "boucle" in session.refused("drag", "file:game.tscn", "row:GridMap")
     # Then a file of the wrong kind: the editor stopped there.
     status, answer = session.answer("drag", "file:icon.webp", "prop:mesh")
-    assert status == 1 and "ne convient pas" in answer["error"] and "ended" not in answer, answer
+    assert status == 1 and "ne va pas dans mesh" in answer["error"] and "ended" not in answer, answer
     state = session.do("state")
     assert state["undo"] == [] and session.do("text")["text"] == before, state
     print("SESSION REFUSED PASS reported, and the session goes on")

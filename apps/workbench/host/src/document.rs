@@ -896,35 +896,38 @@ impl Document {
         }))
     }
 
-    /// Fills an empty resource slot of a node, or of a resource it embeds, with
-    /// a new embedded resource. The new section goes before the first section
-    /// that uses it, where Godot expects it.
+    /// Puts a new embedded resource in a slot of a node, or of a resource it embeds, and gives
+    /// its id. The new section goes before the first section that uses it, where Godot expects it.
+    /// `stored` is whether Godot loaded a value from the scene: it goes, with what it alone used.
     pub fn new_sub_resource(
         &self,
         path: &str,
         owner: &str,
         property: &str,
         class: &str,
+        stored: bool,
         order: &[String],
-    ) -> Result<SceneChange, String> {
-        let text = plan_new_sub_resource(&self.text, path, owner, property, class, order)?;
+    ) -> Result<(SceneChange, String), String> {
+        let (text, id) = plan_new_sub_resource(&self.text, path, owner, property, class, stored, order)?;
         let selection = vec![path.to_owned()];
-        Ok(SceneChange { text, before: selection.clone(), after: selection, operation: SceneOperation::Property, file: None })
+        Ok((SceneChange { text, before: selection.clone(), after: selection, operation: SceneOperation::Property, file: None }, id))
     }
 
     /// The same in a resource file of the project: its `[resource]`, or one of
     /// its sub-resources when `owner` names it.
+    #[allow(clippy::too_many_arguments)]
     pub fn new_file_sub_resource(
         &self,
         holder: &str,
         owner: &str,
         property: &str,
         class: &str,
+        stored: bool,
         order: &[String],
         selection: &[String],
-    ) -> Result<SceneChange, String> {
-        let text = plan_new_sub_resource(&self.file_source(holder)?, "", owner, property, class, order)?;
-        Ok(self.file_change(holder, text, selection))
+    ) -> Result<(SceneChange, String), String> {
+        let (text, id) = plan_new_sub_resource(&self.file_source(holder)?, "", owner, property, class, stored, order)?;
+        Ok((self.file_change(holder, text, selection), id))
     }
 
     /// Puts a file of the project in a property of a resource file, or empties it.
@@ -1654,7 +1657,8 @@ fn check_saved_version(path: &Path, saved: &str, what: &str) -> Result<(), Strin
 
 /// The text with a new embedded resource in an empty slot of a node, of an
 /// embedded resource, or of a resource file's `[resource]` (empty `path` and `owner`).
-fn plan_new_sub_resource(source: &str, path: &str, owner: &str, property: &str, class: &str, order: &[String]) -> Result<String, String> {
+/// The text with the new resource, and its id.
+fn plan_new_sub_resource(source: &str, path: &str, owner: &str, property: &str, class: &str, stored: bool, order: &[String]) -> Result<(String, String), String> {
     if class.is_empty() || !class.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_') {
         return Err("Cette classe de ressource n’est pas valide.".into());
     }
@@ -1684,8 +1688,12 @@ fn plan_new_sub_resource(source: &str, path: &str, owner: &str, property: &str, 
     let mut text = source.to_owned();
     text.insert_str(span(user).start, &block);
     let section = owner_section(&text, path, owner)?;
-    let text = write_property(&text, &section, property, None, Some(&format!("SubResource(\"{id}\")")), order)?;
-    external::place_sub_resource(text, &id)
+    // What Godot loaded, if anything: `write_property` refuses any other value.
+    let before = section.properties().find(|entry| stored && entry.key() == property).and_then(|entry| entry.value()).map(|value| value.syntax().text().to_string());
+    let text = write_property(&text, &section, property, before.as_deref(), Some(&format!("SubResource(\"{id}\")")), order)?;
+    let text = external::place_sub_resource(text, &id)?;
+    // The value it replaced may be used nowhere else now: Godot would not save it.
+    Ok((before.map_or_else(|| text.clone(), |before| external::drop_unused(text.clone(), &before)), id))
 }
 
 /// The section that holds a property: a node, an embedded resource, or with
@@ -2333,7 +2341,7 @@ mod tests {
         assert!(document.set_resource_property("Missing", "x", None, Some("1"), &order, &selection).is_err());
         // A new material: its section before the first node, the node line in Godot's order.
         let order = ["material_override".to_owned(), "layers".to_owned()];
-        let created = document.new_sub_resource("Floor", "", "material_override", "StandardMaterial3D", &order).unwrap();
+        let created = document.new_sub_resource("Floor", "", "material_override", "StandardMaterial3D", false, &order).unwrap().0;
         let id = created.text.split("[sub_resource type=\"StandardMaterial3D\" id=\"").nth(1).unwrap().split('"').next().unwrap().to_owned();
         assert!(id.starts_with("StandardMaterial3D_"), "{id}");
         assert!(
@@ -2343,10 +2351,16 @@ mod tests {
         );
         assert!(created.text.contains(&format!("parent=\".\"]\nmaterial_override = SubResource(\"{id}\")\nlayers = 3\n")), "{}", created.text);
         // A resource inside an embedded resource goes before the one that uses it.
-        let nested = document.new_sub_resource("Floor", "Environment_a", "sky", "Sky", &["background_mode".to_owned(), "sky".to_owned()]).unwrap();
+        let nested = document.new_sub_resource("Floor", "Environment_a", "sky", "Sky", false, &["background_mode".to_owned(), "sky".to_owned()]).unwrap().0;
         assert!(nested.text.contains("[gd_scene format=3]\n\n[sub_resource type=\"Sky\" id=\"Sky_"), "{}", nested.text);
         assert!(nested.text.contains("background_mode = 2\nsky = SubResource(\"Sky_"), "{}", nested.text);
-        assert!(document.new_sub_resource("Floor", "", "material_override", "Bad\"Class", &order).is_err());
+        assert!(document.new_sub_resource("Floor", "", "material_override", "Bad\"Class", false, &order).is_err());
+        // Another one in its place: the first goes, since nothing else uses it.
+        let mut document = document;
+        document.commit_reload(created).unwrap();
+        assert!(document.new_sub_resource("Floor", "", "material_override", "ORMMaterial3D", false, &order).is_err(), "Godot did not see the material");
+        let (replaced, other) = document.new_sub_resource("Floor", "", "material_override", "ORMMaterial3D", true, &order).unwrap();
+        assert_eq!(replaced.text, document.text().replace("type=\"StandardMaterial3D\"", "type=\"ORMMaterial3D\"").replace(&id, &other));
     }
 
     #[test]
@@ -2358,7 +2372,7 @@ mod tests {
         let document = Document::open(path).unwrap();
         // material_override comes before mesh, so Godot writes the material before the box.
         let order = ["material_override".to_owned(), "mesh".to_owned()];
-        let created = document.new_sub_resource("Cube", "", "material_override", "StandardMaterial3D", &order).unwrap();
+        let created = document.new_sub_resource("Cube", "", "material_override", "StandardMaterial3D", false, &order).unwrap().0;
         let material = created.text.find("[sub_resource type=\"StandardMaterial3D\"").unwrap();
         assert!(material < created.text.find("[sub_resource type=\"BoxMesh\"").unwrap(), "{}", created.text);
         assert!(created.text.starts_with("[gd_scene format=3]\n\n[sub_resource type=\"StandardMaterial3D\" id=\"StandardMaterial3D_"), "{}", created.text);
@@ -2569,13 +2583,13 @@ mod tests {
         assert!(text.contains("\n[resource]\nalbedo_texture = ExtResource(\""), "{text}");
         assert!(text.ends_with("metallic = 1.0\n"), "{text}");
 
-        let created = document.new_file_sub_resource("res://sol.tres", "", "next_pass", "ShaderMaterial", &order, &[]).unwrap();
+        let created = document.new_file_sub_resource("res://sol.tres", "", "next_pass", "ShaderMaterial", false, &order, &[]).unwrap().0;
         let text = created.file.unwrap().text;
         assert!(text.contains("format=3]\n\n[sub_resource type=\"ShaderMaterial\" id=\""), "{text}");
         assert!(text.contains("\n[resource]\nmetallic = 1.0\nnext_pass = SubResource(\""), "{text}");
         // A file cannot hold a resource the parser cannot read.
         fs::write(root.join("broken.tres"), "[resource\n").unwrap();
-        assert!(document.new_file_sub_resource("res://broken.tres", "", "next_pass", "ShaderMaterial", &order, &[]).is_err());
+        assert!(document.new_file_sub_resource("res://broken.tres", "", "next_pass", "ShaderMaterial", false, &order, &[]).is_err());
     }
 
     #[test]

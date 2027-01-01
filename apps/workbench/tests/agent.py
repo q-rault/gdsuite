@@ -28,6 +28,16 @@ ARRANGE = [{"action": "transform", "node": "Maison/Mur", "position": [0, 0, 3], 
            {"action": "duplicate", "nodes": ["Maison/Mur", "Jardin/Arbre"], "as": ["mur", "arbre"]},
            {"action": "transform", "node": "@mur", "position": [0, 2.5, 3], "scale": [0.5, 1, 1]},
            {"action": "delete", "nodes": ["@arbre", "Maison/Lampe"]}]
+# A platform made from nothing: its box, and the same one to walk on.
+PLATFORM = [{"action": "create", "class": "StaticBody3D", "parent": ".", "name": "Plateforme", "as": "sol"},
+            {"action": "create", "class": "MeshInstance3D", "parent": "@sol", "name": "Forme", "as": "forme"},
+            {"action": "set_property", "node": "@forme", "property": "mesh", "value": {"new": "BoxMesh"}},
+            {"action": "set_property", "node": "@forme", "property": "mesh›size", "value": [6, 1, 6]},
+            {"action": "set_property", "node": "@forme", "property": "material_override", "value": {"file": "res://bois.tres"}},
+            {"action": "create", "class": "CollisionShape3D", "parent": "@sol", "name": "Collision", "as": "collision"},
+            {"action": "set_property", "node": "@collision", "property": "shape", "value": {"new": "BoxShape3D"}},
+            {"action": "set_property", "node": "@collision", "property": "shape›size", "value": [6, 1, 6]},
+            {"action": "transform", "node": "@sol", "position": [5, 1, -1]}]
 LAMP = [{"action": "create", "class": "OmniLight3D", "parent": "Jardin", "name": "Phare"}]
 
 
@@ -322,6 +332,36 @@ def shows_a_resource_file(editor):
     assert result != before == editor.shot(), "the open scene took the colour of the proposal"
 
 
+def shows_and_accepts_new_resources(editor):
+    start = editor.start_again()
+    before = editor.shot()
+    # Without its box, the same platform draws nothing but its marks.
+    editor.propose([action for action in PLATFORM if action.get("node") != "@forme"])
+    empty = editor.shot()
+    editor.do("press", "agent:refuse")
+    number = editor.propose(PLATFORM)
+    assert editor.seen() == start, "the preview changed something"
+    result = editor.shot()
+    assert result not in (before, empty), "the view does not show the new mesh"
+    editor.do("press", "agent:refuse")
+    assert editor.ask(REFUSED, "decision", number)["state"] == "refused"
+    assert editor.seen() == start and editor.shot() == before, "the refusal left something"
+    editor.accept(editor.propose(PLATFORM))
+    state = editor.seen()
+    assert len(state["undo"]) == 1 and 'type="BoxMesh"' in state["text"] and 'type="BoxShape3D"' in state["text"] and 'material_override = ExtResource("2_bois")' in state["text"], state
+    editor.do("run", "Undo")
+    assert editor.seen() == start and editor.shot() == before, "the undo left something"
+    editor.ask(DONE, "apply", json.dumps(PLATFORM))
+    assert editor.text() == state["text"], "the same actions, applied, give another scene"
+    # The example of the help can be pasted in any 3D scene.
+    words = subprocess.run([PROGRAM, "agent", "help"], capture_output=True, text=True, encoding="utf-8", timeout=30).stdout
+    editor.start_again()
+    example = editor.ask(DONE, "apply", words[words.index("[{"):words.rindex("}]") + 2])
+    assert example["created"] == ["Sol"], example
+    refused = editor.ask(REFUSED, "propose", json.dumps([*PLATFORM[:2], PLATFORM[2] | {"value": {"new": "BoxShape3D"}}]), "--why", "Une erreur")
+    assert "Action 3 (set_property)" in refused["error"], refused
+
+
 def closing_takes_the_proposal_back(editor):
     start = editor.start_again()
     editor.propose(LAMP)
@@ -333,7 +373,7 @@ def closing_takes_the_proposal_back(editor):
 
 
 TESTS = [closed_at_first, reads_and_refuses, applies_as_one_edit, shows_without_a_trace, a_click_gives_the_scene_back, accepts_as_one_edit, places_copies_and_deletes, follows_the_scene,
-         waits_for_the_person, a_gesture_leaves_the_preview, shows_a_resource_file, closing_takes_the_proposal_back]
+         waits_for_the_person, a_gesture_leaves_the_preview, shows_a_resource_file, shows_and_accepts_new_resources, closing_takes_the_proposal_back]
 
 
 def main():
@@ -357,7 +397,7 @@ def main():
                         except Refused:
                             pass
         finally:
-            sessions.check("close", editor.name)
+            failed += not editor.close()
     if failed:
         sys.exit(1)
     # As platformer.sh does, for check.sh.

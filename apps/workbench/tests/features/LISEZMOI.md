@@ -9,7 +9,9 @@ une ligne : son titre, les gestes de la personne, puis ce que le vrai Godot en d
 | Renommer un nœud | `select Maison/Lampe` `rename Lanterne` | identique |
 ```
 
-`./check.sh e2e features` les lance tous, sans fenêtre. Workbench fait les gestes, puis le **vrai éditeur de
+`./check.sh e2e features` les lance tous, sans fenêtre, en plusieurs modes à la fois : `features-inspecteur-1`, par
+exemple, a une partie des tests d’`inspecteur.md`. Un fichier qui grandit donne de lui-même un mode de plus. Le journal d’un mode
+arrêté à sa limite finit par le test en cours. Workbench fait les gestes, puis le **vrai éditeur de
 Godot**, lancé sans fenêtre, fait les mêmes. Un Godot relit les deux scènes, et le lanceur les compare.
 
 ## Le résultat
@@ -64,7 +66,7 @@ Les tests des raccourcis et du menu du clic droit (`commands.rs`), ce lanceur et
 2. Si le registre ne dit pas comment Godot refait l’action, ajoutez-lui `replay` :
    [plugin.gd](godot/addons/rejeu/plugin.gd) sait choisir un outil du panneau Scène, cliquer sur un bouton,
    changer une propriété et répondre aux dialogues.
-3. Lancez le test, puis lisez dans `.build/check/features-report.md` ce que l’action a changé. Le test dit que
+3. Lancez le test, puis lisez dans `.build/check/<mode>-report.md` ce que l’action a changé. Le test dit que
    nous faisons comme Godot, pas que les gestes sont ceux que vous vouliez.
 4. Lancez `python3 tools/godot_tools.py page` : la page compte ce que les tests prouvent.
 

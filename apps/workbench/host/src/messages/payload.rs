@@ -256,26 +256,6 @@ pub(crate) struct NodeProperty {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct NodeResourceNew {
-    pub(crate) request: u64,
-    #[serde(default)]
-    pub(crate) error: Option<String>,
-    #[serde(default)]
-    pub(crate) path: String,
-    #[serde(default)]
-    pub(crate) resource: String,
-    #[serde(default)]
-    pub(crate) property: String,
-    #[serde(default)]
-    pub(crate) class: String,
-    #[serde(default)]
-    pub(crate) order: Vec<String>,
-    /// The resource file of the project that holds the slot, or empty for the scene.
-    #[serde(default)]
-    pub(crate) holder: String,
-}
-
-#[derive(Deserialize)]
 pub(crate) struct NodeResourceSave {
     pub(crate) request: u64,
     #[serde(default)]
@@ -296,32 +276,27 @@ pub(crate) struct NodeResourceSave {
     pub(crate) kind: String,
 }
 
+/// What Godot says of a resource put in a property, made there, or taken away.
 #[derive(Deserialize)]
-pub(crate) struct NodeResourceFile {
-    pub(crate) request: u64,
-    #[serde(default)]
-    pub(crate) error: Option<String>,
-    #[serde(default)]
+pub(crate) struct NodeResource {
     pub(crate) path: String,
-    #[serde(default)]
+    /// The embedded resource that holds the slot, or empty for the node itself.
     pub(crate) resource: String,
-    #[serde(default)]
     pub(crate) property: String,
-    /// The file, or empty when the property goes empty.
+    /// The resource file of the project that holds the slot, or empty for the scene.
+    pub(crate) holder: String,
+    /// The class or the file of what was there, or nothing.
+    pub(crate) was: String,
+    /// Whether the scene stores a value for the property now.
+    pub(crate) stored: bool,
+    pub(crate) order: Vec<String>,
+    /// The file to write, or empty: a new resource, or no line at all.
     #[serde(default)]
     pub(crate) file: String,
     #[serde(default, rename = "type")]
     pub(crate) kind: String,
     #[serde(default)]
     pub(crate) uid: String,
-    /// Whether the scene stores a value for the property now.
-    #[serde(default)]
-    pub(crate) stored: bool,
-    #[serde(default)]
-    pub(crate) order: Vec<String>,
-    /// The resource file of the project that holds the slot, or empty for the scene.
-    #[serde(default)]
-    pub(crate) holder: String,
 }
 
 #[derive(Deserialize)]

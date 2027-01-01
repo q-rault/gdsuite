@@ -40,7 +40,7 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Arbre de scène | 43 | 21 | 0 | 10 | 4 | 8 |
-| Inspecteur | 21 | 1 | 0 | 9 | 0 | 11 |
+| Inspecteur | 21 | 2 | 0 | 8 | 0 | 11 |
 
 ### Arbre de scène, fonction par fonction
 
@@ -99,12 +99,12 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | | Fonction | Nos accès, vérifiés | Preuve, ou écart |
 | :---: | --- | --- | --- |
 | ✅ | Change a property |  | Changer une propriété |
+| ✅ | Empty a resource |  | Vider une propriété de sa ressource |
 | ☑️ | Options of the properties |  | `interface` |
 | ☑️ | New resource |  | `resources` |
 | ☑️ | Load a resource |  | `resources` |
 | ☑️ | Save a resource |  | `resources` |
 | ☑️ | Make the resources unique |  | `resources` |
-| ☑️ | Empty a resource |  | `resources` |
 | ☑️ | Preview a material, a mesh or a texture |  | `previews` |
 | ☑️ | Edit a curve or a gradient |  | `materials` |
 | ☑️ | Choose the region of a texture |  | `region` |

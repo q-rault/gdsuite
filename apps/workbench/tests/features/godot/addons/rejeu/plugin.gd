@@ -9,6 +9,8 @@ extends EditorPlugin
 
 ## scene_tree_editor.h: the eye at the end of a row.
 const BUTTON_VISIBILITY := 1
+## editor_resource_picker.h: its name is translated, and its number is not.
+const OBJ_MENU_CLEAR := 3
 var dock: Node
 var menu: PopupMenu
 
@@ -61,6 +63,8 @@ func _step(step: Dictionary) -> String:
 		return "rejeu : no button " + name
 	elif way == "property":
 		return await _set_property(step.answer)
+	elif way == "picker":
+		return await _pick(step.asks, step.answer)
 	elif way == "pose":
 		return await _place(step.answer)
 	elif way.begins_with("dock "):
@@ -106,15 +110,51 @@ func _answer(asks: String, text: String) -> String:
 	return ""
 
 ## The line of the inspector says its new value, as when a person types it. `answer` is its name, then the value.
+## `mesh›size` is a line of the resource that the first property holds.
 func _set_property(answer: String) -> String:
-	EditorInterface.inspect_object(EditorInterface.get_selection().get_selected_nodes()[0])
-	await _frames(3)
 	var name := answer.get_slice(" ", 0)
+	var value := answer.trim_prefix(name + " ")
+	var line := await _line(name)
+	if not line:
+		return "rejeu : no property " + name
+	line.emit_changed(line.get_edited_property(), str_to_var("Vector3(%s)" % value if value.count(",") == 2 and not "(" in value else value))
+	return ""
+
+func _line(name: String) -> EditorProperty:
+	var object: Object = EditorInterface.get_selection().get_selected_nodes()[0]
+	var parts := name.split("›")
+	for part in parts.slice(0, -1):
+		object = object.get(part)
+	EditorInterface.inspect_object(object)
+	await _frames(3)
 	for line: EditorProperty in EditorInterface.get_inspector().find_children("*", "EditorProperty", true, false):
-		if line.get_edited_property() == name:
-			line.emit_changed(name, str_to_var(answer.trim_prefix(name + " ")))
-			return ""
-	return "rejeu : no property " + name
+		if line.get_edited_property() == parts[-1]:
+			return line
+	return null
+
+## The menu of a resource slot: a new one of a class, or nothing. A file comes as the dialog gives it.
+func _pick(asks: String, answer: String) -> String:
+	var name := answer.get_slice(" ", 0)
+	var line := await _line(name)
+	var pickers := line.find_children("*", "EditorResourcePicker", true, false) if line else []
+	if pickers.is_empty():
+		return "rejeu : no slot " + name
+	var picker := pickers[0] as EditorResourcePicker
+	if asks == "resource":
+		picker.edited_resource = load("res://" + answer.get_slice(" ", 1))
+		picker.resource_changed.emit(picker.edited_resource)
+		return ""
+	var arrow := picker.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.toggle_mode and button.is_visible_in_tree()).back() as Button
+	arrow.pressed.emit()
+	await _frames(1)
+	var wanted := answer.get_slice(" ", 1)
+	for list: PopupMenu in picker.find_children("*", "PopupMenu", true, false):
+		for index in list.item_count:
+			if list.get_item_text(index) == wanted or asks == "slot" and list.get_item_id(index) == OBJ_MENU_CLEAR:
+				list.id_pressed.emit(list.get_item_id(index))
+				list.hide()
+				return ""
+	return "the menu has no such line: " + answer
 
 ## Three numbers in 3D, two in 2D, and an angle in degrees: the inspector shows it so, and holds radians.
 func _place(answer: String) -> String:

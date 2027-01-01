@@ -20,10 +20,17 @@ Elle doit d’abord choisir « Autoriser un agent local » dans Workbench.
   gdsuite-workbench agent withdraw
 
 JSON      une liste d’actions, ou - pour la lire sur l’entrée
-  [{\"action\": \"create\", \"class\": \"OmniLight3D\", \"parent\": \".\", \"name\": \"Lampe\", \"as\": \"l\"},
-   {\"action\": \"set_property\", \"node\": \"@l\", \"property\": \"light_energy\", \"value\": 4},
-   {\"action\": \"rename\", \"node\": \"Maison\", \"name\": \"Villa\"},
-   {\"action\": \"reparent\", \"node\": \"@l\", \"parent\": \"Villa\"}]
+  [{\"action\": \"create\", \"class\": \"MeshInstance3D\", \"parent\": \".\", \"name\": \"Sol\", \"as\": \"sol\"},
+   {\"action\": \"set_property\", \"node\": \"@sol\", \"property\": \"mesh\", \"value\": {\"new\": \"BoxMesh\"}},
+   {\"action\": \"set_property\", \"node\": \"@sol\", \"property\": \"mesh›size\", \"value\": [4, 0.5, 4]},
+   {\"action\": \"transform\", \"node\": \"@sol\", \"position\": [0, 1, 0], \"rotation\": [0, 45, 0]},
+   {\"action\": \"duplicate\", \"nodes\": [\"@sol\"], \"as\": [\"copie\"]},
+   {\"action\": \"rename\", \"node\": \"@copie\", \"name\": \"Marche\"},
+   {\"action\": \"reparent\", \"node\": \"@copie\", \"parent\": \"@sol\"},
+   {\"action\": \"delete\", \"nodes\": [\"@copie\"]}]
+Un nœud est un chemin depuis la racine, « . », ou @ et le nom donné par « as ».
+Une ressource est {\"new\": CLASSE}, {\"file\": \"res://…\"}, ou null pour vider.
+
 --file F     lit le JSON dans ce fichier : le plus sûr avec PowerShell, qui retire les guillemets
 --if V       refuse si la scène n’a plus cette version, donnée par state
 --project D  l’éditeur de ce projet, si plusieurs sont ouverts
@@ -178,6 +185,17 @@ mod tests {
         for wrong in [&["run"][..], &[], &["propose", "[]"], &["apply"], &["apply", "{"], &["state", "--why", "x"], &["state", "x"], &["apply", "[]", "--file", "a"], &["text", "--force"], &["decision", "x"], &["scene", "--if"]] {
             assert!(asked(wrong).is_err(), "{wrong:?}");
         }
+    }
+
+    #[test]
+    fn helps_with_every_action() {
+        let example = &HELP[HELP.find("[{").unwrap()..HELP.rfind("}]").unwrap() + 2];
+        let shown: Vec<_> = crate::actions::read(example).unwrap().iter().map(crate::actions::Action::name).collect();
+        // Serde names all those it knows when it refuses one.
+        let all = crate::actions::read(r#"[{"action": "?"}]"#).unwrap_err();
+        let (_, all) = all.split_once("expected one of ").unwrap();
+        let missing: Vec<_> = all.split('`').skip(1).step_by(2).filter(|name| !shown.contains(name)).collect();
+        assert!(missing.is_empty() && all.contains("`create`"), "the help does not show {missing:?}");
     }
 
     #[test]

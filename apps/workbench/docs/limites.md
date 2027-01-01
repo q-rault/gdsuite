@@ -81,9 +81,13 @@ Voir [les actions](actions.md).
 
 - Créer, renommer, changer de parent, modifier une propriété, placer, dupliquer et supprimer sont des actions. Le reste n’en est pas encore.
 - `transform` place un seul nœud : pour plusieurs, écrivez plusieurs actions. Il ne place pas dans le repère du monde.
-- `set_property` ne crée pas de ressource, n’en choisit pas une autre et ne change pas les ancres d’un Control. La visibilité d’un nœud 3D, qui a sa propre case, passe encore par son ancien chemin.
+- ~~`set_property` ne crée pas de ressource et n’en choisit pas une autre.~~ Levée. Il ne crée pas les classes du projet (`class_name`), et ne rend pas une ressource unique. *(ressources par action)*
+- Un script se met par `{"file": …}`, comme tout fichier, mais ne se remplace ni ne se vide ainsi. *(ressources par action)*
+- Les lignes `surface_material_override/N` restent dans la scène quand son maillage part ou a moins de surfaces. Godot les ignore, puis les retire quand il enregistre. *(ressources par action)*
+- Un fichier choisi est déclaré à la place de sa première utilisation. Quand Godot enregistre la scène, il range ces lignes par identifiant, sans rien changer d’autre. *(ressources par action)*
+- `set_property` ne change pas les ancres d’un Control. La visibilité d’un nœud 3D, qui a sa propre case, passe encore par son ancien chemin.
 - `reparent` ne prend que des nœuds 3D de la scène, comme le glisser dans l’arbre.
-- Un enchaînement modifie un seul fichier de ressource au plus.
+- Un enchaînement modifie un seul fichier de ressource au plus. C’est voulu : voir [les actions](actions.md#mettre-une-ressource-dans-une-propriété).
 - Après un renommage, un changement de parent, une duplication ou une suppression, le même enchaînement ne peut pas toujours modifier une propriété qui contient un chemin de nœud, ni déplacer un autre nœud animé : Godot répond avec l’ancien chemin, l’action est refusée et rien ne change. Faites-le dans un second enchaînement.
 - Le calcul réserve l’éditeur le temps d’une réponse de Godot, comme une modification ordinaire.
 

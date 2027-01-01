@@ -35,6 +35,7 @@ pub(crate) enum Action {
     /// The node keeps its place in the world.
     Reparent { node: String, parent: String },
     /// `value` is what the inspector sends: `property` may go on into a resource of the scene, as `mesh›size`.
+    /// A resource slot takes `{"new": "BoxMesh"}`, `{"file": "res://…"}`, or null to go empty.
     SetProperty { node: String, property: String, value: serde_json::Value },
     /// Places a node under its parent, as the inspector shows it: three numbers in 3D, two in 2D
     /// and one angle, in degrees. What is not said stays as it is.
@@ -216,6 +217,8 @@ mod tests {
         for (wrong, part) in [
             (r#"[{"action": "rename", "node": "A", "name": "B"}, {"action": "rename", "node": "A"}]"#, "Action 2 (rename) : missing field `name`"),
             (r#"[{"action": "rename", "node": "A", "name": "B", "nom": "C"}]"#, "Action 1 (rename) : unknown field `nom`"),
+            // `null` empties a slot: it has to be said.
+            (r#"[{"action": "set_property", "node": "A", "property": "mesh"}]"#, "Action 1 (set_property) : missing field `value`"),
             (r#"[{"action": "fly"}]"#, "Action 1 (fly) : unknown variant `fly`"),
             (r#"[3]"#, "Action 1 (sans nom)"),
             (r#"{"action": "rename"}"#, "Il faut une liste"),

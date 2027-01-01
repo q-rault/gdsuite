@@ -3,13 +3,13 @@
 
 use super::resolve::{Part, Step, Tree, follow};
 use super::{Change, Focus, Move, Plan, Refusal};
-use crate::document::{Document, NodeKind, TransformChange, inherited, split_path, with_script};
+use crate::document::{Document, ExternalFile, NodeKind, TransformChange, inherited, split_path, with_script};
 use crate::messages::payload;
 use crate::transform::{Component, Pose};
 use crate::{SceneChange, SceneOperation};
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 /// A name that lives as long as the program, as a kind of node asks: a few bytes, once for each.
@@ -54,7 +54,7 @@ impl Step {
             Self::Create { name, .. } => format!("Création de {name}"),
             Self::Rename { node, name, .. } => format!("Renommage de {} en {name}", last(node)),
             Self::Reparent { node, parent, .. } => format!("Déplacement de {} sous {}", last(node), last(parent)),
-            Self::Set { node, property, .. } => format!("{property} de {}", last(node)),
+            Self::Set { node, property, .. } | Self::Resource { node, property, .. } => format!("{property} de {}", last(node)),
             Self::Transform { node, .. } => format!("Pose de {}", last(node)),
             Self::Duplicate { nodes, .. } => format!("Duplication de {}", several(nodes)),
             Self::Delete { nodes, .. } => format!("Suppression de {}", several(nodes)),
@@ -69,8 +69,8 @@ impl Step {
             Self::Rename { node, name, .. } => format!("Renomme {node} en {name}"),
             Self::Reparent { node, parent, name } if split_path(node).1 == name => format!("Déplace {node} sous {parent}"),
             Self::Reparent { node, parent, name } => format!("Déplace {node} sous {parent}, avec le nom {name}"),
-            Self::Set { node, property, .. } if written.is_empty() => format!("{node} · {property} a déjà cette valeur"),
-            Self::Set { node, .. } => format!("{node} · {}", written.join(" · ")),
+            Self::Set { node, property, .. } | Self::Resource { node, property, .. } if written.is_empty() => format!("{node} · {property} a déjà cette valeur"),
+            Self::Set { node, .. } | Self::Resource { node, .. } => format!("{node} · {}", written.join(" · ")),
             Self::Transform { node, .. } if written.is_empty() => format!("{node} est déjà à cette place"),
             Self::Transform { node, .. } => format!("Place {node} : {}", written.join(" · ")),
             Self::Duplicate { .. } => {
@@ -83,8 +83,12 @@ impl Step {
     }
 }
 
+/// The ids of the resources that the steps make, by what Godot calls them until the scene has them:
+/// `@` and the index of the step.
+type Made = HashMap<String, String>;
+
 /// One step on the draft: what it changes, and the lines that a property writes.
-fn change(draft: &Document, tree: &Tree, step: &Step, fact: Option<&Value>, selection: &[String]) -> Result<(Option<SceneChange>, Vec<String>), String> {
+fn change(draft: &Document, tree: &Tree, step: &Step, fact: Option<&Value>, selection: &[String], index: usize, made: &mut Made) -> Result<(Option<SceneChange>, Vec<String>), String> {
     fn read<T: serde::de::DeserializeOwned>(fact: Option<&Value>) -> Result<T, String> {
         serde_json::from_value(fact.cloned().unwrap_or_default()).map_err(|error| format!("Réponse illisible de Godot. {error}"))
     }
@@ -111,7 +115,8 @@ fn change(draft: &Document, tree: &Tree, step: &Step, fact: Option<&Value>, sele
             };
             draft.reparent(node, parent, &live, before, after, &tracks)?
         }
-        Step::Set { .. } => return property(draft, read(fact)?, selection),
+        Step::Set { .. } => return property(draft, read(fact)?, selection, made),
+        Step::Resource { property, new, file, .. } => return given(draft, property, new.as_deref(), file.as_deref(), read(fact)?, selection, index, made),
         Step::Transform { node, parts } => return placed(draft, node, parts, read(fact)?),
         Step::Duplicate { asked, .. } => {
             let change = draft.duplicate(asked, &live)?;
@@ -208,8 +213,9 @@ fn only_moved(step: &Step, fact: Option<&Value>) -> Option<TransformChange> {
     Some(TransformChange { path: node.clone(), before: parts.first()?.before?, after: parts.last()?.after? })
 }
 
-fn property(draft: &Document, fact: payload::NodeProperty, selection: &[String]) -> Result<(Option<SceneChange>, Vec<String>), String> {
+fn property(draft: &Document, fact: payload::NodeProperty, selection: &[String], made: &Made) -> Result<(Option<SceneChange>, Vec<String>), String> {
     let payload::NodeProperty { path, property, before, after, order, node_paths, changes, resource, file } = fact;
+    let resource = made.get(&resource).cloned().unwrap_or(resource);
     let (old, new) = (before.as_deref(), after.as_deref());
     let change = if !changes.is_empty() {
         draft.set_resource_lines(&file, &resource, &changes, &order, selection)?
@@ -231,6 +237,40 @@ fn property(draft: &Document, fact: payload::NodeProperty, selection: &[String])
     Ok((change, lines))
 }
 
+/// Puts a resource in `slot`, the property as the action says it.
+#[allow(clippy::too_many_arguments)]
+fn given(draft: &Document, slot: &str, new: Option<&str>, asked: Option<&str>, fact: payload::NodeResource, selection: &[String], index: usize, made: &mut Made) -> Result<(Option<SceneChange>, Vec<String>), String> {
+    let payload::NodeResource { path, resource, property, holder, was, stored, order, file, kind, uid } = fact;
+    let owner = made.get(&resource).cloned().unwrap_or(resource);
+    let change = if let Some(class) = new {
+        let (change, id) = if holder.is_empty() {
+            draft.new_sub_resource(&path, &owner, &property, class, stored, &order)?
+        } else {
+            draft.new_file_sub_resource(&holder, &owner, &property, class, stored, &order, selection)?
+        };
+        made.insert(format!("@{index}"), id);
+        change
+    } else {
+        let external = ExternalFile { kind: &kind, uid: &uid, path: &file };
+        let external = (!file.is_empty()).then_some(&external);
+        if holder.is_empty() {
+            draft.set_resource_file(&path, &owner, &property, external, stored, &order)?
+        } else {
+            draft.set_file_resource_file(&holder, &owner, &property, external, stored, &order, selection)?
+        }
+    };
+    let same = match &change.file {
+        Some(file) => draft.file_text(&file.path)? == file.text,
+        None => change.text == draft.text(),
+    };
+    if same {
+        return Ok((None, Vec::new()));
+    }
+    let was = if was.is_empty() { "vide" } else { &was };
+    let now = new.map(|class| format!("nouveau {class}")).or(asked.map(str::to_owned)).unwrap_or("vide".into());
+    Ok((Some(change), vec![format!("{slot} : {was} → {now}")]))
+}
+
 /// The scene that the actions are about.
 pub(super) struct Shown<'a> {
     pub(super) document: &'a Document,
@@ -248,9 +288,10 @@ pub(super) fn write(shown: &Shown<'_>, mut tree: Tree, steps: &[Step], names: &[
     // The words, and the selections, of an action alone.
     let mut alone = None;
     let mut file: Option<String> = None;
+    let mut made = Made::new();
     for (index, step) in steps.iter().enumerate() {
         let refused = |reason| Refusal { index, name: names[index].to_owned(), reason };
-        let (change, written) = change(&draft, &tree, step, facts.get(index), selection).map_err(refused)?;
+        let (change, written) = change(&draft, &tree, step, facts.get(index), selection, index, &mut made).map_err(refused)?;
         changes.push(Change { action: index, text: step.told(&written), changes: change.is_some() });
         let Some(change) = change else { continue };
         if let Some(changed) = &change.file
@@ -447,6 +488,32 @@ mod tests {
         assert!(plan.text().contains("name=\"Lampe\" type=\"Node3D\" parent=\"Villa\"") && !plan.text().contains("Maison"), "{}", plan.text());
         let told: Vec<_> = plan.changes.iter().map(|change| change.text.as_str()).collect();
         assert_eq!((told[0], told[3]), ("Duplique Maison en Maison2", "Supprime Maison et les 3 nœuds à l’intérieur"));
+    }
+
+    #[test]
+    fn a_resource_is_made_then_set_by_the_actions_after() {
+        let (_folder, document) = document();
+        let give = |property: &str, value: Value| json!({"action": "set_property", "node": "Maison/Mur", "property": property, "value": value});
+        let list = json!([give("mesh", json!({"new": "BoxMesh"})), give("mesh›material", json!({"new": "ORMMaterial3D"})), give("mesh›material›metallic", json!(1)), give("mesh›size", json!([4, 1, 4])), give("skin", Value::Null)]);
+        let slot = |resource: &str, property: &str, was: &str, stored: bool| json!({"path": "Maison/Mur", "resource": resource, "property": property, "holder": "", "was": was, "stored": stored, "order": [property]});
+        let set = |resource: &str, property: &str, after: &str| json!({"path": "Maison/Mur", "resource": resource, "property": property, "before": null, "after": after, "order": [property]});
+        let facts = [slot("", "mesh", "", false), slot("@0", "material", "", false), set("@1", "metallic", "1.0"), set("@0", "size", "Vector3(4, 1, 4)"), slot("", "skin", "", false)];
+        let made = plan(&document, list.clone(), &facts, Focus::Keep).unwrap();
+        let text = made.text();
+        let id = |class: &str| text.split(&format!("type=\"{class}\" id=\"")).nth(1).unwrap().split('"').next().unwrap().to_owned();
+        let (mesh, material) = (id("BoxMesh"), id("ORMMaterial3D"));
+        assert!(text.contains(&format!("[sub_resource type=\"ORMMaterial3D\" id=\"{material}\"]\nmetallic = 1.0\n\n[sub_resource type=\"BoxMesh\" id=\"{mesh}\"]\n")), "{text}");
+        assert!(text.contains(&format!("material = SubResource(\"{material}\")")) && text.contains("size = Vector3(4, 1, 4)") && text.contains(&format!("mesh = SubResource(\"{mesh}\")")), "{text}");
+        let told: Vec<_> = made.changes.iter().map(|change| (change.text.as_str(), change.changes)).collect();
+        assert_eq!((told[0], told[4]), (("Maison/Mur · mesh : vide → nouveau BoxMesh", true), ("Maison/Mur · skin a déjà cette valeur", false)));
+        assert_eq!(plan(&document, list, &facts, Focus::Keep).unwrap().text(), text);
+        // Nothing uses the first ones once another takes the slot, or none.
+        let both = json!([give("mesh", json!({"new": "BoxMesh"})), give("mesh›material", json!({"new": "ORMMaterial3D"})), give("mesh", json!({"new": "SphereMesh"})), give("mesh", Value::Null)]);
+        let facts = [facts[0].clone(), facts[1].clone(), slot("", "mesh", "BoxMesh", true), slot("", "mesh", "SphereMesh", true)];
+        let none = plan(&document, both, &facts, Focus::Keep).unwrap();
+        assert_eq!(none.text(), SCENE);
+        assert_eq!(none.changes[2].text, "Maison/Mur · mesh : BoxMesh → nouveau SphereMesh");
+        assert_eq!(none.changes[3].text, "Maison/Mur · mesh : SphereMesh → vide");
     }
 
     #[test]

@@ -417,7 +417,8 @@ func _release_materials(scene: Node) -> void:
 		geometry.material_override = null
 		geometry.material_overlay = null
 		var mesh := geometry as MeshInstance3D
-		if mesh:
+		# Without its mesh, the node still counts surfaces that the renderer has no more.
+		if mesh and mesh.mesh:
 			for surface in mesh.get_surface_override_material_count():
 				mesh.set_surface_override_material(surface, null)
 
@@ -1190,10 +1191,6 @@ func _process(delta: float) -> void:
 				_show_live_value(JSON.parse_string(tail))
 			"live_end":
 				live_value.end()
-			"node_resource_new":
-				_answer(kind, tail, _new_node_resource)
-			"node_resource_file":
-				_answer(kind, tail, _set_node_resource_file)
 			"node_resource_save":
 				_answer(kind, tail, _save_node_resource)
 			"restore_view":
@@ -3534,9 +3531,14 @@ func _scene_value(object: Object, property: String) -> Variant:
 ## Inspector names reach into embedded resources: material_override›albedo_color.
 const CHAIN := "›"
 
+## The resources that a list of actions makes, until the scene has them, each with what stands for its id.
+var tried: Dictionary[Resource, String] = {}
+
 ## The scene id of a resource saved inside the scene, or "" for a file of its own.
 ## A resource of an instanced scene lives in that scene's file: it is not one of these.
 func _embedded_id(value: Variant) -> String:
+	if value is Resource and tried.has(value):
+		return tried[value]
 	var id: Variant = _scene_resource(value as Resource)
 	return id if id is String else ""
 
@@ -3557,6 +3559,8 @@ func _file_resource_id(value: Variant, file: String) -> String:
 	var resource := value as Resource
 	if not resource or file.is_empty():
 		return ""
+	if tried.has(resource):
+		return tried[resource]
 	var path := resource.resource_path
 	var id := resource.resource_scene_unique_id
 	if id.is_empty() or not "::" in path or path.get_slice("::", 0) != file:
@@ -4160,30 +4164,6 @@ func _edit_collection(old: Variant, type: int, slots: Array, raw: Variant, node:
 	array[index] = value
 	return array
 
-## Checks that an empty resource slot can take a new resource of this class,
-## and answers where the host writes it: the node or embedded resource, and
-## the stored properties in Godot's order.
-func _new_node_resource(payload: Variant) -> void:
-	var reply := {"kind": "node_resource_new", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
-	var path := str(payload.get("path", "")) if payload is Dictionary else ""
-	var property := str(payload.get("property", "")) if payload is Dictionary else ""
-	var type := str(payload.get("class", "")) if payload is Dictionary else ""
-	var node := world.get_node_or_null(NodePath(path)) if world and not path.is_empty() else null
-	var target := _resolve(node, property, true) if node else {}
-	var object: Object = target.get("object")
-	var name: String = target.get("property", "")
-	var info := _property_info(object, name) if object else {}
-	if object == node and node and info.is_empty():
-		info = _script_property_info(node, name)
-	if not object or info.is_empty() or not _properties_editable(node) or int(info.usage) & PROPERTY_USAGE_STORAGE == 0 \
-			or _scene_value(object, name) != null or not type in _resource_choices(info):
-		reply["error"] = "Cette ressource ne se crée pas ici."
-		_report(reply)
-		return
-	reply.merge({"path": path, "property": name, "resource": target.resource, "holder": target.file, "class": type,
-		"order": _stored_order(object, name, ClassDB.instantiate(type))})
-	_report(reply)
-
 ## The ext_resource type Godot writes for each resource file, such as Texture2D for an image.
 var external_types := {}
 
@@ -4205,57 +4185,6 @@ func _external_type(resource: Resource) -> String:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(probe))
 		external_types[file] = type
 	return external_types[file]
-
-## Checks that a resource file of the project fits this property, or that the
-## property may go empty, and answers what the host writes: the ext_resource
-## type, uid and path, whether the scene stores a value now, and Godot's order.
-func _set_node_resource_file(payload: Variant) -> void:
-	var reply := {"kind": "node_resource_file", "request": int(payload.get("request", 0)) if payload is Dictionary else 0}
-	var path := str(payload.get("path", "")) if payload is Dictionary else ""
-	var property := str(payload.get("property", "")) if payload is Dictionary else ""
-	var file := str(payload.get("file", "")) if payload is Dictionary else ""
-	var node := world.get_node_or_null(NodePath(path)) if world and not path.is_empty() else null
-	var target := _resolve(node, property, true) if node else {}
-	var object: Object = target.get("object")
-	var name: String = target.get("property", "")
-	var info := _property_info(object, name) if object else {}
-	if not object or info.is_empty() or not _properties_editable(node) or int(info.usage) & PROPERTY_USAGE_STORAGE == 0 \
-			or int(info.type) != TYPE_OBJECT or int(info.hint) != PROPERTY_HINT_RESOURCE_TYPE:
-		reply["error"] = "Cette propriété ne prend pas de ressource ici."
-		_report(reply)
-		return
-	var default: Variant = _property_default(object, name)
-	var stored := not _same_value(_scene_value(object, name), default)
-	var resource: Resource = null
-	if file.is_empty():
-		if default != null:
-			reply["error"] = "Cette propriété ne peut pas rester vide."
-			_report(reply)
-			return
-	else:
-		resource = ResourceLoader.load(file) if file.begins_with("res://") and ResourceLoader.exists(file) else null
-		var fits := false
-		for base: String in str(info.hint_string).split(","):
-			fits = fits or (resource != null and resource.is_class(base))
-		if not fits:
-			reply["error"] = "Ce fichier ne convient pas à cette propriété."
-			_report(reply)
-			return
-		var uid := ResourceLoader.get_resource_uid(file)
-		reply.merge({"type": _external_type(resource), "uid": ResourceUID.id_to_text(uid) if uid != ResourceUID.INVALID_ID else ""})
-		if reply.type.is_empty():
-			reply.erase("type")
-			reply["error"] = "Godot n’enregistre pas ce fichier comme ressource externe."
-			_report(reply)
-			return
-	# A file cannot hold itself.
-	if not file.is_empty() and file == target.file:
-		reply["error"] = "Un fichier ne peut pas se contenir lui-même."
-		_report(reply)
-		return
-	reply.merge({"path": path, "property": name, "resource": target.resource, "file": file, "holder": target.file, "stored": stored,
-		"order": _stored_order(object, name, resource)})
-	_report(reply)
 
 ## Saves a resource the scene embeds as a file of the project, as Godot's
 ## "Save As" does: Godot writes the file in the preview's copy, gives it a uid,

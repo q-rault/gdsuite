@@ -23,7 +23,7 @@ func answer(payload: Dictionary) -> void:
 		if not fact is Dictionary:
 			fact = {"error": "Godot n’a pas pu faire cette action. Le détail est dans la Sortie."}
 		# Nothing looks at the scene after the last step.
-		elif not fact.has("error") and index + 1 < steps.size() and not _do(steps[index], fact) is bool:
+		elif not fact.has("error") and index + 1 < steps.size() and not _do(steps[index], fact, index) is bool:
 			fact = {"error": "Godot n’a pas pu faire cette action. Le détail est dans la Sortie."}
 		if fact.has("error"):
 			reply.failed = index
@@ -32,6 +32,8 @@ func answer(payload: Dictionary) -> void:
 		reply.facts.append(fact)
 	while not undo.is_empty():
 		undo.pop_back().call()
+	engine.tried.clear()
+	engine.edited = {}
 	engine.live_value.resume()
 	engine._report(reply)
 
@@ -47,6 +49,8 @@ func _fact(step: Dictionary) -> Variant:
 			handler = engine._compute_property_edit
 		"transform":
 			return _place(step)
+		"resource":
+			return _give(step)
 		_:
 			return {}
 	return _said(handler, step)
@@ -61,7 +65,7 @@ func _said(handler: Callable, step: Dictionary) -> Variant:
 	return said[0] if said.size() == 1 else null
 
 ## Does one step on the scene shown. True once it is done: an error in a script gives null.
-func _do(step: Dictionary, fact: Dictionary) -> Variant:
+func _do(step: Dictionary, fact: Dictionary, index: int) -> Variant:
 	match str(step.op):
 		"create":
 			var node: Node = ClassDB.instantiate(step["class"])
@@ -85,6 +89,11 @@ func _do(step: Dictionary, fact: Dictionary) -> Variant:
 			node.transform = engine._transform_from_pose(fact.after)
 		"set":
 			_keep_edit(engine.edited)
+		"resource":
+			if step.has("new"):
+				# The host gives it its id, and knows it by its step until then.
+				engine.tried[engine.edited.value] = "@%d" % index
+			return _keep_resource(engine.edited)
 		"duplicate":
 			_duplicate(step.nodes, step.names)
 		"delete":
@@ -163,6 +172,88 @@ func _place_canvas(node: Node, part: Dictionary) -> Dictionary:
 	_keep_edit(engine.edited)
 	return {"lines": [said]}
 
+## What a resource slot takes: a new one (`new`, its class), one of the project (`file`), or nothing.
+## Says where the scene writes it, and what Godot writes of a file.
+func _give(step: Dictionary) -> Dictionary:
+	var node := _node(step.node)
+	if not node or not engine._properties_editable(node):
+		return {"error": "Ce nœud vient d’une autre scène : ouvrez-la pour le modifier."}
+	var property: String = step.property
+	var target: Dictionary = engine._resolve(node, property, true)
+	if target.is_empty():
+		return {"error": "%s ne mène à aucune ressource modifiable : l’emplacement d’avant est vide, ou sa ressource vient d’ailleurs." % property}
+	var object: Object = target.object
+	var name: String = target.property
+	var info: Dictionary = engine._property_info(object, name)
+	var of_script := object == node and info.is_empty()
+	if of_script:
+		info = engine._script_property_info(node, name)
+	if info.is_empty() or int(info.usage) & PROPERTY_USAGE_STORAGE == 0:
+		return {"error": "%s n’a pas de propriété %s à enregistrer." % [object.get_class(), name]}
+	if int(info.type) != TYPE_OBJECT or int(info.hint) != PROPERTY_HINT_RESOURCE_TYPE:
+		return {"error": "%s n’est pas un emplacement de ressource." % property}
+	var attaches := object == node and name == "script"
+	if attaches and engine._detached_script(node) and not engine._instance_base(node):
+		return {"error": "Ce nœud a déjà un script : détachez-le d’abord."}
+	var old: Variant = engine._scene_value(object, name)
+	var default: Variant = engine._script_default(node, name) if of_script else engine._property_default(object, name)
+	var wanted := str(info.hint_string)
+	var takes := ", ".join(Array(wanted.split(",")).filter(func(one: String) -> bool:
+		return not one.begins_with("-") and not Array(wanted.split(",")).any(func(other: String) -> bool: return other != one and ClassDB.is_parent_class(one, other))))
+	var resource: Resource = null
+	var fact := {"path": step.node, "property": name, "resource": target.resource, "holder": target.file, "was": _named(old),
+		"stored": (old != null or default != null) and not engine._same_value(old, default)}
+	if step.has("new"):
+		var type: String = step.new
+		if not ClassDB.class_exists(type) or not ClassDB.is_parent_class(type, "Resource"):
+			return {"error": "Godot n’a pas de classe de ressource « %s »." % type}
+		if not type in engine._resource_choices(info):
+			if _fits(wanted, func(base: String) -> bool: return ClassDB.is_parent_class(type, base)):
+				return {"error": "« %s » ne se crée pas vide : prenez une classe qui l’étend, ou un fichier du projet." % type}
+			return {"error": "« %s » ne va pas dans %s, qui prend %s." % [type, property, takes]}
+		resource = ClassDB.instantiate(type)
+		# The scene writes the same lines: a new material of 2D particles falls down, and stays flat.
+		if type == "ParticleProcessMaterial" and object is GPUParticles2D:
+			resource.particle_flag_disable_z = true
+			resource.gravity = Vector3(0, 98, 0)
+	elif step.has("file"):
+		var file: String = step.file
+		if not file.begins_with("res://") or file != file.simplify_path() or not ResourceLoader.exists(file):
+			return {"error": "Le projet n’a pas de ressource %s." % file}
+		# A file cannot hold itself.
+		if file == target.file:
+			return {"error": "Un fichier ne peut pas se contenir lui-même."}
+		resource = ResourceLoader.load(file)
+		if not resource:
+			return {"error": "Godot ne peut pas lire %s. Le détail est dans la Sortie." % file}
+		if not _fits(wanted, resource.is_class):
+			return {"error": "%s est un %s : il ne va pas dans %s, qui prend %s." % [file, resource.get_class(), property, takes]}
+		if attaches and not resource.get_instance_base_type().is_empty() and not node.is_class(resource.get_instance_base_type()):
+			return {"error": "%s étend %s : il ne va pas sur un %s." % [file, resource.get_instance_base_type(), node.get_class()]}
+		# The instanced scene gives this file already: the line goes.
+		if not engine._same_value(resource, default):
+			var uid := ResourceLoader.get_resource_uid(file)
+			fact.merge({"file": file, "type": engine._external_type(resource), "uid": ResourceUID.id_to_text(uid) if uid != ResourceUID.INVALID_ID else ""})
+			if fact.type.is_empty():
+				return {"error": "Godot n’enregistre pas %s comme ressource externe." % file}
+	elif default != null:
+		return {"error": "%s ne peut pas rester vide : la scène instanciée, ou Godot, lui donne une ressource." % property}
+	fact.order = engine._stored_order(object, name, resource)
+	engine.edited = {"object": object, "name": name, "value": resource, "script": of_script, "attaches": attaches}
+	return fact
+
+## Whether a hint such as Texture2D,-AtlasTexture takes what is of these classes.
+func _fits(hint: String, is_of: Callable) -> bool:
+	var bases := Array(hint.split(","))
+	return bases.any(func(base: String) -> bool: return not base.begins_with("-") and is_of.call(base)) \
+		and not bases.any(func(base: String) -> bool: return base.begins_with("-") and is_of.call(base.substr(1)))
+
+func _named(value: Variant) -> String:
+	var resource := value as Resource
+	if not resource:
+		return ""
+	return resource.get_class() if resource.resource_path.is_empty() or "::" in resource.resource_path else resource.resource_path
+
 ## Copies nodes after the last one of each parent, as the scene will have them.
 func _duplicate(paths: Array, names: Array) -> void:
 	var originals := paths.map(_node)
@@ -180,7 +271,7 @@ func _duplicate(paths: Array, names: Array) -> void:
 		for from: Node in copies:
 			for meta in from.get_meta_list():
 				copies[from].set_meta(meta, _in_copy(from.get_meta(meta), copies))
-			if engine.painted.has(from):
+			if from is MeshInstance3D and engine.painted.has(from):
 				copies[from].material_overlay = engine.painted[from]
 		parent.add_child(copy)
 		copy.name = names[index]
@@ -224,6 +315,43 @@ func _put_back(node: Node3D, from: Node, place: int, name: StringName, pose: Tra
 	from.move_child(node, place)
 	node.name = name
 	node.transform = pose
+
+## Puts a resource in its slot. Godot then forgets what went with the one that leaves, such as
+## the materials of the surfaces of a mesh: all comes back with it.
+func _keep_resource(edited: Dictionary) -> Variant:
+	var object: Object = edited.object
+	if edited.attaches:
+		# As `_detach_scripts` leaves it. The script itself never runs here.
+		var values := {}
+		for info: Dictionary in edited.value.get_script_property_list() if edited.value else []:
+			if engine._script_variable(info):
+				values[str(info.name)] = edited.value.get_property_default_value(info.name)
+		for meta: Array in [[&"__workbench_script", edited.value], [&"__workbench_script_values", values]]:
+			undo.append(object.set_meta.bind(meta[0], object.get_meta(meta[0], null)))
+			object.set_meta(meta[0], meta[1])
+	elif edited.script:
+		_keep_edit(edited)
+	elif edited.name == "material_overlay" and object is MeshInstance3D and engine.painted.has(object):
+		# The selection is drawn with it: see `_scene_value`.
+		undo.append(_paint.bind(object, engine.painted[object]))
+		_paint(object, edited.value)
+	else:
+		var saved := {edited.name: object.get(edited.name)}
+		for info in object.get_property_list():
+			if int(info.usage) & PROPERTY_USAGE_STORAGE and info.name != "script":
+				saved[str(info.name)] = object.get(info.name)
+		undo.append(_restore.bind(object, saved))
+		object.set(edited.name, edited.value)
+	return true
+
+func _paint(mesh: MeshInstance3D, overlay: Material) -> void:
+	engine.painted[mesh] = overlay
+
+func _restore(object: Object, saved: Dictionary) -> void:
+	for name: String in saved:
+		var now: Variant = object.get(name)
+		if typeof(now) != typeof(saved[name]) or now != saved[name]:
+			object.set(name, saved[name])
 
 ## The value that `_compute_property_edit` tried, then took back.
 func _keep_edit(edited: Dictionary) -> void:

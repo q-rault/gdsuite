@@ -23,11 +23,13 @@
 # For the readable tests:
 #   drag      it is a gesture: "node" or "scene" says what is dropped on a node
 #   verb      the word of the step, when the action asks for something
-#   asks      what the dialog of Godot asks: "class", "name", "value", "pose", "file" or "confirm"
+#   asks      what the dialog of Godot asks: "class", "name", "value", "pose", "file" or "confirm";
+#             for a resource slot, "new", a class, "resource", a file, or "slot", nothing more
 #   quiet     it changes nothing in the scene
 #   replay    how Godot does it: "dock N", as editor/docks/scene_tree_dock.h numbers its tools,
 #             "button TEXT", the first words of its tooltip, "eye", at the end of a row, or
-#             "property", a line of the inspector, or "pose", one of its three for the place of a node
+#             "property", a line of the inspector, or "pose", one of its three for the place of a node,
+#             or "picker", the menu of a resource slot
 
 "Scenes and files" = [
   { name = "Save the scene", command = "Save", godot = ["shortcut:editor/save_scene"], keys = "ctrl-s", mac = "cmd-s" },
@@ -138,6 +140,8 @@
 "Inspector" = [
   { name = "Change a property", verb = "set", asks = "value", godot = ["dock:Inspector"], replay = "property", action = "set_property", args = { node = "selected", property = "property", value = "value" }, tests = ["properties"] },
   { name = "Place a node by its position, rotation or scale", verb = "place", asks = "pose", godot = [], replay = "pose", action = "transform", args = { node = "selected", position = "position", rotation = "rotation", scale = "scale" }, tests = ["inspector"] },
+  { name = "Create a resource in a property", verb = "new", asks = "new", godot = [], replay = "picker", action = "set_property", args = { node = "selected", property = "property", value = "value" }, tests = ["new-resource"] },
+  { name = "Choose a file of the project for a property", verb = "choose", asks = "resource", godot = [], replay = "picker", action = "set_property", args = { node = "selected", property = "property", value = "value" }, tests = ["resources"] },
   # The properties and the objects
   { name = "Options of the properties", godot = ["dock:Inspector > Manage object properties."], tests = ["interface"] },
   { name = "Go back to the object edited before", godot = ["dock:Inspector > Go to*"] },
@@ -151,7 +155,7 @@
   { name = "Load a resource", godot = ["dock:Inspector > Extra resource options. > Load Resource...", "shortcut:property_editor/load_resource"], tests = ["resources"] },
   { name = "Save a resource", godot = ["dock:Inspector > Save the currently edited resource.", "dock:Inspector > Extra resource options.", "dock:Inspector > Extra resource options. > Save Resource", "dock:Inspector > Extra resource options. > Save Resource As...", "shortcut:property_editor/save_resource", "shortcut:property_editor/save_resource_as"], tests = ["resources"] },
   { name = "Make the resources unique", godot = ["shortcut:property_editor/make_subresources_unique"], tests = ["resources"] },
-  { name = "Empty a resource", godot = ["shortcut:property_editor/unref_resource"], tests = ["resources"] },
+  { name = "Empty a resource", verb = "clear", asks = "slot", replay = "picker", action = "set_property", args = { node = "selected", property = "property", value = "value" }, godot = ["shortcut:property_editor/unref_resource"], tests = ["resources"] },
   { name = "Copy and paste a resource", godot = ["dock:Inspector > Extra resource options. > Copy Resource", "dock:Inspector > Extra resource options. > Edit Resource from Clipboard", "shortcut:property_editor/copy_resource", "shortcut:property_editor/paste_resource"] },
   { name = "Put a resource back in the scene", godot = ["dock:Inspector > Extra resource options. > Make Resource Built-In"] },
   { name = "Show a resource in the file system", godot = ["dock:Inspector > Extra resource options. > Show in FileSystem", "shortcut:property_editor/show_in_filesystem"] },

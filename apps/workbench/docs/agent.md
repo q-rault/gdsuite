@@ -19,6 +19,7 @@ La connexion est éteinte à chaque lancement, et ce choix n’est pas gardé. L
 
 Le client est l’éditeur lui-même : `gdsuite-workbench agent state`, depuis n’importe quel terminal, PowerShell compris. `agent.sh` est un
 raccourci vers la version que fait `open.sh`. Le client trouve seul l’éditeur ouvert. `--project DOSSIER` en choisit un parmi plusieurs.
+`gdsuite-workbench agent help` montre un exemple de chaque action, sans éditeur ouvert : un test unitaire échoue s’il en manque une.
 
 | Commande | Réponse |
 | --- | --- |

@@ -32,6 +32,7 @@ appliquer, puis les annuler ensemble.
   `@phare/Ampoule` désigne son enfant. Godot interdit `@` dans un nom : une étiquette ne cache jamais un nœud.
 - `value` a la forme que l’inspecteur envoie déjà : un nombre, un texte, `[x, y, z]`, `[r, v, b, a]`,
   `{"node": "@phare"}` pour un nœud. `material›albedo_color` entre dans une ressource de la scène.
+  Une [ressource](#mettre-une-ressource-dans-une-propriété) est `{"new": "BoxMesh"}`, `{"file": "res://mur.tres"}` ou `null`.
 - `nodes` est une liste, même pour un seul nœud. Un nœud et son enfant comptent pour un : l’enfant suit. Le même
   nœud dit deux fois est une erreur.
 - Un argument inconnu ou oublié est une erreur. Un nom déjà pris reçoit un numéro, comme dans Godot, et la
@@ -75,6 +76,46 @@ référence que l’on ne peut pas suivre avec certitude fait refuser l’action
 le faire. Un nœud supprimé, son enfant ou son étiquette ne peuvent plus être la cible d’une action d’après.
 
 La racine et les nœuds d’une instance ne se copient pas et ne se suppriment pas.
+
+## Mettre une ressource dans une propriété
+
+```json
+[
+  {"action": "create", "class": "StaticBody3D", "parent": ".", "name": "Plateforme", "as": "sol"},
+  {"action": "create", "class": "MeshInstance3D", "parent": "@sol", "name": "Forme", "as": "forme"},
+  {"action": "set_property", "node": "@forme", "property": "mesh", "value": {"new": "BoxMesh"}},
+  {"action": "set_property", "node": "@forme", "property": "mesh›size", "value": [4, 0.5, 4]},
+  {"action": "create", "class": "CollisionShape3D", "parent": "@sol", "name": "Collision", "as": "collision"},
+  {"action": "set_property", "node": "@collision", "property": "shape", "value": {"new": "BoxShape3D"}},
+  {"action": "set_property", "node": "@collision", "property": "shape›size", "value": [4, 0.5, 4]},
+  {"action": "transform", "node": "@sol", "position": [3, 1.5, -2]}
+]
+```
+
+| `value` | Effet |
+| --- | --- |
+| `{"new": "BoxMesh"}` | crée une ressource de cette classe, intégrée à la scène |
+| `{"file": "res://mur.tres"}` | met ce fichier du projet |
+| `null` | vide l’emplacement |
+
+- **C’est une valeur de `set_property`, et non une action à part.** Une ressource est la valeur d’une propriété, comme un nombre :
+  les cibles, le nom de la propriété, le libellé et l’annulation sont les mêmes. `{"new": …}` et `{"file": …}` disent leur sens, comme
+  `{"node": …}` : un texte seul ne dirait pas s’il est une classe, un chemin ou un texte. Une autre source s’ajoutera
+  par une autre clé, sans changer celles-ci.
+- L’emplacement peut déjà être rempli. L’ancienne ressource quitte la scène si plus rien ne l’utilise, comme quand Godot enregistre.
+- `mesh›size` règle ensuite la ressource créée, et `mesh›material` en reçoit une autre. Les réglages ne se disent pas dans `{"new": …}` :
+  il n’y a qu’une façon de changer une propriété.
+- Les classes permises sont celles du menu de Godot pour cet emplacement, comme dans l’inspecteur.
+- **Une copie partage ses ressources avec l’original**, comme dans Godot : régler `mesh›size` de l’une change les deux. Pour qu’elle ait
+  la sienne, mettez-lui `{"new": …}`.
+- Une propriété d’un **fichier** de ressource (`mesh›size` après `{"file": …}`) change ce fichier, donc toutes les scènes qui l’utilisent,
+  comme dans l’inspecteur. Un enchaînement en change un seul au plus. Nous gardons cette limite : une étape de l’historique rend la scène et
+  un fichier, et une ressource créée par `{"new": …}` est dans la scène, donc n’est pas comptée. Choisir plusieurs fichiers reste permis.
+- Sont refusés, avec le rang de l’action : une classe inconnue ou qui ne va pas dans l’emplacement, un fichier absent ou du mauvais type,
+  une propriété qui n’est pas un emplacement de ressource, et un nœud qui vient d’une autre scène.
+
+Pendant le calcul, la ressource créée n’a pas encore d’identifiant. Godot la désigne par le rang de son action, et le texte reçoit le vrai,
+tiré de sa place dans la scène : le même enchaînement donne le même fichier.
 
 ## Calculer, puis appliquer
 
@@ -123,4 +164,4 @@ Les scripts et les autres scènes suivent un nœud renommé ou déplacé. Un enc
 
 ## Ce qui n’est pas encore une action
 
-Créer une ressource dans une propriété, copier et coller, changer l’ordre ou le type, et le reste viendront sur le même modèle. Voir aussi [les limites](limites.md).
+Rendre une ressource unique ou l’enregistrer dans un fichier, copier et coller, changer l’ordre ou le type, et le reste viendront sur le même modèle. Voir aussi [les limites](limites.md).

@@ -155,7 +155,13 @@ impl Workbench {
         } else {
             write::write(&self.shown(), tree, &steps, &names, &answer.facts, focus)
         };
-        if let Err(error) = then(self, plan) {
+        let done = then(self, plan);
+        // It was put in a material by these actions.
+        match &done {
+            Ok(()) => self.open_new_shader(cx),
+            Err(_) => self.discard_new_shader(),
+        }
+        if let Err(error) = done {
             self.refuse(error);
         }
         cx.notify();

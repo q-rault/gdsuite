@@ -62,28 +62,6 @@ impl Workbench {
         Flow::Continue(())
     }
 
-    pub(crate) fn on_node_resource_new(&mut self, message: payload::NodeResourceNew, cx: &mut Context<Self>) -> Flow {
-        let payload::NodeResourceNew { request, error, path, resource, property, class, order, holder } = message;
-        if self.properties.pending_edit != Some(request) {
-            return Flow::Break(None);
-        }
-        self.properties.pending_edit = None;
-        let change = match error {
-            Some(error) => Err(error),
-            None if holder.is_empty() => self.document.new_sub_resource(&path, &resource, &property, &class, &order),
-            None => self.document.new_file_sub_resource(&holder, &resource, &property, &class, &order, &self.selected_paths),
-        };
-        let result = change.and_then(|change| self.stage_edit(change));
-        if result.is_ok() {
-            self.resource_created();
-        }
-        if let Err(error) = result {
-            self.refuse_edit("property edit failed", error);
-        }
-        cx.notify();
-        Flow::Continue(())
-    }
-
     pub(crate) fn on_node_resource_save(&mut self, message: payload::NodeResourceSave, cx: &mut Context<Self>) -> Flow {
         let payload::NodeResourceSave { request, error, path, embedded, file, text, uid, kind } = message;
         if self.properties.pending_edit != Some(request) {
@@ -97,30 +75,6 @@ impl Workbench {
         };
         if let Err(error) = result {
             self.refuse_edit("resource save failed", error);
-        }
-        cx.notify();
-        Flow::Continue(())
-    }
-
-    pub(crate) fn on_node_resource_file(&mut self, message: payload::NodeResourceFile, cx: &mut Context<Self>) -> Flow {
-        let payload::NodeResourceFile { request, error, path, resource, property, file, kind, uid, stored, order, holder } = message;
-        if self.properties.pending_edit != Some(request) {
-            return Flow::Break(None);
-        }
-        self.properties.pending_edit = None;
-        let external = document::ExternalFile { kind: &kind, uid: &uid, path: &file };
-        let external = (!file.is_empty()).then_some(&external);
-        let change = match error {
-            Some(error) => Err(error),
-            None if holder.is_empty() => self.document.set_resource_file(&path, &resource, &property, external, stored, &order),
-            None => self.document.set_file_resource_file(&holder, &resource, &property, external, stored, &order, &self.selected_paths),
-        };
-        let result = change.and_then(|change| self.stage_edit(change));
-        if let Err(error) = result {
-            self.discard_new_shader();
-            self.refuse_edit("resource file edit failed", error);
-        } else {
-            self.open_new_shader(cx);
         }
         cx.notify();
         Flow::Continue(())

@@ -71,6 +71,15 @@ pub(super) enum Step {
     },
     Reparent { node: String, parent: String, name: String },
     Set { node: String, property: String, value: Value },
+    /// Puts a resource in a slot: a new one of the class `new`, the one of `file`, or nothing.
+    Resource {
+        node: String,
+        property: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        new: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        file: Option<String>,
+    },
     Transform { node: String, parts: Vec<Part> },
     Duplicate {
         /// Without those inside another one, in the order of the tree.
@@ -102,7 +111,7 @@ pub(super) struct Part {
 impl Step {
     /// Whether only Godot can tell what it writes.
     pub(super) fn asks_godot(&self) -> bool {
-        matches!(self, Self::Reparent { .. } | Self::Set { .. } | Self::Transform { .. })
+        matches!(self, Self::Reparent { .. } | Self::Set { .. } | Self::Resource { .. } | Self::Transform { .. })
     }
 
     /// The path that a node leaves, and the one it takes.
@@ -269,7 +278,7 @@ impl Tree {
                 }
                 self.gone.extend(nodes.iter().cloned());
             }
-            Step::Set { .. } | Step::Transform { .. } | Step::Nothing { .. } => {}
+            Step::Set { .. } | Step::Resource { .. } | Step::Transform { .. } | Step::Nothing { .. } => {}
         }
     }
 }
@@ -385,7 +394,11 @@ fn step(action: &Action, tree: &Tree, labels: &mut Labels, class_of: &dyn Fn(&st
             if tree.rows[0].canvas && matches!(property.as_str(), "anchor_left" | "anchor_top" | "anchor_right" | "anchor_bottom") {
                 return Err("Une ancre change aussi les marges : réglez-la dans l’inspecteur ou dans la vue 2D.".into());
             }
-            Ok(Step::Set { node, property: property.clone(), value: labels.value(value)? })
+            let property = property.clone();
+            Ok(match resource(value)? {
+                Some((new, file)) => Step::Resource { node, property, new, file },
+                None => Step::Set { node, property, value: labels.value(value)? },
+            })
         }
         Action::Transform { node, position, rotation, scale } => {
             let node = labels.path(node)?;
@@ -432,6 +445,20 @@ fn step(action: &Action, tree: &Tree, labels: &mut Labels, class_of: &dyn Fn(&st
             let asked = nodes.iter().map(|node| labels.path(node)).collect::<Result<Vec<_>, _>>()?;
             Ok(Step::Delete { nodes: tree.own(&asked)?, asked })
         }
+    }
+}
+
+/// The class of a new resource, or a file, or neither when the slot goes empty.
+type Given = (Option<String>, Option<String>);
+
+/// What a value puts in a resource slot, or nothing for a value of any other kind.
+fn resource(value: &Value) -> Result<Option<Given>, String> {
+    let Value::Object(fields) = value else { return Ok(value.is_null().then_some((None, None))) };
+    let (new, file) = (fields.get("new"), fields.get("file"));
+    match (new.or(file).map(Value::as_str), fields.len()) {
+        (None, _) => Ok(None),
+        (Some(Some(said)), 1) if !said.is_empty() => Ok(Some((new.map(|_| said.to_owned()), file.map(|_| said.to_owned())))),
+        _ => Err("Une ressource est {\"new\": CLASSE} ou {\"file\": \"res://…\"}, sans rien d’autre.".into()),
     }
 }
 
@@ -487,6 +514,19 @@ pub(super) mod tests {
         assert_eq!(steps[3], Step::Reparent { node: "Villa/Node3D".into(), parent: "Jardin".into(), name: "Node3D".into() });
         let value = json!([{"node": "Jardin/Node3D/Phare"}, {"node": "Villa/Mur"}]);
         assert_eq!(steps[4], Step::Set { node: "Jardin/Node3D/Phare".into(), property: "cible".into(), value });
+    }
+
+    #[test]
+    fn a_resource_is_new_or_a_file_or_nothing() {
+        let give = |value: Value| {
+            let step = steps(json!([{"action": "set_property", "node": "Maison/Mur", "property": "mesh", "value": value}])).unwrap().remove(0);
+            assert!(step.asks_godot());
+            serde_json::to_value(step).unwrap()
+        };
+        assert_eq!(give(json!({"new": "BoxMesh"})), json!({"op": "resource", "node": "Maison/Mur", "property": "mesh", "new": "BoxMesh"}));
+        assert_eq!(give(json!({"file": "res://mur.tres"})), json!({"op": "resource", "node": "Maison/Mur", "property": "mesh", "file": "res://mur.tres"}));
+        assert_eq!(give(Value::Null), json!({"op": "resource", "node": "Maison/Mur", "property": "mesh"}));
+        assert_eq!(give(json!({"node": "Jardin"}))["op"], "set");
     }
 
     #[test]
@@ -547,6 +587,10 @@ pub(super) mod tests {
             (json!({"action": "transform", "node": "Villa", "scale": [1, 2, "3"]}), "Échelle : il faut trois nombres."),
             (json!({"action": "transform", "node": "Villa", "rotation": 90}), "Rotation : il faut trois nombres."),
             (json!({"action": "set_property", "node": "Villa", "property": "position", "value": [1, 2, 3]}), "La pose d’un nœud 3D"),
+            (json!({"action": "set_property", "node": "Villa", "property": "mesh", "value": {"new": "BoxMesh", "size": [1, 2, 3]}}), "Une ressource est"),
+            (json!({"action": "set_property", "node": "Villa", "property": "mesh", "value": {"new": "BoxMesh", "file": "res://a.tres"}}), "Une ressource est"),
+            (json!({"action": "set_property", "node": "Villa", "property": "mesh", "value": {"new": 3}}), "Une ressource est"),
+            (json!({"action": "set_property", "node": "Villa", "property": "mesh", "value": {"file": ""}}), "Une ressource est"),
         ] {
             let refusal = steps(json!([first, wrong])).unwrap_err();
             assert!(refusal.index == 1 && refusal.reason.starts_with(reason), "{refusal}");
