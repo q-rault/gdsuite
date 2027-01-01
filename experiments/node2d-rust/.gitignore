@@ -1,0 +1,4 @@
+/.godot/
+/out/
+__pycache__/
+*.uid
