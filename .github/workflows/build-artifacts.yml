@@ -8,6 +8,9 @@ on:
       nightly:
         type: boolean
         default: false
+    secrets:
+      SPARE_MAC_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -39,13 +42,6 @@ jobs:
             targets: x86_64-pc-windows-msvc
             os: windows-latest
             archive: zip
-          # Both Macs in one job on Apple Silicon, Intel cross-compiled:
-          # macOS runners are the scarce ones (Intel runners even more), and
-          # a release waited for each macOS job it asked for.
-          - name: apple-darwin
-            targets: aarch64-apple-darwin x86_64-apple-darwin
-            os: macos-latest
-            archive: tar.gz
 
     steps:
       - uses: actions/checkout@v5
@@ -118,12 +114,25 @@ jobs:
           name: gdsuite-${{ matrix.name }}
           path: dist/*
 
+  macos:
+    name: Build apple-darwin
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/on-a-mac.yml
+    with:
+      task: archives
+      tag: ${{ inputs.tag }}
+      nightly: ${{ inputs.nightly }}
+    secrets:
+      SPARE_MAC_TOKEN: ${{ secrets.SPARE_MAC_TOKEN }}
+
   # The editor addon zip, for the Asset Store and the GitHub release: it
   # ships the SHA-256 of each archive above, which the addon checks when it
   # downloads gdsuite (scripts/addon_zip.py).
   addon:
     name: Build the editor addon zip
-    needs: build
+    needs: [build, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

@@ -74,8 +74,21 @@ jobs:
     with:
       source: ${{ needs.source.outputs.sha }}
 
+  # The same tests on a Mac.
+  e2e-macos:
+    needs: source
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/on-a-mac.yml
+    with:
+      task: tests
+      sha: ${{ needs.source.outputs.sha }}
+    secrets:
+      SPARE_MAC_TOKEN: ${{ secrets.SPARE_MAC_TOKEN }}
+
   release:
-    needs: [source, e2e]
+    needs: [source, e2e, e2e-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

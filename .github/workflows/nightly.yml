@@ -37,8 +37,26 @@ jobs:
     if: needs.plan.outputs.tag != ''
     uses: ./.github/workflows/e2e.yml
 
+  # The same tests on a Mac.
+  e2e-macos:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/on-a-mac.yml
+    with:
+      task: tests
+    secrets:
+      SPARE_MAC_TOKEN: ${{ secrets.SPARE_MAC_TOKEN }}
+
   artifacts:
-    needs: [plan, e2e]
+    needs: [plan, e2e, e2e-macos]
+    permissions:
+      actions: write
+      contents: read
+    secrets:
+      SPARE_MAC_TOKEN: ${{ secrets.SPARE_MAC_TOKEN }}
     uses: ./.github/workflows/build-artifacts.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}

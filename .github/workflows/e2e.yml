@@ -2,12 +2,17 @@ name: e2e
 
 # Runs gdsuite, with the tools built in, against a real Godot. Cut release
 # runs it first and releases nothing when it fails; it can also be run from
-# the Actions tab.
+# the Actions tab. Linux and Windows here: Nightly and Cut release ask for a Mac
+# beside it, where mac-jobs.yml runs this file again with `mac`.
 on:
   workflow_call:
     inputs:
       source:
         description: Commit to test, including the Godot matrix
+        type: string
+        required: false
+      mac:
+        description: Only test macOS, on the runner with these labels (JSON array)
         type: string
         required: false
   workflow_dispatch:
@@ -24,17 +29,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # mac-jobs.yml can run from another repository.
+          repository: ${{ inputs.mac && 'q-rault/gdsuite' || github.repository }}
           ref: ${{ inputs.source || github.sha }}
-      # Every supported Godot on Linux, the latest on Windows and macOS.
+      # Every supported Godot on Linux, the latest on Windows. On a Mac, the latest.
       - id: versions
         uses: ./.github/actions/godot-versions
         with:
-          latest-on: '["windows-latest", "macos-latest"]'
+          every-version-on: ${{ inputs.mac && '[]' || '["ubuntu-latest"]' }}
+          latest-on: ${{ inputs.mac && '["macos-latest"]' || '["windows-latest"]' }}
 
   e2e:
     name: ${{ matrix.os }}, Godot ${{ matrix.godot }}
     needs: versions
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.mac && fromJSON(inputs.mac) || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -42,7 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # mac-jobs.yml can run from another repository.
+          repository: ${{ inputs.mac && 'q-rault/gdsuite' || github.repository }}
           ref: ${{ inputs.source || github.sha }}
+      # The spare Mac's runner starts without them on its PATH.
+      - if: runner.environment == 'self-hosted'
+        run: printf '%s\n' "$HOME/.cargo/bin" /opt/homebrew/bin >> "$GITHUB_PATH"
       # The runner's own Rust, like ci.yml's test jobs, whose cache this
       # restores: the cache is only for the same Rust version. ci.yml keeps it
       # fresh, except on macOS, which only this workflow tests.

@@ -60,7 +60,8 @@ jobs:
               jobs=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" --jq '
                 .jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
                 | select([.steps[]? | select(.conclusion == "failure") | .name] != ["Require all checks to pass"])
-                | "- \(.name): \(.conclusion)\(if .conclusion == "cancelled" and (.steps | length) == 0 then " (no runner picked it up: rerun it)" else "" end)"')
+                | "- \(.name): \(.conclusion)\(if (.conclusion == "cancelled" and (.steps | length) == 0)
+                    or [.steps[]? | select(.conclusion == "failure") | .name] == ["Wait for a Mac"] then " (no runner picked it up: rerun it)" else "" end)"')
               # Only jobs no runner picked up: rerun them (needs actions:
               # write in the caller), up to the third attempt.
               if [ -n "$jobs" ] && ! printf '%s\n' "$jobs" | grep -vq 'no runner'; then

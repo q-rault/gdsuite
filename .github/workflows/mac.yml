@@ -1,0 +1,49 @@
+# The work of mac-jobs.yml on GitHub's own Macs. on-a-mac.yml starts it.
+name: mac
+
+run-name: "mac: ${{ inputs.task || 'archives and tests' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        options: [archives, tests, engine, workbench, workbench-release]
+        required: true
+      sha:
+        description: Full commit
+        type: string
+        required: true
+      tag:
+        type: string
+      nightly:
+        type: string
+      run:
+        description: The run that built the Engine's package
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/mac.yml
+      - .github/workflows/mac-jobs.yml
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  jobs:
+    name: ${{ matrix.task }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # On a pull request, engine-release.yml and workbench-macos.yml try theirs, and
+        # the release of Workbench takes hours in real windows.
+        task: ${{ fromJSON(inputs.task && format('["{0}"]', inputs.task) || '["archives", "tests"]') }}
+    uses: ./.github/workflows/mac-jobs.yml
+    with:
+      runner: '["macos-latest"]'
+      task: ${{ matrix.task }}
+      sha: ${{ inputs.sha || github.sha }}
+      tag: ${{ inputs.tag || 'v0.0.0' }}
+      nightly: ${{ inputs.nightly == 'true' }}
+      run: ${{ inputs.run }}
