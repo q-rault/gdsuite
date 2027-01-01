@@ -112,6 +112,23 @@ with Godot's imported sample data. The supported source format is unsigned
 8-bit mono PCM at 8 kHz, up to one second. Both game cases now use integer
 Rect2.has_point collision queries, with right and bottom edges excluded.
 
+## Conformance contract v6
+
+The ninth case exports the startup project as a standalone v4 PCK and
+checks the packed trace in both runtimes against the unpacked oracle.
+The [separate interchange test](pack) checks byte equality with PCKPacker.
+
+```sh
+engine/target/debug/gdsuite-engine --export-pack engine/conformance/node2d engine/target/world.pck
+engine/target/debug/gdsuite-engine --path engine/target/world.pck -- 3
+```
+
+Use a new archive path and a dedicated source directory. Export packs
+every regular file except hidden entries and symlinks. Review the input
+before distributing a pack. The startup, play and replay paths accept
+directories or unencrypted source packs. Binary scene conversion, template
+bundling, import remaps and encrypted or embedded packs are outside v6.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+

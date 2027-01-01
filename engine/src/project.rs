@@ -6,7 +6,22 @@ use gdsyntax::resource::{self, Section};
 use crate::value::{Expression, Value};
 use crate::{Node, Position, script};
 
-fn resource_name(root: &Path, path: &str) -> Result<String> {
+pub(crate) enum Source {
+    Directory(std::path::PathBuf),
+    Pack(HashMap<String, Vec<u8>>),
+}
+
+impl Source {
+    pub fn open(path: &Path) -> Result<Self> {
+        if path.is_file() {
+            Ok(Self::Pack(crate::pack::read(path)?))
+        } else {
+            Ok(Self::Directory(path.canonicalize()?))
+        }
+    }
+}
+
+fn resource_name(root: &Source, path: &str) -> Result<String> {
     let parsed = resource::parse(read(root, path)?);
     ensure!(!parsed.has_errors(), "invalid resource");
     let mut sections = parsed.file().sections();
@@ -31,11 +46,20 @@ fn resource_name(root: &Path, path: &str) -> Result<String> {
         .context("expected resource_name")
 }
 
-pub(crate) fn read(root: &Path, uri: &str) -> Result<String> {
+pub(crate) fn read(root: &Source, uri: &str) -> Result<String> {
     Ok(String::from_utf8(read_bytes(root, uri)?)?)
 }
 
-pub(crate) fn read_bytes(root: &Path, uri: &str) -> Result<Vec<u8>> {
+pub(crate) fn read_bytes(root: &Source, uri: &str) -> Result<Vec<u8>> {
+    let root = match root {
+        Source::Directory(root) => root,
+        Source::Pack(files) => {
+            return files
+                .get(uri)
+                .cloned()
+                .with_context(|| format!("missing packed resource {uri}"));
+        }
+    };
     let relative = uri.strip_prefix("res://").context("expected res:// path")?;
     let path = root
         .join(relative)
@@ -57,7 +81,7 @@ fn fields(section: &Section, allowed: &[&str]) -> Result<()> {
 }
 
 pub fn load(path: &Path, input: i32) -> Result<Vec<Node>> {
-    let root = path.canonicalize()?;
+    let root = Source::open(path)?;
     let config = resource::parse_config(read(&root, "res://project.godot")?);
     ensure!(
         !config.has_errors(),

@@ -1,5 +1,6 @@
 mod canvas;
 mod desktop;
+mod pack;
 mod project;
 mod script;
 mod tree;
@@ -47,6 +48,15 @@ struct Node {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if let [mode, root, destination] = args.as_slice()
+        && mode == "--export-pack"
+    {
+        ensure!(
+            !Path::new(destination).exists(),
+            "choose a new archive path"
+        );
+        return pack::export(Path::new(root), Path::new(destination));
+    }
     if let [mode, path, save, actions @ ..] = args.as_slice()
         && (mode == "--play" || mode == "--replay")
     {
