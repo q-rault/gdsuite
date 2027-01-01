@@ -5,6 +5,8 @@ mod navigation;
 mod pack;
 mod project;
 mod script;
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+mod sdl;
 mod tree;
 mod udp;
 mod value;

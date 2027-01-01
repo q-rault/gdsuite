@@ -138,6 +138,14 @@ Eleven headless comparisons now include two more projects.
 | [Spatial routes](conformance/spatial) | Local and inherited Node3D translations, Shader class and mode from a spatial declaration, shortest paths in a directed AStar3D graph | Integer identity-basis transforms only, no shader compilation or 3D rendering, default graph weights, tie behavior unverified |
 | [Loopback](conformance/loopback) | Bind an ephemeral IPv4 port, send an integer Variant to the same socket, wait, receive, close and inspect binding | One-second receive timeout, no external peers, multiplayer or replication |
 
+## Linux desktop host
+
+On Linux x86-64 the same play command uses the system SDL2 runtime
+(libSDL2-2.0.so.0, 2.0.12 or newer). SDL2 is loaded only for interactive
+play. The host scales the software framebuffer 3× and queues unsigned
+mono PCM. The headless contract does not verify physical devices, display
+output or event delivery by the desktop.
+
 ## Native extension coverage
 
 The [extension trial](extension) now checks an explicit descriptor in the
