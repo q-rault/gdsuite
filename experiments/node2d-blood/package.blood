@@ -1,0 +1,5 @@
+Package {
+    name: "motion"
+    version: "0.1.0"
+    entry: "motion.main"
+}
