@@ -22,9 +22,9 @@ authors = ["Quentin Rault"]
 
 [workspace.dependencies]
 gdsyntax = { path = "crates/gdsyntax", version = "0.3.1" }
-gdanalyzer = { path = "crates/gdanalyzer", version = "0.12.2" }
-gdhealth = { path = "crates/gdhealth", version = "=0.6.0" }
-gdcompile = { path = "crates/gdcompile", version = "=0.8.2" }
+gdanalyzer = { path = "crates/gdanalyzer", version = "0.13.0" }
+gdhealth = { path = "crates/gdhealth", version = "=0.6.1" }
+gdcompile = { path = "crates/gdcompile", version = "=0.8.3" }
 gdtest = { path = "crates/gdtest", version = "=0.4.3" }
 gdtest-analysis = { path = "crates/gdtest-analysis", version = "=0.4.2" }
 gdtidy = { path = "crates/gdtidy", version = "=0.6.0" }
@@ -45,7 +45,7 @@ yaml-rust2 = "0.10"
 
 [package]
 name = "gdsuite"
-version = "0.23.0"
+version = "0.23.1"
 edition = "2024"
 rust-version = "1.96"
 authors = ["Quentin Rault"]

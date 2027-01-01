@@ -107,7 +107,7 @@ def gdsuite():
 # What GDSuite Workbench is built from, apart from its own folder. The same as the
 # paths of workbench.yml.
 WORKBENCH_CRATES = re.compile(r"crates/(gdanalyzer|gdsyntax|gdtidy)/(src/|data/|Cargo\.toml$)|Cargo\.(toml|lock)$")
-WORKBENCH_OWN = re.compile(r"apps/workbench/(?!godot/|godot-tools\.toml$|.*\.md$)")
+WORKBENCH_OWN = re.compile(r"apps/workbench/(tests/features/|(?!godot/|godot-tools\.toml$|.*\.md$))")
 WORKBENCH_CI = re.compile(r"\.github/(workflows/workbench\.yml$|actions/(workbench-linux|setup-godot)/)")
 
 

@@ -89,6 +89,8 @@ C’est le vrai éditeur : mêmes commandes, mêmes clics, mêmes touches. Chaqu
 - `state` redonne l’état : statut, sélection, historique, panneaux. Les actions le renvoient aussi.
 - `return` relit le projet, comme quand on revient d’une autre application : après avoir changé
   un fichier de la copie, dans `/private/tmp/swb-session.NOM/project`.
+- `drag A B` prend un contrôle à la souris et le lâche sur un autre, comme `drag row:Mur row:Maison`.
+  `save_branch FICHIER` enregistre la branche choisie sans le dialogue du système.
 - `text` donne le texte de la scène, `resize LARGEUR HAUTEUR` change la taille, `shot FICHIER.png`
   photographie la fenêtre avec la vue 3D.
 - Une commande refusée (`error`) ou une erreur de Godot (`errors`) sort avec le code 1. La session
@@ -156,7 +158,11 @@ avec le nom de l’étape, et rayez une limite quand elle est levée. La section
 commencer** donne l’ordre : ce qui fait perdre du travail passe avant tout le reste.
 
 Quand une étape ajoute ou complète un outil de Godot, changez son état dans
-`godot-tools.toml`, puis lancez `python3 tools/godot_tools.py page` :
+`godot-tools.toml`, puis lancez `python3 tools/godot_tools.py page`.
+Chaque commande a sa ligne dans `host/src/actions.toml`, avec ses éléments de Godot et ses raccourcis.
+Une action qui change la scène a un test lisible dans `tests/features/`, que le vrai Godot refait :
+voir [ses explications](tests/features/LISEZMOI.md). Il n’y en a encore que pour l’arbre de scène.
+
 `docs/couverture.md` ne s’écrit pas à la main. L’ordre des outils à faire part de cette page.
 
 Quand une étape ajoute quelque chose que Godot ne fait pas, ajoutez-le à

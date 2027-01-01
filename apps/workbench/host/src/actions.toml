@@ -1,0 +1,207 @@
+# The actions of GDSuite Workbench, one line for each. The elements of Godot say to which
+# domain of godot-tools.toml a group belongs: one group, one domain.
+#
+# Read by the tests of the shortcuts and of the menu of a node (commands.rs), by the readable
+# tests that the real Godot does again (tests/features.py), and by docs/couverture.md
+# (tools/godot_tools.py), which checks what is written here. After a change: ./check.sh godot.
+#
+#   name      what a person does with it: one function, however many ways lead to it
+#   command   ours, as Debug writes it. `View` stands for every `View(…)`. Without it, the
+#             function has no command
+#   godot     its tools in Godot, as in godot-tools.toml. Empty: Godot does not have it
+#   keys, mac the shortcut of Godot: on Windows and Linux, then on macOS
+#   by        our other ways to it: "menu" for the right click on a node, "button" for the
+#             button of a panel
+#   tests     the mode, or "unit:" and a test, that proves it when tests/features/ does not
+#
+# For the readable tests:
+#   drag      it is a gesture: "node" or "scene" says what is dropped on a node
+#   verb      the word of the step, when the action asks for something
+#   asks      what the dialog of Godot asks: "class", "name", "file" or "confirm"
+#   quiet     it changes nothing in the scene
+#   replay    how Godot does it: "dock N", as editor/docks/scene_tree_dock.h numbers its tools,
+#             "button TEXT", the first words of its tooltip, or "eye", at the end of a row
+
+"Scenes and files" = [
+  { name = "Save the scene", command = "Save", godot = ["shortcut:editor/save_scene"], keys = "ctrl-s", mac = "cmd-s" },
+  { name = "Save the scene as", command = "SaveAs", godot = ["shortcut:editor/save_scene_as"], keys = "ctrl-shift-s", mac = "cmd-shift-s" },
+  { name = "Save all scenes", command = "SaveAll", godot = ["shortcut:editor/save_all_scenes"], keys = "ctrl-alt-shift-s", mac = "cmd-alt-shift-s" },
+  { name = "Quick open", command = "QuickOpen", godot = ["shortcut:editor/quick_open"], keys = "alt-shift-o", mac = "ctrl-cmd-o" },
+  { name = "Quick open a scene", command = "QuickOpenScene", godot = ["shortcut:editor/quick_open_scene"], keys = "ctrl-shift-o", mac = "cmd-shift-o" },
+  { name = "Quick open a script", command = "QuickOpenScript", godot = ["shortcut:editor/quick_open_script"], keys = "ctrl-alt-o", mac = "cmd-alt-o" },
+  { name = "Open a scene", command = "OpenScene", godot = ["shortcut:editor/open_scene"], keys = "ctrl-o", mac = "cmd-o" },
+  { name = "New scene", command = "NewScene", godot = ["shortcut:editor/new_scene"], keys = "ctrl-n", mac = "cmd-n" },
+  { name = "Close the scene", command = "CloseScene", godot = ["shortcut:editor/close_scene"], keys = "ctrl-shift-w", mac = "cmd-w" },
+  { name = "Reopen the closed scene", command = "ReopenScene", godot = ["shortcut:editor/reopen_closed_scene"], keys = "ctrl-shift-t", mac = "cmd-shift-t" },
+  { name = "Next scene", command = "NextScene", godot = ["shortcut:editor/next_tab"], keys = "ctrl-tab", mac = "ctrl-tab" },
+  { name = "Previous scene", command = "PreviousScene", godot = ["shortcut:editor/prev_tab"], keys = "ctrl-shift-tab", mac = "ctrl-shift-tab" },
+  { name = "Undo", command = "Undo", godot = ["menu:Scene > Undo"], keys = "ctrl-z", mac = "cmd-z" },
+  { name = "Redo", command = "Redo", godot = ["menu:Scene > Redo"], keys = "ctrl-shift-z", mac = "cmd-shift-z" },
+  { name = "Quit", command = "Quit", godot = ["shortcut:editor/file_quit"], keys = "ctrl-q", mac = "cmd-q" },
+  { name = "New folder", command = "NewFolder", godot = ["shortcut:filesystem_dock/new_folder"] },
+  { name = "New scene in this folder", command = "NewSceneFile", godot = ["shortcut:filesystem_dock/new_scene"] },
+  { name = "Rename a file", command = "RenameFile", godot = ["shortcut:filesystem_dock/rename"] },
+  { name = "Move a file to the trash", command = "DeleteFile", godot = ["shortcut:filesystem_dock/delete"] },
+  { name = "Add to favorites", command = "AddFavorite", godot = [] },
+  { name = "Remove from favorites", command = "RemoveFavorite", godot = [] },
+  { name = "Import settings", command = "ImportSettings", godot = ["dock:Import"] },
+]
+
+"Window" = [
+  { name = "Editor settings", command = "Layouts", godot = ["shortcut:editor/editor_settings"], keys = "ctrl-,", mac = "cmd-," },
+  { name = "Command palette", command = "Search", godot = ["shortcut:editor/command_palette"], keys = "ctrl-shift-p", mac = "cmd-shift-p" },
+  { name = "Distraction-free mode", command = "DistractionFree", godot = ["shortcut:editor/distraction_free_mode"], keys = "ctrl-shift-f11", mac = "cmd-shift-d" },
+  { name = "Full screen", command = "FullScreen", godot = ["shortcut:editor/fullscreen_mode"], keys = "shift-f11", mac = "ctrl-cmd-f" },
+  { name = "Toggle the bottom panel", command = "BottomPanel", godot = ["shortcut:editor/toggle_last_opened_bottom_panel"], keys = "ctrl-j", mac = "cmd-j" },
+  { name = "2D view", command = "ShowView", godot = ["shortcut:editor/editor_2d"], keys = "ctrl-f1", mac = "ctrl-cmd-1" },
+  { name = "3D view", command = "ShowView", godot = ["shortcut:editor/editor_3d"], keys = "ctrl-f2", mac = "ctrl-cmd-2" },
+  { name = "Script view", command = "ShowScript", godot = ["shortcut:editor/editor_script"], keys = "ctrl-f3", mac = "ctrl-cmd-3" },
+  { name = "Game view", command = "ShowGame", godot = ["shortcut:editor/editor_game"], keys = "ctrl-f4", mac = "ctrl-cmd-4" },
+  { name = "Filter the nodes", command = "FilterNodes", godot = ["shortcut:editor/open_search"], keys = "ctrl-f", mac = "cmd-f" },
+  { name = "Show a panel", command = "TogglePanel", godot = ["menu:Editor > Editor Docks > Animation", "menu:Editor > Editor Docks > Audio", "menu:Editor > Editor Docks > Debugger", "menu:Editor > Editor Docks > FileSystem", "menu:Editor > Editor Docks > Import", "menu:Editor > Editor Docks > Inspector", "menu:Editor > Editor Docks > Output", "menu:Editor > Editor Docks > Scene", "menu:Editor > Editor Docks > Signals", "menu:Editor > Editor Docks > Shader Editor"] },
+  { name = "Reset the layout", command = "ResetLayout", godot = ["menu:Editor > Editor Layout > Default", "shortcut:layout/default"] },
+  { name = "Left panels", command = "LeftPanels", godot = [] },
+  { name = "Right panels", command = "RightPanels", godot = [] },
+  { name = "Next workspace", command = "NextSpace", godot = [] },
+  { name = "Choose a layout", command = "Arrange", godot = [] },
+  { name = "Choose an interface", command = "Profile", godot = [] },
+  { name = "Choose the style", command = "Style", godot = [] },
+  { name = "Choose the colors", command = "Colors", godot = [] },
+  { name = "Light or dark", command = "Mode", godot = [] },
+  { name = "Choose the shortcuts", command = "Keymap", godot = [] },
+  { name = "Choose the text size", command = "TextSize", godot = [] },
+  { name = "Choose the density", command = "Density", godot = [] },
+]
+
+"Scene tree" = [
+  # Create
+  { name = "Add a node", command = "AddNode", verb = "create", asks = "class", godot = ["shortcut:scene_tree/add_child_node", "dock:Scene > Add/Create a New Node."], keys = "ctrl-a", mac = "cmd-a", by = ["menu", "button"], replay = "dock 0" },
+  { name = "Create a node of any class", command = "CreateNode", godot = [], tests = ["new-scene"] },
+  { name = "Choose the root of a new scene", godot = ["dock:Scene > 2D Scene", "dock:Scene > 3D Scene", "dock:Scene > User Interface", "dock:Scene > Other Node"], tests = ["new-scene"] },
+  { name = "Show favorite nodes", godot = ["dock:Scene > Toggle the display of favorite nodes."], tests = ["new-scene"] },
+  { name = "Instantiate a scene", drag = "scene", godot = ["shortcut:scene_tree/instantiate_scene", "dock:Scene > Instantiate a scene file as a Node.*"] },
+  # Copy and delete
+  { name = "Cut", command = "CutNodes", godot = ["shortcut:scene_tree/cut_node"], keys = "ctrl-x", mac = "cmd-x", replay = "dock 3" },
+  { name = "Copy", command = "CopyNodes", quiet = true, godot = ["shortcut:scene_tree/copy_node"], keys = "ctrl-c", mac = "cmd-c", replay = "dock 4" },
+  { name = "Paste as child", command = "PasteNodes", godot = ["shortcut:scene_tree/paste_node"], keys = "ctrl-v", mac = "cmd-v", replay = "dock 5" },
+  { name = "Paste as sibling", command = "PasteBeside", godot = ["shortcut:scene_tree/paste_node_as_sibling"], keys = "ctrl-shift-v", mac = "cmd-shift-v", replay = "dock 6" },
+  { name = "Paste in an empty scene", godot = ["dock:Scene > Paste From Clipboard"] },
+  { name = "Paste as replacement", godot = ["shortcut:scene_tree/paste_node_as_replacement"] },
+  { name = "Duplicate", command = "Duplicate", godot = ["shortcut:scene_tree/duplicate"], keys = "ctrl-d", mac = "cmd-d", by = ["menu"], replay = "dock 16" },
+  { name = "Delete", command = "Delete", asks = "confirm", godot = ["shortcut:scene_tree/delete", "shortcut:scene_tree/delete_no_confirm"], keys = "delete", mac = "delete", by = ["menu"], replay = "dock 22" },
+  # Name, order, reparent
+  { name = "Rename", command = "Rename", verb = "rename", asks = "name", godot = ["shortcut:scene_tree/rename"], keys = "f2", mac = "enter", by = ["menu", "button"], replay = "dock 8" },
+  { name = "Batch rename", command = "BatchRename", godot = ["shortcut:scene_tree/batch_rename"], keys = "shift-f2", mac = "shift-enter", by = ["menu"], tests = ["tree"] },
+  { name = "Access as unique name", command = "UniqueName", godot = ["shortcut:scene_tree/toggle_unique_name"], by = ["menu"], replay = "dock 34" },
+  { name = "Copy the node path", command = "CopyNodePath", quiet = true, godot = ["shortcut:scene_tree/copy_node_path"], keys = "ctrl-shift-c", mac = "cmd-shift-c", by = ["button"] },
+  { name = "Move up", command = "MoveNodeUp", godot = ["shortcut:scene_tree/move_up"], keys = "ctrl-up", mac = "cmd-up", replay = "dock 14" },
+  { name = "Move down", command = "MoveNodeDown", godot = ["shortcut:scene_tree/move_down"], keys = "ctrl-down", mac = "cmd-down", replay = "dock 15" },
+  { name = "Reparent", drag = "node", godot = ["shortcut:scene_tree/reparent"] },
+  { name = "Reparent to a new node", godot = ["shortcut:scene_tree/reparent_to_new_node"] },
+  # Transform
+  { name = "Change type", command = "ChangeType", verb = "change_type", asks = "class", godot = ["shortcut:scene_tree/change_node_type"], by = ["menu"], replay = "dock 10" },
+  { name = "Make scene root", command = "MakeRoot", godot = ["shortcut:scene_tree/make_root"], by = ["menu"], replay = "dock 19" },
+  { name = "Save branch as scene", command = "SaveBranch", verb = "save_branch", asks = "file", godot = ["shortcut:scene_tree/save_branch_as_scene"], by = ["menu"], replay = "dock 20" },
+  # Show, lock, group
+  { name = "Show or hide", command = "ToggleVisibility", godot = ["shortcut:editor/toggle_selected_nodes_visibility"], keys = "h", mac = "h", replay = "eye" },
+  { name = "Lock", command = "LockNodes", godot = ["shortcut:editor/lock_selected_nodes", "dock:2D > Lock selected node*", "dock:3D > Lock selected node*"], keys = "ctrl-l", mac = "cmd-l", by = ["menu"], replay = "button Lock selected" },
+  { name = "Unlock", command = "UnlockNodes", godot = ["shortcut:editor/unlock_selected_nodes", "dock:2D > Unlock selected node*", "dock:3D > Unlock selected node*"], keys = "ctrl-shift-l", mac = "cmd-shift-l", by = ["menu"], replay = "button Unlock selected" },
+  { name = "Group the children", command = "GroupNodes", godot = ["shortcut:editor/group_selected_nodes", "dock:2D > Groups the selected*", "dock:3D > Groups the selected*"], keys = "ctrl-g", mac = "cmd-g", by = ["menu"], replay = "button Groups the" },
+  { name = "Ungroup the children", command = "UngroupNodes", godot = ["shortcut:editor/ungroup_selected_nodes", "dock:2D > Ungroups the selected*", "dock:3D > Ungroups the selected*"], keys = "ctrl-shift-g", mac = "cmd-shift-g", by = ["menu"], replay = "button Ungroups the" },
+  # Instanced scenes and scripts
+  { name = "Editable children", godot = ["shortcut:scene_tree/toggle_editable_children", "plugin:PackedSceneEditorPlugin"], tests = ["editable"] },
+  { name = "Open the scene of an instance", godot = ["shortcut:scene_tree/open_scene_in_editor"] },
+  { name = "Show in the file system", command = "ShowInFiles", quiet = true, godot = ["shortcut:scene_tree/show_in_file_system"], by = ["menu"], tests = ["tree"] },
+  { name = "Attach a script", command = "AttachScript", godot = ["shortcut:scene_tree/attach_script", "dock:Scene > Attach a new or existing script*"], by = ["menu", "button"], tests = ["script"] },
+  { name = "Open the script of a node", command = "OpenScript", quiet = true, godot = [], by = ["menu"], tests = ["script"] },
+  { name = "Detach a script", godot = ["shortcut:scene_tree/detach_script", "dock:Scene > Detach the script*"] },
+  { name = "Extend a script", godot = ["shortcut:scene_tree/extend_script", "dock:Scene > Extend the script*"] },
+  # The panel and its neighbours
+  { name = "Show the scene tree", godot = ["dock:Scene"], tests = ["interface"] },
+  { name = "Open the options of the tree", godot = ["dock:Scene > Extra scene options."] },
+  { name = "Filter by type or by group", godot = ["dock:Scene > Extra scene options. > Filter by*", "dock:Scene > Extra scene options. > Hide Filtered Out Parents"] },
+  { name = "Tree options: expand, center, warnings", godot = ["dock:Scene > Extra scene options. > Auto Expand to Selected", "dock:Scene > Extra scene options. > Center Node on Reparent", "dock:Scene > Extra scene options. > Show Accessibility Warnings"] },
+  { name = "Expand or collapse a whole branch", godot = ["shortcut:scene_tree/expand_collapse_all"] },
+  { name = "Groups of a node and of the project", godot = ["dock:Groups", "dock:Groups > Add a new group.", "shortcut:docks/open_groups"], tests = ["groups"] },
+  { name = "Rename or delete a group with the keyboard", godot = ["shortcut:groups_editor/*"] },
+  { name = "Connect and disconnect a signal", godot = ["dock:Signals", "shortcut:connections_editor/disconnect"], tests = ["signals"] },
+  { name = "Go back to an action of the history", godot = ["dock:History*", "shortcut:docks/open_history"], tests = ["groups"] },
+]
+
+"3D view" = [
+  { name = "Move tool", command = "Tool(Position)", godot = ["shortcut:spatial_editor/tool_move"], keys = "w", mac = "w" },
+  { name = "Rotate tool", command = "Tool(Rotation)", godot = ["shortcut:spatial_editor/tool_rotate"], keys = "e", mac = "e" },
+  { name = "Scale tool", command = "Tool(Scale)", godot = ["shortcut:spatial_editor/tool_scale"], keys = "r", mac = "r" },
+  { name = "Local coordinates", command = "LocalSpace", godot = ["shortcut:spatial_editor/local_coords"], keys = "t", mac = "t" },
+  { name = "Use snap", command = "Snap", godot = ["shortcut:spatial_editor/snap"], keys = "y", mac = "y" },
+  { name = "Snap to floor", command = "SnapToFloor", godot = ["shortcut:spatial_editor/snap_to_floor"], keys = "pagedown", mac = "pagedown" },
+  { name = "Show the grid", command = "ShowGrid", godot = ["shortcut:spatial_editor/view_grid"], keys = "#", mac = "#" },
+  { name = "Focus the selection", command = "Frame", godot = ["shortcut:spatial_editor/focus_aabb"], keys = "f", mac = "f", by = ["menu"] },
+  { name = "Focus the origin", command = "FrameOrigin", godot = ["shortcut:spatial_editor/focus_origin"], keys = "o", mac = "o" },
+  { name = "1 view", command = "Views(1)", godot = ["shortcut:spatial_editor/1_viewport"], keys = "ctrl-1", mac = "cmd-1" },
+  { name = "2 views", command = "Views(2)", godot = ["shortcut:spatial_editor/2_viewports"], keys = "ctrl-2", mac = "cmd-2" },
+  { name = "4 views", command = "Views(4)", godot = ["shortcut:spatial_editor/4_viewports"], keys = "ctrl-4", mac = "cmd-4" },
+  { name = "Move with the pointer", command = "Modal(Position)", godot = ["shortcut:spatial_editor/instant_translate"] },
+  { name = "Rotate with the pointer", command = "Modal(Rotation)", godot = ["shortcut:spatial_editor/instant_rotate"] },
+  { name = "Scale with the pointer", command = "Modal(Scale)", godot = ["shortcut:spatial_editor/instant_scale"] },
+  { name = "Configure snap", command = "SnapSettings", godot = ["dock:3D > Selection options. > Configure Snap...", "shortcut:spatial_editor/configure_snap"] },
+  { name = "View from one side", command = "View", godot = ["dock:3D > Perspective > Top View", "dock:3D > Perspective > Bottom View", "dock:3D > Perspective > Left View", "dock:3D > Perspective > Right View", "dock:3D > Perspective > Front View", "dock:3D > Perspective > Rear View"] },
+  { name = "Show the origin", command = "ShowOrigin", godot = ["dock:3D > View > View Origin", "shortcut:spatial_editor/view_origin"] },
+  { name = "Preview sunlight", command = "PreviewSun", godot = ["dock:3D > Toggle preview sunlight."] },
+  { name = "Preview environment", command = "PreviewEnvironment", godot = ["dock:3D > Toggle preview environment."] },
+  { name = "Sun and environment settings", command = "DaylightSettings", godot = ["dock:3D > Edit Sun and Environment settings."] },
+  { name = "Place a cube, a light and the like", command = "PlaceNode", godot = [] },
+  { name = "Restart the preview", command = "RestartPreview", godot = [] },
+]
+
+"2D view" = [
+  { name = "Smart snap", command = "SmartSnap", godot = ["shortcut:canvas_item_editor/use_smart_snap"], keys = "shift-s", mac = "shift-s" },
+  { name = "Grid snap", command = "GridSnap", godot = ["shortcut:canvas_item_editor/use_grid_snap"], keys = "shift-g", mac = "shift-g" },
+]
+
+"Animation" = [
+  { name = "Play the animation", command = "PlayAnimation", godot = ["shortcut:animation_editor/play_animation"], keys = "d", mac = "d" },
+  { name = "Stop the animation", command = "StopAnimation", godot = ["shortcut:animation_editor/stop_animation"], keys = "s", mac = "s" },
+]
+
+"Scripts" = [
+  { name = "New script", command = "NewScriptFile", godot = ["shortcut:script_editor/new_script"], keys = "ctrl-n", mac = "cmd-n" },
+  { name = "Close the script", command = "CloseScript", godot = ["shortcut:script_editor/close_file"], keys = "ctrl-w", mac = "cmd-w" },
+  { name = "Next script", command = "NextScript", godot = ["shortcut:script_editor/next_script"], keys = "ctrl-shift-.", mac = "cmd-shift-." },
+  { name = "Previous script", command = "PreviousScript", godot = ["shortcut:script_editor/prev_script"], keys = "ctrl-shift-,", mac = "cmd-shift-," },
+  { name = "Go back", command = "GoBack", godot = ["shortcut:script_editor/history_previous"], keys = "alt-left", mac = "alt-cmd-left" },
+  { name = "Find in the script", command = "FindInScript", godot = ["shortcut:script_text_editor/find"], keys = "ctrl-f", mac = "cmd-f" },
+  { name = "Replace in the script", command = "ReplaceInScript", godot = ["shortcut:script_text_editor/replace"], keys = "ctrl-r", mac = "cmd-alt-f" },
+  { name = "Go to line", command = "GotoLine", godot = ["shortcut:script_text_editor/goto_line"], keys = "ctrl-g", mac = "cmd-l" },
+  { name = "Go to function", command = "GotoFunction", godot = ["shortcut:script_text_editor/goto_function"], keys = "ctrl-alt-f", mac = "ctrl-cmd-j" },
+  { name = "Toggle a breakpoint", command = "ToggleBreakpoint", godot = ["shortcut:script_text_editor/toggle_breakpoint"], keys = "f9", mac = "cmd-shift-b" },
+  { name = "Find in files", command = "FindInFiles", godot = ["shortcut:editor/find_in_files"], keys = "ctrl-shift-f", mac = "cmd-shift-f" },
+  { name = "Replace in files", command = "ReplaceInFiles", godot = ["shortcut:editor/replace_in_files"], keys = "ctrl-shift-r", mac = "cmd-shift-r" },
+  { name = "Save the script", command = "SaveScript", godot = ["dock:Script > File > Save", "shortcut:script_editor/save"] },
+  { name = "Go to definition", command = "GotoDefinition", godot = ["shortcut:script_text_editor/goto_symbol"] },
+  { name = "Open as text", command = "OpenAsText", godot = [] },
+  { name = "Format the script", command = "FormatScript", godot = [] },
+]
+
+"Shaders" = [
+  { name = "New shader", command = "NewShaderFile", godot = ["dock:Shader Editor > File > New Shader...", "shortcut:script_editor/new_shader"] },
+]
+
+"Run and debug" = [
+  { name = "Run the project", command = "RunProject", godot = ["shortcut:editor/run_project"], keys = "f5", mac = "cmd-b" },
+  { name = "Run the open scene", command = "RunScene", godot = ["shortcut:editor/run_current_scene"], keys = "f6", mac = "cmd-r" },
+  { name = "Pause the game", command = "DebugPause", godot = ["shortcut:editor/pause_running_project"], keys = "f7", mac = "ctrl-cmd-y" },
+  { name = "Stop the game", command = "StopRun", godot = ["shortcut:editor/stop_running_project"], keys = "f8", mac = "cmd-." },
+  { name = "Step into", command = "DebugStepInto", godot = ["shortcut:debugger/step_into"], keys = "f11", mac = "f11" },
+  { name = "Step over", command = "DebugStepOver", godot = ["shortcut:debugger/step_over"], keys = "f10", mac = "f10" },
+  { name = "Step out", command = "DebugStepOut", godot = ["shortcut:debugger/step_out"], keys = "alt-f11", mac = "alt-f11" },
+  { name = "Continue the game", command = "DebugContinue", godot = ["shortcut:debugger/continue"], keys = "f12", mac = "f12" },
+  { name = "Run the tests of the project", command = "RunTests", godot = [] },
+]
+
+"Project" = [
+  { name = "Open a project", command = "OpenProject", godot = ["shortcut:editor/quit_to_project_list"], keys = "ctrl-shift-q", mac = "ctrl-alt-cmd-q" },
+  { name = "Project settings", command = "ProjectSettings", godot = ["shortcut:editor/project_settings"], keys = "ctrl-shift-,", mac = "cmd-shift-," },
+  { name = "Export the project", command = "ExportProject", godot = ["menu:Project > Export...", "shortcut:editor/export"] },
+  { name = "New project", command = "NewProject", godot = ["shortcut:project_manager/new_project"] },
+]

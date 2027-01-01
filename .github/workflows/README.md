@@ -65,7 +65,7 @@ saves the build caches.
 
 | Workflow | Does |
 | --- | --- |
-| `Cut release` | Tests, bumps the version, tags, then starts `Publish release` |
+| `Cut release` | Tests, bumps the versions of GDSuite and of the changed crates, tags, then starts `Publish release` |
 | `Publish release` | Publishes the tag to crates.io, GitHub and the extension marketplaces |
 | `Publish Workbench release` | Tests in real macOS windows, builds the docs, and publishes a Workbench source release |
 | `Screenshots` | Takes the docs' editor screenshots again |

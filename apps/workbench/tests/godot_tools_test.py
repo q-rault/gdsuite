@@ -2,11 +2,13 @@
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools"))
 sys.dont_write_bytecode = True
 import godot_tools as tools  # noqa: E402
+from features import Action  # noqa: E402
 
 
 def a_list(**changes):
@@ -33,9 +35,84 @@ class GodotTools(unittest.TestCase):
         self.assertTrue(errors[0].startswith("classé deux fois"))
 
     def test_an_entry_cites_what_exists(self):
-        errors = tools.check_tools([{**GRID, "tests": ["no-such-mode"], "commands": ["NoSuchCommand"]}, {**REST, "state": "partial"}])
-        self.assertEqual(len(errors), 4, errors)
-        self.assertEqual(tools.check_tools([{**GRID, "commands": ["ShowGrid"]}]), [])
+        errors = tools.check_tools([{**GRID, "tests": ["no-such-mode"]}, {**REST, "state": "partial"}])
+        self.assertEqual(len(errors), 3, errors)
+        self.assertEqual(tools.check_tools([GRID]), [])
+
+    def test_the_list_of_actions_agrees_with_what_we_have(self):
+        owners, _ = tools.sort_items(tools.items(a_list()), [GRID, {**REST, "state": "declined"}])
+        whole = Action("Grille", "3D", ("dock:3D", "dock:3D > View > *", "plugin:Grid*", "shortcut:grid/*"), command="ShowGrid", keys="g", mac="g", tests=("grid",))
+        tests = [tools.features.Feature("Un test", "3D")]
+        self.assertEqual(tools.check_actions([whole], owners, tests), [])
+
+        def problem(text, *actions, owners=owners):
+            errors = tools.check_actions(actions, owners, tests)
+            self.assertTrue(any(text in error for error in errors), errors)
+
+        problem("n’existe pas", replace(whole, command="NoSuchCommand"))
+        problem("n’existe pas", replace(whole, tests=("no-such-mode",)))
+        problem("ses deux touches", replace(whole, mac=""))
+        problem("ne désigne rien", replace(whole, godot=(*whole.godot, "menu:Nowhere")))
+        problem("est déjà dans", whole, replace(whole, name="Encore"))
+        problem("ont le nom", whole, replace(whole, godot=()))
+        problem("rien ne dit de quel domaine", replace(whole, group="2D", godot=()))
+        other, _ = tools.sort_items(tools.items(a_list()), [GRID, {**REST, "domain": "2D"}])
+        problem("est du domaine 2D, et son groupe de 3D", whole, replace(whole, name="Bake", godot=("dock:3D > Bake",)), owners=other)
+        problem("aucune fonction pour shortcut:grid/show", replace(whole, godot=whole.godot[:3]))
+        absent, _ = tools.sort_items(tools.items(a_list()), [{**GRID, "state": "missing"}, REST])
+        problem("n’avons aucun", whole, owners=absent)
+
+    def test_a_function_counts_once_whatever_leads_to_it(self):
+        owners, _ = tools.sort_items(tools.items(a_list()), [GRID, REST])
+        show = Action("Montrer", "3D", ("dock:3D > View > Grid", "shortcut:grid/show"), command="ShowGrid")
+        bake, bare = Action("Cuire", "3D", ("dock:3D > Bake",)), Action("Panneau", "3D", ("dock:3D",))
+        ours = Action("En plus", "3D", ())
+        test = tools.features.Feature("Un test", "3D", [tools.features.Step(["run", "ShowGrid"], [], show)])
+        row = lambda test: next(line for line in tools.functions_table(owners, [test], [show, bake, bare, ours]) if line.startswith("| 3D |"))
+        self.assertEqual(row(test), "| 3D | 3 | 1 | 0 | 0 | 1 | 1 |")
+        self.assertEqual(row(replace(test, differs="autrement")), "| 3D | 3 | 0 | 1 | 0 | 1 | 1 |")
+        self.assertEqual(row(replace(test, refused=True)), "| 3D | 3 | 0 | 0 | 0 | 2 | 1 |")
+
+    def test_a_table_is_read_or_refused(self):
+        known = [Action("Dupliquer", "", (), command="Duplicate", replay="dock 16"), Action("Renommer", "", (), command="Rename", verb="rename", replay="dock 8"),
+            Action("Cadrer", "", (), command="Frame"), Action("Instancier", "", (), drag="scene")]
+
+        def read(row, rest=""):
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder, "domaine.md")
+                path.write_text(f"# Domaine\n\n{tools.features.HEAD}\n| --- | --- | --- |\n{row}\n\n{rest}", encoding="utf-8")
+                return tools.features.read(path, known)
+
+        [test] = read("| Copier A | `select A B` `run Duplicate` `rename C` | identique |")
+        self.assertEqual((test.domain, test.name, test.refused, test.differs), ("Domaine", "Copier A", False, ""))
+        self.assertEqual([action.name for action in test.actions()], ["Dupliquer", "Renommer"])
+        self.assertEqual(test.steps[-1].answer, "C")
+        self.assertEqual(read("| Poser | `drag a.tscn A` | refusé |")[0].actions(), [known[3]])
+        gap = "### Un\n\n```diff\n- A2: Node\n```\n"
+        [test] = read("| Un | `menu A Duplicate` | refusé, écart : son nom |", gap)
+        self.assertEqual((test.refused, test.differs, test.gap), (True, "son nom", ["- A2: Node"]))
+        for row, rest in (("| Un | `saute A` | identique |", ""), ("| Un | `select A` | identique |", ""), ("| Un | `run Nothing` | identique |", ""),
+                ("| Un | `run Frame` | identique |", ""), ("| Un | `run Duplicate` | presque |", ""), ("| Un | `run Duplicate` | écart : son nom |", ""),
+                ("| Un | `run Duplicate` | identique |", gap), ("| Deux | `run Duplicate` | identique |", gap), ("| Un | `run Duplicate` | identique |\n" * 2, "")):
+            self.assertRaises(ValueError, read, row.strip(), rest)
+
+    def test_a_result_is_judged(self):
+        def judge(before, ours, theirs, answer="", **test):
+            return tools.features.judge(tools.features.Feature("Un", "", **test), before, ours, theirs, answer, lambda one, other: f"{one}{other}")
+
+        self.assertEqual(judge(["a"], ["b"], ["b"]), [])
+        # The same on both sides, because nothing happened on either.
+        self.assertEqual(judge(["a"], ["a"], ["a"]), [f"{tools.features.NOTHING}, ni ici ni dans Godot"])
+        self.assertEqual(len(judge(["a"], ["a"], ["b"])), 2)
+        self.assertEqual(len(judge(["a"], ["b"], ["c"])), 1)
+        self.assertEqual(len(judge(["a"], ["b"], ["b"], "Non")), 1)
+        self.assertEqual(judge(["a"], ["a"], ["a"], "Non", refused=True), [])
+        self.assertEqual(len(judge(["a"], ["a"], ["b"], refused=True)), 1)
+        gap = {"differs": "son nom", "gap": ["['c']['b']"]}
+        self.assertEqual(judge(["a"], ["b"], ["c"], **gap), [])
+        self.assertEqual(len(judge(["a"], ["b"], ["b"], **gap)), 1)
+        self.assertEqual(len(judge(["a"], ["b"], ["d"], **gap)), 1)
+        self.assertEqual(len(judge(["a"], ["a"], ["c"], differs="son nom", gap=["['c']['a']"])), 1)
 
     def test_a_partial_tool_says_which_items_are_not_there(self):
         partial = {**GRID, "state": "partial", "lacks": "le bouton", "without": ["dock:3D > View > *"]}

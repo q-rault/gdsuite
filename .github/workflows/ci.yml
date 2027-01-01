@@ -54,6 +54,7 @@ jobs:
           python3 -B scripts/test_ci_plan.py
           python3 -B scripts/test_nightly.py
           python3 -B scripts/test_publish_workspace.py
+          python3 -B scripts/test_release.py
       # A warning, not a failure: a pull request that changes what users see
       # (commands, settings, messages, the editor addon) and no page of the docs.
       - name: Docs changed with user-facing code?

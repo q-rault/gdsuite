@@ -8,7 +8,7 @@ Un élément est un menu, un bouton, un raccourci, un panneau ou un éditeur sp�
 
 Ce que ce chiffre ne dit pas :
 
-- Tous les éléments comptent pareil, un éditeur entier comme une case à cocher. Une fonction qui a un bouton et un raccourci compte deux fois.
+- Tous les éléments comptent pareil, un éditeur entier comme une case à cocher. Une fonction qui a un bouton et un raccourci compte deux fois ici, et une seule dans le compte par fonctions.
 - Un test prouve qu’un outil marche, pas que chaque détail est identique à Godot.
 - Le contenu des fenêtres de Godot, comme ses réglages, n’est pas compté élément par élément.
 - Ce que Workbench fait en plus n’est pas ici : voir [Différences avec Godot](differences.md).
@@ -32,6 +32,64 @@ Ce que ce chiffre ne dit pas :
 | Jeu et débogage | 104 | 28 | 27 % |
 | Projet | 45 | 10 | 22 % |
 | Aide | 9 | 8 | 89 % |
+
+## Compté en fonctions
+
+Une fonction est ce qu’une personne fait, comme « verrouiller », quel que soit le nombre de menus, de boutons et de raccourcis qui y mènent. La liste, en anglais, est dans [actions.toml](../host/src/actions.toml). Elle n’est complète, et vérifiée comme telle, que dans ces domaines. Un [test lisible](../tests/features/LISEZMOI.md) fait faire la même chose au vrai Godot et compare les deux scènes : le mode `features` échoue si le résultat n’est plus celui de ce tableau.
+
+| Domaine | Fonctions de Godot | ✅ Identiques | ↔️ Avec un écart | ☑️ Testées sans Godot | ❔ Sans test | ⬜ Absentes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arbre de scène | 43 | 18 | 3 | 10 | 4 | 8 |
+
+### Arbre de scène, fonction par fonction
+
+« Nos accès » sont ceux que le mode `features` essaie un par un, avec le même résultat. Les autres accès de Godot sont comptés plus bas, par éléments.
+
+| | Fonction | Nos accès, vérifiés | Preuve, ou écart |
+| :---: | --- | --- | --- |
+| ✅ | Add a node | commande, raccourci, clic droit, bouton | Créer un nœud |
+| ✅ | Instantiate a scene | souris | Déposer une scène sur un nœud |
+| ✅ | Cut | commande, raccourci | Couper et coller |
+| ✅ | Copy | commande, raccourci | Copier et coller |
+| ✅ | Paste as child | commande, raccourci | Copier et coller |
+| ✅ | Delete | commande, raccourci, clic droit | Supprimer un nœud, ses enfants et leurs connexions |
+| ✅ | Access as unique name | commande, clic droit | Donner un nom unique |
+| ✅ | Move up | commande, raccourci | Monter un nœud |
+| ✅ | Move down | commande, raccourci | Descendre un nœud |
+| ✅ | Reparent | souris | Changer de parent à la souris |
+| ✅ | Change type | commande, clic droit | Changer le type |
+| ✅ | Make scene root | commande, clic droit | Prendre un nœud comme racine |
+| ✅ | Save branch as scene | commande | Enregistrer une branche comme scène |
+| ✅ | Show or hide | commande, raccourci | Cacher un nœud |
+| ✅ | Lock | commande, raccourci, clic droit | Verrouiller un nœud |
+| ✅ | Unlock | commande, raccourci, clic droit | Déverrouiller un nœud |
+| ✅ | Group the children | commande, raccourci, clic droit | Regrouper les enfants d’un nœud |
+| ✅ | Ungroup the children | commande, raccourci, clic droit | Dégrouper les enfants d’un nœud |
+| ↔️ | Paste as sibling | commande, raccourci | Coller à côté : le nœud collé va à la fin, et non juste après le nœud choisi |
+| ↔️ | Duplicate | commande, raccourci, clic droit | Dupliquer un nœud : la copie s’appelle « LampeCopy », et non « Lampe2 » |
+| ↔️ | Rename | commande, raccourci, clic droit, bouton | Renommer avec un nom déjà pris : Godot accepte, et numérote le nom : « Arbre2 » |
+| ☑️ | Choose the root of a new scene |  | `new-scene` |
+| ☑️ | Show favorite nodes |  | `new-scene` |
+| ☑️ | Batch rename |  | `tree` |
+| ☑️ | Editable children |  | `editable` |
+| ☑️ | Show in the file system |  | `tree` |
+| ☑️ | Attach a script |  | `script` |
+| ☑️ | Show the scene tree |  | `interface` |
+| ☑️ | Groups of a node and of the project |  | `groups` |
+| ☑️ | Connect and disconnect a signal |  | `signals` |
+| ☑️ | Go back to an action of the history |  | `groups` |
+| ❔ | Paste in an empty scene |  |  |
+| ❔ | Copy the node path |  |  |
+| ❔ | Open the scene of an instance |  |  |
+| ❔ | Open the options of the tree |  |  |
+| ⬜ | Paste as replacement |  |  |
+| ⬜ | Reparent to a new node |  |  |
+| ⬜ | Detach a script |  |  |
+| ⬜ | Extend a script |  |  |
+| ⬜ | Filter by type or by group |  |  |
+| ⬜ | Tree options: expand, center, warnings |  |  |
+| ⬜ | Expand or collapse a whole branch |  |  |
+| ⬜ | Rename or delete a group with the keyboard |  |  |
 
 ## Scènes et fichiers
 

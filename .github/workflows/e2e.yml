@@ -35,6 +35,7 @@ jobs:
     name: ${{ matrix.os }}, Godot ${{ matrix.godot }}
     needs: versions
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}

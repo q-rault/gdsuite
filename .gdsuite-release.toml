@@ -1,5 +1,5 @@
 [suite]
-version = "0.23.0"
+version = "0.23.1"
 manifest_version = 1
 
 # The tools are built into gdsuite: `tested` is the version each one has.
@@ -9,11 +9,11 @@ tested = "==0.4.3"
 
 [tools.gdhealth]
 acquire = { kind = "bundled" }
-tested = "==0.6.0"
+tested = "==0.6.1"
 
 [tools.gdcompile]
 acquire = { kind = "bundled" }
-tested = "==0.8.2"
+tested = "==0.8.3"
 
 [tools.gdtidy]
 acquire = { kind = "bundled" }

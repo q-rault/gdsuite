@@ -291,6 +291,37 @@ impl<V: Named> Host<V> {
         Ok(())
     }
 
+    /// Takes one control with the mouse and leaves it on another one.
+    pub(crate) fn drag(&mut self, from: &str, to: &str) -> Result<(), String> {
+        let mut center = |name: &str| {
+            let hitbox = self.probe(name)?;
+            let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
+            if seen.is_empty() || !self.act(|window, _| hitbox.is_hovered_at(seen.center(), window)) {
+                return Err(format!("{name} cannot be reached: hidden or covered at {:?}", seen.center()));
+            }
+            Ok(seen.center())
+        };
+        let (start, end) = (center(from)?, center(to)?);
+        let button = MouseButton::Left;
+        self.act(|window, cx| {
+            let down = gpui::MouseDownEvent { button, position: start, click_count: 1, ..Default::default() };
+            window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx);
+        });
+        // A drag starts after a few pixels, and the control under it is found when it moves again.
+        for position in [start + (end - start) / 2., end, end] {
+            self.act(|window, cx| {
+                let moved = gpui::MouseMoveEvent { position, pressed_button: Some(button), ..Default::default() };
+                window.dispatch_event(gpui::PlatformInput::MouseMove(moved), cx);
+            });
+            self.draw();
+        }
+        self.act(|window, cx| {
+            let up = gpui::MouseUpEvent { button, position: end, click_count: 1, ..Default::default() };
+            window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
+        });
+        Ok(())
+    }
+
     pub(crate) fn draw(&mut self) {
         self.root.update(&mut self.cx, |view, _| view.controls().clear());
         for _ in 0..2 {

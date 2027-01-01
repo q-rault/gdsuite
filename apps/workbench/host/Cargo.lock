@@ -1959,7 +1959,7 @@ dependencies = [
 
 [[package]]
 name = "gdanalyzer"
-version = "0.12.2"
+version = "0.13.0"
 dependencies = [
  "gdsyntax",
  "serde_json",
@@ -1991,6 +1991,7 @@ dependencies = [
  "serde_json",
  "shared",
  "tempfile",
+ "toml 1.2.3+spec-1.1.0",
  "trash",
  "windows 0.62.2",
  "windows-sys 0.61.2",

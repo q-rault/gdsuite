@@ -14,6 +14,7 @@ on:
       - apps/workbench/godot/**
       - apps/workbench/host/src/**
       - apps/workbench/tests/platformer.sh
+      - apps/workbench/tests/features/**
       - apps/workbench/tests/godot_tools_test.py
       - apps/workbench/tools/**
   pull_request:

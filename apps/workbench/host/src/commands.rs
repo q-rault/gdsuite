@@ -1703,97 +1703,76 @@ mod tests {
     /// The shortcuts of Godot 4.8 on macOS, read from the `ED_SHORTCUT` and
     /// `ED_SHORTCUT_OVERRIDE` lines of its sources, for each command of
     /// Workbench that Godot has too.
+    /// What these tests read in a line of actions.toml.
+    #[derive(Deserialize)]
+    struct Action {
+        name: String,
+        #[serde(default)]
+        command: String,
+        #[serde(default)]
+        by: Vec<String>,
+        keys: Option<String>,
+        mac: Option<String>,
+    }
+
+    impl Action {
+        /// `View` stands for every `View(…)`.
+        fn runs(&self, command: Command) -> bool {
+            let name = format!("{command:?}");
+            name == self.command || name.split('(').next() == Some(&self.command)
+        }
+
+        fn command(&self) -> Command {
+            Command::all().find(|command| self.runs(*command)).unwrap_or_else(|| panic!("{}: no command {}", self.name, self.command))
+        }
+    }
+
+    /// For the whole run: a key of GPUI keeps the text that it comes from.
+    fn actions() -> &'static [Action] {
+        let domains: HashMap<String, Vec<Action>> = toml::from_str(include_str!("actions.toml")).expect("actions.toml");
+        domains.into_values().flatten().collect::<Vec<_>>().leak()
+    }
+
+    #[test]
+    fn every_command_has_its_line_in_the_list_of_actions() {
+        let actions = actions();
+        for command in Command::all() {
+            assert!(actions.iter().any(|action| action.runs(command)), "{command:?} is not in actions.toml");
+        }
+        for action in actions.iter().filter(|action| !action.command.is_empty()) {
+            action.command();
+        }
+    }
+
+    #[test]
+    fn the_menu_of_a_node_is_the_one_of_the_list_of_actions() {
+        let actions = actions();
+        let listed: Vec<_> = actions.iter().filter(|action| action.by.iter().any(|way| way == "menu")).map(Action::command).collect();
+        let shown: Vec<_> = crate::context_menu::TREE.iter().flatten().copied().collect();
+        for command in &shown {
+            assert!(listed.contains(command), "{command:?} is in the menu, not in actions.toml");
+        }
+        for command in &listed {
+            assert!(shown.contains(command), "{command:?} is not in the menu");
+        }
+    }
+
     #[test]
     fn the_godot_keymap_has_the_shortcuts_of_godot_on_macos() {
-        let shortcuts = [
-            ("editor/save_scene", "cmd-s", Command::Save),
-            ("editor/save_scene_as", "cmd-shift-s", Command::SaveAs),
-            ("editor/save_all_scenes", "cmd-alt-shift-s", Command::SaveAll),
-            ("editor/quick_open", "ctrl-cmd-o", Command::QuickOpen),
-            ("editor/quick_open_scene", "cmd-shift-o", Command::QuickOpenScene),
-            ("editor/quick_open_script", "cmd-alt-o", Command::QuickOpenScript),
-            ("scene_tree/cut_node", "cmd-x", Command::CutNodes),
-            ("scene_tree/copy_node", "cmd-c", Command::CopyNodes),
-            ("scene_tree/paste_node", "cmd-v", Command::PasteNodes),
-            ("scene_tree/paste_node_as_sibling", "cmd-shift-v", Command::PasteBeside),
-            ("scene_tree/move_up", "cmd-up", Command::MoveNodeUp),
-            ("scene_tree/move_down", "cmd-down", Command::MoveNodeDown),
-            ("editor/open_scene", "cmd-o", Command::OpenScene),
-            ("editor/new_scene", "cmd-n", Command::NewScene),
-            ("editor/close_scene", "cmd-w", Command::CloseScene),
-            ("editor/reopen_closed_scene", "cmd-shift-t", Command::ReopenScene),
-            ("editor/next_tab", "ctrl-tab", Command::NextScene),
-            ("editor/prev_tab", "ctrl-shift-tab", Command::PreviousScene),
-            ("ui_undo", "cmd-z", Command::Undo),
-            ("ui_redo", "cmd-shift-z", Command::Redo),
-            ("editor/file_quit", "cmd-q", Command::Quit),
-            ("editor/quit_to_project_list", "ctrl-alt-cmd-q", Command::OpenProject),
-            ("editor/project_settings", "cmd-shift-,", Command::ProjectSettings),
-            ("editor/editor_settings", "cmd-,", Command::Layouts),
-            ("editor/command_palette", "cmd-shift-p", Command::Search),
-            ("editor/distraction_free_mode", "cmd-shift-d", Command::DistractionFree),
-            ("editor/fullscreen_mode", "ctrl-cmd-f", Command::FullScreen),
-            ("editor/toggle_last_opened_bottom_panel", "cmd-j", Command::BottomPanel),
-            ("editor/editor_2d", "ctrl-cmd-1", Command::ShowView),
-            ("editor/editor_3d", "ctrl-cmd-2", Command::ShowView),
-            ("editor/editor_script", "ctrl-cmd-3", Command::ShowScript),
-            ("editor/editor_game", "ctrl-cmd-4", Command::ShowGame),
-            ("editor/run_project", "cmd-b", Command::RunProject),
-            ("editor/run_current_scene", "cmd-r", Command::RunScene),
-            ("editor/pause_running_project", "ctrl-cmd-y", Command::DebugPause),
-            ("editor/stop_running_project", "cmd-.", Command::StopRun),
-            ("debugger/step_into", "f11", Command::DebugStepInto),
-            ("debugger/step_over", "f10", Command::DebugStepOver),
-            ("debugger/step_out", "alt-f11", Command::DebugStepOut),
-            ("debugger/continue", "f12", Command::DebugContinue),
-            ("editor/open_search", "cmd-f", Command::FilterNodes),
-            ("scene_tree/add_child_node", "cmd-a", Command::AddNode),
-            ("scene_tree/rename", "enter", Command::Rename),
-            ("scene_tree/batch_rename", "shift-enter", Command::BatchRename),
-            ("scene_tree/duplicate", "cmd-d", Command::Duplicate),
-            ("scene_tree/delete", "delete", Command::Delete),
-            ("scene_tree/copy_node_path", "cmd-shift-c", Command::CopyNodePath),
-            ("editor/toggle_selected_nodes_visibility", "h", Command::ToggleVisibility),
-            ("editor/lock_selected_nodes", "cmd-l", Command::LockNodes),
-            ("editor/unlock_selected_nodes", "cmd-shift-l", Command::UnlockNodes),
-            ("editor/group_selected_nodes", "cmd-g", Command::GroupNodes),
-            ("editor/ungroup_selected_nodes", "cmd-shift-g", Command::UngroupNodes),
-            ("spatial_editor/tool_move", "w", Command::Tool(Component::Position)),
-            ("spatial_editor/tool_rotate", "e", Command::Tool(Component::Rotation)),
-            ("spatial_editor/tool_scale", "r", Command::Tool(Component::Scale)),
-            ("spatial_editor/local_coords", "t", Command::LocalSpace),
-            ("spatial_editor/snap", "y", Command::Snap),
-            ("spatial_editor/snap_to_floor", "pagedown", Command::SnapToFloor),
-            ("canvas_item_editor/use_smart_snap", "shift-s", Command::SmartSnap),
-            ("canvas_item_editor/use_grid_snap", "shift-g", Command::GridSnap),
-            ("spatial_editor/view_grid", "#", Command::ShowGrid),
-            ("spatial_editor/focus_aabb", "f", Command::Frame),
-            ("spatial_editor/focus_origin", "o", Command::FrameOrigin),
-            ("spatial_editor/1_viewport", "cmd-1", Command::Views(1)),
-            ("spatial_editor/2_viewports", "cmd-2", Command::Views(2)),
-            ("spatial_editor/4_viewports", "cmd-4", Command::Views(4)),
-            ("animation_editor/play_animation", "d", Command::PlayAnimation),
-            ("animation_editor/stop_animation", "s", Command::StopAnimation),
-            ("script_editor/new_script", "cmd-n", Command::NewScriptFile),
-            ("script_editor/close_file", "cmd-w", Command::CloseScript),
-            ("script_editor/next_script", "cmd-shift-.", Command::NextScript),
-            ("script_editor/prev_script", "cmd-shift-,", Command::PreviousScript),
-            ("script_editor/history_previous", "alt-cmd-left", Command::GoBack),
-            ("script_text_editor/find", "cmd-f", Command::FindInScript),
-            ("script_text_editor/replace", "cmd-alt-f", Command::ReplaceInScript),
-            ("script_text_editor/goto_line", "cmd-l", Command::GotoLine),
-            ("script_text_editor/goto_function", "ctrl-cmd-j", Command::GotoFunction),
-            ("script_text_editor/toggle_breakpoint", "cmd-shift-b", Command::ToggleBreakpoint),
-            ("editor/find_in_files", "cmd-shift-f", Command::FindInFiles),
-            ("editor/replace_in_files", "cmd-shift-r", Command::ReplaceInFiles),
-        ];
-        for (name, key, command) in shortcuts {
-            assert!(command.shortcuts_on(true, KeymapId::Godot).contains(&key), "{name} is {key} in Godot, {command:?} here has {:?}", command.shortcuts_on(true, KeymapId::Godot));
-            // Menus show the first one: Godot's.
-            if command != Command::ShowView {
-                assert_eq!(command.shortcuts_on(true, KeymapId::Godot)[0], key, "{name}");
+        let actions = actions();
+        let mut seen = 0;
+        for action in actions {
+            let Some(key) = action.mac.as_deref() else { continue };
+            let (name, command) = (&action.name, action.command());
+            let ours = command.shortcuts_on(true, KeymapId::Godot);
+            assert!(ours.contains(&key), "{name} is {key} in Godot, {command:?} here has {ours:?}");
+            // Menus show the first one: Godot's. The 2D and the 3D views share a command.
+            if actions.iter().filter(|other| other.runs(command)).count() == 1 {
+                assert_eq!(ours[0], key, "{name}");
             }
+            seen += 1;
         }
+        assert!(seen >= 80, "only {seen} shortcuts in actions.toml");
     }
 
     #[test]
@@ -1821,91 +1800,16 @@ mod tests {
     /// The keys that Godot 4.8 lists on Windows, for the same commands as on macOS.
     #[test]
     fn outside_macos_the_keys_are_those_of_godot() {
-        for (name, key, command) in [
-            ("editor/save_scene", "ctrl-s", Command::Save),
-            ("editor/save_scene_as", "ctrl-shift-s", Command::SaveAs),
-            ("editor/save_all_scenes", "ctrl-alt-shift-s", Command::SaveAll),
-            ("editor/quick_open", "alt-shift-o", Command::QuickOpen),
-            ("editor/quick_open_scene", "ctrl-shift-o", Command::QuickOpenScene),
-            ("editor/quick_open_script", "ctrl-alt-o", Command::QuickOpenScript),
-            ("scene_tree/cut_node", "ctrl-x", Command::CutNodes),
-            ("scene_tree/copy_node", "ctrl-c", Command::CopyNodes),
-            ("scene_tree/paste_node", "ctrl-v", Command::PasteNodes),
-            ("scene_tree/paste_node_as_sibling", "ctrl-shift-v", Command::PasteBeside),
-            ("scene_tree/move_up", "ctrl-up", Command::MoveNodeUp),
-            ("scene_tree/move_down", "ctrl-down", Command::MoveNodeDown),
-            ("editor/open_scene", "ctrl-o", Command::OpenScene),
-            ("editor/new_scene", "ctrl-n", Command::NewScene),
-            ("editor/close_scene", "ctrl-shift-w", Command::CloseScene),
-            ("editor/reopen_closed_scene", "ctrl-shift-t", Command::ReopenScene),
-            ("editor/next_tab", "ctrl-tab", Command::NextScene),
-            ("editor/prev_tab", "ctrl-shift-tab", Command::PreviousScene),
-            ("ui_undo", "ctrl-z", Command::Undo),
-            ("ui_redo", "ctrl-shift-z", Command::Redo),
-            ("editor/file_quit", "ctrl-q", Command::Quit),
-            ("editor/quit_to_project_list", "ctrl-shift-q", Command::OpenProject),
-            ("editor/project_settings", "ctrl-shift-,", Command::ProjectSettings),
-            ("editor/editor_settings", "ctrl-,", Command::Layouts),
-            ("editor/command_palette", "ctrl-shift-p", Command::Search),
-            ("editor/distraction_free_mode", "ctrl-shift-f11", Command::DistractionFree),
-            ("editor/fullscreen_mode", "shift-f11", Command::FullScreen),
-            ("editor/toggle_last_opened_bottom_panel", "ctrl-j", Command::BottomPanel),
-            ("editor/editor_2d", "ctrl-f1", Command::ShowView),
-            ("editor/editor_3d", "ctrl-f2", Command::ShowView),
-            ("editor/editor_script", "ctrl-f3", Command::ShowScript),
-            ("editor/editor_game", "ctrl-f4", Command::ShowGame),
-            ("editor/run_project", "f5", Command::RunProject),
-            ("editor/run_current_scene", "f6", Command::RunScene),
-            ("editor/pause_running_project", "f7", Command::DebugPause),
-            ("editor/stop_running_project", "f8", Command::StopRun),
-            ("debugger/step_into", "f11", Command::DebugStepInto),
-            ("debugger/step_over", "f10", Command::DebugStepOver),
-            ("debugger/step_out", "alt-f11", Command::DebugStepOut),
-            ("debugger/continue", "f12", Command::DebugContinue),
-            ("editor/open_search", "ctrl-f", Command::FilterNodes),
-            ("scene_tree/add_child_node", "ctrl-a", Command::AddNode),
-            ("scene_tree/rename", "f2", Command::Rename),
-            ("scene_tree/batch_rename", "shift-f2", Command::BatchRename),
-            ("scene_tree/duplicate", "ctrl-d", Command::Duplicate),
-            ("scene_tree/delete", "delete", Command::Delete),
-            ("scene_tree/copy_node_path", "ctrl-shift-c", Command::CopyNodePath),
-            ("editor/toggle_selected_nodes_visibility", "h", Command::ToggleVisibility),
-            ("editor/lock_selected_nodes", "ctrl-l", Command::LockNodes),
-            ("editor/unlock_selected_nodes", "ctrl-shift-l", Command::UnlockNodes),
-            ("editor/group_selected_nodes", "ctrl-g", Command::GroupNodes),
-            ("editor/ungroup_selected_nodes", "ctrl-shift-g", Command::UngroupNodes),
-            ("spatial_editor/tool_move", "w", Command::Tool(Component::Position)),
-            ("spatial_editor/tool_rotate", "e", Command::Tool(Component::Rotation)),
-            ("spatial_editor/tool_scale", "r", Command::Tool(Component::Scale)),
-            ("spatial_editor/local_coords", "t", Command::LocalSpace),
-            ("spatial_editor/snap", "y", Command::Snap),
-            ("spatial_editor/snap_to_floor", "pagedown", Command::SnapToFloor),
-            ("canvas_item_editor/use_smart_snap", "shift-s", Command::SmartSnap),
-            ("canvas_item_editor/use_grid_snap", "shift-g", Command::GridSnap),
-            ("spatial_editor/view_grid", "#", Command::ShowGrid),
-            ("spatial_editor/focus_aabb", "f", Command::Frame),
-            ("spatial_editor/focus_origin", "o", Command::FrameOrigin),
-            ("spatial_editor/1_viewport", "ctrl-1", Command::Views(1)),
-            ("spatial_editor/2_viewports", "ctrl-2", Command::Views(2)),
-            ("spatial_editor/4_viewports", "ctrl-4", Command::Views(4)),
-            ("animation_editor/play_animation", "d", Command::PlayAnimation),
-            ("animation_editor/stop_animation", "s", Command::StopAnimation),
-            ("script_editor/new_script", "ctrl-n", Command::NewScriptFile),
-            ("script_editor/close_file", "ctrl-w", Command::CloseScript),
-            ("script_editor/next_script", "ctrl-shift-.", Command::NextScript),
-            ("script_editor/prev_script", "ctrl-shift-,", Command::PreviousScript),
-            ("script_editor/history_previous", "alt-left", Command::GoBack),
-            ("script_text_editor/find", "ctrl-f", Command::FindInScript),
-            ("script_text_editor/replace", "ctrl-r", Command::ReplaceInScript),
-            ("script_text_editor/goto_line", "ctrl-g", Command::GotoLine),
-            ("script_text_editor/goto_function", "ctrl-alt-f", Command::GotoFunction),
-            ("script_text_editor/toggle_breakpoint", "f9", Command::ToggleBreakpoint),
-            ("editor/find_in_files", "ctrl-shift-f", Command::FindInFiles),
-            ("editor/replace_in_files", "ctrl-shift-r", Command::ReplaceInFiles),
-        ] {
+        let actions = actions();
+        let mut seen = 0;
+        for action in actions {
+            let Some(key) = action.keys.as_deref() else { continue };
+            let (name, command) = (&action.name, action.command());
             let keys: Vec<_> = command.shortcuts_on(false, KeymapId::Godot).iter().map(|keys| crate::keys::elsewhere(keys)).collect();
             assert!(keys.iter().any(|keys| gpui::Keystroke::parse_with_os(keys, gpui::OperatingSystem::Windows).unwrap() == gpui::Keystroke::parse(key).unwrap()), "{name} is {key} in Godot, {command:?} here has {keys:?}");
+            seen += 1;
         }
+        assert!(seen >= 80, "only {seen} shortcuts in actions.toml");
     }
 
     #[test]

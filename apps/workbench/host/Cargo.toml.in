@@ -24,6 +24,10 @@ tempfile = "3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 gif = { version = "0.14", optional = true }
 
+[dev-dependencies]
+# Reads actions.toml.
+toml = "1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

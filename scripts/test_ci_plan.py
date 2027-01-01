@@ -107,6 +107,7 @@ class Plan(unittest.TestCase):
             (["crates/gdanalyzer/src/lib.rs", "Cargo.lock"], False),
             (["crates/gdanalyzer/src/lib.rs", "apps/workbench/README.md", "apps/workbench/godot-tools.toml"], False),
             (["crates/gdanalyzer/src/lib.rs", "apps/workbench/open.sh"], True),
+            (["apps/workbench/tests/features/arbre-de-scene.md"], True),
             ([".github/workflows/workbench.yml"], True),
         ]:
             with self.subTest(names):
