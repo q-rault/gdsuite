@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|sliders|cells|cells-edit|tileset|sprites|region|particles|tree|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|late|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-tree|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
+# Usage: platformer.sh /path/to/godot-demo-projects/3d/platformer [gizmos|snapping|global|planes|global-planes|selection|group|box|duplicate|rename|reparent|delete|create|optics|animation|keys|values|tracks|clips|player|bezier|curves|properties|resources|instances|inherited|tabs|level|collections|assets|editable|views|modal|modal-group|profiles|script|signals|launch|canvas|canvas-edit|resize|follow|file-places|presets|docking|new-scene|placing|shader|shader-editor|script-editor|audio|shader-mobile|shader-compatibility|previews|materials|new-resource|sliders|cells|cells-edit|tileset|sprites|region|particles|tree|compare|batch|interface|grid|calls|project|start|files|import|model|debugger|export|reopen|crash|external|late|scripts|daily|classes|magnet|perspective|layers|groups|handles|daylight|comfort|godot-create|godot-duplicate|godot-rename|godot-reparent|godot-delete|godot-signals|godot-properties|godot-resources|godot-instances|godot-inherited|godot-editable|godot-materials|godot-import|godot-daily|godot-animation|godot-keys|godot-tracks|godot-clips|godot-curves|godot-cells|godot-cells-edit|godot-tileset|godot-sprites|godot-region|godot-particles|godot-tree|godot-compare|godot-batch|godot-calls|godot-project|godot-debugger|godot-export|godot-external]
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 editor=$(dirname -- "$tests")
@@ -55,6 +55,7 @@ case "$mode" in
   script-editor) target=script-editor:ExtraFloor1 ;;
   previews) target=previews:Ball ;;
   materials) target=materials:Box ;;
+  new-resource) target=new-resource:Box ;;
   sliders) target=sliders:Box ;;
   cells) target=cells:Ground ;;
   cells-edit) target=cells-edit:Ground ;;
@@ -110,6 +111,7 @@ case "$mode" in
   shader|shader-editor) scene=shader/demo.tscn ;;
   previews) scene=preview/demo.tscn ;;
   materials) scene=materials/demo.tscn ;;
+  new-resource) scene=resources/demo.tscn ;;
   sliders) scene=sliders/demo.tscn ;;
   layers) scene=layers/demo.tscn ;;
   groups) scene=groups/demo.tscn ;;
@@ -529,6 +531,30 @@ mesh = SubResource("SphereMesh_ball")
 material_override = SubResource("StandardMaterial3D_ball")
 TSCN_PREVIEW
   cp "$tmp/project/preview/demo.tscn" "$tmp/preview-before.tscn"
+fi
+if [ "$mode" = new-resource ]; then
+  mkdir -p "$tmp/project/resources"
+  printf 'extends Node3D\n\n@export var anything: Resource\n' > "$tmp/project/resources/holder.gd"
+  cat > "$tmp/project/resources/demo.tscn" <<'TSCN_RESOURCES'
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://resources/holder.gd" id="1_holder"]
+
+[sub_resource type="Environment" id="Environment_world"]
+adjustment_enabled = true
+
+[node name="Demo" type="Node3D" unique_id=1]
+
+[node name="Box" type="MeshInstance3D" parent="." unique_id=2]
+
+[node name="Camera" type="Camera3D" parent="." unique_id=3]
+environment = SubResource("Environment_world")
+
+[node name="Light" type="SpotLight3D" parent="." unique_id=4]
+
+[node name="Holder" type="Node3D" parent="." unique_id=5]
+script = ExtResource("1_holder")
+TSCN_RESOURCES
 fi
 if [ "$mode" = materials ]; then
   mkdir -p "$tmp/project/materials"
@@ -2064,6 +2090,26 @@ if [ "$mode" = previews ]; then
     grep -q "^PREVIEWS $step PASS" "$log" || { echo "missing PREVIEWS $step PASS"; exit 1; }
   done
   cmp "$tmp/preview-before.tscn" "$tmp/project/preview/demo.tscn" || { echo "the scene should not change"; exit 1; }
+  passed
+fi
+if [ "$mode" = new-resource ]; then
+  for step in LIST MESH TEXTURE EXCLUDED SCRIPT; do
+    grep -q "^NEW RESOURCE $step PASS" "$log" || { echo "missing NEW RESOURCE $step PASS"; exit 1; }
+  done
+  godot="${GODOT_APP:-"$HOME/Projects/godot-builds/4.8/Godot.app"}/Contents/MacOS/Godot"
+  perl -e 'alarm 60; exec @ARGV' "$godot" --headless --path "$tmp/project" --script "$tests/reopen_new_resource.gd" -- "$tmp/resources-godot.tscn" > "$tmp/resources.log" 2>&1 || { cat "$tmp/resources.log"; exit 1; }
+  grep '^NEW RESOURCE GODOT PASS' "$tmp/resources.log" || { cat "$tmp/resources.log"; exit 1; }
+  python3 - "$tmp/project/resources/demo.tscn" "$tmp/resources-godot.tscn" <<'PY_RESOURCES'
+from pathlib import Path
+import difflib, re, sys
+# Godot names the resources again when it saves a scene elsewhere.
+ids = re.compile(r'((?:Ext|Sub)Resource\()"[^"]*"| id="[^"]*"| uid="[^"]*"')
+ours, godot = ([ids.sub(lambda found: "" if " uid=" in found[0] else (found[1] or "") + "#", line) for line in Path(path).read_text().splitlines()] for path in sys.argv[1:])
+if ours != godot:
+    print("\n".join(difflib.unified_diff(ours, godot, "workbench", "godot", lineterm="")))
+    sys.exit(1)
+print("NEW RESOURCE FILE PASS the scene is line for line what Godot writes")
+PY_RESOURCES
   passed
 fi
 if [ "$mode" = materials ]; then

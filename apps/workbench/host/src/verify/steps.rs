@@ -244,6 +244,11 @@ impl Workbench {
                     self.test.step = 2;
                     return Some(TestInput::Sliders);
                 }
+            } else if self.test.selection_ack && self.modes.new_resource {
+                if self.test.step == 1 {
+                    self.test.step = 2;
+                    return Some(TestInput::NewResource);
+                }
             } else if self.test.selection_ack && self.modes.materials {
                 if self.test.step == 1 {
                     self.test.step = 2;

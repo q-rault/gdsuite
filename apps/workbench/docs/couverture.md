@@ -168,7 +168,7 @@ Une fonction est ce qu’une personne fait, comme « verrouiller », quel que so
 | ✅ | Dégradés et courbes | 2 / 2 |  | `materials` |
 | ✅ | Région d’une texture | 2 / 2 |  | `region`, `resize` |
 | 🟡 | Inspecteur | 2 / 13 | Copier et coller une valeur, aller à l’objet précédent, ouvrir la documentation d’une propriété, tout déplier | `properties`, `collections`, `layers`, `sliders`, `interface` |
-| 🟡 | Ressources : créer, ouvrir, rendre unique, enregistrer | 12 / 20 | Copier et coller une ressource, la montrer dans les fichiers, une nouvelle ressource sans nœud | `resources`, `materials` |
+| 🟡 | Ressources : créer, ouvrir, rendre unique, enregistrer | 12 / 20 | Copier et coller une ressource, la montrer dans les fichiers, une nouvelle ressource sans nœud | `resources`, `materials`, `new-resource` |
 | 🟡 | Aperçu des matériaux, meshs et textures | 3 / 3 | Tourner l’objet, changer sa forme ou son éclairage | `previews` |
 | ⬜ | Aperçus et poignées d’autres ressources | 0 / 7 |  |  |
 | ⬜ | Préchargement de ressources | 0 / 5 |  |  |

@@ -37,6 +37,10 @@ const NODE: &str = "ExtraFloor1";
 const OTHER_NODE: &str = "ExtraFloor2";
 /// Its size and its offset are three numbers in a row.
 const NUMBERS: &str = "Reflection1";
+/// Of the resources that Godot 4.8 can create.
+const LONGEST_CLASS: &str = "VisualShaderNodeParticleMultiplyByAxisAngle";
+const CLASS_FILTER: &str = "filter:Filtrer les classes";
+const NEW_RESOURCE: &str = "a new resource";
 const NODE_MENU: &str = "node menu";
 /// It takes more than one node.
 const RENAME: &str = "rename nodes";
@@ -66,12 +70,12 @@ impl Named for Workbench {
     /// The detail of a panel's header may be a sentence, and `detail:` is only
     /// drawn with a tooltip that gives it whole. Some of it must show.
     ///
-    /// Two texts of the editor are cut in Godot's too, and whole in a tooltip:
-    /// the name of a property, which has half of the Inspector's width, and the
-    /// hint of an empty field. `name:` is only drawn with that tooltip, and
-    /// `hint:` only while the field is empty.
+    /// Three texts of the editor are cut in Godot's too, and whole in a tooltip:
+    /// the name of a property, which has half of the Inspector's width, the class
+    /// of a new resource, and the hint of an empty field. `name:` and `new:` are
+    /// only drawn with that tooltip, and `hint:` only while the field is empty.
     fn own_text(&self, place: &str, text: &str) -> bool {
-        const PLACES: [&str; 16] = [
+        const PLACES: [&str; 17] = [
             "row:",
             "file:",
             "document:",
@@ -82,6 +86,7 @@ impl Named for Workbench {
             "shader:code",
             "prop:",
             "name:",
+            "new:",
             "hint:",
             "detail:",
             "godot:title",
@@ -184,6 +189,14 @@ fn surfaces(profile: ProfileId) -> Vec<Surface> {
         }),
         Surface::click("files, order", files, &["files-sort"], &["floating:files", "files:menu:Relire les fichiers du projet"]),
     ];
+    // Through the state: no node of the scene has an empty slot with a long list.
+    surfaces.push(Surface {
+        waits: false,
+        ..Surface::new(NEW_RESOURCE, Panel::Inspector, &[CLASS_FILTER, "new:mesh:BoxMesh", &format!("new:mesh:{LONGEST_CLASS}")], |host| {
+            host.with(|this, _, _| this.list_test_classes("mesh", ["BoxMesh", LONGEST_CLASS]));
+            Ok(())
+        })
+    });
     if !godot {
         surfaces.push(Surface::click("files, favorites", files, &["files-favorites"], &["floating:files"]));
     }
@@ -264,6 +277,20 @@ impl Host<Workbench> {
         Ok(())
     }
 
+    /// In the smallest window, a property and what opens under it may be past the bottom of the Inspector.
+    fn scroll_inspector_to(&mut self, name: &str, under: Pixels) -> Result<(), String> {
+        self.draw();
+        self.with(|this, _, _| {
+            let hitbox = this.test.probes.get(name).ok_or(format!("{name} is not drawn"))?;
+            let hidden = hitbox.bounds.bottom() + under - this.properties.scroll.bounds().bottom();
+            if hidden > px(0.) {
+                let offset = this.properties.scroll.offset();
+                this.properties.scroll.set_offset(offset - gpui::point(px(0.), hidden));
+            }
+            Ok(())
+        })
+    }
+
     fn menu(&mut self, name: &str) -> Result<(), String> {
         self.click(name, MouseButton::Right)
     }
@@ -281,8 +308,8 @@ impl Host<Workbench> {
     }
 
     /// Closes what the last screen opened.
-    fn close(&mut self) {
-        self.with(|this, _, _| {
+    fn close(&mut self) -> Result<(), String> {
+        let emptied = self.with(|this, _, _| {
             this.external.asked = None;
             this.revival.silent = false;
             this.header_menu = None;
@@ -298,7 +325,17 @@ impl Host<Workbench> {
             this.workspace_controls.parts = false;
             this.workspace_controls.close_menus();
             this.script.close_menu();
+            this.properties.choosing.take().is_some()
         });
+        if emptied {
+            // Godot lists again the slot that the check emptied.
+            self.with(|this, _, _| {
+                this.properties.scroll.set_offset(gpui::Point::default());
+                this.request_properties();
+            });
+            self.wait()?;
+        }
+        Ok(())
     }
 
     fn resize(&mut self, (width, height): (f32, f32)) {
@@ -504,7 +541,11 @@ impl Host<Workbench> {
                 // It also chooses the node: what that changes is not the menu's.
                 _ = open(self);
                 self.wait()?;
-                self.close();
+                self.close()?;
+            }
+            if surface.name == NEW_RESOURCE {
+                // What this hides at the top is not the list's either.
+                self.scroll_inspector_to("clear:mesh", px(80.))?;
             }
             let base = self.look();
             let opened = open(self);
@@ -520,7 +561,7 @@ impl Host<Workbench> {
             let new = look.controls.keys().filter(|name| !base.controls.contains_key(*name)).cloned().collect();
             report.visit(&format!("{profile:?}, {}", surface.name), &size_name(room), opened.is_ok(), new);
             report.seen(profile, room, &surface.name, &look, problems);
-            self.close();
+            self.close()?;
         }
         Ok(())
     }

@@ -387,6 +387,10 @@ impl Workbench {
                                     verify::sliders::verify(&entity, window, cx);
                                     return;
                                 }
+                                TestInput::NewResource => {
+                                    verify::new_resource::verify(&entity, window, cx);
+                                    return;
+                                }
                                 TestInput::Materials => {
                                     verify::materials::verify(&entity, window, cx);
                                     return;

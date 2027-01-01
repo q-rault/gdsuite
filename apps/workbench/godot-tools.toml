@@ -246,7 +246,7 @@ domain = "Inspecteur"
 state = "partial"
 godot = ["dock:Inspector > Extra resource options.*", "dock:Inspector > Save the currently edited resource.", "shortcut:property_editor/*resource*", "shortcut:property_editor/show_in_filesystem"]
 without = ["dock:Inspector > Extra resource options. > Copy Resource", "dock:Inspector > Extra resource options. > Edit Resource from Clipboard", "dock:Inspector > Extra resource options. > Make Resource Built-In", "dock:Inspector > Extra resource options. > Open Documentation", "dock:Inspector > Extra resource options. > Show in FileSystem", "shortcut:property_editor/copy_resource", "shortcut:property_editor/paste_resource", "shortcut:property_editor/show_in_filesystem"]
-tests = ["resources", "materials"]
+tests = ["resources", "materials", "new-resource"]
 lacks = "Copier et coller une ressource, la montrer dans les fichiers, une nouvelle ressource sans nœud"
 sources = ["editor/inspector/editor_resource_picker.cpp"]
 
