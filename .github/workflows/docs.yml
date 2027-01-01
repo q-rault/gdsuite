@@ -42,10 +42,15 @@ jobs:
     outputs:
       builds: ${{ steps.plan.outputs.builds }}
       versions: ${{ steps.plan.outputs.versions }}
+      gdsuite: ${{ steps.sites.outputs.gdsuite }}
+      engine: ${{ steps.sites.outputs.engine }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      # A pull request only builds the sites it can affect.
+      - id: sites
+        run: python3 -B scripts/ci_plan.py docs
       - id: plan
         env:
           DOCS_MAIN_REF: ${{ github.event_name == 'pull_request' && github.sha || 'origin/main' }}
@@ -61,6 +66,7 @@ jobs:
 
   engine:
     needs: plan
+    if: needs.plan.outputs.engine == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -80,7 +86,10 @@ jobs:
 
   build:
     needs: [plan, engine]
-    if: needs.plan.outputs.builds != '[]'
+    # Engine's site is skipped on the pull requests that don't change it.
+    if: >-
+      !failure() && !cancelled() && needs.plan.outputs.gdsuite == 'true' &&
+      needs.plan.outputs.builds != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -170,9 +179,9 @@ jobs:
           DOCS_CHANNEL: ${{ matrix.channel }}
           # Enable the public link after the first Workbench Pages deployment.
           DOCS_WORKBENCH_LINK: ${{ vars.WORKBENCH_DOCS_LIVE == 'true' && 'true' || 'false' }}
-          DOCS_ENGINE_LINK: ${{ matrix.path == '' && 'true' || 'false' }}
+          DOCS_ENGINE_LINK: ${{ matrix.path == '' && needs.engine.result == 'success' && 'true' || 'false' }}
       - uses: actions/download-artifact@v4
-        if: matrix.path == ''
+        if: matrix.path == '' && needs.engine.result == 'success'
         with:
           name: engine-site
           path: gdsuite/docs/out/engine

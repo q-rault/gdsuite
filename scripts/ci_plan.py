@@ -3,6 +3,7 @@
     ci_plan.py gdsuite    ci.yml: which of its jobs can the changes affect?
     ci_plan.py workbench  workbench.yml: on a pull request, can the changes affect the
                           end-to-end tests? On main, did the pull request test this already?
+    ci_plan.py docs       docs.yml: which docs can the changes affect?
     ci_plan.py macos      workbench-macos.yml: did Workbench change since macOS last passed?
 """
 import json
@@ -55,6 +56,8 @@ JOBS = RUST | {"godot", "install"}
 AREAS = [(re.compile(pattern), jobs) for pattern, jobs in [
     (r"\.github/workflows/ci\.yml$", JOBS),
     (r"\.github/actions/(setup-godot|godot-versions)/", {"godot"}),
+    # Engine has its own workspace and workflows: engine.yml and docs.yml.
+    (r"(docs/content/)?engine/", set()),
     # Other workflows test these, or nothing does.
     (r"(\.github|apps|action|editors|examples|store|rfcs|crates/[^/]+/rfcs)/", set()),
     (r"(action\.yml|AGENTS\.md|MONOREPO\.md|RELEASING\.md)$", set()),
@@ -143,6 +146,22 @@ def untested_on_main():
     return True, "no pull request passed with exactly these files"
 
 
+# Engine's docs are a site of their own, made with the code of GDSuite's.
+ENGINE_DOCS = re.compile(r"docs/(content/engine/|components/engine-)|engine/")
+SHARED_DOCS = re.compile(r"docs/(?!content/|playground/)|\.github/workflows/docs\.yml$")
+
+
+def docs():
+    if os.environ["GITHUB_EVENT_NAME"] != "pull_request":
+        return {"gdsuite": True, "engine": True}, "every site is deployed at once"
+    paths = [path for path, _ in changes(git("rev-parse", "HEAD^1"))]
+    outputs = {
+        "gdsuite": any(not ENGINE_DOCS.match(path) for path in paths),
+        "engine": any(ENGINE_DOCS.match(path) or SHARED_DOCS.match(path) for path in paths),
+    }
+    return outputs, f"the changes affect the docs of {' and '.join(name for name, run in outputs.items() if run)}"
+
+
 def macos():
     if os.environ["GITHUB_EVENT_NAME"] != "schedule":
         return {"run": True}, "a pull request changed code for macOS, or started by hand"
@@ -156,6 +175,7 @@ def macos():
 EVERYTHING = {
     gdsuite: gdsuite_outputs(JOBS),
     workbench: {"run": True, "modes": True},
+    docs: {"gdsuite": True, "engine": True},
     macos: {"run": True},
 }
 
@@ -180,7 +200,9 @@ if __name__ == "__main__":
             main(gdsuite)
         case ["workbench"]:
             main(workbench)
+        case ["docs"]:
+            main(docs)
         case ["macos"]:
             main(macos)
         case _:
-            raise SystemExit("usage: ci_plan.py gdsuite|workbench|macos")
+            raise SystemExit("usage: ci_plan.py gdsuite|workbench|docs|macos")

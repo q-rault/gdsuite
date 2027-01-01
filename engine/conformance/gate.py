@@ -70,6 +70,7 @@ def main():
     checks = {
         "rust": lambda: run("rust", CARGO),
         "upstream": upstream,
+        "gdscript": lambda: run("gdscript", [sys.executable, HERE / "gdscript.py"], timeout=600),
         "projects": projects,
         "extension": lambda: run("extension", [sys.executable, HERE.parent / "extension/compare.py"]),
         "pack": lambda: run("pack", [sys.executable, HERE.parent / "pack/compare.py"], timeout=300),

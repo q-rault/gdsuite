@@ -8,6 +8,9 @@ on:
       - examples/starter/**
       - crates/gdsyntax/src/**
       - crates/gdsyntax/Cargo.toml
+      - crates/gdanalyzer/src/**
+      - crates/gdanalyzer/data/**
+      - crates/gdanalyzer/Cargo.toml
       - Cargo.toml
       - .github/actions/setup-godot/**
       - .github/workflows/engine.yml
