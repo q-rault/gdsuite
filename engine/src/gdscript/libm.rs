@@ -19,7 +19,7 @@ pub trait Libm: Sized {
 
 pub use library::{
     arctangent, cosh, cube_root, exponential, inverse_cosh, inverse_sinh, inverse_tanh, logarithm,
-    sinh, tanh,
+    single_logarithm, sinh, tanh,
 };
 
 #[cfg(not(all(windows, target_arch = "x86_64")))]
@@ -81,6 +81,9 @@ mod library {
         x.exp()
     }
     pub fn logarithm(x: f64) -> f64 {
+        x.ln()
+    }
+    pub fn single_logarithm(x: f32) -> f32 {
         x.ln()
     }
     pub fn cube_root(x: f32) -> f32 {
@@ -303,6 +306,10 @@ mod library {
                 "fyl2xp1"
             )
         }
+    }
+
+    pub fn single_logarithm(x: f32) -> f32 {
+        logarithm(x.into()) as f32
     }
 
     pub fn exponential(x: f64) -> f64 {

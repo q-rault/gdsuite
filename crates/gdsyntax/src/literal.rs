@@ -162,7 +162,12 @@ pub fn string_value(text: &str) -> Option<String> {
                 if lead.take().is_some() {
                     return None;
                 }
-                out.push(char::from_u32(value)?);
+                // Godot's strings can't hold a zero: it replaces the character.
+                out.push(if value == 0 {
+                    '\u{fffd}'
+                } else {
+                    char::from_u32(value)?
+                });
             }
         }
     }
@@ -234,6 +239,7 @@ mod tests {
     fn strings() {
         assert_eq!(string_value(r#""a\tb\n""#).unwrap(), "a\tb\n");
         assert_eq!(string_value(r#"'it\'s'"#).unwrap(), "it's");
+        assert_eq!(string_value(r#""a\u0000b""#).unwrap(), "a\u{fffd}b");
         assert_eq!(string_value(r#""\u00e9\U01F600""#).unwrap(), "é😀");
         assert_eq!(string_value(r#""\ud83d\ude00""#).unwrap(), "😀");
         assert_eq!(string_value("\"\"\"a\n\"b\"\"\"\"").unwrap(), "a\n\"b\"");

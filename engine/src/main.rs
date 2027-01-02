@@ -4,6 +4,7 @@ mod keymap;
 mod navigation;
 mod pack;
 mod project;
+mod regex;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod sdl;
 mod udp;

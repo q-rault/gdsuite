@@ -18,7 +18,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v25"
+CONTRACT = "v26"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -38,6 +38,7 @@ CASES = {
     "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
     "files": "files and folders", "pack-files": "the files and folders of a PCK",
     "data": "configuration files, JSON, base64, hashes and encryption",
+    "regex": "regular expressions and random numbers",
     "export-settings": "project settings that an export made binary",
     "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
 }
@@ -56,9 +57,10 @@ FRAMES = {
 }
 # The cases that must report errors, and how many. Windows has more to say about the names and attributes of files.
 ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
-          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 76, "pack-files": 5, "data": 1555, "export-settings": 10}
+          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 76, "pack-files": 5, "data": 1555, "regex": 316,
+          "export-settings": 10}
 # The long cases, which share no file and run at the same time as the others.
-APART = ["spatial", "maths", "strings", "containers", "bytes", "files", "data"]
+APART = ["spatial", "maths", "strings", "containers", "bytes", "files", "data", "regex"]
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."

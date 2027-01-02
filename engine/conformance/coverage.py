@@ -236,6 +236,11 @@ VERIFIED = [
     ("HMACContext", ["finish", "start", "update"], "data/crypto.gd"),
     ("AESContext", ["finish", "get_iv_state", "start", "update"], "data/crypto.gd"),
     ("Crypto", ["constant_time_compare", "generate_random_bytes", "hmac_digest"], "data/crypto.gd"),
+    ("RegEx", ["clear", "compile", "create_from_string", "get_group_count", "get_names", "get_pattern", "is_valid",
+               "search", "search_all", "sub"], "regex/methods.gd"),
+    ("RegExMatch", ["get_end", "get_group_count", "get_start", "get_string", "names", "strings", "subject"], "regex/methods.gd"),
+    ("RandomNumberGenerator", ["rand_weighted", "randf", "randf_range", "randfn", "randi", "randi_range",
+                               "randomize", "seed", "state"], "regex/random.gd"),
 ]
 BUILTIN_METHODS = [
     ("NodePath", ["is_absolute", "get_name_count", "get_name", "get_subname_count", "get_subname",

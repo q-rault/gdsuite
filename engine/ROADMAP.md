@@ -72,7 +72,8 @@ project setting, and makes the singletons objects. [v18](README.md#conformance-c
 actions and events, and [v19](README.md#conformance-contract-v19) the keyboard and the mouse of
 the desktop hosts. [v24](README.md#conformance-contract-v24) gives scripts
 files and folders, and reads the settings of exported games. [v25](README.md#conformance-contract-v25) adds
-configuration files, JSON, base64, hashes and AES. Regular expressions come next, then compiled scripts.
+configuration files, JSON, base64, hashes and AES, and
+[v26](README.md#conformance-contract-v26) regular expressions and random number generators. Compiled scripts come next.
 
 ## 4. Broaden project and platform support
 

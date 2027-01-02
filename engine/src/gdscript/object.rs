@@ -9,7 +9,7 @@ use super::{
     faults::{self, CallFaultKind, Fault, failed, refused, report},
     files, folders,
     json::Json,
-    ops,
+    ops, random, regex,
     resource::{self, Scene},
     saver::{self, Inside},
     settings, singletons,
@@ -70,6 +70,10 @@ pub enum Native {
     Hashing(crypto::Hashing),
     Hmac(crypto::Hmac),
     Aes(crypto::Aes),
+    Random(random::Generator),
+    Expression(regex::Expression),
+    /// What a regular expression found.
+    Match(regex::Match),
     /// What an extension knows by an address, and the engine without an object.
     Proxy(Value),
     /// An InputEvent, whose values are properties.
@@ -262,6 +266,9 @@ impl Obj {
             "HashingContext" => Native::Hashing(Default::default()),
             "HMACContext" => Native::Hmac(Default::default()),
             "AESContext" => Native::Aes(Default::default()),
+            "RandomNumberGenerator" => Native::Random(Default::default()),
+            "RegEx" => Native::Expression(Default::default()),
+            "RegExMatch" => Native::Match(Default::default()),
             _ if vm::inherits(native, "InputEvent") => Native::Event(Kind::of(native)),
             _ if vm::inherits(native, "Node") => Native::Node(NodeData::new(native).into()),
             _ => Native::Plain,
@@ -520,6 +527,12 @@ impl Obj {
                 return Ok(Some(Value::Float(timer.left.get())));
             }
             Native::Json(json) if name == "data" => return Ok(Some(json.data())),
+            Native::Random(random) if let Some(value) = random.property(name) => {
+                return Ok(Some(value));
+            }
+            Native::Match(found) if let Some(value) = found.property(name)? => {
+                return Ok(Some(value));
+            }
             Native::Scene(scene) if name == "_bundled" => {
                 return scene.borrow().state.bundle().map(Some);
             }
@@ -618,6 +631,7 @@ impl Obj {
                 json.set_data(value);
                 true
             }
+            Native::Random(random) => random.set_property(name, &value)?,
             Native::Scene(scene) if name == "_bundled" => {
                 let state = State::read(&value)?;
                 *scene.borrow_mut() = Rc::new(Scene::new(state)?);
@@ -1170,6 +1184,9 @@ impl Obj {
             (Native::Hashing(hash), ..) if let Some(value) = hash.call(name, args)? => value,
             (Native::Hmac(hmac), ..) if let Some(value) = hmac.call(name, args)? => value,
             (Native::Aes(aes), ..) if let Some(value) = aes.call(name, args)? => value,
+            (Native::Random(random), ..) if let Some(value) = random.call(name, args)? => value,
+            (Native::Expression(regex), ..) if let Some(value) = regex.call(name, args)? => value,
+            (Native::Match(found), ..) if let Some(value) = found.call(name, args)? => value,
             _ if &*self.native == "Crypto"
                 && let Some(value) = crypto::call(name, args)? =>
             {

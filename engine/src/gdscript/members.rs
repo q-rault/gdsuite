@@ -333,7 +333,7 @@ pub fn methods<'a>(found: impl IntoIterator<Item = &'a Method>) -> Result<Value>
 
 /// The classes whose lists of properties are known: others can change what ClassDB has
 /// with `_validate_property` and `_get_property_list`, or add to it.
-const LISTED: [&str; 49] = [
+const LISTED: [&str; 52] = [
     "AESContext",
     "AStar3D",
     "AudioStream",
@@ -375,7 +375,10 @@ const LISTED: [&str; 49] = [
     "PacketPeer",
     "PacketPeerUDP",
     "ProjectSettings",
+    "RandomNumberGenerator",
     "RefCounted",
+    "RegEx",
+    "RegExMatch",
     "Resource",
     "SceneTree",
     "SceneTreeTimer",

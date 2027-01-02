@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v25](#conformance-contract-v25)
+`--replay` and `--gdscript-test` all use it. [Contract v26](#conformance-contract-v26)
 describes what projects can do today.
 
 ## Run the project
@@ -679,6 +679,30 @@ Known limits:
 - RSA keys and certificates are unsupported: `generate_rsa()`, `generate_self_signed_certificate()`, `sign()`, `verify()`, `encrypt()`, `decrypt()`, `CryptoKey`, `X509Certificate` and `TLSOptions`.
 - `var_to_str()` stops on a resource of the project whose UID is in a binary or an imported file, and on a script without a file.
 
+## Conformance contract v26
+
+Scripts search texts with regular expressions and draw random numbers of their own.
+
+| Area | Supported |
+| --- | --- |
+| `RegEx` | Every method. The [engine](src/regex) follows PCRE2 10.49, the version of Godot: groups and their names, lookarounds with lookbehinds of several lengths, atomic groups, conditions, recursion, options, newlines, `(*UTF)`, `(*UCP)` and the properties of Unicode 17. A wrong pattern gives the same message and place |
+| `RegExMatch` | Every method and property |
+| `RandomNumberGenerator` | Every method and property, with the same numbers for the same seed |
+| Texts in scripts | `\u0000` gives U+FFFD, since a text can't hold a zero |
+
+The [regex](conformance/regex) project compares 1,400 patterns and 1,500 more made at random.
+Its 5,923 lines and 316 errors must be the same.
+[unicode.py](conformance/unicode.py) writes the table of characters from the PCRE2 sources that Godot has.
+
+Known limits, which stop with an error:
+
+- Extended classes `(?[...])`, script runs, `(*scan_substring:`, and calls that return groups `(?1(2))`.
+- The verbs `(*THEN)` and `(*MARK)`, those with a name, and `(*COMMIT)` when it fails before the first character.
+- The options `(?-J)`, `(?r)` with Unicode, `(*CASELESS_RESTRICT)`, `(*TURKISH_CASING)` and `(*LIMIT_MATCH=)` with its likes.
+- Patterns of more than two million operations, and a search of more than ten million steps from one place. Godot also gives up after a number of steps, but counts others.
+
+A pattern that calls itself without end and holds `(*ACCEPT)` can report that in `sub()` where Godot finds nothing.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -699,7 +723,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `data`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `data`, `regex`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 three-minute process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

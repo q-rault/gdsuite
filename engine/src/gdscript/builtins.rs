@@ -5,7 +5,8 @@ use super::{
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
     files, folders, json, keys,
     libm::{self, Libm},
-    lists, marshalls, ops, random, saver, scalars, settings, spatial, strings, system, typing,
+    lists, marshalls, ops, random, regex, saver, scalars, settings, spatial, strings, system,
+    typing,
     value::{Value, array, math, text},
     vectors::{self, Args},
     vm,
@@ -677,6 +678,7 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         "DirAccess" => folders::call(name, &args)?,
         "JSON" => json::static_method(name, &args)?,
         "Marshalls" => crypto::marshalls(name, &args)?,
+        "RegEx" => regex::static_method(name, &args)?,
         _ => None,
     };
     if let Some(found) = found {
