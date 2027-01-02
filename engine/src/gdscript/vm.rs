@@ -633,7 +633,7 @@ fn load_as(path: &str, mode: Mode) -> Result<Value> {
 }
 
 /// `ResourceLoader.exists`.
-pub fn resource_exists(path: &str) -> Result<bool> {
+pub fn resource_exists(path: &str, hint: &str) -> Result<bool> {
     let Some(path) = local(path)? else {
         return Ok(false);
     };
@@ -641,7 +641,9 @@ pub fn resource_exists(path: &str) -> Result<bool> {
         return Ok(true);
     }
     let file = system::remapped(&path)?;
-    Ok(resource::is_recognized(&file) && system::file_exists(&file)?)
+    Ok(resource::is_recognized(&file)
+        && resource::is_expected(&file, hint)?
+        && system::file_exists(&file)?)
 }
 
 /// A path as `load` takes it: relative to the project, or a UID.
@@ -695,6 +697,11 @@ fn load_expected(path: &str, hint: &str, mode: Mode) -> Result<Value> {
     let missing = missing || !recognized && path.starts_with("user://");
     if !missing && !recognized {
         let why = format!("No loader found for resource: {file} (expected type: {expected})");
+        report("Method/function failed. Returning: Ref<Resource>()", &why);
+        return Ok(Value::Empty(T::Object));
+    }
+    if file.ends_with(".json") && (missing || super::json::load(&file)?.is_none()) {
+        let why = format!("Failed loading resource: {file}.");
         report("Method/function failed. Returning: Ref<Resource>()", &why);
         return Ok(Value::Empty(T::Object));
     }

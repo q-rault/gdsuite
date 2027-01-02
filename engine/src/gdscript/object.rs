@@ -1,11 +1,15 @@
 //! Objects: script instances and the few engine members the runtime has.
 use super::{
     cache::{self, Place},
+    config::Config,
     container::Packed,
+    crypto,
     event::Kind,
     extension::{self, Extended},
     faults::{self, CallFaultKind, Fault, failed, refused, report},
-    files, folders, ops,
+    files, folders,
+    json::Json,
+    ops,
     resource::{self, Scene},
     saver::{self, Inside},
     settings, singletons,
@@ -61,6 +65,11 @@ pub enum Native {
     Peer(RefCell<Peer>),
     File(files::File),
     Folder(folders::Folder),
+    Config(Config),
+    Json(Json),
+    Hashing(crypto::Hashing),
+    Hmac(crypto::Hmac),
+    Aes(crypto::Aes),
     /// What an extension knows by an address, and the engine without an object.
     Proxy(Value),
     /// An InputEvent, whose values are properties.
@@ -248,6 +257,11 @@ impl Obj {
             "PackedScene" => Native::Scene(Default::default()),
             "PackedDataContainer" => Native::Packed(Default::default()),
             "PacketPeerUDP" => Native::Peer(Default::default()),
+            "ConfigFile" => Native::Config(Default::default()),
+            "JSON" => Native::Json(Default::default()),
+            "HashingContext" => Native::Hashing(Default::default()),
+            "HMACContext" => Native::Hmac(Default::default()),
+            "AESContext" => Native::Aes(Default::default()),
             _ if vm::inherits(native, "InputEvent") => Native::Event(Kind::of(native)),
             _ if vm::inherits(native, "Node") => Native::Node(NodeData::new(native).into()),
             _ => Native::Plain,
@@ -505,6 +519,7 @@ impl Obj {
             Native::Timer(timer) if name == "time_left" => {
                 return Ok(Some(Value::Float(timer.left.get())));
             }
+            Native::Json(json) if name == "data" => return Ok(Some(json.data())),
             Native::Scene(scene) if name == "_bundled" => {
                 return scene.borrow().state.bundle().map(Some);
             }
@@ -599,6 +614,10 @@ impl Obj {
                 true
             }
             Native::Folder(folder) => folder.set_flag(name, value.truthy()),
+            Native::Json(json) if name == "data" => {
+                json.set_data(value);
+                true
+            }
             Native::Scene(scene) if name == "_bundled" => {
                 let state = State::read(&value)?;
                 *scene.borrow_mut() = Rc::new(Scene::new(state)?);
@@ -1146,6 +1165,16 @@ impl Obj {
             (Native::Peer(peer), ..) => return peer.borrow_mut().call(name, args).map(Some),
             (Native::File(file), ..) if let Some(value) = file.call(name, args)? => value,
             (Native::Folder(folder), ..) if let Some(value) = folder.call(name, args)? => value,
+            (Native::Config(config), ..) if let Some(value) = config.call(name, args)? => value,
+            (Native::Json(json), ..) if let Some(value) = json.call(name, args)? => value,
+            (Native::Hashing(hash), ..) if let Some(value) = hash.call(name, args)? => value,
+            (Native::Hmac(hmac), ..) if let Some(value) = hmac.call(name, args)? => value,
+            (Native::Aes(aes), ..) if let Some(value) = aes.call(name, args)? => value,
+            _ if &*self.native == "Crypto"
+                && let Some(value) = crypto::call(name, args)? =>
+            {
+                value
+            }
             (Native::Event(_), ..) if let Some(value) = self.call_event(name, args)? => value,
             _ if self.is_native("Shortcut")
                 && let Some(value) = self.call_shortcut(name, args)? =>

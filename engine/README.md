@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v24](#conformance-contract-v24)
+`--replay` and `--gdscript-test` all use it. [Contract v25](#conformance-contract-v25)
 describes what projects can do today.
 
 ## Run the project
@@ -657,6 +657,28 @@ Known limits:
 - An initialization vector must have 16 bytes or none.
 - An export also compiles scripts to `.gdc` files, which the engine can't read yet.
 
+## Conformance contract v25
+
+Scripts read, write, hash and encrypt data.
+
+| Area | Supported |
+| --- | --- |
+| `ConfigFile` | Every method, encrypted files included. Wrong text gives the same error, with its line |
+| `JSON` | Every method: indentation, order and full precision, the errors with their line, and the values that JSON doesn't have with `from_native()` and `to_native()` |
+| JSON files | Loading a `.json` file as a resource, and saving one |
+| `Marshalls` | Every method, with the base64 that Godot accepts and refuses |
+| `HashingContext`, `HMACContext`, `AESContext` | Every method |
+| `Crypto` | `generate_random_bytes()`, `hmac_digest()` and `constant_time_compare()` |
+| Values as text | Objects, in `var_to_str()` and `ConfigFile`, and resources by their path and UID |
+
+The [data](conformance/data) project calls them all.
+Its 1,725 results and 1,555 errors and warnings must be the same. It only writes in `user://t`.
+
+Known limits:
+
+- RSA keys and certificates are unsupported: `generate_rsa()`, `generate_self_signed_certificate()`, `sign()`, `verify()`, `encrypt()`, `decrypt()`, `CryptoKey`, `X509Certificate` and `TLSOptions`.
+- `var_to_str()` stops on a resource of the project whose UID is in a binary or an imported file, and on a script without a file.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -677,7 +699,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `data`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

@@ -12,13 +12,7 @@ use std::rc::Rc;
 
 /// `str_to_var`.
 pub fn str_to_var(s: &str) -> Result<Value> {
-    let mut reader = Reader {
-        text: s.chars().collect(),
-        at: 0,
-        saved: None,
-        ended: false,
-        unclosed: None,
-    };
+    let mut reader = Reader::new(s.chars().collect(), false);
     let token = reader.token()?;
     let closes = matches!(&token, Token::Name(name) if CLOSED_LATE.contains(&&**name));
     let value = marshalls::or_told(reader.value(token))?;
@@ -53,7 +47,7 @@ impl PartialEq for Plain {
     }
 }
 
-struct Reader {
+pub struct Reader {
     text: Vec<char>,
     at: usize,
     /// A character read too far.
@@ -62,7 +56,24 @@ struct Reader {
     ended: bool,
     /// The last value that `closed` was given.
     unclosed: Option<Value>,
+    /// Whether the characters are the bytes of a file.
+    is_file: bool,
+    /// How many lines are before this one.
+    pub line: i64,
+    /// What is wrong, and its error.
+    pub why: String,
+    pub error: i64,
 }
+
+/// What a line of a configuration file is.
+pub enum Entry {
+    Section(String),
+    Assign(String, Value),
+    End,
+}
+
+const CORRUPT: i64 = 16;
+const PARSE_ERROR: i64 = 43;
 
 /// The numbers that have a name. That of -1 would be no number for Godot.
 fn named(name: &str) -> Option<f64> {
@@ -75,6 +86,38 @@ fn named(name: &str) -> Option<f64> {
 }
 
 impl Reader {
+    fn new(text: Vec<char>, is_file: bool) -> Self {
+        Self {
+            text,
+            at: 0,
+            saved: None,
+            ended: false,
+            unclosed: None,
+            is_file,
+            line: 0,
+            why: String::new(),
+            error: PARSE_ERROR,
+        }
+    }
+    pub fn of_text(s: &str) -> Self {
+        Self::new(s.chars().collect(), false)
+    }
+    /// Godot takes the bytes of a file for characters, then reads only the texts
+    /// between quotes and the names of sections as UTF-8.
+    pub fn of_file(bytes: &[u8]) -> Self {
+        Self::new(bytes.iter().copied().map(char::from).collect(), true)
+    }
+
+    /// Stops, and keeps why.
+    fn fail<V>(&mut self, why: &str) -> Step<V> {
+        self.why = why.into();
+        Err(Stop::Told)
+    }
+    fn end_inside<V>(&mut self, what: &str) -> Step<V> {
+        self.error = CORRUPT;
+        self.fail(&format!("Unexpected EOF while parsing {what}"))
+    }
+
     /// The next character, which is a zero at the end.
     fn next(&mut self) -> char {
         let c = self.text.get(self.at).copied();
@@ -97,18 +140,23 @@ impl Reader {
                 ';' => {
                     loop {
                         match self.next() {
-                            '\0' => return Ok(Token::End),
+                            '\0' if self.ended => return Ok(Token::End),
                             '\n' => break,
                             _ => {}
                         }
                     }
+                    self.line += 1;
+                    continue;
+                }
+                '\n' => {
+                    self.line += 1;
                     continue;
                 }
                 '#' => {
                     let mut code = String::from(c);
                     let after = loop {
                         match self.next() {
-                            '\0' => return Ok(Token::End),
+                            '\0' if self.ended => return Ok(Token::End),
                             c if c.is_ascii_hexdigit() => code.push(c),
                             c => break c,
                         }
@@ -122,12 +170,25 @@ impl Reader {
                         Some(s) => Token::Plain(Plain::Other(Value::Name(s.into()))),
                         None => Token::Wrong,
                     },
-                    _ => Token::Wrong,
+                    _ => self.wrong("Expected '\"' after '&'"),
                 },
                 '"' => self.string().map_or(Token::Wrong, Token::Text),
                 c if c <= ' ' => continue,
                 c => self.word(c),
             });
+        }
+    }
+
+    /// What `get_token` gives with an error, which its callers can replace.
+    fn wrong(&mut self, why: &str) -> Token {
+        self.why = why.into();
+        Token::Wrong
+    }
+    /// A token that has to be one.
+    fn sure(&mut self) -> Step<Token> {
+        match self.token()? {
+            Token::Wrong => Err(Stop::Told),
+            token => Ok(token),
         }
     }
 
@@ -160,7 +221,7 @@ impl Reader {
             }));
         }
         if !(c.is_ascii_alphabetic() || c == '_') {
-            return Token::Wrong;
+            return self.wrong("Unexpected character");
         }
         while c.is_ascii_alphanumeric() || c == '_' {
             word.push(c);
@@ -172,14 +233,27 @@ impl Reader {
 
     /// What follows a quote, or nothing when it doesn't end or has half of a pair.
     fn string(&mut self) -> Option<String> {
+        match self.characters() {
+            Ok(s) if self.is_file => Some(strings::from_utf8(&strings::latin1(&s, true))),
+            Ok(s) => Some(s),
+            Err(why) => {
+                self.why = why.into();
+                None
+            }
+        }
+    }
+    fn characters(&mut self) -> Result<String, &'static str> {
+        const UNTERMINATED: &str = "Unterminated string";
+        const LEAD: &str = "Invalid UTF-16 sequence in string, unpaired lead surrogate";
         let mut out = String::new();
         let mut lead = 0;
         loop {
             let c = match self.next() {
-                '\0' => return None,
-                '"' => return (lead == 0).then_some(out),
+                '\0' => return Err(UNTERMINATED),
+                '"' if lead == 0 => return Ok(out),
+                '"' => return Err(LEAD),
                 '\\' => match self.next() {
-                    '\0' => return None,
+                    '\0' => return Err(UNTERMINATED),
                     'b' => 8,
                     't' => 9,
                     'n' => 10,
@@ -188,15 +262,20 @@ impl Reader {
                     c @ ('u' | 'U') => {
                         let mut code = 0;
                         for _ in 0..if c == 'U' { 6 } else { 4 } {
-                            code = code << 4 | self.next().to_digit(16)?;
+                            let digit = match self.next() {
+                                '\0' => return Err(UNTERMINATED),
+                                c => c.to_digit(16),
+                            };
+                            code = code << 4 | digit.ok_or("Malformed hex constant in string")?;
                         }
                         code
                     }
                     c => u32::from(c),
                 },
                 // Only an escape can be the second half.
-                _ if lead != 0 => return None,
+                _ if lead != 0 => return Err(LEAD),
                 c => {
+                    self.line += i64::from(c == '\n');
                     out.push(c);
                     continue;
                 }
@@ -208,17 +287,23 @@ impl Reader {
                     out.extend(char::from_u32(c));
                     lead = 0;
                 }
-                0xd800 | 0xdc00 => return None,
-                _ if lead != 0 => return None,
+                0xdc00 => {
+                    return Err("Invalid UTF-16 sequence in string, unpaired trail surrogate");
+                }
+                0xd800 => return Err(LEAD),
+                _ if lead != 0 => return Err(LEAD),
                 _ => out += &strings::chr(c.into()),
             }
         }
     }
 
     fn expect(&mut self, mark: char) -> Step<()> {
+        self.expect_in(mark, "")
+    }
+    fn expect_in(&mut self, mark: char, place: &str) -> Step<()> {
         match self.token()? == Token::Mark(mark) {
             true => Ok(()),
-            false => Err(Stop::Told),
+            false => self.fail(&format!("Expected '{mark}'{place}")),
         }
     }
 
@@ -227,47 +312,44 @@ impl Reader {
         self.unclosed = Some(value.clone());
         self.expect(')').map(|()| value)
     }
-    fn number(token: Token) -> Step<Value> {
-        match token {
-            Token::Plain(Plain::Number(n)) => Ok(n),
-            Token::Name(name) => named(&name).map(Value::Float).ok_or(Stop::Told),
-            _ => Err(Stop::Told),
-        }
-    }
-    /// The numbers between two parentheses.
-    fn numbers(&mut self) -> Step<Vec<Value>> {
-        self.expect('(')?;
+    /// The numbers up to a parenthesis, from this token on.
+    fn numbers(&mut self, mut token: Token, wrong: &str) -> Step<Vec<Value>> {
         let mut found = vec![];
-        let mut token = self.token()?;
         if token == Token::Mark(')') {
             return Ok(found);
         }
         loop {
-            found.push(Self::number(token)?);
+            found.push(match token {
+                Token::Plain(Plain::Number(n)) => n,
+                Token::Name(name) if let Some(n) = named(&name) => Value::Float(n),
+                _ => return self.fail(wrong),
+            });
             match self.token()? {
                 Token::Mark(',') => token = self.token()?,
                 Token::Mark(')') => return Ok(found),
-                _ => return Err(Stop::Told),
+                _ => return self.fail("Expected ',' or ')' in constructor"),
             }
         }
     }
 
     fn bytes(&mut self) -> Step<Value> {
-        let before = (self.at, self.saved);
-        self.expect('(')?;
-        let Token::Text(s) = self.token()? else {
-            (self.at, self.saved) = before;
-            let found = self.numbers()?;
-            let bytes = found.iter().map(|n| Ok(small(n)? & 0xff));
-            let bytes = bytes.collect::<Result<Vec<_>>>()?;
-            return Ok(packed_ints(T::PackedByteArray, bytes));
+        self.expect_in('(', " in constructor")?;
+        let found = match self.token()? {
+            Token::Text(s) => {
+                let Some(bytes) = from_base64(&s) else {
+                    return self.fail("Invalid base64-encoded string");
+                };
+                self.expect_in(')', " in constructor")?;
+                return Ok(marshalls::from_raw(T::PackedByteArray, &bytes));
+            }
+            token @ (Token::Plain(Plain::Number(_)) | Token::Name(_) | Token::Mark(')')) => {
+                self.numbers(token, "Expected number in constructor")?
+            }
+            _ => return self.fail("Expected base64 string, or list of numbers in constructor"),
         };
-        if !s.is_ascii() || s.contains(char::is_whitespace) {
-            return Err(anyhow::anyhow!("base64 with spaces or accents is unsupported").into());
-        }
-        let bytes = from_base64(&s).ok_or(Stop::Told)?;
-        self.expect(')')?;
-        Ok(marshalls::from_raw(T::PackedByteArray, &bytes))
+        let bytes = found.iter().map(|n| Ok(small(n)? & 0xff));
+        let bytes = bytes.collect::<Result<Vec<_>>>()?;
+        Ok(packed_ints(T::PackedByteArray, bytes))
     }
 
     fn strings(&mut self) -> Step<Value> {
@@ -278,13 +360,13 @@ impl Reader {
                 match self.token()? {
                     Token::Mark(',') => {}
                     Token::Mark(')') => break,
-                    _ => return Err(Stop::Told),
+                    _ => return self.fail("Expected ',' or ')'"),
                 }
             }
             match self.token()? {
                 Token::Mark(')') => break,
                 Token::Text(s) => found.push(text(s)),
-                _ => return Err(Stop::Told),
+                _ => return self.fail("Expected string"),
             }
         }
         Ok(array(found).cast(T::PackedStringArray)?)
@@ -295,12 +377,12 @@ impl Reader {
         let mut needs_comma = false;
         loop {
             if self.ended {
-                return Err(Stop::Told);
+                return self.end_inside("array");
             }
-            match self.token()? {
+            match self.sure()? {
                 Token::Mark(']') => return Ok(array(found)),
                 Token::Mark(',') if needs_comma => needs_comma = false,
-                _ if needs_comma => return Err(Stop::Told),
+                _ if needs_comma => return self.fail("Expected ','"),
                 token => {
                     found.push(self.value(token)?);
                     needs_comma = true;
@@ -316,28 +398,34 @@ impl Reader {
         set: &mut dyn FnMut(Value, Value) -> Step<()>,
         key: fn(&mut Self, Token) -> Step<Value>,
     ) -> Step<()> {
+        let what = match end {
+            ')' => "Object()",
+            _ => "dictionary",
+        };
         let mut needs_comma = false;
         loop {
             if self.ended {
-                return Err(Stop::Told);
+                return self.end_inside(what);
             }
-            let token = self.token()?;
+            let token = self.sure()?;
             if token == Token::Mark(end) {
                 return Ok(());
             }
             if needs_comma {
                 if token != Token::Mark(',') {
-                    return Err(Stop::Told);
+                    return self.fail("Expected '}' or ','");
                 }
                 needs_comma = false;
                 continue;
             }
             let key = key(self, token)?;
-            self.expect(':')?;
-            if self.ended {
-                return Err(Stop::Told);
+            if self.sure()? != Token::Mark(':') {
+                return self.fail("Expected ':'");
             }
-            let token = self.token()?;
+            if self.ended {
+                return self.end_inside(what);
+            }
+            let token = self.sure()?;
             set(key, self.value(token)?)?;
             needs_comma = true;
         }
@@ -353,13 +441,13 @@ impl Reader {
     fn object(&mut self) -> Step<Value> {
         self.expect('(')?;
         let Token::Name(class) = self.token()? else {
-            return Err(Stop::Told);
+            return self.fail("Expected identifier with type of object");
         };
         let made = classdb::call("instantiate", &[Value::Name(class.as_str().into())])?;
         let Value::Object(object) = &made else {
-            return Err(Stop::Told);
+            return self.fail(&format!("Can't instantiate Object() of type '{class}'"));
         };
-        self.expect(',')?;
+        self.expect_in(',', " after object type")?;
         let mut set = |key: Value, value: Value| {
             let key = key.to_text()?;
             match (&*key, &value) {
@@ -368,9 +456,9 @@ impl Reader {
             }
             Ok(())
         };
-        self.pairs(')', &mut set, |_, token| match token {
+        self.pairs(')', &mut set, |reader, token| match token {
             Token::Text(s) => Ok(text(s)),
-            _ => Err(Stop::Told),
+            _ => reader.fail("Expected property name as string"),
         })?;
         Ok(made)
     }
@@ -378,7 +466,7 @@ impl Reader {
     /// `Resource("uid://...", "res://...")`, or one of the two.
     fn resource(&mut self) -> Step<Value> {
         let Token::Text(first) = self.token()? else {
-            return Err(Stop::Told);
+            return self.fail("Expected string as argument for Resource()");
         };
         let (mut uid, mut path) = match first.starts_with("uid://") {
             true => (first, String::new()),
@@ -387,14 +475,14 @@ impl Reader {
         let mut token = self.token()?;
         if token == Token::Mark(',') {
             let Token::Text(other) = self.token()? else {
-                return Err(Stop::Told);
+                return self.fail("Expected string in Resource reference");
             };
-            let slot = match other.starts_with("uid://") {
-                true => &mut uid,
-                false => &mut path,
+            let (slot, kind) = match other.starts_with("uid://") {
+                true => (&mut uid, "uid://"),
+                false => (&mut path, "non-uid"),
             };
             if !slot.is_empty() {
-                return Err(Stop::Told);
+                return self.fail(&format!("Two {kind} paths in one Resource reference"));
             }
             *slot = other;
             token = self.token()?;
@@ -408,17 +496,21 @@ impl Reader {
                 found = vm::load_or_null(path)?;
             }
         }
-        match found.truthy() && token == Token::Mark(')') {
+        if !found.truthy() {
+            let why = format!("Can't load resource at path: {path} with uid: {uid}");
+            return self.fail(&why);
+        }
+        match token == Token::Mark(')') {
             true => Ok(found),
-            false => Err(Stop::Told),
+            false => self.fail("Expected ')'"),
         }
     }
 
     /// The type of the elements of a container, and the mark after it. A name that
     /// isn't a type stands for any.
-    fn element(&mut self, after: char) -> Step<Option<DataType>> {
+    fn element(&mut self, after: char, role: &str) -> Step<Option<DataType>> {
         let Token::Name(name) = self.token()? else {
-            return Err(Stop::Told);
+            return self.fail(&format!("Expected type identifier{role}"));
         };
         let any = Value::Empty(T::Object);
         let of = |t: T, class: &str, script: &Value| {
@@ -436,13 +528,13 @@ impl Reader {
                     token if name == "Resource" && token == Token::Mark(after) => {
                         return Ok(of(T::Object, &name, &any)?);
                     }
-                    _ => return Err(Stop::Told),
+                    _ => return self.fail("Expected '('"),
                 }
             }
             None if classdb::exists(&name)? => of(T::Object, &name, &any)?,
             None => None,
         };
-        self.expect(after)?;
+        self.expect_in(after, if after == ',' { " after key type" } else { "" })?;
         Ok(found)
     }
 
@@ -453,7 +545,14 @@ impl Reader {
             Token::Name(name) => name,
             Token::Text(s) => return Ok(text(s)),
             Token::Plain(Plain::Number(v) | Plain::Other(v)) => return Ok(v),
-            _ => return Err(Stop::Told),
+            token => {
+                let name = match token {
+                    Token::Mark(c) => format!("'{c}'"),
+                    Token::End => "EOF".into(),
+                    _ => "ERROR".into(),
+                };
+                return self.fail(&format!("Expected value, got '{name}'"));
+            }
         };
         if let Some(n) = named(&name) {
             return Ok(Value::Float(n));
@@ -482,7 +581,7 @@ impl Reader {
             "NodePath" => {
                 self.expect('(')?;
                 let Token::Text(s) = self.token()? else {
-                    return Err(Stop::Told);
+                    return self.fail("Expected string as argument for NodePath()");
                 };
                 self.closed(strings::path(&s))?
             }
@@ -493,7 +592,7 @@ impl Reader {
                     Token::Plain(Plain::Number(n)) => {
                         self.closed(Value::rid(n.to_int()? as u64))?
                     }
-                    _ => return Err(Stop::Told),
+                    _ => return self.fail("Expected number as argument or ')'"),
                 }
             }
             "Signal" | "Callable" => {
@@ -510,7 +609,7 @@ impl Reader {
             }
             "Array" => {
                 self.expect('[')?;
-                let ty = self.element(']')?;
+                let ty = self.element(']', "")?;
                 self.expect('(')?;
                 self.expect('[')?;
                 let items = self.array()?;
@@ -524,7 +623,10 @@ impl Reader {
             }
             "Dictionary" => {
                 self.expect('[')?;
-                let types = [self.element(',')?, self.element(']')?];
+                let types = [
+                    self.element(',', " for key")?,
+                    self.element(']', " for value")?,
+                ];
                 self.expect('(')?;
                 self.expect('{')?;
                 let pairs = self.dictionary()?;
@@ -539,19 +641,87 @@ impl Reader {
             }
             "PackedByteArray" => self.bytes()?,
             "PackedStringArray" => self.strings()?,
-            name => match T::from_name(name) {
+            known => match T::from_name(known) {
                 Some(t) if components(t).is_some() || packed_element(t).0 != T::Nil => {
-                    let numbers = self.numbers()?;
-                    made_of(t, &numbers)?.ok_or(Stop::Told)?
+                    self.expect_in('(', " in constructor")?;
+                    let first = self.token()?;
+                    let numbers = self.numbers(first, "Expected float in constructor")?;
+                    match made_of(t, &numbers)? {
+                        Some(made) => made,
+                        None => {
+                            let size = components(t).map_or(0, |c| c.0);
+                            let why = format!("Expected {size} arguments for constructor");
+                            return self.fail(&why);
+                        }
+                    }
                 }
-                _ => return Err(Stop::Told),
+                _ => return self.fail(&format!("Unexpected identifier '{name}'")),
             },
         })
+    }
+
+    /// `parse_tag_assign_eof` with simple tags, as `ConfigFile` reads.
+    pub fn entry(&mut self) -> Result<Option<Entry>> {
+        marshalls::or_told(self.section_or_value())
+    }
+    fn section_or_value(&mut self) -> Step<Entry> {
+        let mut what = String::new();
+        loop {
+            let c = match self.saved.take().filter(|c| *c != '\0') {
+                Some(c) => c,
+                None => self.next(),
+            };
+            if self.ended {
+                return Ok(Entry::End);
+            }
+            match c {
+                ';' => {
+                    while self.next() != '\n' {
+                        if self.ended {
+                            return Ok(Entry::End);
+                        }
+                    }
+                    self.line += 1;
+                }
+                '[' if what.is_empty() => return self.section(),
+                '"' => match self.string() {
+                    Some(s) => what = s,
+                    None => return Err(Stop::Told),
+                },
+                '=' => {
+                    let token = self.token()?;
+                    return Ok(Entry::Assign(what, self.value(token)?));
+                }
+                '\n' => self.line += 1,
+                c if c > ' ' => what.push(c),
+                _ => {}
+            }
+        }
+    }
+    fn section(&mut self) -> Step<Entry> {
+        let mut name = String::new();
+        let mut escapes = false;
+        loop {
+            let c = self.next();
+            if self.ended {
+                return self.fail("Unexpected EOF while parsing simple tag");
+            }
+            if c == ']' && !escapes {
+                break;
+            }
+            escapes = c == '\\';
+            name.push(c);
+        }
+        if self.is_file {
+            name = strings::from_utf8(&strings::latin1(&name, true));
+        }
+        // `String::strip_edges`.
+        Ok(Entry::Section(name.trim_matches(|c| c <= ' ').into()))
     }
 }
 
 /// `Variant::operator int32_t`.
-fn small(n: &Value) -> Result<i64> {
+pub fn small(n: &Value) -> Result<i64> {
     Ok(match n {
         Value::Float(f) => scalars::to_i32(*f).into(),
         n => i64::from(n.to_int()? as i32),

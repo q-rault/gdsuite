@@ -1240,11 +1240,7 @@ pub fn call(name: &str, args: &[Value]) -> Result<Option<Value>> {
             let mode = int(1)?;
             let (key, iv) = match name {
                 "open_encrypted" => (raw(2)?, raw(3)?),
-                _ => {
-                    let hash = Md5::digest(word(2)?.as_bytes());
-                    let hash: String = hash.iter().map(|b| format!("{b:02x}")).collect();
-                    (hash.into_bytes(), vec![])
-                }
+                _ => (key_of(&word(2)?), vec![]),
             };
             let found = match Base::open(&path, mode)? {
                 Ok(base) => Encrypted::open(base, key, mode == WRITE, iv)?,
@@ -1272,6 +1268,47 @@ pub fn call(name: &str, args: &[Value]) -> Result<Option<Value>> {
         }
         _ => return about(name, &path, args),
     }))
+}
+
+/// The key that a password stands for.
+pub fn key_of(password: &str) -> Vec<u8> {
+    let hash = Md5::digest(password.as_bytes());
+    let hash: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+    hash.into_bytes()
+}
+
+/// Writes a file, encrypted when there is a key, and gives the error. What it holds is
+/// only asked once the file is open.
+pub fn save(
+    path: &str,
+    key: Option<Vec<u8>>,
+    content: impl FnOnce() -> Result<Vec<u8>>,
+) -> Result<i64> {
+    let mut file = match locked(path, WRITE, key)? {
+        Ok(file) => file,
+        Err(error) => return Ok(error),
+    };
+    file.write(&content()?)?;
+    file.close();
+    Ok(0)
+}
+/// The bytes of a file, or the error.
+pub fn load(path: &str, key: Option<Vec<u8>>) -> Result<Result<Vec<u8>, i64>> {
+    let mut file = match locked(path, READ, key)? {
+        Ok(file) => file,
+        Err(error) => return Ok(Err(error)),
+    };
+    let size = file.length().max(0) as usize;
+    Ok(Ok(file.read(size)?.unwrap_or_default()))
+}
+fn locked(path: &str, mode: i64, key: Option<Vec<u8>>) -> Result<Result<Kind, i64>> {
+    Ok(match (Base::open(path, mode)?, key) {
+        (Err(error), _) => Err(error),
+        (Ok(base), None) => Ok(Kind::Base(base)),
+        (Ok(base), Some(key)) => {
+            Encrypted::open(base, key, mode == WRITE, vec![])?.map(Kind::Encrypted)
+        }
+    })
 }
 
 /// `FileAccess::exists`.

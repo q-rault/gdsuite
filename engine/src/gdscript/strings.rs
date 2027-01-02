@@ -353,9 +353,13 @@ fn to_int_in(s: &str, base: u32) -> i64 {
     if negative { n.wrapping_neg() } else { n }
 }
 
-/// `String::to_float`, which reads at most 18 digits.
+/// `String::to_float`.
 pub fn to_float(s: &str) -> f64 {
-    let s = s.trim_start_matches([' ', '\t', '\n']);
+    strtod(s).0
+}
+/// `built_in_strtod`, which reads at most 18 digits. Gives how many bytes it read, too.
+pub fn strtod(whole: &str) -> (f64, usize) {
+    let s = whole.trim_start_matches([' ', '\t', '\n']);
     let (negative, s) = match s.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, s.strip_prefix('+').unwrap_or(s)),
@@ -376,7 +380,7 @@ pub fn to_float(s: &str) -> f64 {
     let taken = count.min(18);
     let signed = |n: f64| if negative { -n } else { n };
     if count == 0 {
-        return signed(0.);
+        return (signed(0.), 0);
     }
     // Two integers of nine digits, which are then one number.
     let (mut high, mut low) = (0u32, 0u32);
@@ -386,11 +390,18 @@ pub fn to_float(s: &str) -> f64 {
     }
     let fraction = 1e9 * f64::from(high) + f64::from(low);
     let mut exponent = 0i32;
+    let mut read = whole.len() - s.len() + size;
     if let Some(rest) = s[size..].strip_prefix(['e', 'E']) {
         let (minus, rest) = match rest.strip_prefix('-') {
             Some(rest) => (true, rest),
             None => (false, rest.strip_prefix('+').unwrap_or(rest)),
         };
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 {
+            // Godot then forgets where the point was.
+            return (signed(fraction), read);
+        }
+        read = whole.len() - rest.len() + digits;
         for c in rest.bytes().take_while(u8::is_ascii_digit) {
             exponent = exponent.wrapping_mul(10).wrapping_add(i32::from(c - b'0'));
         }
@@ -415,10 +426,11 @@ pub fn to_float(s: &str) -> f64 {
             scale *= power;
         }
     }
-    signed(match exponent < 0 {
+    let found = match exponent < 0 {
         true => fraction / scale,
         false => fraction * scale,
-    })
+    };
+    (signed(found), read)
 }
 
 /// `String::num_int64` and `String::num_uint64`.
@@ -459,6 +471,22 @@ fn unreadable(why: &str, replaced: bool) {
         ),
         false => format!("Unicode parsing error: {why}\n"),
     });
+}
+/// `String::ascii`: one byte for each character, or a space for one that has none.
+pub fn latin1(s: &str, extended: bool) -> Vec<u8> {
+    let byte = |c: char| {
+        let code = u32::from(c);
+        if code <= if extended { 0xff } else { 0x7f } {
+            return code as u8;
+        }
+        let why = "cannot represent as ASCII/Latin-1";
+        unreadable(
+            &format!("Invalid unicode codepoint ({code:x}), {why}"),
+            false,
+        );
+        b' '
+    };
+    s.chars().map(byte).collect()
 }
 /// `String::chr`.
 pub fn chr(code: i64) -> String {
@@ -1466,17 +1494,7 @@ pub fn method(s: &str, name: &str, args: &[Value]) -> Result<Option<Value>> {
         }
         "trim_prefix" => text(s.strip_prefix(o).unwrap_or(s)),
         "trim_suffix" => text(s.strip_suffix(o).unwrap_or(s)),
-        "to_ascii_buffer" => bytes(s.chars().map(|c| {
-            if !c.is_ascii() {
-                let why = "cannot represent as ASCII/Latin-1";
-                let code = u32::from(c);
-                unreadable(
-                    &format!("Invalid unicode codepoint ({code:x}), {why}"),
-                    false,
-                );
-            }
-            if c.is_ascii() { c as u8 } else { b' ' }
-        })),
+        "to_ascii_buffer" => bytes(latin1(s, false)),
         "to_utf8_buffer" => bytes(s.bytes()),
         "to_utf16_buffer" => bytes(s.encode_utf16().flat_map(u16::to_le_bytes)),
         "to_wchar_buffer" if cfg!(windows) => return method(s, "to_utf16_buffer", args),

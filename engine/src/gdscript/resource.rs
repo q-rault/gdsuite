@@ -572,7 +572,7 @@ pub fn make(
             }
         }
         class
-            if class == "Resource"
+            if matches!(class, "Resource" | "JSON")
                 || vm::inherits(class, "InputEvent")
                 || vm::inherits(class, "Shortcut")
                 || extension::class(class).is_some() =>
@@ -798,6 +798,7 @@ pub fn is_expected(path: &str, class: &str) -> Result<bool> {
         ("tscn", class) => class == "PackedScene",
         ("tres", class) => class != "PackedScene",
         ("gd", "Script" | "GDScript") => true,
+        ("json", class) => class == "JSON",
         _ => bail!("loading {path} as a {class} is unsupported"),
     })
 }
@@ -826,6 +827,10 @@ pub fn load(path: &str, mode: Mode) -> Result<Obj> {
             None,
             Native::Sound(crate::wav::import(&system::read_bytes(file)?)?),
         ),
+        "json" => {
+            let json = super::json::load(file)?.context("it isn't JSON")?;
+            Obj::with("JSON", None, Native::Json(json))
+        }
         _ => bail!("loading {file} is unsupported"),
     })
 }

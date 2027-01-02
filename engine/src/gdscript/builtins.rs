@@ -1,13 +1,12 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
-    callables, classdb, colors, dictionaries,
+    callables, classdb, colors, crypto, dictionaries,
     extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    files, folders, keys,
+    files, folders, json, keys,
     libm::{self, Libm},
-    lists, marshalls, ops, random, saver, scalars, settings, sorting, spatial, strings, system,
-    typing,
-    value::{Dict, Value, array, escape, math, text},
+    lists, marshalls, ops, random, saver, scalars, settings, spatial, strings, system, typing,
+    value::{Value, array, math, text},
     vectors::{self, Args},
     vm,
 };
@@ -676,6 +675,8 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
     let found = match class {
         "FileAccess" => files::call(name, &args)?,
         "DirAccess" => folders::call(name, &args)?,
+        "JSON" => json::static_method(name, &args)?,
+        "Marshalls" => crypto::marshalls(name, &args)?,
         _ => None,
     };
     if let Some(found) = found {
@@ -683,8 +684,6 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
     }
     match (class, name, args.as_slice()) {
         ("Callable", "create", [receiver, name]) => callables::create(receiver, name.to_text()?),
-        ("JSON", "stringify", [v]) => json(v).map(text),
-        ("JSON", "parse_string", [v]) => json_parse(&v.to_text()?),
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
@@ -718,8 +717,10 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
             array(found.into_iter().map(text).collect()).cast(T::PackedStringArray)
         }
         ("Resource", "generate_scene_unique_id", []) => Ok(text(super::cache::new_id())),
-        ("ResourceLoader", "exists", [path]) => {
-            vm::resource_exists(&path.to_text()?).map(Value::Bool)
+        ("ResourceLoader", "exists", [path, rest @ ..]) if rest.len() <= 1 => {
+            let path = path.to_text()?;
+            let hint = rest.first().map_or(Ok("".into()), Value::to_text)?;
+            vm::resource_exists(&path, &hint).map(Value::Bool)
         }
         ("Time", "get_ticks_msec", []) => Ok(Value::Int(system::ticks_usec() / 1000)),
         ("Time", "get_ticks_usec", []) => Ok(Value::Int(system::ticks_usec())),
@@ -750,125 +751,6 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         }
         _ => bail!("{class}.{name}() is unsupported"),
     }
-}
-
-/// `JSON.stringify` without indentation. Keys are sorted, as by default.
-fn json(v: &Value) -> Result<String> {
-    Ok(match v {
-        Value::Nil => "null".into(),
-        Value::Bool(_) | Value::Int(_) => v.show()?,
-        Value::Float(f) if f.is_finite() => v.show()?,
-        Value::Array(a) | Value::Packed(_, a) => {
-            let parts: Vec<_> = a.items.borrow().iter().map(json).collect::<Result<_>>()?;
-            format!("[{}]", parts.join(","))
-        }
-        Value::Dict(d) => {
-            let mut pairs: Vec<_> = d.map.borrow().values().cloned().collect();
-            sorting::sort(&mut pairs, |(a, _), (b, _)| ops::order(a, b))?;
-            let parts: Vec<_> = pairs
-                .iter()
-                .map(|(k, v)| Ok(format!("{}:{}", json(&text(k.show()?))?, json(v)?)))
-                .collect::<Result<_>>()?;
-            format!("{{{}}}", parts.join(","))
-        }
-        Value::Str(s) | Value::Name(s) => format!("\"{}\"", escape(s).replace("\\'", "'")),
-        _ => bail!("JSON of {} is unsupported", v.kind().name()),
-    })
-}
-
-/// `JSON.parse_string`. Every number is a float.
-fn json_parse(s: &str) -> Result<Value> {
-    fn blank(s: &mut &str) {
-        *s = s.trim_start_matches(|c: char| c <= ' ');
-    }
-    fn string(s: &mut &str) -> Result<String> {
-        let mut out = String::new();
-        let mut chars = s.char_indices();
-        while let Some((at, c)) = chars.next() {
-            let c = match c {
-                '"' => {
-                    *s = &s[at + 1..];
-                    return Ok(out);
-                }
-                '\\' => match chars.next().context("unterminated string")?.1 {
-                    'b' => '\x08',
-                    't' => '\t',
-                    'n' => '\n',
-                    'f' => '\x0c',
-                    'r' => '\r',
-                    c @ ('"' | '\\' | '/') => c,
-                    c => bail!("the escape \\{c} is unsupported"),
-                },
-                c => c,
-            };
-            out.push(c);
-        }
-        bail!("unterminated string")
-    }
-    fn value(s: &mut &str, depth: usize) -> Result<Value> {
-        ensure!(depth < 512, "JSON structure is too deep.");
-        blank(s);
-        for (word, v) in [
-            ("null", Value::Nil),
-            ("true", Value::Bool(true)),
-            ("false", Value::Bool(false)),
-        ] {
-            if let Some(rest) = s.strip_prefix(word) {
-                *s = rest;
-                return Ok(v);
-            }
-        }
-        if let Some(rest) = s.strip_prefix('"') {
-            *s = rest;
-            return string(s).map(text);
-        }
-        if let Some(rest) = s.strip_prefix('[') {
-            *s = rest;
-            let mut items = vec![];
-            loop {
-                blank(s);
-                if let Some(rest) = s.strip_prefix(']') {
-                    *s = rest;
-                    return Ok(array(items));
-                }
-                if !items.is_empty() {
-                    *s = s.strip_prefix(',').context("expected ','")?;
-                }
-                items.push(value(s, depth + 1)?);
-            }
-        }
-        if let Some(rest) = s.strip_prefix('{') {
-            *s = rest;
-            let dict = Dict::default();
-            loop {
-                blank(s);
-                if let Some(rest) = s.strip_prefix('}') {
-                    *s = rest;
-                    return Ok(Value::Dict(dict.into()));
-                }
-                if !dict.map.borrow().is_empty() {
-                    *s = s.strip_prefix(',').context("expected ','")?;
-                    blank(s);
-                }
-                *s = s.strip_prefix('"').context("expected a key")?;
-                let key = string(s)?;
-                blank(s);
-                *s = s.strip_prefix(':').context("expected ':'")?;
-                dict.set(text(key), value(s, depth + 1)?)?;
-            }
-        }
-        let end = s
-            .find(|c: char| !matches!(c, '0'..='9' | '-' | '+' | '.' | 'e' | 'E'))
-            .unwrap_or(s.len());
-        let number = s[..end].parse().context("unexpected character")?;
-        *s = &s[end..];
-        Ok(Value::Float(number))
-    }
-    let mut rest = s;
-    let parsed = value(&mut rest, 0)?;
-    blank(&mut rest);
-    ensure!(rest.is_empty(), "JSON ends before the text does");
-    Ok(parsed)
 }
 
 pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {

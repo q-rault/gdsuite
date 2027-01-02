@@ -302,6 +302,27 @@ pub fn file_exists(path: &str) -> Result<bool> {
 pub fn locate(path: &str) -> Result<Option<String>> {
     SYSTEM.with(|s| s.uids.borrow().locate(path))
 }
+/// `ResourceLoader::get_resource_uid`: the UID that a file gives to itself.
+pub fn uid_of(path: &str) -> Result<Option<String>> {
+    let file = &*remapped(path)?;
+    let beside = format!("{path}.uid");
+    if file_exists(&beside)? {
+        return Ok(Some(read_text(&beside)?.trim().into()));
+    }
+    if [".gd", ".json"].iter().any(|end| file.ends_with(end)) {
+        return Ok(None);
+    }
+    ensure!(
+        super::resource::is_text(file),
+        "the UID of {file} is unsupported"
+    );
+    let text = read_text(file)?;
+    let header = text.split(']').next().unwrap_or_default();
+    let uid = header
+        .split_once(" uid=\"")
+        .and_then(|(_, uid)| uid.split_once('"'));
+    Ok(uid.map(|(uid, _)| uid.into()))
+}
 pub fn knows_uids() -> bool {
     SYSTEM.with(|s| s.uids.borrow().are_known())
 }

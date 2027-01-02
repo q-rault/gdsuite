@@ -17,7 +17,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v24"
+CONTRACT = "v25"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -36,6 +36,7 @@ CASES = {
     "binary": "binary scenes and resources", "export-scenes": "text scenes that an export made binary",
     "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
     "files": "files and folders", "pack-files": "the files and folders of a PCK",
+    "data": "configuration files, JSON, base64, hashes and encryption",
     "export-settings": "project settings that an export made binary",
     "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
 }
@@ -54,7 +55,7 @@ FRAMES = {
 }
 # The cases that must report errors, and how many. Windows has more to say about the names and attributes of files.
 ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
-          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 73, "pack-files": 5, "export-settings": 10}
+          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 73, "pack-files": 5, "data": 1555, "export-settings": 10}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."
@@ -326,6 +327,7 @@ def main():
         compare("containers", HERE / "containers", "0", env)
         compare("bytes", HERE / "bytes", "0", env)
         compare("files", HERE / "files", "0", env)
+        compare("data", HERE / "data", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
         saving(Path(tmp), env)
         if passed.keys() != CASES.keys():

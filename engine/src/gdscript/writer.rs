@@ -3,7 +3,9 @@
 use super::{
     extension::engine,
     faults::report,
-    grisu, ops, sorting, system,
+    grisu, members,
+    object::Obj,
+    ops, sorting, strings, system,
     value::{
         Value, components, escape, escape_multiline, num, packed_element, rows, type_name, typed,
     },
@@ -21,6 +23,8 @@ pub type Encode<'a> = &'a dyn Fn(&Value) -> Result<String>;
 pub struct Writer<'a> {
     /// Whether older versions of Godot 4 can read the text.
     pub compat: bool,
+    /// Whether each property of an object has a line of its own.
+    pub pretty: bool,
     pub encode: Option<Encode<'a>>,
 }
 
@@ -28,6 +32,7 @@ pub struct Writer<'a> {
 pub fn var_to_str(value: &Value) -> Result<String> {
     let writer = Writer {
         compat: true,
+        pretty: false,
         encode: None,
     };
     writer.text(value)
@@ -65,11 +70,11 @@ impl Writer<'_> {
         }
         let path = class.resource_path();
         ensure!(
-            !path.is_empty() && !system::file_exists(&format!("{path}.uid"))?,
+            !path.is_empty(),
             "text of a container of {} is unsupported",
             type_name(ty)
         );
-        Ok(format!("Resource(\"{}\")", escape_multiline(path)))
+        reference(path)
     }
 
     fn list(&self, items: &[Value], depth: usize, out: &mut String) -> Result<()> {
@@ -189,15 +194,56 @@ impl Writer<'_> {
             Value::Native(name) if engine().classes.contains_key(&**name) => {
                 out.push_str("Object(GDScriptNativeClass,\"script\":null)\n");
             }
-            _ => bail!("text of an object is unsupported"),
+            Value::Class(class) if !class.resource_path().is_empty() => {
+                *out += &reference(class.resource_path())?;
+            }
+            Value::Object(o) => self.object(o, depth, out)?,
+            _ => bail!("text of a script without a file is unsupported"),
         }
+        Ok(())
+    }
+
+    fn object(&self, o: &Obj, depth: usize, out: &mut String) -> Result<()> {
+        let path = match o.is_native("Resource") {
+            true => o.resource_path(),
+            false => "".into(),
+        };
+        // `String::is_resource_file`: not a resource inside another.
+        if path.starts_with("res://") && !path.contains("::") {
+            *out += &reference(&path)?;
+            return Ok(());
+        }
+        let (space, line) = if self.pretty { (" ", "\n") } else { ("", "") };
+        *out += &format!("Object({},{line}", &*o.native);
+        let mut first = true;
+        for property in o.properties()? {
+            if property.usage & (members::STORAGE | members::SCRIPT_VARIABLE) == 0 {
+                continue;
+            }
+            if !std::mem::take(&mut first) {
+                *out += &format!(",{line}");
+            }
+            *out += &format!("\"{}\":{space}", property.name);
+            let value = vm::get_member(&Value::Object(o.clone()), &property.name)?;
+            self.write(&value, depth + 1, out)?;
+        }
+        *out += if self.pretty { "\n)" } else { ")\n" };
         Ok(())
     }
 }
 
+/// `encode_resource_reference`.
+fn reference(path: &str) -> Result<String> {
+    let path_text = escape_multiline(path);
+    Ok(match system::uid_of(path)? {
+        Some(uid) => format!("Resource(\"{uid}\", \"{path_text}\")"),
+        None => format!("Resource(\"{path_text}\")"),
+    })
+}
+
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn base64(bytes: &[u8]) -> String {
+pub fn base64(bytes: &[u8]) -> String {
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
         let n = (0..3).fold(0, |n, i| {
@@ -213,22 +259,35 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// The bytes of a base64 text, or nothing when it isn't one.
+/// The bytes of a base64 text, or nothing when it isn't one. Lines can end anywhere,
+/// with spaces before.
 pub fn from_base64(text: &str) -> Option<Vec<u8>> {
-    let digits = text.trim_end_matches('=');
-    if !text.len().is_multiple_of(4) || text.len() - digits.len() > 2 {
+    let text = strings::latin1(text, false);
+    let mut digits = vec![];
+    let mut equals = 0;
+    let mut at = 0;
+    while at < text.len() {
+        let before = at;
+        while text.get(at) == Some(&b' ') {
+            at += 1;
+        }
+        let Some(c) = text.get(at) else { break };
+        at += 1;
+        match c {
+            b'\n' => continue,
+            b'\r' if text.get(at) == Some(&b'\n') => continue,
+            _ if at - before > 1 => return None,
+            b'=' => equals += 1,
+            _ if equals > 0 => return None,
+            c => digits.push(ALPHABET.iter().position(|a| a == c)? as u32),
+        }
+    }
+    if equals > 2 || digits.len() % 4 == 1 || !(digits.len() + equals).is_multiple_of(4) {
         return None;
     }
     let mut out = vec![];
-    for chunk in digits.as_bytes().chunks(4) {
-        let mut n = 0;
-        for i in 0..4 {
-            let digit = match chunk.get(i) {
-                Some(c) => ALPHABET.iter().position(|a| a == c)?,
-                None => 0,
-            };
-            n = n << 6 | digit as u32;
-        }
+    for chunk in digits.chunks(4) {
+        let n = (0..4).fold(0, |n, i| n << 6 | chunk.get(i).copied().unwrap_or(0));
         out.extend(&n.to_be_bytes()[1..chunk.len()]);
     }
     Some(out)
