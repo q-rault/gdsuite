@@ -375,6 +375,15 @@ fn is_parent(class: &str, base: &str) -> Result<bool> {
 }
 
 /// Runs a method of ClassDB. Its arguments have the types it declares.
+/// Whether Godot knows this class.
+pub fn exists(name: &str) -> Result<bool> {
+    Ok(classes()?.contains_key(name))
+}
+/// Whether scripts can make one. Godot reports a class that it doesn't know.
+pub fn can_instantiate(name: &str) -> Result<bool> {
+    Ok(call("can_instantiate", &[Value::Name(name.into())])?.truthy())
+}
+
 pub fn call(method: &str, args: &[Value]) -> Result<Value> {
     if method == "get_class_list" {
         let mut found: Vec<_> = classes()?.keys().copied().collect();

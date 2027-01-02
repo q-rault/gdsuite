@@ -28,9 +28,10 @@ impl Item {
         Ok(match v {
             Value::Array(_) | Value::Dict(_) => Self::Nested(Packed::new(v, depth + 1)?.into()),
             // Objects are not packed.
-            Value::Object(_) | Value::Class(_) | Value::Empty(T::Object | T::Rid) => {
-                Self::Plain(Value::Nil)
-            }
+            Value::Object(_)
+            | Value::Class(_)
+            | Value::Rid(_)
+            | Value::Empty(T::Object | T::Rid) => Self::Plain(Value::Nil),
             // Godot gives the container itself in place of these.
             Value::Math(
                 T::Vector2i

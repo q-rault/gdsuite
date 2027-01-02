@@ -206,8 +206,8 @@ pub unsafe fn store(value: &Value, t: T, out: Ptr) {
                 out.cast::<Option<Box<Rc<str>>>>().write(text.map(Box::new));
             }
             T::Rid => match value {
-                Value::Empty(_) | Value::Nil => out.cast::<u64>().write(0),
-                _ => unsupported("giving a RID to an extension"),
+                Value::Rid(id) => out.cast::<u64>().write(*id),
+                _ => out.cast::<u64>().write(0),
             },
             T::Object => out.cast::<*const Object>().write(objects::pointer(value)),
             T::Callable | T::Signal => {
@@ -293,10 +293,7 @@ pub unsafe fn load(t: T, from: Const) -> Value {
                 let held = &*from.cast::<Option<Box<Rc<str>>>>();
                 Value::Path(held.as_ref().map_or_else(|| "".into(), |s| (**s).clone()))
             }
-            T::Rid => match from.cast::<u64>().read() {
-                0 => Value::Empty(T::Rid),
-                _ => unsupported("the RID an extension gives"),
-            },
+            T::Rid => Value::rid(from.cast::<u64>().read()),
             T::Object => objects::value(from.cast::<*const Object>().read()),
             T::Callable | T::Signal => {
                 let held = &*from.cast::<Option<Box<Value>>>();

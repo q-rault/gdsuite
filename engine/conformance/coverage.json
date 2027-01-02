@@ -1,7 +1,7 @@
 {
   "engine": "0.1.0",
   "godot": "4.8.stable.official.6b1d9928d",
-  "projects": 31,
+  "projects": 32,
   "gdscript_tests": [
     {
       "suite": "parser/features",
@@ -302,11 +302,11 @@
       }
     ],
     "builtin_methods": {
-      "passed": 940,
+      "passed": 997,
       "total": 1000
     },
     "functions": {
-      "passed": 88,
+      "passed": 114,
       "total": 114
     }
   }

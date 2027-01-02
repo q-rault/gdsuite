@@ -473,6 +473,99 @@ pub fn chr(code: i64) -> String {
     "\u{fffd}".into()
 }
 
+/// The BBCode of `print_rich` as the codes of a terminal: `__print_line_rich`.
+pub fn ansi(s: &str) -> Result<String> {
+    // The codes of a color, for text and for what is behind it.
+    let colors = |name: &str| -> Result<[String; 2]> {
+        let (front, back) = match name {
+            "black" => ("30", "40"),
+            "red" => ("91", "101"),
+            "green" | "lime" => ("92", "102"),
+            "yellow" => ("93", "103"),
+            "blue" => ("94", "104"),
+            "magenta" => ("95", "105"),
+            "pink" => ("38;5;218", "48;5;218"),
+            "purple" => ("38;5;98", "48;5;98"),
+            "cyan" => ("96", "106"),
+            "white" => ("97", "107"),
+            "orange" => ("38;5;208", "48;5;208"),
+            "gray" => ("90", "100"),
+            name => {
+                let parts = super::colors::named_or(name, [0., 0., 0., 1.])?;
+                let parts = parts[..3].iter().map(|c| ((c * 255.) as i64).to_string());
+                let parts = parts.collect::<Vec<_>>().join(";");
+                return Ok(["38", "48"].map(|kind| format!("{kind};2;{parts}")));
+            }
+        };
+        Ok([front.into(), back.into()])
+    };
+    let mut out = String::new();
+    let mut rest = s;
+    let mut in_link = false;
+    while let Some((before, after)) = rest.split_once('[') {
+        let Some((tag, next)) = after.split_once(']') else {
+            break;
+        };
+        out += before;
+        rest = next;
+        let (name, value) = tag.split_once('=').unwrap_or((tag, ""));
+        let code = match (tag, name) {
+            ("b", _) => "1".into(),
+            ("/b" | "/code", _) => "22".into(),
+            ("i", _) => "3".into(),
+            ("/i", _) => "23".into(),
+            ("u", _) => "4".into(),
+            ("/u", _) => "24".into(),
+            ("s", _) => "9".into(),
+            ("/s", _) => "29".into(),
+            ("code", _) => "2".into(),
+            ("/color", _) => "39".into(),
+            ("/bgcolor", _) => "49".into(),
+            ("/fgcolor", _) => "39;49".into(),
+            (_, "color") if tag != name => colors(value)?[0].clone(),
+            (_, "bgcolor") if tag != name => colors(value)?[1].clone(),
+            (_, "fgcolor") if tag != name => colors(value)?.join(";"),
+            _ => {
+                match (tag, name) {
+                    ("indent", _) => out += "    ",
+                    ("center", _) => out += "\n\t\t\t",
+                    ("right", _) => out += "\n\t\t\t\t\t\t",
+                    ("/url", _) if in_link => {
+                        out += "\x1b]8;;\x1b\\";
+                        in_link = false;
+                    }
+                    ("/indent" | "/center" | "/right" | "url" | "/url", _) => {}
+                    (_, "url") => {
+                        out += &format!("\x1b]8;;{value}\x1b\\");
+                        in_link = true;
+                    }
+                    _ => {
+                        out.push('[');
+                        rest = after;
+                    }
+                }
+                continue;
+            }
+        };
+        out += &format!("\x1b[{code}m");
+    }
+    Ok(out + rest + "\x1b[0m")
+}
+
+/// `String::utf16`, which stops at a zero. The first unit can tell the order of the bytes.
+pub fn from_utf16(units: &[u16]) -> Result<String> {
+    let (swapped, units) = match units {
+        [0xfeff, rest @ ..] => (false, rest),
+        [0xfffe, rest @ ..] => (true, rest),
+        units => (false, units),
+    };
+    let end = units.iter().position(|u| *u == 0).unwrap_or(units.len());
+    let units = units[..end].iter();
+    let units = units.map(|u| if swapped { u.swap_bytes() } else { *u });
+    let read: Result<String, _> = char::decode_utf16(units).collect();
+    read.map_err(|_| anyhow::anyhow!("text with half of a UTF-16 pair is unsupported"))
+}
+
 /// `String::utf8`, which stops at a zero and replaces what isn't UTF-8.
 pub fn from_utf8(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);

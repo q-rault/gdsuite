@@ -1098,7 +1098,7 @@ impl Saver<'_> {
             }
             Value::Packed(t, a) => write_packed(*t, &a.items.borrow(), out)?,
             Value::Empty(T::Object) => out.words([24, 0]),
-            Value::Empty(T::Rid) => {
+            Value::Rid(_) | Value::Empty(T::Rid) => {
                 warn("Can't save RIDs.");
                 out.words([23, 0]);
             }

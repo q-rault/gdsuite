@@ -5,8 +5,9 @@ use super::{
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
     keys,
     libm::{self, Libm},
-    lists, ops, random, saver, scalars, settings, sorting, spatial, strings, system, typing,
-    value::{Dict, Value, array, escape, math, packed_ints, text},
+    lists, marshalls, ops, random, saver, scalars, settings, sorting, spatial, strings, system,
+    typing,
+    value::{Dict, Value, array, escape, math, text},
     vectors::{self, Args},
     vm,
 };
@@ -304,25 +305,50 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         return Ok(Float(v));
     }
     Ok(match (name, args.as_slice()) {
-        ("var_to_bytes", [Int(n)]) => {
-            let mut bytes = vec![];
-            if let Ok(small) = i32::try_from(*n) {
-                bytes.extend(2u32.to_le_bytes());
-                bytes.extend(small.to_le_bytes());
-            } else {
-                bytes.extend(0x10002u32.to_le_bytes());
-                bytes.extend(n.to_le_bytes());
-            }
-            packed_ints(T::PackedByteArray, bytes.into_iter().map(i64::from))
+        ("var_to_bytes" | "var_to_bytes_with_objects", [v]) => {
+            let bytes = marshalls::encode(v, name == "var_to_bytes_with_objects")?;
+            marshalls::from_raw(T::PackedByteArray, &bytes.unwrap_or_default())
         }
-        ("bytes_to_var", [Packed(T::PackedByteArray, _)]) => match bytes(&args[0])?.as_slice() {
-            [2, 0, 0, 0, tail @ ..] => Int(i32::from_le_bytes(tail.try_into()?).into()),
-            [2, 0, 1, 0, tail @ ..] => Int(i64::from_le_bytes(tail.try_into()?)),
-            _ => bail!("only integers can be decoded"),
-        },
+        ("bytes_to_var" | "bytes_to_var_with_objects", [v]) => {
+            let bytes = bytes(&v.lenient(T::PackedByteArray)?)?;
+            let found = marshalls::decode(&bytes, name == "bytes_to_var_with_objects")?;
+            found.map(|(v, _)| v).unwrap_or_default()
+        }
+        ("str_to_var", [s]) => super::reader::str_to_var(&s.lenient(T::String)?.to_text()?)?,
+        ("error_string", [code]) => {
+            let code = usize::try_from(code.to_int()? as i32).ok();
+            text(
+                code.and_then(|code| ERRORS.get(code))
+                    .unwrap_or(&"(invalid error code)"),
+            )
+        }
+        ("rid_allocate_id", []) => Int(NEXT_RID.with(|next| {
+            next.set(next.get() + 1);
+            next.get()
+        })),
+        ("rid_from_int64", [id]) => Value::rid(id.to_int()? as u64),
         ("weakref", [Object(o)]) => Object(o.weakref()),
+        ("weakref", [Nil | Empty(T::Object)]) => Object(super::object::Obj::new("WeakRef", None)),
+        ("weakref", [_]) => return Err(faults::argument(0, T::Object, &args, "")),
         ("print", args) => {
             print(&(show_all(args, "")? + "\n"));
+            Nil
+        }
+        ("print_rich", args) => {
+            let shown = show_all(args, "")?;
+            // Godot's test runner gathers the text with its tags.
+            let shown = if faults::is_test() {
+                shown
+            } else {
+                strings::ansi(&shown)?
+            };
+            print(&(shown + "\n"));
+            Nil
+        }
+        ("print_verbose", args) => {
+            if settings::flag("debug/settings/stdout/verbose_stdout")? {
+                print(&(show_all(args, "")? + "\n"));
+            }
             Nil
         }
         ("prints", args) => {
@@ -395,7 +421,25 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
                 )?,
             }
         }
-        ("type_convert" | "convert", [v, t]) => {
+        ("type_convert", [v, t]) => {
+            let t = t.to_int()? as i32;
+            let last = ALL_VARIANT_TYPES.len();
+            match usize::try_from(t)
+                .ok()
+                .and_then(|t| ALL_VARIANT_TYPES.get(t))
+            {
+                Some((T::Nil, _)) => Nil,
+                Some((t, _)) => v.lenient(*t)?,
+                None if usize::try_from(t) == Ok(last) => refused(
+                    v.clone(),
+                    "Invalid type argument p_to type_convert(), use the TYPE_* constants. \
+                     Returning the unconverted Variant.",
+                    "",
+                )?,
+                None => v.clone(),
+            }
+        }
+        ("convert", [v, t]) => {
             let (t, _) = ALL_VARIANT_TYPES
                 .get(usize::try_from(t.to_int()?)?)
                 .context("invalid type")?;
@@ -553,7 +597,62 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
     })
 }
 
+/// What `error_string` gives for each error.
+const ERRORS: [&str; 49] = [
+    "OK",
+    "Failed",
+    "Unavailable",
+    "Unconfigured",
+    "Unauthorized",
+    "Parameter out of range",
+    "Out of memory",
+    "File not found",
+    "File: Bad drive",
+    "File: Bad path",
+    "File: Permission denied",
+    "File already in use",
+    "Can't open file",
+    "Can't write file",
+    "Can't read file",
+    "File unrecognized",
+    "File corrupt",
+    "Missing dependencies for file",
+    "End of file",
+    "Can't open",
+    "Can't create",
+    "Query failed",
+    "Already in use",
+    "Locked",
+    "Timeout",
+    "Can't connect",
+    "Can't resolve",
+    "Connection error",
+    "Can't acquire resource",
+    "Can't fork",
+    "Invalid data",
+    "Invalid parameter",
+    "Already exists",
+    "Does not exist",
+    "Can't read database",
+    "Can't write database",
+    "Compilation failed",
+    "Method not found",
+    "Link failed",
+    "Script failed",
+    "Cyclic link detected",
+    "Invalid declaration",
+    "Duplicate symbol",
+    "Parse error",
+    "Busy",
+    "Skip",
+    "Help",
+    "Bug",
+    "Printer on fire",
+];
+
 thread_local! {
+    /// The last identifier that a RID got.
+    static NEXT_RID: std::cell::Cell<i64> = const { std::cell::Cell::new(1) };
     /// The favorite and the recent folders of every FileDialog.
     static FOLDERS: [std::cell::RefCell<Vec<Value>>; 2] = Default::default();
 }
@@ -781,7 +880,20 @@ pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
             let at = usize::from(matches!(name, "set" | "insert"));
             if let (Some(Value::Float(f)), T::PackedByteArray | T::PackedInt32Array) =
                 (args.get(at), t)
-                && !matches!(name, "get" | "remove_at" | "resize" | "slice")
+                && matches!(
+                    name,
+                    "append"
+                        | "bsearch"
+                        | "count"
+                        | "erase"
+                        | "fill"
+                        | "find"
+                        | "has"
+                        | "insert"
+                        | "push_back"
+                        | "rfind"
+                        | "set"
+                )
             {
                 given[at] = Value::Int(scalars::to_i32(*f).into());
             }
@@ -814,13 +926,25 @@ fn maths(v: &Value, name: &str, args: &[Value]) -> Result<Value> {
     found.with_context(|| format!("{}.{name}() is unsupported", v.kind().name()))
 }
 /// The names of a path are those before the first ":", and its subnames those after.
-fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Value>> {
+pub fn path_parts(path: &str) -> (Vec<String>, Vec<String>) {
     let (names, subnames) = path.split_once(':').unwrap_or((path, ""));
     let parts = |text: &str, end: char| -> Vec<String> {
         let all = text.split(end).filter(|s| !s.is_empty());
         all.map(Into::into).collect()
     };
-    let (names, subnames) = (parts(names, '/'), parts(subnames, ':'));
+    (parts(names, '/'), parts(subnames, ':'))
+}
+pub fn join_path(names: &[String], subnames: &[String], is_absolute: bool) -> Value {
+    let mut out = String::from(if is_absolute { "/" } else { "" });
+    out += &names.join("/");
+    for subname in subnames {
+        out = out + ":" + subname;
+    }
+    Value::Path(out.into())
+}
+/// `NodePath`.
+fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Value>> {
+    let (names, subnames) = path_parts(path);
     let is_absolute = path.starts_with('/');
     let name = |s: &str| Value::Name(s.into());
     let at = |all: &[String], index: &Value, field: &str| {
@@ -837,14 +961,6 @@ fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Valu
             report(&why, "");
         }
         Ok::<_, anyhow::Error>(name(found.map_or("", |s| s)))
-    };
-    let joined = |names: &[String], subnames: &[String], is_absolute: bool| {
-        let mut out = String::from(if is_absolute { "/" } else { "" });
-        out += &names.join("/");
-        for subname in subnames {
-            out = out + ":" + subname;
-        }
-        Value::Path(out.into())
     };
     Ok(Some(match (method, args) {
         ("is_empty", []) => Value::Bool(path.is_empty()),
@@ -888,7 +1004,7 @@ fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Valu
                 all[cut(begin)..cut(end)].to_vec()
             };
             let (first, last) = (within(&names, 0), within(&subnames, names.len()));
-            joined(&first, &last, is_absolute && begin == 0)
+            join_path(&first, &last, is_absolute && begin == 0)
         }
         _ => return Ok(None),
     }))
@@ -901,8 +1017,12 @@ fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
         T::Dictionary => dictionaries::method(v, name, &args)?,
         T::Callable => callables::method(v, name, &args)?,
         T::Signal => callables::signal_method(v, name, &args)?,
-        T::Rid if name == "is_valid" => Some(Value::Bool(false)),
-        _ => lists::packed(v, name, &args)?,
+        T::Rid if name == "is_valid" => Some(Value::Bool(matches!(v, Value::Rid(_)))),
+        T::Rid if name == "get_id" => Some(Value::Int(ops::id_of(v) as i64)),
+        _ => match lists::packed(v, name, &args)? {
+            None => super::bytes::method(v, name, &args)?,
+            found => found,
+        },
     };
     found.with_context(|| format!("{}.{name}() is unsupported", v.kind().name()))
 }

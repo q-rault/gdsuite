@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v22](#conformance-contract-v22)
+`--replay` and `--gdscript-test` all use it. [Contract v23](#conformance-contract-v23)
 describes what projects can do today.
 
 ## Run the project
@@ -602,7 +602,32 @@ Known limits:
 - `Callable.rpc()` and `rpc_id()` stop the engine on a node.
 - Godot crashes when the function given to `map()` makes its array longer. The engine stops with an error.
 - A signal can't be made on a null object.
-- `to_byte_array()` and the methods that only `PackedByteArray` has are still to be done.
+
+## Conformance contract v23
+
+Values become bytes and text, and come back from them. With the functions below and `v20` to `v22`,
+scripts have every global function and every method of the built-in types but remote calls.
+
+| Area | Supported |
+| --- | --- |
+| Bytes | The methods that only `PackedByteArray` has, and `to_byte_array()` of the others |
+| Values as bytes | `var_to_bytes()`, `bytes_to_var()` and the forms with objects, for every type, with typed containers, cut or wrong bytes and those of a Godot with double precision |
+| Values as text | `str_to_var()`, with the names of Godot 3, typed containers, objects and resources, and what it makes of wrong text |
+| Conversions | `type_convert()` from every type to every type, `error_string()` |
+| Compression | Reading FastLZ, DEFLATE, gzip, Zstandard and Brotli, in a known or unknown size. Writing the first four |
+| Output | `print_rich()` with its tags as colors of the terminal, `print_verbose()` and the other functions that print |
+| Others | `RID` and its functions, `weakref()`, `instance_from_id()`, `rand_from_seed()` and the random functions |
+
+The [bytes](conformance/bytes) project calls them all.
+Its 4,899 results and 2,371 errors and warnings must be the same.
+
+Known limits:
+
+- FastLZ gives the same bytes as in Godot. DEFLATE, gzip and Zstandard come from other libraries (flate2 on zlib-rs, and ruzstd), in Rust so that the engine builds without a C compiler: each runtime reads what the other wrote, but the compressed bytes differ.
+- Where Godot would never stop, on a Brotli stream that is cut short or a stream with bytes after its end, `decompress_dynamic()` stops the engine with an error. It also stops on sizes above 1 GiB, and on broken FastLZ where Godot gives memory that was never written.
+- A signal of an object that no longer exists can't be read from bytes, and scripts or classes can't be written as such.
+- Godot keeps one constant for `0.0` and `-0.0` in a function, and so can lose the sign of the second. The engine keeps both.
+- `print_verbose()` follows the project setting. There is no `--verbose` option.
 
 ## Reproduce the comparison
 
@@ -624,7 +649,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `maths`, `strings`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

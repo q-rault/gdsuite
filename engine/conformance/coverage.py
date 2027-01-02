@@ -210,14 +210,17 @@ BUILTIN_METHODS = [
      "containers/callables.gd"),
     ("Signal", ["is_null", "get_object", "get_object_id", "get_name", "connect", "disconnect", "is_connected",
                 "get_connections", "has_connections", "emit"], "containers/callables.gd"),
+    ("RID", ["is_valid", "get_id"], "bytes/values.gd"),
 ]
 # The types whose every method is compared, with ordinary and odd values.
 MATHS = ["Vector2", "Vector2i", "Rect2", "Rect2i", "Vector3", "Vector3i", "Transform2D", "Vector4", "Vector4i", "Plane",
          "Quaternion", "AABB", "Basis", "Transform3D", "Projection", "Color"]
 # The methods of text that strings/methods.gd leaves to rest.gd, as the static ones.
 REST = {"format", "join", "to_multibyte_char_buffer"}
-# The methods of packed arrays that are about their bytes.
-BYTES = {"to_byte_array"}
+# The methods of PackedByteArray that bytes/methods.gd calls by a name in two parts.
+ENCODED = {"encode_": "", "decode_": "", "to_": "_array"}
+# What the other libraries compress is valid, but not the same as Godot's.
+UNVERIFIED = {"compress"}
 FUNCTIONS = [
     (["sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "atan2", "asinh", "acosh", "atanh", "sqrt",
       "fmod", "fposmod", "posmod", "floor", "floorf", "floori", "ceil", "ceilf", "ceili", "round", "roundf", "roundi",
@@ -232,6 +235,11 @@ FUNCTIONS = [
     (["maxi", "mini", "str"], "relay/relay.gd"),
     (["is_same"], "containers/rest.gd"),
     (["seed", "var_to_str"], "containers/methods.gd"),
+    (["var_to_bytes_with_objects", "bytes_to_var_with_objects", "rid_allocate_id", "rid_from_int64", "typeof"],
+     "bytes/values.gd"),
+    (["str_to_var", "type_convert", "error_string", "print_rich", "print_verbose", "printt", "prints", "printraw",
+      "printerr", "push_error", "push_warning", "randi", "randf", "randi_range", "randf_range", "randfn",
+      "rand_from_seed", "randomize", "weakref", "instance_from_id", "is_instance_id_valid"], "bytes/text.gd"),
     (["is_instance_valid"], "changes/world.gd"),
     (["hash", "type_string"], "gdscript/members.gd"),
 ]
@@ -247,6 +255,15 @@ def check_used(names, source):
     missing = [name for name in names if name not in text]
     if missing:
         raise SystemExit(f"{source} doesn't use {missing}")
+
+
+def part_of(name):
+    """What bytes/methods.gd has of a method: its name, or its middle when a prefix is added to it."""
+    for start, end in ENCODED.items():
+        kind = name.removeprefix(start).removesuffix(end)
+        if name == start + kind + end and "var" not in kind and name != "to_byte_array":
+            return f'"{kind}"'
+    return name
 
 
 def members(cls):
@@ -312,10 +329,12 @@ def measure_api(api):
             check_used([f".{name}(" for name in rest], "strings/rest.gd")
             verified_builtins += len(methods)
         elif cls["name"] in ("Array", "Dictionary") or cls["name"].startswith("Packed"):
-            # What only PackedByteArray has is about bytes too.
-            common = builtins["PackedInt32Array"] if cls["name"] == "PackedByteArray" else builtins[cls["name"]]
-            used = [name for name in builtins[cls["name"]] if name in common and name not in BYTES]
-            check_used([f'"{name}"' for name in used], "containers/methods.gd")
+            used = builtins[cls["name"]] - UNVERIFIED
+            # What only PackedByteArray has.
+            bytes_only = used - builtins["PackedInt32Array"] if cls["name"] == "PackedByteArray" else set()
+            bytes_only |= used & {"to_byte_array"}
+            check_used([f'"{name}"' for name in used - bytes_only], "containers/methods.gd")
+            check_used([part_of(name) for name in bytes_only], "bytes/methods.gd")
             verified_builtins += len(used)
     functions = {f["name"] for f in api["utility_functions"]}
     for used, source in FUNCTIONS:

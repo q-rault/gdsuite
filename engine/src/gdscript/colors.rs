@@ -198,7 +198,7 @@ fn is_valid(code: &str) -> bool {
 }
 /// A color by its code. Godot reads a wrong digit as -1, and only refuses what
 /// becomes negative.
-fn html(code: &str) -> Result<V4> {
+pub fn html(code: &str) -> Result<V4> {
     if code.is_empty() {
         return Ok(OPAQUE_BLACK);
     }
@@ -232,6 +232,13 @@ fn html(code: &str) -> Result<V4> {
 fn by_name(name: &str) -> Option<V4> {
     let name = name.replace([' ', '-', '_', '\'', '.'], "").to_uppercase();
     find(&name).map(|c| hex(c.to_be_bytes()))
+}
+/// `Color::from_string`.
+pub fn named_or(s: &str, default: V4) -> Result<V4> {
+    match is_valid(s) {
+        true => html(s),
+        false => Ok(by_name(s).unwrap_or(default)),
+    }
 }
 /// What `Color("...")` makes.
 pub fn from_text(s: &str) -> Result<V4> {
@@ -419,10 +426,7 @@ pub fn static_method(name: &str, a: Args) -> Result<Option<Value>> {
         }
         "from_string" => {
             let code = a.0[0].to_text()?;
-            match is_valid(&code) {
-                true => html(&code)?,
-                false => by_name(&code).map_or_else(|| a.parts(1), Ok)?,
-            }
+            named_or(&code, a.parts(1)?)?
         }
         "from_hsv" => from_hsv(a.real(0)?, a.real(1)?, a.real(2)?, a.real_or(3, 1.)?),
         "from_ok_hsl" => from_ok_hsl(a.real(0)?, a.real(1)?, a.real(2)?, a.real_or(3, 1.)?),
