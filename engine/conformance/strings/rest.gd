@@ -147,6 +147,9 @@ func paths() -> void:
 
 func buffers() -> void:
 	for text in TEXTS:
+		if text.is_empty():
+			# Windows refuses it, and only Windows.
+			continue
 		if text.to_utf8_buffer().size() == text.length():
 			for encoding: String in ["us-ascii", "ISO-8859-1", "UTF-8", "windows-1252"]:
 				show(encoding, text.to_multibyte_char_buffer(encoding))

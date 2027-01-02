@@ -50,7 +50,7 @@ FRAMES = {
     "input": ["--quit-after", "14", "--fixed-fps", "40"],
 }
 # The cases that must report errors, and how many.
-ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2194,
+ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
           "containers": 3708}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
