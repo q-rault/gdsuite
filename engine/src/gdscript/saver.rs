@@ -148,7 +148,7 @@ pub fn stored(object: &Obj) -> Result<Vec<Stored>> {
 
 /// A resource already made keeps its script.
 pub fn check_script(object: &Obj, script: &Value) -> Result<()> {
-    let same = match (&object.class, script) {
+    let same = match (object.class.as_ref(), script) {
         (Some(class), Value::Class(script)) => Rc::ptr_eq(class, script),
         (None, Value::Nil | Value::Empty(_)) => true,
         _ => false,
@@ -159,7 +159,7 @@ pub fn check_script(object: &Obj, script: &Value) -> Result<()> {
 
 /// `Resource::copy_from`.
 pub fn copy(from: &Obj, to: &Obj) -> Result<i64> {
-    if from.native != to.native {
+    if *from.native != *to.native {
         return Ok(INVALID_PARAMETER);
     }
     ensure!(

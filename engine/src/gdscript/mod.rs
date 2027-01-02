@@ -8,6 +8,7 @@ mod canvas;
 mod classdb;
 mod colors;
 mod container;
+mod extension;
 mod faults;
 mod grisu;
 mod hash;

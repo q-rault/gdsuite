@@ -1,6 +1,7 @@
 //! The text of values, as `var_to_str` and the text files of Godot have it:
 //! `VariantWriter`, in `core/variant/variant_parser.cpp`.
 use super::{
+    extension::engine,
     faults::report,
     grisu, ops, system,
     value::{
@@ -9,10 +10,7 @@ use super::{
     vm,
 };
 use anyhow::{Result, bail, ensure};
-use gdanalyzer::{
-    engine::engine,
-    types::{DataType, TypeKind, VariantType as T},
-};
+use gdanalyzer::types::{DataType, TypeKind, VariantType as T};
 
 /// How deep a value is written.
 const MAX_RECURSION: usize = 100;

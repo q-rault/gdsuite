@@ -5,52 +5,18 @@ use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{engine::GodotVersion, project::Project};
 use gdsyntax::resource;
 
-pub fn extension(descriptor: &Path) -> Result<()> {
-    let config = resource::parse_config(fs::read_to_string(descriptor)?);
-    ensure!(!config.has_errors(), "invalid extension descriptor");
-    let setting = |section: &str, key: &str| {
-        config
-            .file()
-            .section(section)
-            .and_then(|s| s.property(key))
-            .and_then(|v| v.as_str())
-            .with_context(|| format!("missing {section}/{key}"))
-    };
-    let symbol = setting("configuration", "entry_symbol")?;
-    ensure!(
-        !symbol.is_empty()
-            && symbol
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || c == b'_'),
-        "invalid entry symbol"
-    );
-    ensure!(
-        setting("configuration", "compatibility_minimum")? == "4.8",
-        "expected a 4.8 descriptor"
-    );
-    let target = format!("{}.{}", std::env::consts::OS, std::env::consts::ARCH);
-    let uri = setting("libraries", &target)?;
-    let root = descriptor
-        .canonicalize()?
-        .parent()
-        .context("missing project root")?
-        .to_owned();
-    let library = root
-        .join(uri.strip_prefix("res://").context("expected res://")?)
-        .canonicalize()?;
-    ensure!(library.starts_with(root), "library outside project");
-    crate::extension::run(&library, symbol.as_bytes()).map_err(|e| anyhow::anyhow!("{e}"))
-}
-
 pub(crate) enum Source {
     Directory(std::path::PathBuf),
-    Pack(HashMap<String, Vec<u8>>),
+    /// The files of a pack, and the folder it is in.
+    Pack(HashMap<String, Vec<u8>>, std::path::PathBuf),
 }
 
 impl Source {
     pub fn open(path: &Path) -> Result<Self> {
         if path.is_file() {
-            Ok(Self::Pack(crate::pack::read(path)?))
+            let folder = path.canonicalize()?;
+            let folder = folder.parent().map(Into::into).unwrap_or_default();
+            Ok(Self::Pack(crate::pack::read(path)?, folder))
         } else {
             Ok(Self::Directory(path.canonicalize()?))
         }
@@ -62,9 +28,51 @@ impl Source {
             Self::Directory(root) => uri
                 .strip_prefix("res://")
                 .is_some_and(|relative| root.join(relative).is_file()),
-            Self::Pack(files) => files.contains_key(uri),
+            Self::Pack(files, _) => files.contains_key(uri),
         }
     }
+
+    /// The files whose name ends so, in the order the editor finds them. As for it, a folder
+    /// whose name starts with a dot, or with a `.gdignore`, is not of the project.
+    pub fn find(&self, end: &str) -> Result<Vec<String>> {
+        let mut found = vec![];
+        match self {
+            Self::Directory(root) => search(root, "res://", end, &mut found)?,
+            Self::Pack(files, _) => {
+                found.extend(files.keys().filter(|f| f.ends_with(end)).cloned());
+                found.sort();
+            }
+        }
+        Ok(found)
+    }
+}
+
+fn search(folder: &Path, uri: &str, end: &str, found: &mut Vec<String>) -> Result<()> {
+    let mut folders = vec![];
+    let mut files = vec![];
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let kind = entry.file_type()?;
+        if kind.is_dir() && !name.starts_with('.') {
+            folders.push(name);
+        } else if kind.is_file() && name.ends_with(end) {
+            files.push(format!("{uri}{name}"));
+        }
+    }
+    folders.sort();
+    files.sort();
+    found.append(&mut files);
+    for name in folders {
+        let inner = folder.join(&name);
+        let is_apart = [".gdignore", "project.godot"]
+            .iter()
+            .any(|f| inner.join(f).exists());
+        if !is_apart {
+            search(&inner, &format!("{uri}{name}/"), end, found)?;
+        }
+    }
+    Ok(())
 }
 
 /// Where the files with a UID are, as the editor noted it. Godot knows no
@@ -132,7 +140,7 @@ fn read(root: &Source, uri: &str) -> Result<String> {
 pub(crate) fn read_bytes(root: &Source, uri: &str) -> Result<Vec<u8>> {
     let root = match root {
         Source::Directory(root) => root,
-        Source::Pack(files) => {
+        Source::Pack(files, _) => {
             return files
                 .get(uri)
                 .cloned()
@@ -239,7 +247,7 @@ impl Settings {
     pub fn project(&self, source: &Source) -> Result<Project> {
         let files = match source {
             Source::Directory(root) => return Ok(Project::open(root)),
-            Source::Pack(files) => files,
+            Source::Pack(files, _) => files,
         };
         let mut project = Project::new();
         project.set_godot_version(GodotVersion::of_project_godot(&self.text));

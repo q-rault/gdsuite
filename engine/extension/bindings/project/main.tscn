@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Script" path="res://runner.gd" id="2"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1")
+
+[node name="Walker" type="Walker" parent="."]
+position = Vector2(1, 2)
+step = 3
+title = "first"
+speed = 4.5
+
+[node name="Child" type="Node" parent="Walker"]
+
+[node name="Runner" type="Walker" parent="."]
+script = ExtResource("2")
+title = "second"
+bonus = 7
+
+[connection signal="walked" from="Walker" to="." method="_on_walked"]

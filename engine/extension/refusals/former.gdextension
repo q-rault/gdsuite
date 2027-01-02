@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "probe_init"
+compatibility_minimum = "4.8"
+compatibility_maximum = "4.7"
+
+[libraries]
+
+windows.x86_64 = "probe.dll"
+linux.x86_64 = "libprobe.so"

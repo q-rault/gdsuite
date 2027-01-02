@@ -1,5 +1,4 @@
 mod desktop;
-mod extension;
 mod gdscript;
 mod navigation;
 mod pack;
@@ -14,7 +13,7 @@ use gdscript::{Options, Output};
 use std::{env, ffi::OsString, path::Path};
 
 const USAGE: &str = "usage: gdsuite-engine --path PROJECT [--quit-after FRAMES] [--fixed-fps FPS] \
-                     [-- ARGUMENTS...]";
+                     [--no-header] [-- ARGUMENTS...]";
 
 fn strings(args: &[OsString]) -> Vec<String> {
     args.iter()
@@ -24,11 +23,6 @@ fn strings(args: &[OsString]) -> Vec<String> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    if let [mode, descriptor] = args.as_slice()
-        && mode == "--extension-trial"
-    {
-        return project::extension(Path::new(descriptor));
-    }
     if let [mode, root, script] = args.as_slice()
         && mode == "--gdscript-test"
     {
@@ -70,6 +64,11 @@ fn main() -> Result<()> {
         if flag == "--" {
             options.args = strings(after);
             break;
+        }
+        if flag == "--no-header" {
+            // The engine prints none, but extensions look for it.
+            rest = after;
+            continue;
         }
         let [value, after @ ..] = after else {
             bail!(USAGE);

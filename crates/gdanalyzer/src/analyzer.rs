@@ -16,7 +16,7 @@
 mod folding;
 
 use crate::ast::*;
-use crate::engine::{Engine, GodotVersion, MethodKind, engine, engine_for};
+use crate::engine::{Engine, GodotVersion, MethodKind, engine};
 use crate::project::Project;
 use crate::script::ParsedScript;
 use crate::types::{DataType, TypeKind, TypeSource, VariantType};
@@ -702,7 +702,7 @@ impl<'a> Analyzer<'a> {
         let mut a = Analyzer::new(p);
         a.project = Some(project);
         a.version = project.godot_version();
-        a.e = engine_for(a.version);
+        a.e = project.engine();
         a
     }
 

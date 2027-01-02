@@ -1,0 +1,8 @@
+[configuration]
+
+entry_symbol = "probe_init"
+
+[libraries]
+
+windows.x86_64 = "probe.dll"
+linux.x86_64 = "libprobe.so"

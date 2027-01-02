@@ -54,6 +54,7 @@ pub struct Project {
     warning_settings: crate::warning::Settings,
     /// The Godot version the project is made with (`config/features`).
     godot_version: crate::engine::GodotVersion,
+    engine: Option<&'static crate::engine::Engine>,
     /// The `res://` paths of the scripts on disk, sorted.
     scripts_on_disk: Vec<String>,
     cache: RefCell<HashMap<String, Slot>>,
@@ -141,6 +142,19 @@ impl Project {
     /// against. The latest for a project in memory, unless set.
     pub fn godot_version(&self) -> crate::engine::GodotVersion {
         self.godot_version
+    }
+
+    /// The engine API its scripts use: that of its Godot version, or the one
+    /// `set_engine` gave.
+    pub fn engine(&self) -> &'static crate::engine::Engine {
+        self.engine
+            .unwrap_or_else(|| crate::engine::engine_for(self.godot_version))
+    }
+
+    /// Gives the scripts another engine API, such as one with the classes of
+    /// native extensions.
+    pub fn set_engine(&mut self, engine: &'static crate::engine::Engine) {
+        self.engine = Some(engine);
     }
 
     pub fn set_godot_version(&mut self, version: crate::engine::GodotVersion) {

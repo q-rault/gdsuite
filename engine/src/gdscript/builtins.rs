@@ -1,6 +1,7 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
     classdb,
+    extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
     ops, random, saver, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
@@ -9,7 +10,6 @@ use super::{
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
     ast::BinaryOp as Op,
-    engine::engine,
     types::{ALL_VARIANT_TYPES, DataType, TypeKind, VariantType as T},
 };
 use std::rc::Rc;
@@ -440,6 +440,10 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             Class(_) | Native(_) => true,
             _ => false,
         }),
+        ("is_instance_id_valid", [id]) => Bool(extension::by_id(id.to_int()?).is_some()),
+        ("instance_from_id", [id]) => {
+            extension::by_id(id.to_int()?).map_or(Empty(T::Object), Object)
+        }
         ("is_same", [a, b]) => Bool(match (a, b) {
             (Array(a), Array(b)) | (Packed(_, a), Packed(_, b)) => Rc::ptr_eq(a, b),
             (Dict(a), Dict(b)) => Rc::ptr_eq(a, b),
@@ -611,6 +615,7 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
+        ("OS", "has_feature", [tag]) => Ok(Value::Bool(extension::has_feature(&tag.to_text()?))),
         ("ClassDB", ..) => classdb::call(name, &args),
         ("ResourceLoader", "load", [path, rest @ ..]) if rest.len() <= 2 => {
             let hint = rest.first().map_or(Ok("".into()), Value::to_text)?;
@@ -888,9 +893,88 @@ pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     };
     typing::bound(known, &args, |args| run_method(v, name, args.to_vec()))
 }
+/// The names of a path are those before the first ":", and its subnames those after.
+fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Value>> {
+    let (names, subnames) = path.split_once(':').unwrap_or((path, ""));
+    let parts = |text: &str, end: char| -> Vec<String> {
+        let all = text.split(end).filter(|s| !s.is_empty());
+        all.map(Into::into).collect()
+    };
+    let (names, subnames) = (parts(names, '/'), parts(subnames, ':'));
+    let is_absolute = path.starts_with('/');
+    let name = |s: &str| Value::Name(s.into());
+    let at = |all: &[String], index: &Value, field: &str| {
+        let index = index.to_int()?;
+        let found = usize::try_from(index).ok().and_then(|i| all.get(i));
+        if found.is_none() {
+            let why = match path.is_empty() {
+                true => "Parameter \"data\" is null.".into(),
+                false => format!(
+                    "Index p_idx = {index} is out of bounds (data->{field}.size() = {}).",
+                    all.len()
+                ),
+            };
+            report(&why, "");
+        }
+        Ok::<_, anyhow::Error>(name(found.map_or("", |s| s)))
+    };
+    let joined = |names: &[String], subnames: &[String], is_absolute: bool| {
+        let mut out = String::from(if is_absolute { "/" } else { "" });
+        out += &names.join("/");
+        for subname in subnames {
+            out = out + ":" + subname;
+        }
+        Value::Path(out.into())
+    };
+    Ok(Some(match (method, args) {
+        ("is_empty", []) => Value::Bool(path.is_empty()),
+        ("is_absolute", []) => Value::Bool(is_absolute),
+        ("get_name_count", []) => Value::Int(names.len() as i64),
+        ("get_subname_count", []) => Value::Int(subnames.len() as i64),
+        ("get_name", [index]) => at(&names, index, "path")?,
+        ("get_subname", [index]) => at(&subnames, index, "subpath")?,
+        ("get_concatenated_names" | "get_concatenated_subnames", []) if path.is_empty() => {
+            report("Parameter \"data\" is null.", "");
+            name("")
+        }
+        ("get_concatenated_names", []) => name(&names.join("/")),
+        ("get_concatenated_subnames", []) => name(&subnames.join(":")),
+        ("get_as_property_path", []) => match names.is_empty() {
+            true => Value::Path(path.clone()),
+            false => Value::Path(
+                format!(
+                    ":{}{}",
+                    names.join("/"),
+                    subnames.iter().fold(String::new(), |all, s| all + ":" + s)
+                )
+                .into(),
+            ),
+        },
+        ("slice", [begin, rest @ ..]) => {
+            let count = (names.len() + subnames.len()) as i64;
+            let place = |v: &Value| -> Result<usize> {
+                let at = v.to_int()?.clamp(-count, count);
+                Ok(if at < 0 { at + count } else { at } as usize)
+            };
+            let begin = place(begin)?;
+            let end = rest.first().map_or(Ok(count as usize), place)?;
+            if begin > end {
+                return Ok(None);
+            }
+            let within = |all: &[String], from: usize| {
+                let cut = |i: usize| i.saturating_sub(from).min(all.len());
+                all[cut(begin)..cut(end)].to_vec()
+            };
+            let (first, last) = (within(&names, 0), within(&subnames, names.len()));
+            joined(&first, &last, is_absolute && begin == 0)
+        }
+        _ => return Ok(None),
+    }))
+}
 fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     let found = match v {
-        Value::Str(s) | Value::Name(s) | Value::Path(s) => string(s, name, &args)?,
+        Value::Str(s) | Value::Name(s) => string(s, name, &args)?,
+        Value::Path(path) => node_path(path, name, &args)?,
         Value::Array(a) | Value::Packed(_, a) => list(v, a, name, &args)?,
         Value::Dict(d) => dictionary(v, d, name, &args)?,
         Value::Callable(c) => callable(v, c, name, &args)?,
@@ -915,6 +999,7 @@ fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
         Value::Empty(_) => match (name, args.as_slice()) {
             ("is_valid", []) => Some(Value::Bool(false)),
             ("is_null", []) => Some(Value::Bool(true)),
+            ("is_standard" | "is_custom", []) => Some(Value::Bool(false)),
             ("call", args) if v.kind() == T::Callable => Some(vm::call_value(v, args.to_vec())?),
             ("callv", [_]) if v.kind() == T::Callable => Some(Value::Nil),
             _ => None,
@@ -1618,7 +1703,7 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
         ("is_empty", []) => Value::Bool(d.map.borrow().is_empty()),
         ("keys" | "values", []) => {
             let keys = name == "keys";
-            let items = pairs()
+            let items: Vec<_> = pairs()
                 .into_iter()
                 .map(|(k, v)| if keys { k } else { v })
                 .collect();
@@ -1627,7 +1712,7 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
                     .map(|ty| ty[usize::from(!keys)].clone())
                     .filter(super::value::typed);
             Value::Array(Rc::new(Arr {
-                items: std::cell::RefCell::new(items),
+                items: items.into(),
                 ty: ty.map(Rc::new),
                 ..Default::default()
             }))
@@ -1703,7 +1788,7 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
 
 fn arity(c: &Callable) -> Result<i64> {
     Ok(match c {
-        Callable::Method(Value::Object(o), name) => match &o.class {
+        Callable::Method(Value::Object(o), name) => match o.class.as_ref() {
             Some(class) if class.has_function(name) => class.arity(name),
             _ => vm::native_member(&o.native, |c| c.method_info(name).map(|m| m.args.len()))
                 .context("unknown method")? as i64,
@@ -1732,6 +1817,7 @@ fn arity(c: &Callable) -> Result<i64> {
         Callable::Bind(inner, bound) => inner_arity(inner)? - bound.len() as i64,
         Callable::Unbind(inner, n) => inner_arity(inner)? + *n as i64,
         Callable::Resume(_) | Callable::Redraw(_) => 0,
+        Callable::Custom(custom) => custom.arity(),
     })
 }
 fn inner_arity(v: &Value) -> Result<i64> {
@@ -1773,6 +1859,8 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
             Value::Callable(Callable::Unbind(v.clone(), n as usize).into())
         }
         ("is_null", []) => Value::Bool(false),
+        ("is_standard", []) => Value::Bool(matches!(c, Callable::Method(..))),
+        ("is_custom", []) => Value::Bool(!matches!(c, Callable::Method(..))),
         ("is_valid", []) => Value::Bool(match c {
             Callable::Method(Value::Object(o), _) => !o.freed.get(),
             // The static methods of engine classes are only reachable by name.
@@ -1782,6 +1870,7 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
                 method(inner, "is_valid", vec![])?.truthy()
             }
             Callable::Resume(_) | Callable::Redraw(_) => true,
+            Callable::Custom(custom) => custom.is_valid(),
         }),
         ("get_method", []) => Value::Name(match c {
             Callable::Method(_, name) | Callable::Utility(name) => name.clone(),
@@ -1790,12 +1879,16 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
                 method(inner, "get_method", vec![])?.to_text()?
             }
             Callable::Resume(_) | Callable::Redraw(_) => "resume".into(),
+            Callable::Custom(_) => "".into(),
         }),
         ("get_object", []) => match c {
             Callable::Method(v @ (Value::Object(_) | Value::Class(_)), _) => v.clone(),
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => {
                 method(inner, "get_object", vec![])?
             }
+            Callable::Custom(custom) => custom
+                .object()
+                .map_or(Value::Empty(T::Object), Value::Object),
             _ => return Ok(None),
         },
         ("get_argument_count", []) => Value::Int(arity(c)?),

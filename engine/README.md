@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v15](#conformance-contract-v15)
+`--replay` and `--gdscript-test` all use it. [Contract v16](#conformance-contract-v16)
 describes what projects can do today.
 
 ## Run the project
@@ -79,8 +79,7 @@ Six named headless cases use the v1 oracle and targets. The sixth runs
 | Language | Initialized locals, selected calls, unary minus and binary expressions | General typing, closures and exceptions |
 
 Two [upstream cases](conformance/upstream) run separately.
-The [Windows extension experiment](extension) compares a single DLL in a
-standalone host. Neither contributes to the six project comparisons.
+They don't contribute to the six project comparisons.
 
 ## Conformance contract v4
 
@@ -150,15 +149,6 @@ On Linux x86-64 the same play command uses the system SDL2 runtime
 play. The host scales the software framebuffer 3× and queues unsigned
 mono PCM. The headless contract does not verify physical devices, display
 output or event delivery by the desktop.
-
-## Native extension coverage
-
-The [extension trial](extension) now checks an explicit descriptor in the
-engine, the standalone loader and Godot. A single trusted fixture exercises
-ten lines of initialization, allocation and shutdown. It is separate from
-v7's eleven project cases. Normal project loading never opens native code.
-There is no general class registration, Variant bridge or third-party
-extension compatibility claim.
 
 ## Conformance contract v8
 
@@ -428,6 +418,47 @@ Known limits:
 - Godot can't read back some paths that it writes with `FLAG_RELATIVE_PATHS`. The
   engine writes the same ones, and stops with an error when it reads those with `..` in a binary file.
 - The engine only loads, so can only save, the classes of [v14](#conformance-contract-v14).
+
+## Conformance contract v16
+
+A project runs with its native extensions: the engine finds its `.gdextension` files, opens the
+library for the platform, and gives scripts and scenes the classes it registers.
+
+An extension is native code. As in Godot, it runs inside the engine with all its rights, so only
+run projects you trust.
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Descriptors | `.godot/extension_list.cfg`, or a search when there is none. Platform tags, `include_tags`, `exclude_tags`, the minimum and maximum version, dependencies, libraries next to the executable | `autodetect_library_prefix`, a library inside a PCK, loading or reloading an extension while the project runs |
+| Interface | 160 of its 179 functions, for extensions built for Godot 4.1 to 4.8 | Instances of script languages, iterating a Variant, worker threads, buffers of files, images and XML, sizes of native structures |
+| Classes | Inheritance from engine and extension classes, methods, properties, signals, constants, virtual methods, notifications, scripts that extend them, scenes and resources that use them, `ClassDB` | Property lists of a class that changes them with `get_property_list` or `validate_property` |
+| Values | Every Variant type, arrays and dictionaries shared with scripts, callables in both directions | RIDs other than the empty one, containers typed by a script |
+| Methods of the engine | Those the engine has, also with the signatures of older versions | The few whose older signature did something else |
+
+An extension that Godot refuses is refused with the same words, and the project runs without it.
+When an extension calls something the engine doesn't have, the engine stops with its name.
+
+The [extension projects](extension) run in both engines, which must print the same:
+
+| Project | What it runs |
+| --- | --- |
+| [Probe](extension/project) | The entry point and the four initialization levels, without bindings |
+| [Bindings](extension/bindings) | Three classes written with godot-rust 0.5.6, built for Godot 4.6: 151 lines |
+| [Refusals](extension/refusals) | Eleven descriptors and entry points that Godot refuses or skips, beside one that works |
+
+The comparison also checks that the engine knows every function of Godot's interface.
+
+Scripts also gain `instance_from_id`, `is_instance_id_valid`, `OS.has_feature`,
+`Callable.is_custom`, `Callable.is_standard`, the methods of `NodePath` except `hash`, and the
+conversions between `Transform2D`, `Transform3D` and `Projection`.
+
+Known limits:
+
+- Only godot-rust has been tried. An extension made with godot-cpp, or one published for
+  Godot, hasn't run yet.
+- A class isn't told when its references are counted (`reference_func` and `unreference_func`).
+  godot-rust sets these functions, and they do nothing there.
+- Calls from a thread that the extension started stop the engine, also where Godot allows them.
 
 ## Reproduce the comparison
 

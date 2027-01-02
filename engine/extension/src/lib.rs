@@ -63,6 +63,27 @@ unsafe extern "C" fn stop(data: *mut c_void, level: i32) {
     }
 }
 
+/// An entry point that asks for a function no version has, then starts.
+///
+/// # Safety
+///
+/// As [`probe_init`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn probe_asks(
+    lookup: Lookup,
+    library: *mut c_void,
+    out: *mut Initialization,
+) -> u8 {
+    let found = unsafe { lookup(c"probe_nothing".as_ptr()) };
+    println!("found: {}", found.is_some());
+    unsafe { probe_init(lookup, library, out) }
+}
+/// An entry point that refuses to start.
+#[unsafe(no_mangle)]
+pub extern "C" fn probe_refuses() -> u8 {
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

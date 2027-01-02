@@ -1,5 +1,6 @@
 //! Operators and constructors of the built-in types.
 use super::{
+    extension::engine,
     faults::{self, CallFaultKind, demand, fault},
     object::Native,
     typing::convertible,
@@ -8,7 +9,6 @@ use super::{
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
     ast::BinaryOp as Op,
-    engine::engine,
     types::{ALL_VARIANT_TYPES, DataType, TypeKind, TypeSource, VariantType as T},
 };
 use std::{cmp::Ordering, rc::Rc};
@@ -879,6 +879,39 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
                         1. - s * (x * x + y * y),
                     ],
                 ));
+            }
+            (T::Transform3D, Value::Math(T::Quaternion, _)) => {
+                let basis = construct(T::Basis, args)?;
+                return construct(t, vec![basis]);
+            }
+            // By columns, the origin last.
+            (
+                T::Transform3D,
+                Value::Math(from @ (T::Transform2D | T::Basis | T::Projection), c),
+            ) => {
+                let (size, columns) = match from {
+                    T::Transform2D => (2, [0, 1, 3, 2]),
+                    T::Basis => (3, [0, 1, 2, 3]),
+                    _ => (4, [0, 1, 2, 3]),
+                };
+                let part = |column: usize, i: usize| {
+                    let given = (i < size)
+                        .then(|| c.get(columns[column] * size + i))
+                        .flatten();
+                    let default = f64::from(column == i);
+                    given.copied().unwrap_or(default)
+                };
+                return Ok(math(t, (0..12).map(|i| part(i / 3, i % 3))));
+            }
+            (T::Transform2D, Value::Math(T::Transform3D, c)) => {
+                return Ok(math(t, [0, 1, 3, 4, 9, 10].map(|i| c[i])));
+            }
+            (T::Projection, Value::Math(T::Transform3D, c)) => {
+                let part = |i: usize| match i % 4 {
+                    3 => f64::from(i == 15),
+                    row => c[i / 4 * 3 + row],
+                };
+                return Ok(math(t, (0..16).map(part)));
             }
             _ if components(t).is_none() || matches!(v, Value::Math(..)) => {
                 return v.clone().cast(t).map_err(|_| invalid());
