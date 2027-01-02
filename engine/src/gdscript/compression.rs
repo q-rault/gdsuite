@@ -12,7 +12,7 @@ use ruzstd::{
 
 const FASTLZ: i64 = 0;
 const DEFLATE: i64 = 1;
-const ZSTD: i64 = 2;
+pub const ZSTD: i64 = 2;
 const GZIP: i64 = 3;
 const BROTLI: i64 = 4;
 

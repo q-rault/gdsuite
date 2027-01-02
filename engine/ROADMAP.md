@@ -73,7 +73,8 @@ actions and events, and [v19](README.md#conformance-contract-v19) the keyboard a
 the desktop hosts. [v24](README.md#conformance-contract-v24) gives scripts
 files and folders, and reads the settings of exported games. [v25](README.md#conformance-contract-v25) adds
 configuration files, JSON, base64, hashes and AES, and
-[v26](README.md#conformance-contract-v26) regular expressions and random number generators. Compiled scripts come next.
+[v26](README.md#conformance-contract-v26) regular expressions and random number generators. [v27](README.md#conformance-contract-v27) runs
+what the editor exports, with its compiled scripts.
 
 ## 4. Broaden project and platform support
 

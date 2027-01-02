@@ -72,7 +72,7 @@ impl Options {
         let globals = autoloads.iter().filter(|(.., global)| *global);
         let globals = globals.map(|(name, path, _)| (&**name, &**path));
         let mut project =
-            system::with_source(|source| Ok(project::scripts(source, &features, globals)))?;
+            system::with_source(|source| project::scripts(source, &features, globals))?;
         project.set_engine(extension::engine());
         vm::set_project(project);
         if !matches!(self.output, Output::Headless) {

@@ -1,7 +1,7 @@
 {
   "engine": "0.1.0",
   "godot": "4.8.stable.official.6b1d9928d",
-  "projects": 37,
+  "projects": 43,
   "gdscript_tests": [
     {
       "suite": "parser/features",

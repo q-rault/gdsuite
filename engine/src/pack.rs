@@ -1,11 +1,14 @@
-//! Standalone, unencrypted Godot 4.8 PCKs with a trailing directory.
-use anyhow::{Context, Result, ensure};
+//! The unencrypted PCKs that Godot 4.8 reads, alone or at the end of a game. Those
+//! written here have the format of 4.8.
+use anyhow::{Context, Result, bail, ensure};
 use indexmap::IndexMap;
 use std::fs;
 use std::path::Path;
 
 const BASE: usize = 128;
+const ENCRYPTED: u32 = 1;
 const RELATIVE: u32 = 2;
+const REMOVED: u32 = 2;
 
 fn validate(name: &str) -> Result<()> {
     ensure!(
@@ -32,10 +35,25 @@ fn offset(input: &mut &[u8]) -> Result<usize> {
     Ok(u64::from_le_bytes(take(input, 8)?.try_into()?).try_into()?)
 }
 
+/// The part of a file that is a pack. An exported game can have it at its end.
+fn find(bytes: &[u8]) -> Option<&[u8]> {
+    const MAGIC: &[u8] = b"GDPC";
+    if bytes.starts_with(MAGIC) {
+        return Some(bytes);
+    }
+    let (game, size) = bytes.strip_suffix(MAGIC)?.split_last_chunk()?;
+    let start = game
+        .len()
+        .checked_sub(u64::from_le_bytes(*size).try_into().ok()?)?;
+    bytes[start..].starts_with(MAGIC).then(|| &bytes[start..])
+}
+
 fn decode(bytes: &[u8]) -> Result<IndexMap<String, Vec<u8>>> {
-    let mut header = bytes;
-    ensure!(take(&mut header, 4)? == b"GDPC", "bad PCK magic");
-    ensure!(word(&mut header)? == 4, "unsupported PCK format");
+    let file = bytes;
+    let bytes = find(file).context("bad PCK magic")?;
+    let mut header = &bytes[4..];
+    let format = word(&mut header)?;
+    ensure!((2..=4).contains(&format), "unsupported PCK format {format}");
     let major = word(&mut header)?;
     let minor = word(&mut header)?;
     let _patch = word(&mut header)?;
@@ -43,27 +61,40 @@ fn decode(bytes: &[u8]) -> Result<IndexMap<String, Vec<u8>>> {
         major == 4 && minor <= 8,
         "unsupported engine {major}.{minor}"
     );
-    ensure!(
-        matches!(word(&mut header)?, 0 | RELATIVE),
-        "unsupported PCK flags"
-    );
+    let flags = word(&mut header)?;
+    ensure!(flags & ENCRYPTED == 0, "encrypted PCKs are unsupported");
+    ensure!(matches!(flags, 0 | RELATIVE), "unsupported PCK flags");
     let base = offset(&mut header)?;
-    let directory = offset(&mut header)?;
-    ensure!(base >= 104, "PCK data inside header");
-    let data = bytes
-        .get(base..directory)
-        .context("invalid PCK data range")?;
-    let mut index = &bytes[directory..];
+    let (mut index, data) = if format == 2 {
+        // The directory comes first, after words that are reserved.
+        take(&mut header, 64)?;
+        let from = if flags == RELATIVE { bytes } else { file };
+        (header, from.get(base..))
+    } else {
+        let directory = offset(&mut header)?;
+        ensure!(base >= 104, "PCK data inside header");
+        let data = bytes.get(base..directory);
+        (bytes.get(directory..).unwrap_or_default(), data)
+    };
+    let data = data.context("invalid PCK data range")?;
     let mut files = IndexMap::new();
     let mut budget = data.len();
     for _ in 0..word(&mut index)? {
         let len = word(&mut index)? as usize;
         let name = std::str::from_utf8(take(&mut index, len)?)?.trim_end_matches('\0');
+        let name = name.strip_prefix("res://").unwrap_or(name);
         validate(name)?;
         let start = offset(&mut index)?;
         let size = offset(&mut index)?;
         let digest = take(&mut index, 16)?;
-        ensure!(word(&mut index)? == 0, "unsupported entry flags for {name}");
+        match word(&mut index)? {
+            0 => {}
+            REMOVED => {
+                files.shift_remove(&format!("res://{name}"));
+                continue;
+            }
+            _ => bail!("{name} is encrypted or a patch: unsupported"),
+        }
         let contents = data
             .get(start..)
             .and_then(|tail| tail.get(..size))
@@ -217,6 +248,28 @@ mod tests {
         for end in 0..bytes.len() {
             assert!(decode(&bytes[..end]).is_err(), "accepted {end} bytes");
         }
+    }
+
+    #[test]
+    fn reads_older_formats_and_the_end_of_a_game() {
+        let mut pack = fixture();
+        pack[4] = 3;
+        assert_eq!(decode(&pack).unwrap()["res://file"], [0]);
+        let mut game = b"program".to_vec();
+        game.extend(&pack);
+        game.extend((pack.len() as u64).to_le_bytes());
+        game.extend(b"GDPC");
+        assert_eq!(decode(&game).unwrap()["res://file"], [0]);
+
+        // The directory of the first format comes before the files.
+        let directory = pack.split_off(BASE + 1);
+        let mut old = pack[..32].to_vec();
+        old[4] = 2;
+        old.resize(96, 0);
+        old.extend(&directory);
+        old[24] = old.len() as u8;
+        old.push(0);
+        assert_eq!(decode(&old).unwrap()["res://file"], [0]);
     }
 
     #[test]

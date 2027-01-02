@@ -64,7 +64,10 @@ pub fn place(path: &str) -> Result<Place> {
         Some(name) => format!("{}/{name}", system::user_folder()?),
         None if path.starts_with("uid://") => match system::located(&path) {
             Some(path) => system::in_project(&path)?,
-            None => String::new(),
+            None => {
+                system::unknown_uid(&path);
+                String::new()
+            }
         },
         None => system::in_project(&path)?,
     };
