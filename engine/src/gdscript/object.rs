@@ -1,5 +1,6 @@
 //! Objects: script instances and the few engine members the runtime has.
 use super::{
+    container::Packed,
     faults::{self, CallFaultKind, Fault, failed, refused, report},
     ops,
     resource::Scene,
@@ -35,6 +36,8 @@ pub enum Native {
     /// A WAV file.
     Sound(Vec<u8>),
     Graph(RefCell<Graph>),
+    /// What a PackedDataContainer packed, or a part of it.
+    Packed(RefCell<Option<Rc<Packed>>>),
     Peer(RefCell<Peer>),
     File(system::OpenFile),
     /// A key pressed for an action.
@@ -124,6 +127,7 @@ impl Obj {
     pub fn new(native: &str, class: Option<Rc<Class>>) -> Self {
         let data = match native {
             "AStar3D" => Native::Graph(Default::default()),
+            "PackedDataContainer" => Native::Packed(Default::default()),
             "PacketPeerUDP" => Native::Peer(Default::default()),
             _ if vm::inherits(native, "Node") => Native::Node(NodeData::new(native).into()),
             _ => Native::Plain,
@@ -689,6 +693,21 @@ impl Obj {
                 T::PackedInt64Array,
                 graph.borrow().path(a.to_int()?, b.to_int()?)?,
             ),
+            (Native::Packed(held), "pack", [value]) => {
+                if !matches!(value, Value::Array(_) | Value::Dict(_)) {
+                    return refused(
+                        Some(Value::Int(30)),
+                        "Condition \"p_data.get_type() != Variant::ARRAY && p_data.get_type() != \
+                         Variant::DICTIONARY\" is true. Returning: ERR_INVALID_DATA",
+                        "PackedDataContainer can pack only Array and Dictionary type.",
+                    );
+                }
+                held.replace(Some(Packed::new(value, 0)?.into()));
+                Value::Int(0)
+            }
+            (Native::Packed(_), "size", []) => {
+                Value::Int(self.packed()?.map_or(0, |packed| packed.len() as i64))
+            }
             (Native::Peer(peer), ..) => return peer.borrow_mut().call(name, args).map(Some),
             (Native::File(file), ..) => return file.call(name, args),
             (Native::Key(action), "is_action_pressed" | "is_action", [wanted]) => {
@@ -708,6 +727,21 @@ impl Obj {
             }
             _ => return tree::property_method(self, name, args),
         }))
+    }
+
+    /// What a PackedDataContainer holds. Godot reports an empty one.
+    pub fn packed(&self) -> Result<Option<Rc<Packed>>> {
+        let Native::Packed(held) = &self.native_data else {
+            return Ok(None);
+        };
+        let held = held.borrow().clone();
+        if held.is_none() {
+            report(
+                "Condition \"p_ofs + 4 > (uint32_t)data.size()\" is true. Returning: 0",
+                "",
+            );
+        }
+        Ok(held)
     }
 
     /// `Resource.duplicate`, for the fields scripts export.

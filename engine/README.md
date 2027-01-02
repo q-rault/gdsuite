@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v13](#conformance-contract-v13)
+`--replay` and `--gdscript-test` all use it. [Contract v14](#conformance-contract-v14)
 describes what projects can do today.
 
 ## Run the project
@@ -131,7 +131,8 @@ Use a new archive path and a dedicated source directory. Export packs
 every regular file except hidden entries and symlinks. Review the input
 before distributing a pack. The startup, play and replay paths accept
 directories or unencrypted source packs. Binary scene conversion, template
-bundling, import remaps and encrypted or embedded packs are outside v6.
+bundling and encrypted or embedded packs are outside v6. [v14](#conformance-contract-v14)
+follows remaps.
 
 ## Conformance contract v7
 
@@ -218,7 +219,7 @@ replaces the one of v1 to v8, which only knew the statements of their cases.
 Their tables say what each case first observed. Where a limit of theirs differs
 from the table below, this one is right.
 
-There are eighteen cases: the twelve of v8, which pass unchanged, and six new
+Version 10 has eighteen cases: the twelve of v8, which pass unchanged, and six new
 ones, as the first project below also runs from a PCK. They run for several frames with `--fixed-fps`, so that Godot takes the
 same number of physics steps each time.
 
@@ -234,7 +235,7 @@ same number of physics steps each time.
 | --- | --- | --- |
 | Settings | Application name and main scene, autoloads, viewport and window size, editor and warning settings | Input actions, physics, rendering and every other setting |
 | Nodes | Node, Node2D, Node3D, AudioStreamPlayer2D, with the members the interpreter lists in [tree.rs](src/gdscript/tree.rs) | Other classes and members |
-| Files | Text scenes and resources, scripts, `.gdshader`, short WAV files | Binary scenes and resources, other imported files |
+| Files | Text scenes and resources, scripts, `.gdshader`, short WAV files | Other imported files. See [v14](#conformance-contract-v14) for binary ones |
 | Language | As in v9 | See v11 for runtime errors |
 
 Two differences are known. Godot keeps the temporary values of an expression
@@ -338,9 +339,7 @@ python -B engine/conformance/members.py
 
 `Array.assign`, `Dictionary.assign` and the typed constructors convert, accept or refuse
 the elements of another type as Godot does, and like it change a read-only container.
-[assign.gd](conformance/gdscript/errors/assign.gd) compares each pair of types. With them,
-309 of the 312 cases of Godot's GDScript tests pass. Godot disables two others, and the
-last one needs `PackedDataContainer`.
+[assign.gd](conformance/gdscript/errors/assign.gd) compares each pair of types.
 
 Known limits. The first three stop the project with an error:
 
@@ -350,6 +349,51 @@ Known limits. The first three stop the project with an error:
 - `Node.print_orphan_nodes()` when there are some. It prints nothing otherwise.
 - Godot registers a few internal classes only once an object needs them, such as
   `AnimationNodeStartState`. They aren't in the lists.
+
+## Conformance contract v14
+
+The engine loads the binary scenes and resources that Godot 4 writes, such as `.scn` and
+`.res` files, wherever it loads text ones: `load`, `preload`, `ResourceLoader`, the main
+scene, autoloads, scene changes and the resources another file refers to. The project can be
+a folder or a PCK.
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Format | Versions 4 to 6, uncompressed or compressed by `ResourceSaver`, both byte orders | Files of Godot 3, another compression |
+| Values | Every type Godot writes, `Projection` included | More than 100 nested arrays and dictionaries |
+| Resources | Those inside the file, one object as long as something uses it, and those of other files | The same classes as in text: others than `Resource`, `PackedScene` and short `AudioStreamWAV`. Scripts inside a file, resources local to a scene |
+| Scenes | Instances, overrides, inherited scenes, groups, connections, exported nodes, a scene inside a resource | Placeholders, dictionaries of nodes |
+| UIDs | `uid://` paths, and references to a file that moved, from `.godot/uid_cache.bin` | A `uid://` in `preload` or the settings that this file doesn't have |
+| Exports | The `.remap` files an export leaves in place of its scenes and resources | `project.binary` and compiled scripts, which a PCK exported by Godot has |
+| Imports | The `.import` files that lead to one binary scene or resource of these classes | Textures, fonts, sounds other than short WAV files, paths that depend on the platform |
+
+A truncated or corrupt file stops the project with an error that names it. Godot reports one
+and gives null, or loads what it could read. The engine allocates nothing for a size that the
+file can't hold, and refuses files that need themselves.
+
+`ResourceLoader.exists` says what Godot does, also for files it has no loader for, and for
+the resources inside a file. `load` reports those without a loader and gives null. Scenes that
+inherit another one, in text too, now notify and connect their nodes in the order of Godot.
+
+`PackedDataContainer` packs arrays and dictionaries, and gives them back. With it, 310 of the
+312 cases of Godot's GDScript tests pass. Godot disables the two others.
+
+| Evidence | What is compared |
+| --- | --- |
+| [Binary](conformance/binary) | Files that Godot writes with [make.gd](conformance/binary/make.gd) before each run: every type of value, over 440 lines and 7 errors |
+| The scenes of v10, [exported](conformance/binary/export.gd) | Godot makes their text files binary. Both engines must then print what the source project prints, also from a PCK |
+| [container.gd](conformance/gdscript/container.gd) and [its errors](conformance/gdscript/errors/container.gd) | `PackedDataContainer` |
+| Rust tests | Two files of Godot, cut at each length and changed at each byte |
+
+Known limits:
+
+- `ResourceSaver.save` is unsupported, in text and in binary, and stops the project.
+- `ResourceLoader.load` only takes a path: the type hint and the cache modes are unsupported.
+- `--export-pack` leaves `.godot` out of the PCK, and with it the UIDs and what Godot imported.
+- Godot warns about a UID it doesn't know and takes the path written next to it. The engine
+  doesn't warn.
+- A `PackedDataContainer` can't be loaded from a file. It refuses to pack the types Godot
+  loses, such as `Color` and `Vector2i`.
 
 ## Reproduce the comparison
 
@@ -371,7 +415,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors` case must have a set number of them, the same in both) or a
+(the `errors` and `binary` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

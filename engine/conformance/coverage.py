@@ -106,6 +106,8 @@ VERIFIED = [
     ("Resource", ["resource_name"], "core/badge.tres"),
     ("Resource", ["resource_path"], "scenes/world.gd"),
     ("ResourceLoader", ["exists"], "scenes/world.gd"),
+    ("PackedDataContainer", ["pack", "size"], "gdscript/container.gd"),
+    ("PackedDataContainerRef", ["size"], "gdscript/container.gd"),
     ("Engine", ["has_singleton"], "gdscript/classdb.gd"),
     ("FileDialog", ["get_favorite_list", "get_recent_list", "set_favorite_list", "set_recent_list"],
      "gdscript/errors/assign.gd"),

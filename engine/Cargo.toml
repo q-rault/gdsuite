@@ -13,6 +13,7 @@ publish = false
 anyhow = "1"
 libloading = "0.8"
 libc = "0.2"
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 gdsyntax = { path = "../crates/gdsyntax" }
 gdanalyzer = { path = "../crates/gdanalyzer" }
 indexmap = "2"

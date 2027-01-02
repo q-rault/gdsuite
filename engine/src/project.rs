@@ -55,6 +55,74 @@ impl Source {
             Ok(Self::Directory(path.canonicalize()?))
         }
     }
+
+    /// Whether there is a file at this `res://` path.
+    pub fn has(&self, uri: &str) -> bool {
+        match self {
+            Self::Directory(root) => uri
+                .strip_prefix("res://")
+                .is_some_and(|relative| root.join(relative).is_file()),
+            Self::Pack(files) => files.contains_key(uri),
+        }
+    }
+}
+
+/// Where the files with a UID are, as the editor noted it. Godot knows no
+/// other UID when it runs a project.
+#[derive(Default)]
+pub(crate) struct Uids(Option<HashMap<u64, String>>);
+
+impl Uids {
+    pub fn read(source: &Source) -> Result<Self> {
+        const CACHE: &str = "res://.godot/uid_cache.bin";
+        if !source.has(CACHE) {
+            return Ok(Self::default());
+        }
+        Self::parse(&read_bytes(source, CACHE)?).with_context(|| format!("invalid {CACHE}"))
+    }
+
+    fn parse(mut bytes: &[u8]) -> Result<Self> {
+        let mut take = |len: usize| bytes.split_off(..len).context("the file is truncated");
+        let mut found = HashMap::new();
+        for _ in 0..u32::from_le_bytes(take(4)?.try_into()?) {
+            let id = u64::from_le_bytes(take(8)?.try_into()?);
+            let len = u32::from_le_bytes(take(4)?.try_into()?);
+            let path = std::str::from_utf8(take(len as usize)?)?;
+            found.insert(id, path.to_owned());
+        }
+        Ok(Self(Some(found)))
+    }
+
+    pub fn path(&self, id: u64) -> Option<&str> {
+        self.0.as_ref()?.get(&id).map(String::as_str)
+    }
+
+    /// Whether the project has that note.
+    pub fn are_known(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// The path a `uid://` stands for, or the path itself.
+    pub fn locate(&self, path: &str) -> Result<Option<String>> {
+        let Some(id) = path.strip_prefix("uid://") else {
+            return Ok(Some(path.to_owned()));
+        };
+        let id = uid(id).with_context(|| format!("invalid UID {path}"))?;
+        Ok(self.path(id).map(str::to_owned))
+    }
+}
+
+/// The number that the text after `uid://` writes.
+pub(crate) fn uid(text: &str) -> Option<u64> {
+    let id = text.bytes().try_fold(0u64, |id, c| {
+        let digit = match c {
+            b'a'..=b'z' => c - b'a',
+            b'0'..=b'9' => c - b'0' + 25,
+            _ => return None,
+        };
+        Some(id.wrapping_mul(34).wrapping_add(digit.into()))
+    })?;
+    Some(id & (u64::MAX >> 1))
 }
 
 fn read(root: &Source, uri: &str) -> Result<String> {
@@ -107,6 +175,11 @@ impl Settings {
                 property.key()
             );
         }
+        let uids = Uids::read(source)?;
+        let locate = |path: &str| {
+            let found = uids.locate(path)?;
+            found.with_context(|| format!("no file has the UID {path}"))
+        };
         let mut main_scene = None;
         let mut autoloads = vec![];
         let (mut width, mut height) = (None, None);
@@ -129,7 +202,7 @@ impl Settings {
                     _ if name == "autoload" => {
                         let path = value.as_str().context("expected a path")?;
                         let global = path.starts_with('*');
-                        let path = path.trim_start_matches('*').to_owned();
+                        let path = locate(path.trim_start_matches('*'))?;
                         autoloads.push((property.key(), path, global));
                     }
                     // Only the editor and the analyzer read these.
@@ -146,7 +219,7 @@ impl Settings {
                 }
             }
         }
-        let main_scene = main_scene.context("missing application/run/main_scene")?;
+        let main_scene = locate(&main_scene.context("missing application/run/main_scene")?)?;
         ensure!(
             main_scene.starts_with("res://"),
             "the main scene {main_scene} needs a res:// path"

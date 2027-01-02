@@ -3,7 +3,7 @@ use super::{
     object::{Native, Obj},
     value::Value,
 };
-use crate::project::{Source, read_bytes as read_source};
+use crate::project::{Source, Uids, read_bytes as read_source};
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     cell::{Cell, RefCell},
@@ -16,6 +16,7 @@ use std::{
 #[derive(Default)]
 struct System {
     source: RefCell<Option<Source>>,
+    uids: RefCell<Uids>,
     args: RefCell<Vec<String>>,
     /// Where `user://` is. Without a folder, it is unsupported.
     user: RefCell<Option<PathBuf>>,
@@ -31,7 +32,9 @@ thread_local! {
 
 pub fn open(path: &Path, args: Vec<String>) -> Result<()> {
     let source = Source::open(path)?;
+    let uids = Uids::read(&source)?;
     SYSTEM.with(|s| {
+        s.uids.replace(uids);
         s.started.set(Some(Instant::now()));
         s.source.replace(Some(source));
         s.args.replace(args);
@@ -71,16 +74,45 @@ pub fn file_exists(path: &str) -> Result<bool> {
     if let Some(name) = path.strip_prefix("user://") {
         return Ok(user_path(name)?.is_file());
     }
-    if let Some(relative) = path.strip_prefix("res://") {
-        return with_source(|source| {
-            Ok(match source {
-                Source::Directory(root) => root.join(relative).is_file(),
-                Source::Pack(files) => files.contains_key(path),
-            })
-        });
+    if path.starts_with("res://") {
+        return with_source(|source| Ok(source.has(path)));
     }
     ensure!(!path.contains("://"), "{path} is unsupported");
     Ok(Path::new(path).is_file())
+}
+
+/// The path a `uid://` stands for, or the path itself. Nothing for a UID the
+/// project doesn't know.
+pub fn locate(path: &str) -> Result<Option<String>> {
+    SYSTEM.with(|s| s.uids.borrow().locate(path))
+}
+pub fn knows_uids() -> bool {
+    SYSTEM.with(|s| s.uids.borrow().are_known())
+}
+/// The path of the file with this UID.
+pub fn with_uid(id: u64) -> Option<String> {
+    SYSTEM.with(|s| s.uids.borrow().path(id).map(str::to_owned))
+}
+
+/// The file to read for a resource: an export and an import write another one
+/// in its place, and leave its path in a `.remap` or an `.import`.
+pub fn remapped(path: &str) -> Result<String> {
+    for suffix in [".remap", ".import"] {
+        let told = format!("{path}{suffix}");
+        // A WAV file is read itself.
+        let read_itself = suffix == ".import" && path.ends_with(".wav") && file_exists(path)?;
+        if !path.starts_with("res://") || read_itself || !file_exists(&told)? {
+            continue;
+        }
+        let config = gdsyntax::resource::parse_config(read_text(&told)?);
+        ensure!(!config.has_errors(), "invalid {told}");
+        let found = config.file().section("remap");
+        let found = found
+            .and_then(|s| s.property("path"))
+            .and_then(|v| v.as_str());
+        return found.with_context(|| format!("{told} gives no path: unsupported"));
+    }
+    Ok(path.to_owned())
 }
 
 fn user_path(name: &str) -> Result<PathBuf> {

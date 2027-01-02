@@ -1,6 +1,7 @@
 //! Operators and constructors of the built-in types.
 use super::{
     faults::{self, CallFaultKind, demand, fault},
+    object::Native,
     typing::convertible,
     value::{Arr, Dict, Value, array, components, math, packed_element, text},
 };
@@ -608,6 +609,11 @@ fn number(index: &Value) -> bool {
     matches!(index, Value::Int(_) | Value::Float(_))
 }
 
+/// A part of a PackedDataContainer has elements, and no members by index.
+fn is_packed_part(base: &Value) -> bool {
+    matches!(base, Value::Object(o) if &*o.native == "PackedDataContainerRef")
+}
+
 /// Reads an element. `direct` when the analyzer knows that the base has
 /// indexes and that this is one: Godot then has another error.
 pub fn index(base: &Value, index: &Value, direct: bool) -> Result<Value> {
@@ -622,8 +628,16 @@ pub fn index(base: &Value, index: &Value, direct: bool) -> Result<Value> {
             position(index, chars.len()).map(|at| text(chars[at].to_string()))
         }
         Value::Math(t, c) => part_name(*t, index).and_then(|name| get_part(*t, c, &name)),
+        Value::Object(o)
+            if matches!(o.native_data, Native::Packed(_))
+                && let Some(packed) = o.packed()?
+                && let Some(found) = packed.get(index)? =>
+        {
+            Some(found)
+        }
         Value::Object(_) | Value::Class(_) | Value::Native(_)
-            if let Some(name) = index.as_text() =>
+            if !is_packed_part(base)
+                && let Some(name) = index.as_text() =>
         {
             return super::vm::get_member(base, &name);
         }

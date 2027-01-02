@@ -17,7 +17,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v11"
+CONTRACT = "v14"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -28,6 +28,8 @@ CASES = {
     "changing": "changes of the current scene",
     "transforms": "rotated, scaled and skewed transforms", "changes": "notifications and live tree changes",
     "errors": "runtime errors, which don't stop the project",
+    "binary": "binary scenes and resources", "export-scenes": "text scenes that an export made binary",
+    "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
 }
 # How long the cases that need frames run. A fixed frame rate makes the
 # number of physics steps the same each time.
@@ -38,9 +40,10 @@ FRAMES = {
     "transforms": ["--quit-after", "3", "--fixed-fps", "60"],
     "changes": ["--quit-after", "3", "--fixed-fps", "60"],
     "errors": ["--quit-after", "8", "--fixed-fps", "60"],
+    "binary": ["--quit-after", "3", "--fixed-fps", "60"],
 }
 # The cases that must report errors, and how many.
-ERRORS = {"errors": 41}
+ERRORS = {"errors": 41, "binary": 7}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."
@@ -91,14 +94,28 @@ def run(label, command, env, code=0, errors=0):
             line for line in diagnostics.splitlines(keepends=True)
             if line != CERTIFICATES + "\n"
         )
-    wrong = len(reported(diagnostics)) != errors if errors else "ERROR:" in diagnostics
+    wrong = len(reported(diagnostics)) != errors if errors else errors == 0 and "ERROR:" in diagnostics
     if result.returncode != code or wrong:
         raise SystemExit(f"{label}: exit code {result.returncode}\n{diagnostics}")
     return stdout.read_text(encoding="utf-8")
 
 
+def written(name, script, tmp, env, errors=0):
+    """A copy of a project, where Godot ran the script that writes binary files.
+
+    Without its main scene, a project can have errors: None accepts them, as the
+    comparison that follows needs every file.
+    """
+    project = shutil.copytree(HERE / name, tmp / f"{script.stem}-{name}", ignore=shutil.ignore_patterns(".godot"))
+    shutil.copy(script, project)
+    run(f"godot-write-{project.name}",
+        [env["GODOT_EXE"], "--headless", "--no-header", "--path", project, "--script", script.name], env, errors=errors)
+    (project / script.name).unlink()
+    return project
+
+
 def compare(label, project, value, env):
-    frames = FRAMES.get(label, [])
+    frames = FRAMES.get(label.removeprefix("export-"), [])
     code = EXIT_CODES.get(label, 0)
     errors = ERRORS.get(label, 0)
     args = ["--path", project, *frames, "--", value]
@@ -200,11 +217,19 @@ def main():
         compare("core", HERE / "core", "0", env)
         replay(tmp, env, HERE / "relay", "relay")
         imported_replay(Path(tmp) / "import", env)
-        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES}
-        for label, folder, source in (("pack", project, positive), ("pack-scenes", HERE / "scenes", traces["scenes"])):
+        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES if label != "binary"}
+        compare("binary", written("binary", HERE / "binary/make.gd", Path(tmp), env), "0", env)
+        # What Godot's export does to text scenes changes nothing for a project.
+        exported = {name: written(name, HERE / "binary/export.gd", Path(tmp), env, None) for name in ("scenes", "changing")}
+        for name, folder in exported.items():
+            if list(folder.glob("*.tscn")) or compare(f"export-{name}", folder, "0", env) != traces[name]:
+                raise SystemExit(f"{name}: the exported project differs from its source")
+        for label, folder, source, frames in (
+                ("pack", project, positive, []),
+                ("pack-scenes", HERE / "scenes", traces["scenes"], FRAMES["scenes"]),
+                ("pack-export-scenes", exported["scenes"], traces["scenes"], FRAMES["scenes"])):
             pack = Path(tmp) / f"{label}.pck"
             run(f"engine-export-{label}", [ENGINE, "--export-pack", folder, pack], env)
-            frames = FRAMES.get(folder.name, [])
             packed = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", *(frames or ["--quit"]),
                          "--main-pack", pack, "--", "3"], env)
             actual = run(f"engine-{label}", [ENGINE, "--path", pack, *frames, "--", "3"], env)
