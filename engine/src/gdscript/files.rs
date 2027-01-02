@@ -73,7 +73,11 @@ pub fn place(path: &str) -> Result<Place> {
         true => simplify(&full),
         false => found,
     };
-    let native = disk::native(if cfg!(windows) { &shown } else { &full });
+    let native = match &*shown {
+        // Linux doesn't take it for the current folder.
+        "" => PathBuf::new(),
+        _ => disk::native(if cfg!(windows) { &shown } else { &full }),
+    };
     Ok(Place { shown, native })
 }
 
@@ -730,6 +734,10 @@ impl Encrypted {
             return;
         }
         let mut bytes = std::mem::take(&mut self.bytes);
+        // The Linux build of Godot frees the block that it didn't need.
+        if cfg!(target_os = "linux") && bytes.is_empty() {
+            report("Parameter \"p_ptr\" is null.", "");
+        }
         let mut out = ENCRYPTED.to_le_bytes().to_vec();
         out.extend(Md5::digest(&bytes));
         out.extend((bytes.len() as u64).to_le_bytes());

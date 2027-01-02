@@ -645,7 +645,7 @@ Scripts read and write files and folders, and exported games find their settings
 | Settings | `project.binary`, which an export writes in place of `project.godot` |
 
 The [files](conformance/files) project calls them all, and also runs from a PCK.
-Its 478 results and 89 errors and warnings (73 on Linux) must be the same, as the 45 results of the PCK.
+Its 478 results and 89 errors and warnings (76 on Linux) must be the same, as the 45 results of the PCK.
 It only writes in `user://t`, except for the files and folders that it makes with `create_temp()`.
 The `settings` project runs again with binary settings.
 

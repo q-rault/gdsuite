@@ -688,6 +688,11 @@ mod unix {
             let mut names = vec![0u8; 65536];
             let to = names.as_mut_ptr().cast();
             let size = unsafe { libc::listxattr(path.as_ptr(), to, names.len()) };
+            if size < 0 {
+                // Godot makes room for that many bytes.
+                let code = "Condition \"p_size < 0\" is true. Returning: ERR_INVALID_PARAMETER";
+                super::super::super::faults::report(code, "");
+            }
             let names = names[..size.max(0) as usize].split(|b| *b == 0);
             let names = names.map(|name| String::from_utf8_lossy(name).into_owned());
             Ok(names
