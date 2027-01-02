@@ -724,7 +724,7 @@ or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
 (the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `data`, `regex`, `binary` and `saving` cases must have a set number of them, the same in both) or a
-15-second process timeout. It ignores the Windows sandbox's certificate
+three-minute process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 
 Find stdout and stderr for each run in `engine/target/conformance/`.

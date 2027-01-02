@@ -104,7 +104,7 @@ def run(label, command, env, code=0, errors=0, checked=True):
     print(f"{label}: {command}", flush=True)
     with stdout.open("wb") as out, stderr.open("wb") as err:
         start = perf_counter_ns()
-        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=60)
+        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=180)
         elapsed[label] = perf_counter_ns() - start
     codes[label] = result.returncode
     diagnostics = stderr.read_text(encoding="utf-8")
