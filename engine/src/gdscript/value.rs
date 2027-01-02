@@ -112,6 +112,8 @@ pub enum Callable {
     Resume(Rc<vm::Task>),
     /// Calls `_draw` of a CanvasItem again.
     Redraw(Obj),
+    /// Emits `settings_changed` of ProjectSettings.
+    SettingsChanged,
     /// One an extension made.
     Custom(extension::Custom),
 }
@@ -596,6 +598,7 @@ impl Value {
                 Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.show()?,
                 Callable::Resume(_) => "GDScriptFunctionState::resume".into(),
                 Callable::Redraw(_) => "CanvasItem::_redraw_callback".into(),
+                Callable::SettingsChanged => "ProjectSettings::_emit_changed".into(),
                 Callable::Custom(custom) => custom.show().to_string(),
             },
         })

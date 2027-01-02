@@ -20,6 +20,8 @@ mod pack;
 mod random;
 mod resource;
 mod saver;
+mod settings;
+mod singletons;
 mod space;
 mod state;
 mod system;

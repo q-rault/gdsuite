@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v16](#conformance-contract-v16)
+`--replay` and `--gdscript-test` all use it. [Contract v17](#conformance-contract-v17)
 describes what projects can do today.
 
 ## Run the project
@@ -459,6 +459,37 @@ Known limits:
 - A class isn't told when its references are counted (`reference_func` and `unreference_func`).
   godot-rust sets these functions, and they do nothing there.
 - Calls from a thread that the extension started stop the engine, also where Godot allows them.
+
+## Conformance contract v17
+
+A project runs with all its settings, and scripts use `ProjectSettings` and the other singletons
+as the objects they are.
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Files | `project.godot`, `override.cfg`, the file named by `project_settings_override` | `project.binary`, which Godot puts in the games it exports. Settings that hold an object, as input actions do |
+| Settings | The 980 settings of Godot 4.8 with their defaults, those of the project, overrides for a feature such as `max_fps.windows` | Another value than the default for the [few](src/gdscript/settings.rs) that the engine would have to obey: `main_loop_type`, `print_fps`, `verbose_stdout` and others |
+| `ProjectSettings` | Reading, writing, order, property information, `settings_changed`, paths | `save`, `save_custom`, `load_resource_pack`, `get_global_class_list` |
+| `Engine` | Ticks per second, steps per frame, jitter fix, `max_fps`, `time_scale`, printing, singletons that scripts register, `get_version_info` | `get_singleton_list`, script languages, credits and licences |
+| Folders | `user://` also with `use_custom_user_dir` | |
+
+Settings about what the engine doesn't have yet, such as rendering or physics, can be read and
+have no effect. The defaults come from Godot: `python -B engine/conformance/settings.py` writes
+[settings.tsv](src/gdscript/settings.tsv) again.
+
+Without a display, frames last as in Godot: at least `low_processor_mode_sleep_usec`, and as long as
+`max_fps` asks. `--fixed-fps` doesn't wait.
+
+The [settings](conformance/settings) project runs in both engines from its folder and from a
+pack. The output and the errors must be the same.
+
+A dictionary that gets a new key with `dictionary.key = value` now has a `StringName`
+there, as in Godot.
+
+Known limits:
+
+- The name of the default audio driver is taken from Godot's source for Linux and macOS.
+- With a window, the project still needs a 320x180 viewport with the stretch mode `viewport`.
 
 ## Reproduce the comparison
 

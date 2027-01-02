@@ -63,6 +63,9 @@ struct Runtime {
     depth: Cell<usize>,
     tree: RefCell<Option<Obj>>,
     autoloads: RefCell<HashMap<String, Obj>>,
+    /// Those of the engine a script asked for, and those scripts registered.
+    singletons: RefCell<HashMap<Rc<str>, Obj>>,
+    registered: RefCell<HashMap<Rc<str>, Obj>>,
     /// The files being loaded, each inside the one before.
     loading: RefCell<Vec<String>>,
     /// What scripts preload stays loaded with them.
@@ -97,6 +100,28 @@ pub fn tree() -> Result<Obj> {
 }
 pub fn set_autoload(name: &str, node: &Obj) {
     RT.with(|rt| rt.autoloads.borrow_mut().insert(name.into(), node.clone()));
+}
+/// A singleton of the engine.
+pub fn singleton(name: &str) -> Obj {
+    RT.with(|rt| {
+        let mut made = rt.singletons.borrow_mut();
+        let new = || Obj::with(name, None, super::object::Native::Singleton);
+        made.entry(name.into()).or_insert_with(new).clone()
+    })
+}
+pub fn find_singleton(name: &str) -> Option<Value> {
+    if engine().singletons.contains(name) {
+        return Some(Value::Object(singleton(name)));
+    }
+    RT.with(|rt| rt.registered.borrow().get(name).cloned().map(Value::Object))
+}
+pub fn register_singleton(name: &str, object: &Obj) {
+    RT.with(|rt| (rt.registered.borrow_mut()).insert(name.into(), object.clone()));
+}
+/// Tells whether a script had registered it.
+pub fn unregister_singleton(name: &str) -> bool {
+    let found = RT.with(|rt| rt.registered.borrow_mut().remove(name));
+    found.is_some()
 }
 pub fn record_error(e: anyhow::Error) {
     RT.with(|rt| {
@@ -751,6 +776,8 @@ pub fn forget_objects() {
     RT.with(|rt| {
         drop(rt.tree.take());
         drop(rt.autoloads.take());
+        drop(rt.singletons.take());
+        drop(rt.registered.take());
         drop(rt.deferred.take());
         drop(rt.preloaded.take());
         let classes: Vec<_> = rt.classes.borrow().values().cloned().collect();
@@ -1124,6 +1151,7 @@ pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
         }
         Callable::Custom(custom) => custom.call(&args),
         Callable::Redraw(item) => item.redraw().map(|()| Value::Nil),
+        Callable::SettingsChanged => super::settings::emit_changed().map(|()| Value::Nil),
         Callable::Resume(task) => {
             let input = match args.len() {
                 0 => Value::Nil,
@@ -1242,9 +1270,7 @@ pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Val
                 None => native_method(class, name),
             };
             match method {
-                Some(method) if method.is_static || engine().singletons.contains(&**class) => {
-                    static_call(class, method, name, args)
-                }
+                Some(method) if method.is_static => static_call(class, method, name, args),
                 _ => Err(missing()),
             }
         }
@@ -1526,7 +1552,7 @@ pub fn set_member(base: &Value, name: &str, value: Value) -> Result<Option<Value
             Some(new) => return Ok(Some(new)),
             None => false,
         },
-        Value::Dict(d) => d.put_from_script(text(name), value)?,
+        Value::Dict(d) => d.put_from_script(Value::Name(name.into()), value)?,
         Value::Object(obj) if !obj.freed.get() => {
             match obj.class.as_ref().and_then(|c| c.find(name)) {
                 Some((class, m)) => write_variable(&class, m, Some(obj), false, value)?,
@@ -2516,7 +2542,10 @@ impl Frame {
         if name == "Variant" {
             return Ok(Value::Native("Variant".into()));
         }
-        if engine().classes.contains_key(name) || engine().singletons.contains(name) {
+        if engine().singletons.contains(name) {
+            return Ok(Value::Object(singleton(name)));
+        }
+        if engine().classes.contains_key(name) {
             return Ok(Value::Native(name.into()));
         }
         if let Some((_, v)) = engine().global_enum_values.get(name) {

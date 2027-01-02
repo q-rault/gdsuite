@@ -99,9 +99,9 @@ fn failure(name: &str, settings: &str, scene: &str) -> String {
 #[test]
 fn what_is_unsupported_stops_with_an_error() {
     let world = "[node name=\"World\" type=\"Node\"]\n";
-    let error = failure("setting", "[physics]\n2d/default_gravity=5\n", world);
+    let error = failure("setting", "run/main_loop_type=\"Mine\"\n", world);
     assert!(
-        error.contains("unsupported project setting physics/2d/default_gravity"),
+        error.contains("unsupported value of the project setting application/run/main_loop_type"),
         "{error}"
     );
     let error = failure("class", "", "[node name=\"World\" type=\"Label\"]\n");

@@ -37,13 +37,18 @@ pub fn find() -> Result<Vec<String>> {
     system::with_source(|source| source.find(".gdextension"))
 }
 
-/// `OS::has_feature`, as the editor build answers when it runs a project.
-pub fn has_feature(tag: &str) -> bool {
-    let arch = match consts::ARCH {
+/// `Engine::get_architecture_name`.
+pub fn architecture() -> &'static str {
+    match consts::ARCH {
         "aarch64" => "arm64",
         "x86" => "x86_32",
         arch => arch,
-    };
+    }
+}
+
+/// `OS::has_feature`, as the editor build answers when it runs a project.
+pub fn has_feature(tag: &str) -> bool {
+    let arch = architecture();
     let family = match arch {
         "x86_64" | "x86_32" => "x86",
         _ => "arm",

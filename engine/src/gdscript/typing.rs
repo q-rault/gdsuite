@@ -207,6 +207,7 @@ impl Value {
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.target(),
             Callable::Resume(_) => "GDScriptFunctionState::_signal_callback".into(),
             Callable::Redraw(_) => "_redraw_callback".into(),
+            Callable::SettingsChanged => "ProjectSettings::_emit_changed".into(),
             Callable::Custom(custom) => custom.show().to_string(),
         }
     }

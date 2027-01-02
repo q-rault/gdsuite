@@ -9,7 +9,7 @@ mod lend;
 mod objects;
 
 pub use abi::immortal;
-pub use descriptor::has_feature;
+pub use descriptor::{architecture, has_feature};
 pub use lend::{settle, take_back};
 pub use objects::{Extended, by_id};
 
