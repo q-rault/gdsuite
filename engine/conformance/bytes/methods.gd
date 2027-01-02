@@ -94,9 +94,10 @@ func strings() -> void:
 		print(hex, " hex ", given.hex_encode())
 	for s: String in ["hello", "h\u00e9llo \u65e5", "\U01f600"]:
 		print(s.to_wchar_buffer().get_string_from_wchar(), s.to_utf16_buffer().get_string_from_utf16(), s.to_utf32_buffer().get_string_from_utf32())
+	# Godot crashes on Linux when the first character gets longer.
 	for encoding in ENCODINGS:
-		for hex: String in ["", "68656c6c6f", "e9", "82a0", "680069"]:
-			if encoding == "shift_jis" and hex == "e9" or encoding == "UTF-8" and hex in ["e9", "82a0"]:
+		for hex: String in ["", "68656c6c6f", "68e9", "6882a0", "680069"]:
+			if encoding == "shift_jis" and hex == "68e9" or encoding == "UTF-8" and hex in ["68e9", "6882a0"]:
 				continue
 			print(encoding, " ", hex, " ", hex.hex_decode().get_string_from_multibyte_char(encoding).c_escape())
 
