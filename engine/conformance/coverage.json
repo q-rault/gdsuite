@@ -10,12 +10,12 @@
     },
     {
       "suite": "analyzer/features",
-      "passed": 103,
+      "passed": 105,
       "total": 105
     },
     {
       "suite": "runtime/features",
-      "passed": 97,
+      "passed": 98,
       "total": 99
     },
     {
@@ -207,14 +207,14 @@
         "classes": 108,
         "classes_used": 5,
         "members": 1212,
-        "members_verified": 20
+        "members_verified": 49
       },
       {
         "area": "Files and system",
         "classes": 13,
         "classes_used": 3,
         "members": 617,
-        "members_verified": 6
+        "members_verified": 7
       },
       {
         "area": "Nodes and scene tree",
@@ -289,9 +289,9 @@
       {
         "area": "User interface",
         "classes": 92,
-        "classes_used": 0,
+        "classes_used": 1,
         "members": 2758,
-        "members_verified": 0
+        "members_verified": 4
       },
       {
         "area": "Other services",
@@ -302,7 +302,7 @@
       }
     ],
     "builtin_methods": {
-      "passed": 9,
+      "passed": 11,
       "total": 1000
     },
     "functions": {

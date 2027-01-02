@@ -113,7 +113,7 @@ fn typed(v: &Written) -> Result<Value> {
 
 impl Native {
     fn read(section: &str) -> Result<Self> {
-        let parsed = gdsyntax::resource::parse_config(&format!("[class]\n{section}"));
+        let parsed = gdsyntax::resource::parse_config(format!("[class]\n{section}"));
         ensure!(!parsed.has_errors(), "invalid members.tres");
         let mut class = Self {
             has_defaults: true,
