@@ -572,7 +572,7 @@ Strings, string names and node paths have every method that scripts see.
 | Errors | The same messages and results for what Godot refuses, such as a number that is too large |
 
 The [strings](conformance/strings) project calls them all on 59 texts.
-Its 61,143 results and 2,194 errors and warnings must be the same.
+Its 61,138 results and 2,189 errors and warnings must be the same.
 
 Known limits:
 
