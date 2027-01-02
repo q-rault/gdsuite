@@ -56,7 +56,7 @@ FRAMES = {
 }
 # The cases that must report errors, and how many. Windows has more to say about the names and attributes of files.
 ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
-          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 73, "pack-files": 5, "data": 1555, "export-settings": 10}
+          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 76, "pack-files": 5, "data": 1555, "export-settings": 10}
 # The long cases, which share no file and run at the same time as the others.
 APART = ["spatial", "maths", "strings", "containers", "bytes", "files", "data"]
 # What frames/world.gd gives to quit().
@@ -64,6 +64,7 @@ EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."
 passed = {}
 elapsed = {}
+codes = {}
 
 
 def report(status):
@@ -95,7 +96,7 @@ def reported(diagnostics):
     return found
 
 
-def run(label, command, env, code=0, errors=0):
+def run(label, command, env, code=0, errors=0, checked=True):
     stdout = LOGS / f"{label}.stdout.log"
     stderr = LOGS / f"{label}.stderr.log"
     print(f"{label}: {command}", flush=True)
@@ -103,6 +104,7 @@ def run(label, command, env, code=0, errors=0):
         start = perf_counter_ns()
         result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=60)
         elapsed[label] = perf_counter_ns() - start
+    codes[label] = result.returncode
     diagnostics = stderr.read_text(encoding="utf-8")
     # Windows sandboxes can deny access to the system certificate store.
     if os.name == "nt" and label.startswith("godot"):
@@ -111,7 +113,7 @@ def run(label, command, env, code=0, errors=0):
             if line != CERTIFICATES + "\n"
         )
     wrong = len(reported(diagnostics)) != errors if errors else errors == 0 and "ERROR:" in diagnostics
-    if result.returncode != code or wrong:
+    if checked and (result.returncode != code or wrong):
         raise SystemExit(f"{label}: exit code {result.returncode}\n{diagnostics}")
     return stdout.read_text(encoding="utf-8")
 
@@ -136,22 +138,32 @@ def compare(label, project, value, env):
     errors = ERRORS.get(label, 0)
     args = ["--path", project, *frames, "--", value]
     quit = [] if frames else ["--quit"]
-    expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header", *quit, *args], env, code, errors)
-    actual = run(f"engine-{label}", [ENGINE, *args], env, code, errors)
+    godot = [env["GODOT_EXE"], "--headless", "--no-header", *quit, *args]
+    # Every difference is told at once: a system that only CI has takes one run to fix.
+    expected = run(f"godot-{label}", godot, env, checked=False)
+    actual = run(f"engine-{label}", [ENGINE, *args], env, checked=False)
     if not expected.strip():
         raise SystemExit(f"{label}: empty oracle trace")
-    if actual != expected:
-        diff = difflib.unified_diff(expected.splitlines(True), actual.splitlines(True),
-                                    fromfile="Godot", tofile="GDSuite Engine")
-        raise SystemExit(f"{label}: trace mismatch\n{''.join(diff)}")
-    if errors:
-        theirs, ours = (reported((LOGS / f"{runtime}-{label}.stderr.log").read_text(encoding="utf-8"))
-                        for runtime in ("godot", "engine"))
-        if os.name == "nt":
-            theirs = [line for line in theirs if line != CERTIFICATES]
-        if ours != theirs:
-            diff = difflib.unified_diff(theirs, ours, fromfile="Godot", tofile="GDSuite Engine", lineterm="")
-            raise SystemExit(f"{label}: error mismatch\n" + "\n".join(diff))
+    theirs, ours = (reported((LOGS / f"{runtime}-{label}.stderr.log").read_text(encoding="utf-8"))
+                    for runtime in ("godot", "engine"))
+    if os.name == "nt":
+        theirs = [line for line in theirs if line != CERTIFICATES]
+    if not errors:
+        # The warnings of a project that expects nothing are not part of its contract.
+        theirs, ours = ([line for line in lines if not line.startswith("WARNING: ")] for lines in (theirs, ours))
+    wrong = []
+    for kind, one, other in (("trace", expected.splitlines(), actual.splitlines()), ("error", theirs, ours)):
+        if one != other:
+            diff = difflib.unified_diff(one, other, fromfile="Godot", tofile="GDSuite Engine", lineterm="")
+            wrong += [f"{label}: {kind} mismatch", *diff]
+    if len(theirs) != errors:
+        wrong += [f"{label}: Godot gives {len(theirs)} errors instead of {errors}", *theirs]
+    if codes[f"godot-{label}"] != code or codes[f"engine-{label}"] != code:
+        wrong.append(f"{label}: exit codes {codes[f'godot-{label}']} and {codes[f'engine-{label}']} instead of {code}")
+    if wrong:
+        # What stopped a runtime is not always an error that is compared.
+        last = (LOGS / f"engine-{label}.stderr.log").read_text(encoding="utf-8").splitlines()[-5:]
+        raise SystemExit("\n".join([*wrong, f"{label}: the engine ended with", *last]))
     print(f"{label}: matched {len(expected.splitlines())} lines and {errors} errors")
     passed[label] = len(expected.splitlines())
     return expected

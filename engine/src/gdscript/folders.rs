@@ -437,9 +437,20 @@ impl Folder {
             "is_case_sensitive" => Value::Bool(disk::is_case_sensitive(&self.native(&path))?),
             "is_equivalent" => {
                 let other = word(1)?;
+                let base = system::working_folder()?;
                 let identity = |path: &str| match packed {
                     true => None,
-                    false => disk::identity(&self.native(path)),
+                    false if cfg!(windows) => disk::identity(&self.native(path)),
+                    // Others start from the folder of the project, not from this one.
+                    false => {
+                        let path = match &self.root {
+                            Root::Within(scheme, root) => path
+                                .strip_prefix(scheme)
+                                .map_or_else(|| path.into(), |rest| format!("{root}/{rest}")),
+                            _ => path.into(),
+                        };
+                        disk::identity(&disk::native(&disk::full(&base, &path)))
+                    }
                 };
                 Value::Bool(match (identity(&path), identity(&other)) {
                     (Some(a), Some(b)) => a == b,
