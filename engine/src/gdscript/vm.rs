@@ -2,7 +2,7 @@
 use super::{
     builtins,
     faults::{self, CallFaultKind, Fault, demand, fault, report},
-    object::{Obj, WeakObj},
+    object::{Native, Obj, WeakObj},
     ops, resource, system, typing,
     value::{Callable, Dict, Value, array, text, typed},
 };
@@ -63,6 +63,8 @@ struct Runtime {
     autoloads: RefCell<HashMap<String, Obj>>,
     /// Loaded files, while something uses them.
     resources: RefCell<HashMap<String, WeakObj>>,
+    /// The files being loaded, each inside the one before.
+    loading: RefCell<Vec<String>>,
     /// What scripts preload stays loaded with them.
     preloaded: RefCell<HashMap<String, Obj>>,
     /// The number of names given to nodes that had none.
@@ -527,43 +529,107 @@ pub fn try_set_member(obj: &Obj, name: &str, value: Value) -> Result<()> {
     obj.set_native_property(name, value).map(|_| ())
 }
 
+/// A resource still in use, which loading its path gives again.
+pub fn cached(path: &str) -> Option<Obj> {
+    RT.with(|rt| rt.resources.borrow().get(path)?.upgrade())
+}
+pub fn cache(path: &str, resource: &Obj) {
+    let known = resource.downgrade();
+    RT.with(|rt| rt.resources.borrow_mut().insert(path.into(), known));
+}
+
 pub fn load(path: &str) -> Result<Value> {
+    let located = system::locate(path)?;
+    let path = &*located.with_context(|| format!("no file has the UID {path}"))?;
     if path.ends_with(".gd") {
         let script = load_script(path)?;
         return Ok(Value::Class(class_at(script, script.head())?));
     }
-    let loaded = RT.with(|rt| rt.resources.borrow().get(path)?.upgrade());
-    if let Some(loaded) = loaded {
+    if let Some(loaded) = cached(path) {
         return Ok(Value::Object(loaded));
     }
-    let resource = resource::load(path).with_context(|| format!("can't load {path}"))?;
-    let known = resource.downgrade();
-    RT.with(|rt| rt.resources.borrow_mut().insert(path.into(), known));
+    // A script can preload the scene that uses it, which loads it once more.
+    let again = RT.with(|rt| {
+        let mut loading = rt.loading.borrow_mut();
+        loading.push(path.into());
+        loading.iter().filter(|other| *other == path).count() > 2
+    });
+    let resource = match again {
+        true => Err(anyhow::anyhow!("it needs itself")),
+        false => resource::load(path),
+    };
+    RT.with(|rt| rt.loading.borrow_mut().pop());
+    let resource = resource.with_context(|| format!("can't load {path}"))?;
+    cache(path, &resource);
     Ok(Value::Object(resource))
+}
+
+/// `ResourceLoader.exists`.
+pub fn resource_exists(path: &str) -> Result<bool> {
+    let Some(path) = local(path)? else {
+        return Ok(false);
+    };
+    if cached(&path).is_some() || system::file_exists(&format!("{path}.import"))? {
+        return Ok(true);
+    }
+    let file = system::remapped(&path)?;
+    Ok(resource::is_recognized(&file) && system::file_exists(&file)?)
+}
+
+/// A path as `load` takes it: relative to the project, or a UID.
+fn local(path: &str) -> Result<Option<String>> {
+    let absolute = path.contains(':') || path.starts_with('/');
+    let Some(path) = system::locate(path)? else {
+        // Without the editor's cache, Godot says nothing of it.
+        if system::knows_uids() {
+            report(&format!("Unrecognized UID: \"{path}\"."), "");
+        }
+        return Ok(None);
+    };
+    Ok(Some(match absolute && !path.starts_with("res://") {
+        true => path,
+        false => gdanalyzer::project::resolve_path("res://", &path),
+    }))
 }
 
 /// `ResourceLoader.load`, which gives null for a file that isn't there.
 pub fn load_or_null(path: &str) -> Result<Value> {
-    let missing = path.starts_with("res://") && !system::file_exists(path)?;
+    let Some(path) = &local(path)? else {
+        report(
+            "Condition \"local_path.is_empty()\" is true. Returning: Ref<ResourceLoader::LoadToken>()",
+            "",
+        );
+        return Ok(Value::Empty(T::Object));
+    };
+    if cached(path).is_some() {
+        return load(path);
+    }
+    let file = system::remapped(path)?;
+    let missing = path.starts_with("res://") && !system::file_exists(&file)?;
+    if !missing && !resource::is_recognized(&file) && !file.ends_with(".wav") {
+        let why = format!("No loader found for resource: {file} (expected type: unknown)");
+        report("Method/function failed. Returning: Ref<Resource>()", &why);
+        return Ok(Value::Empty(T::Object));
+    }
     if !missing || RT.with(|rt| rt.scripts.borrow().contains_key(path)) {
         return load(path);
     }
     let condition = "Condition \"err != OK\" is true. Returning: Ref<Resource>()";
-    if path.ends_with(".tscn") || path.ends_with(".tres") {
-        report(condition, &format!("Cannot open file '{path}'."));
+    if resource::is_text(&file) || resource::is_binary(&file) {
+        report(condition, &format!("Cannot open file '{file}'."));
     } else if path.ends_with(".gd") {
         let why = "resulted in error 'File not found'.";
         report(condition, &format!("Attempt to open script '{path}' {why}"));
     } else {
         report(
             "Condition \"!file_check\" is true. Returning: Ref<Resource>()",
-            &format!("Resource file not found: {path} (expected type: unknown)"),
+            &format!("Resource file not found: {file} (expected type: unknown)"),
         );
         return Ok(Value::Empty(T::Object));
     }
     report(
         "Method/function failed. Returning: Ref<Resource>()",
-        &format!("Failed loading resource: {path}."),
+        &format!("Failed loading resource: {file}."),
     );
     Ok(Value::Empty(T::Object))
 }
@@ -1833,6 +1899,19 @@ impl Frame {
                         "Unable to iterate on object of type 'Object'."
                     }
                 );
+                if matches!(o.native_data, Native::Packed(_)) {
+                    let packed = o.packed()?;
+                    let mut i = 0;
+                    while let Some(packed) = &packed
+                        && let Some(value) = packed.at(i)?
+                    {
+                        if let Some(flow) = step(self, value)? {
+                            return Ok(flow);
+                        }
+                        i += 1;
+                    }
+                    return Ok(Flow::Next);
+                }
                 let state = Rc::new(super::value::Arr {
                     items: vec![Value::Nil].into(),
                     ..Default::default()
@@ -2023,7 +2102,17 @@ impl Frame {
                 } else {
                     let base = self.eval(base_id)?;
                     let direct = self.has_indexes(base_id) && self.is_int(index);
+                    let folded = self.script.tree[index].folded;
                     let index = self.eval(index)?;
+                    // Godot takes a constant StringName for the name of a member. Only
+                    // here does it make a difference.
+                    if let Value::Object(o) = &base
+                        && matches!(o.native_data, Native::Packed(_))
+                        && let Value::Name(name) = &index
+                        && folded.context("whether this index is constant is unknown")?
+                    {
+                        return get_member(&base, name);
+                    }
                     ops::index(&base, &index, direct)?
                 }
             }

@@ -139,6 +139,7 @@ runtime/features/member_info_inheritance
 runtime/features/metatypes
 runtime/features/native_static_method_as_callable
 runtime/features/object_constructor
+runtime/features/object_iterators
 runtime/features/onready_base_before_subclass
 runtime/features/parameter_shadowing
 runtime/features/params_default_values

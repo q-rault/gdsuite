@@ -488,7 +488,10 @@ fn read_singletons(root: &Path) -> HashSet<String> {
 }
 
 pub fn resolve_path(from_script: &str, path: &str) -> String {
-    let joined = if path.starts_with("res://") || path.starts_with("uid://") {
+    if path.starts_with("uid://") {
+        return path.to_string();
+    }
+    let joined = if path.starts_with("res://") {
         path.to_string()
     } else {
         let dir = from_script.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
@@ -524,5 +527,6 @@ mod tests {
             resolve_path("res://a/b.gd", "res://x//y.gd"),
             "res://x/y.gd"
         );
+        assert_eq!(resolve_path("res://a/b.gd", "uid://c3"), "uid://c3");
     }
 }

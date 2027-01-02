@@ -1,10 +1,12 @@
 //! A GDScript interpreter, and the scene tree that runs projects on it. It
 //! runs the tree gdanalyzer builds, which already carries types and resolved
 //! names. Anything it doesn't know is an error.
+mod binary;
 mod builtins;
 mod canvas;
 mod classdb;
 mod colors;
+mod container;
 mod faults;
 mod hash;
 mod main_loop;

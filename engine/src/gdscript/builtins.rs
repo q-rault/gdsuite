@@ -614,7 +614,7 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         ("ClassDB", ..) => classdb::call(name, &args),
         ("ResourceLoader", "load", [path]) => vm::load_or_null(&path.to_text()?),
         ("ResourceLoader", "exists", [path]) => {
-            system::file_exists(&path.to_text()?).map(Value::Bool)
+            vm::resource_exists(&path.to_text()?).map(Value::Bool)
         }
         ("Engine", "has_singleton", [name]) => {
             Ok(Value::Bool(engine().singletons.contains(&*name.to_text()?)))

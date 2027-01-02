@@ -112,6 +112,9 @@ fn what_is_unsupported_stops_with_an_error() {
         &format!("{world}editor_description = \"text\"\n"),
     );
     assert!(error.contains("editor_description"), "{error}");
+    let itself = "[ext_resource type=\"PackedScene\" path=\"res://world.tscn\" id=\"1\"]\n";
+    let error = failure("cycle", "", &format!("{itself}{world}"));
+    assert!(error.contains("it needs itself"), "{error}");
     // Inside a function too, where an error of the script would go on.
     let script = "[ext_resource type=\"Script\" path=\"res://world.gd\" id=\"1\"]\n";
     let error = failure(
