@@ -120,23 +120,39 @@ fn random_edits_never_break_the_parser() {
     scripts.sort();
 
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    let mut slowest = Duration::ZERO;
-    let mut count = 0;
-    for script in &scripts {
-        for _ in 0..iterations {
-            let input = mutate(script, &mut rng);
-            let start = Instant::now();
-            let parse = gdsyntax::parser::parse(&input);
-            let elapsed = start.elapsed();
-            slowest = slowest.max(elapsed);
-            let text = gdsyntax::SyntaxNode::new_root(parse.green).to_string();
-            assert_eq!(text, input, "the tree lost bytes of:\n{input}");
-            assert!(
-                elapsed < Duration::from_secs(2),
-                "parsing took {elapsed:?} on:\n{input}"
-            );
-            count += 1;
-        }
-    }
-    eprintln!("{count} edited scripts parsed, slowest {slowest:?}");
+    // The edits are the same in every run; only the parsing is shared out.
+    let inputs: Vec<String> = scripts
+        .iter()
+        .flat_map(|script| std::iter::repeat_n(script, iterations))
+        .map(|script| mutate(script, &mut rng))
+        .collect();
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let slowest = std::thread::scope(|scope| {
+        let workers: Vec<_> = inputs
+            .chunks(inputs.len().div_ceil(threads).max(1))
+            .map(|inputs| scope.spawn(|| inputs.iter().map(|input| parse(input)).max()))
+            .collect();
+        workers
+            .into_iter()
+            .filter_map(|worker| worker.join().unwrap())
+            .max()
+    });
+    eprintln!(
+        "{} edited scripts parsed, slowest {slowest:?}",
+        inputs.len()
+    );
+}
+
+/// Parses an edited script, and returns how long it took.
+fn parse(input: &str) -> Duration {
+    let start = Instant::now();
+    let parse = gdsyntax::parser::parse(input);
+    let elapsed = start.elapsed();
+    let text = gdsyntax::SyntaxNode::new_root(parse.green).to_string();
+    assert_eq!(text, input, "the tree lost bytes of:\n{input}");
+    assert!(
+        elapsed < Duration::from_secs(2),
+        "parsing took {elapsed:?} on:\n{input}"
+    );
+    elapsed
 }

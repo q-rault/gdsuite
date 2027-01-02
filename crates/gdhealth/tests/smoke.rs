@@ -10,7 +10,7 @@ use std::{
 
 #[test]
 fn graph_help_succeeds() {
-    let output = run_cargo_help(&["graph", "--help"]);
+    let output = run_gdhealth(Path::new("."), &["graph", "--help"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("--root"), "help should mention --root");
@@ -19,7 +19,7 @@ fn graph_help_succeeds() {
 
 #[test]
 fn metrics_help_succeeds() {
-    let output = run_cargo_help(&["metrics", "--help"]);
+    let output = run_gdhealth(Path::new("."), &["metrics", "--help"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("--root"), "help should mention --root");
@@ -28,7 +28,7 @@ fn metrics_help_succeeds() {
 
 #[test]
 fn policy_help_succeeds() {
-    let output = run_cargo_help(&["policy", "--help"]);
+    let output = run_gdhealth(Path::new("."), &["policy", "--help"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("--fail-on"), "help should mention --fail-on");
@@ -36,7 +36,7 @@ fn policy_help_succeeds() {
 
 #[test]
 fn health_help_succeeds() {
-    let output = run_cargo_help(&["health", "--help"]);
+    let output = run_gdhealth(Path::new("."), &["health", "--help"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("--fail-on"), "help should mention --fail-on");
@@ -48,7 +48,7 @@ fn health_help_succeeds() {
 
 #[test]
 fn version_probe_succeeds() {
-    let output = run_cargo_help(&["--version"]);
+    let output = run_gdhealth(Path::new("."), &["--version"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(
@@ -59,7 +59,7 @@ fn version_probe_succeeds() {
 
 #[test]
 fn schema_version_flag_probe_succeeds() {
-    let output = run_cargo_help(&["--schema-version"]);
+    let output = run_gdhealth(Path::new("."), &["--schema-version"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert_eq!(text.trim(), "1");
@@ -67,7 +67,7 @@ fn schema_version_flag_probe_succeeds() {
 
 #[test]
 fn schema_version_subcommand_probe_succeeds() {
-    let output = run_cargo_help(&["schema-version"]);
+    let output = run_gdhealth(Path::new("."), &["schema-version"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
     assert_eq!(text.trim(), "1");
@@ -803,18 +803,6 @@ extends NonExistentClass
     assert_success(&output);
 
     fs::remove_dir_all(&fixture_root).ok();
-}
-
-// ── helper: run cargo for help commands (slow but consistent with ci) ─────────
-
-fn run_cargo_help(args: &[&str]) -> Output {
-    let mut all_args = vec!["run", "--quiet", "--"];
-    all_args.extend_from_slice(args);
-    Command::new("cargo")
-        .args(all_args)
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .output()
-        .expect("failed to run cargo")
 }
 
 // ── shared helpers ────────────────────────────────────────────────────────────

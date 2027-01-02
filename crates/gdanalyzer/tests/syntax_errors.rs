@@ -185,7 +185,6 @@ fn injected_syntax_errors_add_no_analyzer_error() {
         return;
     }
     files.sort();
-    let project = Project::open(&root);
     let mut seed: u64 = 12345;
     let mut random = move |n: usize| {
         seed = seed
@@ -193,7 +192,8 @@ fn injected_syntax_errors_add_no_analyzer_error() {
             .wrapping_add(1442695040888963407);
         ((seed >> 33) as usize) % n
     };
-    let (mut runs, mut failures) = (0, vec![]);
+    // The edits are the same in every run; only the analysis is shared out.
+    let mut edits = vec![];
     for f in &files {
         let Ok(out) = std::fs::read_to_string(f.with_extension("out")) else {
             continue;
@@ -215,22 +215,46 @@ fn injected_syntax_errors_add_no_analyzer_error() {
             let inserted = format!("{indent}{garbage}");
             let mut edited = lines.clone();
             edited.insert(at, &inserted);
-            let edited = edited.join("\n");
-            runs += 1;
             let where_ = format!("{} line {} {garbage:?}", f.display(), at + 1);
-            // Without a syntax error, the garbage is code the analyzer
-            // rightly rejects (`x as` with no `x`).
-            let syntax_error = gdsyntax::parse(edited.as_str()).has_errors();
-            let run = std::panic::AssertUnwindSafe(|| check_in(&project, &edited, &path));
-            match std::panic::catch_unwind(run) {
-                Err(_) => failures.push(format!("PANIC {where_}")),
-                Ok((_, analyzer)) if syntax_error && !analyzer.is_empty() => {
-                    failures.push(format!("{where_}: {analyzer:?}"))
-                }
-                _ => {}
-            }
+            edits.push((edited.join("\n"), path.clone(), where_));
         }
     }
-    assert!(runs > 1000, "{runs} runs");
+    assert!(edits.len() > 1000, "{} runs", edits.len());
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let workers: Vec<_> = edits
+            .chunks(edits.len().div_ceil(threads))
+            .map(|edits| {
+                let root = &root;
+                scope.spawn(move || {
+                    let project = Project::open(root);
+                    edits
+                        .iter()
+                        .filter_map(|(edited, path, where_)| {
+                            failure(&project, edited, path, where_)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect()
+    });
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+fn failure(project: &Project, edited: &str, path: &str, where_: &str) -> Option<String> {
+    // Without a syntax error, the garbage is code the analyzer
+    // rightly rejects (`x as` with no `x`).
+    let syntax_error = gdsyntax::parse(edited).has_errors();
+    let run = std::panic::AssertUnwindSafe(|| check_in(project, edited, path));
+    match std::panic::catch_unwind(run) {
+        Err(_) => Some(format!("PANIC {where_}")),
+        Ok((_, analyzer)) if syntax_error && !analyzer.is_empty() => {
+            Some(format!("{where_}: {analyzer:?}"))
+        }
+        _ => None,
+    }
 }
