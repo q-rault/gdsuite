@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v23](#conformance-contract-v23)
+`--replay` and `--gdscript-test` all use it. [Contract v24](#conformance-contract-v24)
 describes what projects can do today.
 
 ## Run the project
@@ -629,6 +629,34 @@ Known limits:
 - Godot keeps one constant for `0.0` and `-0.0` in a function, and so can lose the sign of the second. The engine keeps both.
 - `print_verbose()` follows the project setting. There is no `--verbose` option.
 
+## Conformance contract v24
+
+Scripts read and write files and folders, and exported games find their settings.
+
+| Area | Supported |
+| --- | --- |
+| `FileAccess` | Every method: opening in each mode, numbers in both byte orders, text, lines, CSV, values, positions, sizes, errors, hashes, times, and the attributes that the system has |
+| Compressed files | `open_compressed()`, reading every format and writing all but Brotli |
+| Encrypted files | `open_encrypted()` and `open_encrypted_with_pass()`, with the same bytes as in Godot for the same key and initialization vector |
+| `DirAccess` | Every method: listing, making, copying, moving and removing, links, drives, and the static forms |
+| Temporary files | `create_temp()` of both classes. What they made goes when nothing uses it any more |
+| Paths | `res://`, `user://`, `uid://`, those of the system and those relative to the project, with the warning for a name in the wrong case |
+| Packs | Both classes on what a PCK holds |
+| Settings | `project.binary`, which an export writes in place of `project.godot` |
+
+The [files](conformance/files) project calls them all, and also runs from a PCK.
+Its 478 results and 89 errors and warnings must be the same, as the 45 results of the PCK.
+It only writes in `user://t`, except for the files and folders that it makes with `create_temp()`.
+The `settings` project runs again with binary settings.
+
+Known limits:
+
+- The drives of Linux and macOS are unsupported, as are the attributes and the space left on macOS. Linux names the common file systems only.
+- Pipes (`pipe://`) are unsupported.
+- Reading bytes from a closed file with `get_buffer()`, a compressed file with a broken FastLZ or Zstandard block, and `eof_reached()` on a closed file stop the engine with an error: Godot gives memory that was never written, or crashes.
+- An initialization vector must have 16 bytes or none.
+- An export also compiles scripts to `.gdc` files, which the engine can't read yet.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -649,7 +677,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

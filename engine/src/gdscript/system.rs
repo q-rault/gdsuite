@@ -9,7 +9,6 @@ use anyhow::{Context, Result, bail, ensure};
 use std::{
     cell::{Cell, RefCell},
     fs,
-    io::Write,
     path::{Path, PathBuf},
     time::Instant,
 };
@@ -132,11 +131,7 @@ pub fn globalize(path: &str) -> Result<String> {
         true => locate(path)?.with_context(|| format!("no file has the UID {path}"))?,
         false => path.to_owned(),
     };
-    Ok(match (found.strip_prefix("res://"), root()?) {
-        (None, _) => found,
-        (Some(name), root) if root.is_empty() => name.into(),
-        (Some(name), root) => format!("{root}/{name}"),
-    })
+    in_project(&found)
 }
 /// `ProjectSettings::localize_path`.
 pub fn localize(path: &str) -> Result<String> {
@@ -180,6 +175,81 @@ pub fn ticks_usec() -> i64 {
             .get()
             .map_or(0, |start| start.elapsed().as_micros() as i64)
     })
+}
+
+/// The folder for `user://`, which Godot makes before the project runs.
+pub fn user_folder() -> Result<String> {
+    let folder = SYSTEM.with(|s| s.user.borrow().clone());
+    let folder = folder.context("no folder is known for user://")?;
+    fs::create_dir_all(&folder)?;
+    Ok(shown(&folder))
+}
+/// Where a path of the project is for the system.
+pub fn in_project(path: &str) -> Result<String> {
+    Ok(match (path.strip_prefix("res://"), root()?) {
+        (None, _) => path.into(),
+        (Some(name), root) if root.is_empty() => name.into(),
+        (Some(name), root) => format!("{root}/{name}"),
+    })
+}
+/// The folder that other paths start from: Godot goes to that of the project.
+pub fn working_folder() -> Result<String> {
+    match root()? {
+        root if root.is_empty() => Ok(shown(&std::env::current_dir()?)),
+        root => Ok(root),
+    }
+}
+/// The folder for the files that don't last, without its last slash.
+pub fn temporary_folder() -> String {
+    let folder = shown(&std::env::temp_dir());
+    folder.trim_end_matches('/').into()
+}
+/// A name that no other file has.
+pub fn temporary_name() -> String {
+    thread_local! {
+        static COUNT: Cell<u64> = const { Cell::new(0) };
+    }
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    COUNT.set(COUNT.get() + 1);
+    let micros = since.map_or(0, |since| since.as_micros());
+    format!("{micros}{}{}", std::process::id(), COUNT.get())
+}
+
+/// Whether the project runs from a pack.
+pub fn is_packed() -> bool {
+    with_source(|source| Ok(matches!(source, Source::Pack(..)))).unwrap_or(false)
+}
+/// A file of the pack that runs.
+pub fn packed(path: &str) -> Option<Vec<u8>> {
+    with_source(|source| {
+        Ok(match source {
+            Source::Pack(files, _) => {
+                let path = match path.starts_with("uid://") {
+                    true => located(path).unwrap_or_default(),
+                    false => settings::simplify(path),
+                };
+                let name = path.strip_prefix("res://").unwrap_or(&path);
+                files.get(&format!("res://{name}")).cloned()
+            }
+            Source::Directory(_) => None,
+        })
+    })
+    .ok()
+    .flatten()
+}
+/// The files of the pack that runs, in its order.
+pub fn packed_paths() -> Vec<String> {
+    with_source(|source| {
+        Ok(match source {
+            Source::Pack(files, _) => files.keys().cloned().collect(),
+            Source::Directory(_) => vec![],
+        })
+    })
+    .unwrap_or_default()
+}
+/// The path of a `uid://` that the project knows.
+pub fn located(path: &str) -> Option<String> {
+    locate(path).ok().flatten()
 }
 
 pub fn with_source<R>(f: impl FnOnce(&Source) -> Result<R>) -> Result<R> {
@@ -322,44 +392,6 @@ fn user_path(name: &str) -> Result<PathBuf> {
     let path = folder.join(name);
     ensure!(!path.is_symlink(), "refusing save symlink");
     Ok(path)
-}
-
-pub struct OpenFile(RefCell<Option<fs::File>>);
-
-/// `FileAccess.open`, to write a save.
-pub fn open_file(path: &str, mode: i64) -> Result<Value> {
-    ensure!(mode == 2, "FileAccess can only open a file to write it");
-    let name = path
-        .strip_prefix("user://")
-        .context("only user:// files can be written")?;
-    let file = OpenFile(RefCell::new(Some(fs::File::create(user_path(name)?)?)));
-    Ok(Value::Object(Obj::with(
-        "FileAccess",
-        None,
-        Native::File(file),
-    )))
-}
-
-impl OpenFile {
-    pub fn call(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
-        let mut file = self.0.borrow_mut();
-        Ok(Some(match (name, args) {
-            ("is_open", []) => Value::Bool(file.is_some()),
-            ("close", []) => {
-                *file = None;
-                Value::Nil
-            }
-            ("store_string" | "store_line", [line]) => {
-                let file = file.as_mut().context("the file is closed")?;
-                file.write_all(line.to_text()?.as_bytes())?;
-                if name == "store_line" {
-                    file.write_all(b"\n")?;
-                }
-                Value::Bool(true)
-            }
-            _ => return Ok(None),
-        }))
-    }
 }
 
 /// `AudioStreamPlayer2D.play`. The sound is heard once the frame is over.

@@ -43,6 +43,41 @@ pub fn compress(bytes: &[u8], mode: i64) -> Result<Vec<u8>> {
     })
 }
 
+/// A block of a compressed file, which can be empty. None for a format that can't be written.
+pub fn compress_block(bytes: &[u8], mode: i64) -> Option<Vec<u8>> {
+    match mode {
+        FASTLZ => Some(fastlz::compress(bytes)),
+        DEFLATE | GZIP => deflate(bytes, mode == GZIP).ok(),
+        ZSTD => Some(compress_to_vec(bytes, CompressionLevel::Fastest)),
+        BROTLI => {
+            // First for the size, then for the bytes.
+            report(FAILED, ONLY_READ);
+            report(FAILED, ONLY_READ);
+            None
+        }
+        _ => {
+            report(FAILED, "");
+            None
+        }
+    }
+}
+/// What such a block holds. None when it can't be read.
+pub fn decompress_block(bytes: &[u8], size: usize, mode: i64) -> Result<Option<Vec<u8>>> {
+    if size == 0 {
+        return Ok(Some(vec![]));
+    }
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    let found = decompress(bytes, size as i64, mode)?;
+    // Godot takes those of FastLZ and zstd whatever they are.
+    ensure!(
+        !matches!(mode, FASTLZ | ZSTD) || !found.is_empty(),
+        "the bytes that a broken block gives are unknown"
+    );
+    Ok((found.len() == size).then_some(found))
+}
+
 fn deflate(bytes: &[u8], gzip: bool) -> Result<Vec<u8>> {
     let level = Compression::default();
     let mut stream = match gzip {
