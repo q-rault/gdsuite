@@ -1,9 +1,10 @@
 //! Classes, calls, statements and expressions.
 use super::{
     builtins,
+    cache::{self, Mode},
     faults::{self, CallFaultKind, Fault, demand, fault, report},
     object::{Native, Obj, WeakObj},
-    ops, resource, system, typing,
+    ops, resource, saver, system, typing,
     value::{Callable, Dict, Value, array, text, typed},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -61,8 +62,6 @@ struct Runtime {
     depth: Cell<usize>,
     tree: RefCell<Option<Obj>>,
     autoloads: RefCell<HashMap<String, Obj>>,
-    /// Loaded files, while something uses them.
-    resources: RefCell<HashMap<String, WeakObj>>,
     /// The files being loaded, each inside the one before.
     loading: RefCell<Vec<String>>,
     /// What scripts preload stays loaded with them.
@@ -222,6 +221,41 @@ impl Class {
                 Kind::Variable { exported: true, .. }
             )
         })
+    }
+    /// `Script::get_property_default_value`: what an exported variable has
+    /// when nothing sets it. Godot knows none in the classes inside a script.
+    pub fn default_value(self: &Rc<Self>, name: &str) -> Result<Option<Value>> {
+        let Some((class, m)) = self.find(name) else {
+            return Ok(None);
+        };
+        let node = &class.script.tree[m.node];
+        let Kind::Variable {
+            a,
+            exported: true,
+            constant_default,
+            ..
+        } = &node.kind
+        else {
+            return Ok(None);
+        };
+        if self.is_inner() || class.is_inner() {
+            return Ok(None);
+        }
+        let Some(initializer) = a.initializer else {
+            return Ok(Some(initial(&node.datatype)));
+        };
+        let is_constant = constant_default
+            .with_context(|| format!("whether the default of {name} is constant is unknown"))?;
+        if !is_constant {
+            return Ok(Some(Value::Nil));
+        }
+        let written = class.evaluate(initializer)?;
+        let is_packed = super::value::packed_element(typing::builtin(&node.datatype)).0 != T::Nil;
+        Ok(Some(match &written {
+            // Godot doesn't convert this one.
+            Value::Array(_) if is_packed => written,
+            _ => class.frame(None).initializer(initializer, &node.datatype)?,
+        }))
     }
     pub fn arity(self: &Rc<Self>, name: &str) -> i64 {
         self.find(name).map_or(0, |(c, m)| {
@@ -529,23 +563,24 @@ pub fn try_set_member(obj: &Obj, name: &str, value: Value) -> Result<()> {
     obj.set_native_property(name, value).map(|_| ())
 }
 
-/// A resource still in use, which loading its path gives again.
-pub fn cached(path: &str) -> Option<Obj> {
-    RT.with(|rt| rt.resources.borrow().get(path)?.upgrade())
-}
-pub fn cache(path: &str, resource: &Obj) {
-    let known = resource.downgrade();
-    RT.with(|rt| rt.resources.borrow_mut().insert(path.into(), known));
+pub fn load(path: &str) -> Result<Value> {
+    load_as(path, Mode::Reuse)
 }
 
-pub fn load(path: &str) -> Result<Value> {
+fn load_as(path: &str, mode: Mode) -> Result<Value> {
     let located = system::locate(path)?;
     let path = &*located.with_context(|| format!("no file has the UID {path}"))?;
     if path.ends_with(".gd") {
+        ensure!(
+            mode == Mode::Reuse,
+            "loading the script {path} again is unsupported"
+        );
         let script = load_script(path)?;
         return Ok(Value::Class(class_at(script, script.head())?));
     }
-    if let Some(loaded) = cached(path) {
+    if let Some(loaded) = cache::get(path)
+        && mode == Mode::Reuse
+    {
         return Ok(Value::Object(loaded));
     }
     // A script can preload the scene that uses it, which loads it once more.
@@ -556,12 +591,27 @@ pub fn load(path: &str) -> Result<Value> {
     });
     let resource = match again {
         true => Err(anyhow::anyhow!("it needs itself")),
-        false => resource::load(path),
+        false => resource::load(path, mode),
     };
     RT.with(|rt| rt.loading.borrow_mut().pop());
     let resource = resource.with_context(|| format!("can't load {path}"))?;
-    cache(path, &resource);
-    Ok(Value::Object(resource))
+    Ok(Value::Object(match cache::get(path) {
+        _ if mode == Mode::Ignore => {
+            resource.set_path_cache(path);
+            resource
+        }
+        // The one that was there stays.
+        Some(known) => {
+            if mode == Mode::Replace && !known.is(&resource) {
+                saver::copy(&resource, &known)?;
+            }
+            known
+        }
+        None => {
+            resource.set_path(path, false);
+            resource
+        }
+    }))
 }
 
 /// `ResourceLoader.exists`.
@@ -569,7 +619,7 @@ pub fn resource_exists(path: &str) -> Result<bool> {
     let Some(path) = local(path)? else {
         return Ok(false);
     };
-    if cached(&path).is_some() || system::file_exists(&format!("{path}.import"))? {
+    if cache::get(&path).is_some() || system::file_exists(&format!("{path}.import"))? {
         return Ok(true);
     }
     let file = system::remapped(&path)?;
@@ -592,8 +642,21 @@ fn local(path: &str) -> Result<Option<String>> {
     }))
 }
 
-/// `ResourceLoader.load`, which gives null for a file that isn't there.
+/// `ResourceLoader.load`, which says more than `load`.
+pub fn load_resource(path: &str, hint: &str, mode: Mode) -> Result<Value> {
+    let found = load_expected(path, hint, mode)?;
+    if !found.truthy() {
+        let why = format!("Error loading resource: '{path}'.");
+        report("Condition \"err != OK\" is true. Returning: ret", &why);
+    }
+    Ok(found)
+}
+/// `load`, which gives null for a file that isn't there.
 pub fn load_or_null(path: &str) -> Result<Value> {
+    load_expected(path, "", Mode::Reuse)
+}
+
+fn load_expected(path: &str, hint: &str, mode: Mode) -> Result<Value> {
     let Some(path) = &local(path)? else {
         report(
             "Condition \"local_path.is_empty()\" is true. Returning: Ref<ResourceLoader::LoadToken>()",
@@ -601,21 +664,27 @@ pub fn load_or_null(path: &str) -> Result<Value> {
         );
         return Ok(Value::Empty(T::Object));
     };
-    if cached(path).is_some() {
+    if mode == Mode::Reuse && cache::get(path).is_some() {
         return load(path);
     }
     let file = system::remapped(path)?;
-    let missing = path.starts_with("res://") && !system::file_exists(&file)?;
-    if !missing && !resource::is_recognized(&file) && !file.ends_with(".wav") {
-        let why = format!("No loader found for resource: {file} (expected type: unknown)");
+    let ours = path.starts_with("res://") || path.starts_with("user://");
+    let missing = ours && !system::file_exists(&file)?;
+    let recognized = resource::is_recognized(&file) || file.ends_with(".wav");
+    let recognized = recognized && resource::is_expected(&file, hint)?;
+    let expected = if hint.is_empty() { "unknown" } else { hint };
+    // Godot only looks in the project for a file without a loader.
+    let missing = missing || !recognized && path.starts_with("user://");
+    if !missing && !recognized {
+        let why = format!("No loader found for resource: {file} (expected type: {expected})");
         report("Method/function failed. Returning: Ref<Resource>()", &why);
         return Ok(Value::Empty(T::Object));
     }
     if !missing || RT.with(|rt| rt.scripts.borrow().contains_key(path)) {
-        return load(path);
+        return load_as(path, mode);
     }
     let condition = "Condition \"err != OK\" is true. Returning: Ref<Resource>()";
-    if resource::is_text(&file) || resource::is_binary(&file) {
+    if recognized && (resource::is_text(&file) || resource::is_binary(&file)) {
         report(condition, &format!("Cannot open file '{file}'."));
     } else if path.ends_with(".gd") {
         let why = "resulted in error 'File not found'.";
@@ -623,7 +692,7 @@ pub fn load_or_null(path: &str) -> Result<Value> {
     } else {
         report(
             "Condition \"!file_check\" is true. Returning: Ref<Resource>()",
-            &format!("Resource file not found: {file} (expected type: unknown)"),
+            &format!("Resource file not found: {file} (expected type: {expected})"),
         );
         return Ok(Value::Empty(T::Object));
     }
@@ -1335,6 +1404,9 @@ pub fn get_member(base: &Value, name: &str) -> Result<Value> {
             }
             if let Some(v) = native_constant(&class.native(), name) {
                 return Ok(v);
+            }
+            if name == "resource_path" {
+                return Ok(text(class.resource_path()));
             }
             if name != "new" && native_method("GDScript", name).is_none() {
                 return Err(missing());

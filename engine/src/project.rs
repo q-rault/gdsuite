@@ -151,6 +151,7 @@ pub(crate) fn read_bytes(root: &Source, uri: &str) -> Result<Vec<u8>> {
 /// What the engine uses of project.godot. A setting it would ignore is an
 /// error, unless it changes nothing when a project runs without a display.
 pub struct Settings {
+    pub name: String,
     pub main_scene: String,
     /// Name, path, and whether scripts can use the name.
     pub autoloads: Vec<(String, String, bool)>,
@@ -181,6 +182,7 @@ impl Settings {
             found.with_context(|| format!("no file has the UID {path}"))
         };
         let mut main_scene = None;
+        let mut title = None;
         let mut autoloads = vec![];
         let (mut width, mut height) = (None, None);
         for section in config.file().sections() {
@@ -206,8 +208,8 @@ impl Settings {
                         autoloads.push((property.key(), path, global));
                     }
                     // Only the editor and the analyzer read these.
-                    "application/config/name"
-                    | "application/config/description"
+                    "application/config/name" => title = value.as_str(),
+                    "application/config/description"
                     | "application/config/version"
                     | "application/config/features"
                     | "application/config/icon"
@@ -225,6 +227,7 @@ impl Settings {
             "the main scene {main_scene} needs a res:// path"
         );
         Ok(Self {
+            name: title.unwrap_or_default(),
             main_scene,
             autoloads,
             viewport: width.zip(height),

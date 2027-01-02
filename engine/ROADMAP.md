@@ -49,7 +49,8 @@ specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
 lets the caller go on. [v12](README.md#conformance-contract-v12) lists the properties,
 methods, signals and constants of objects and scripts. [v13](README.md#conformance-contract-v13)
 answers what scripts ask `ClassDB`, for every class. [v14](README.md#conformance-contract-v14)
-loads binary scenes and resources. Saving resources and extension integration remain open.
+loads binary scenes and resources, and [v15](README.md#conformance-contract-v15) saves
+resources and packs scenes. Extension integration remains open.
 
 ## 3. Run a playable 2D project
 

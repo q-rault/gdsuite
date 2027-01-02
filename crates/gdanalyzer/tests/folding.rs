@@ -59,6 +59,20 @@ fn default_is_folded(p: &Project, path: &str) -> Option<bool> {
     script.tree[value].folded
 }
 
+/// Whether Godot has a default value for the exported variable `x`.
+fn export_has_default(p: &Project, path: &str) -> Option<bool> {
+    let script = p.analyzed(path).unwrap();
+    let variable = |node: &Node| match &node.kind {
+        Kind::Variable {
+            exported: true,
+            constant_default,
+            ..
+        } => Some(*constant_default),
+        _ => None,
+    };
+    script.tree.nodes.iter().find_map(variable).unwrap()
+}
+
 const NOT_CONSTANT: &str = "Assigned value for constant \"X\" isn't a constant expression.";
 
 fn check(version: GodotVersion) {
@@ -91,6 +105,19 @@ fn check(version: GodotVersion) {
             "y"
         };
         let (default, value) = expected.split_at(1);
+        // What `_update_exports` and a constant ask for is the same.
+        p.add_script(
+            "res://e.gd",
+            &format!("{MEMBERS}var p = 1\n@export_storage var x = {expression}\n"),
+        );
+        let exported = match export_has_default(&p, "res://e.gd") {
+            Some(true) => "y",
+            Some(false) => "n",
+            None => "?",
+        };
+        if exported != value && exported != "?" {
+            wrong.push(format!("{expression}: exported {exported}, not {value}\n"));
+        }
         if default != "-" && folded != default || constant != value {
             wrong.push(format!(
                 "{expression}: {folded}{constant}, not {expected}\n"

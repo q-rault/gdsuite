@@ -2,7 +2,7 @@
 use super::{
     classdb,
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    ops, random, system, typing,
+    ops, random, saver, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
     vm,
 };
@@ -446,7 +446,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             _ => a.kind() == b.kind() && a.same(b),
         }),
         ("hash", [v]) => Int(v.hash()?.into()),
-        ("var_to_str", [v]) => text(v.write()?),
+        ("var_to_str", [v]) => text(super::writer::var_to_str(v)?),
         ("abs", [v]) => match v {
             Int(i) => Int(i.wrapping_abs()),
             Float(f) => Float(f.abs()),
@@ -612,7 +612,21 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
         ("ClassDB", ..) => classdb::call(name, &args),
-        ("ResourceLoader", "load", [path]) => vm::load_or_null(&path.to_text()?),
+        ("ResourceLoader", "load", [path, rest @ ..]) if rest.len() <= 2 => {
+            let hint = rest.first().map_or(Ok("".into()), Value::to_text)?;
+            let mode = rest.get(1).map_or(Ok(1), Value::to_int)?;
+            vm::load_resource(&path.to_text()?, &hint, saver::mode(mode)?)
+        }
+        ("ResourceSaver", "save", [resource, rest @ ..]) if rest.len() <= 2 => {
+            let path = rest.first().map_or(Ok("".into()), Value::to_text)?;
+            let flags = rest.get(1).map_or(Ok(0), Value::to_int)?;
+            saver::save(resource, &path, flags).map(Value::Int)
+        }
+        ("ResourceSaver", "get_recognized_extensions", [resource]) => {
+            let found = saver::recognized(resource)?;
+            array(found.into_iter().map(text).collect()).cast(T::PackedStringArray)
+        }
+        ("Resource", "generate_scene_unique_id", []) => Ok(text(super::cache::new_id())),
         ("ResourceLoader", "exists", [path]) => {
             vm::resource_exists(&path.to_text()?).map(Value::Bool)
         }

@@ -2,10 +2,10 @@
 //! `core/io/resource_format_binary.cpp`. A file that says it holds more than it
 //! does is refused before anything is allocated for it.
 use super::{
+    cache::{self, Mode},
     object::Obj,
-    resource::{external, make},
+    resource::{external, inside, make},
     value::{Arr, Dict, Value, array, components, math, packed_element, rows, text},
-    vm,
 };
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::types::VariantType as T;
@@ -33,10 +33,11 @@ struct Reader<'a> {
     strings: Vec<Rc<str>>,
     external: Vec<Value>,
     internal: Vec<Value>,
+    mode: Mode,
 }
 
 /// Reads the resource at `path`, whose content is `bytes`.
-pub fn read(path: &str, bytes: &[u8]) -> Result<Obj> {
+pub fn read(path: &str, bytes: &[u8], mode: Mode) -> Result<Obj> {
     let content;
     let (bytes, at) = match bytes.get(..4) {
         Some(b"RSRC") => (bytes, 4),
@@ -54,11 +55,12 @@ pub fn read(path: &str, bytes: &[u8]) -> Result<Obj> {
         strings: vec![],
         external: vec![],
         internal: vec![],
+        mode,
     };
     reader.file(path)
 }
 
-fn decompress(bytes: &[u8]) -> Result<Vec<u8>> {
+pub fn decompress(bytes: &[u8]) -> Result<Vec<u8>> {
     let mut words = bytes.as_chunks::<4>().0.iter();
     let mut word = || -> Result<u32> {
         Ok(u32::from_le_bytes(
@@ -228,23 +230,37 @@ impl<'a> Reader<'a> {
         // The last one is the resource of the file.
         let (_, main) = places.pop().context("it holds no resource")?;
         for (name, offset) in places {
-            let name = match name.strip_prefix("local://") {
-                Some(id) => format!("{path}::{id}"),
-                None => name.to_string(),
-            };
-            let resource = match vm::cached(&name) {
-                Some(known) => known,
-                None => self.resource(&name, offset)?,
+            let resource = match name.strip_prefix("local://") {
+                Some(id) => {
+                    let class = self.class(offset)?;
+                    inside(path, id, &class, self.mode, || self.properties(&class))?
+                }
+                // A file that had the others put in it keeps their paths.
+                None => match cache::get(&name) {
+                    Some(known) if self.mode == Mode::Reuse => known,
+                    _ => bail!("the resource {name} put in the file is unsupported"),
+                },
             };
             self.internal.push(Value::Object(resource));
         }
-        self.resource(path, main)
+        let class = self.class(main)?;
+        let properties = self.properties(&class)?;
+        let is_first = self.mode != Mode::Ignore && cache::get(path).is_none();
+        make(&class, properties, |object| {
+            if is_first {
+                object.set_path(path, false);
+            }
+            Ok(())
+        })
     }
 
-    fn resource(&mut self, path: &str, offset: u64) -> Result<Obj> {
+    /// The class of the resource at this place. Its properties follow.
+    fn class(&mut self, offset: u64) -> Result<Rc<str>> {
         self.at = usize::try_from(offset)?;
         ensure!(self.at <= self.bytes.len(), "the file is truncated");
-        let class = self.string()?;
+        self.string()
+    }
+    fn properties(&mut self, class: &str) -> Result<Vec<(String, Value)>> {
         let mut properties = vec![];
         for _ in 0..self.count(8)? {
             let name = self.name()?;
@@ -254,7 +270,7 @@ impl<'a> Reader<'a> {
                 .with_context(|| format!("property {name} of a {class}"))?;
             properties.push((name.to_string(), value));
         }
-        make(&class, path, properties)
+        Ok(properties)
     }
 
     fn value(&mut self, depth: usize) -> Result<Value> {
@@ -453,9 +469,11 @@ mod tests {
         parts.concat()
     }
 
+    /// Metadata with the value null is none.
     fn held(value: &[u8]) -> Result<Value> {
-        let resource = read("res://one.res", &holding(value))?;
-        Ok(resource.metadata().remove(0).1)
+        let resource = read("res://one.res", &holding(value), Mode::Reuse)?;
+        let held = resource.metadata().pop();
+        Ok(held.map_or(Value::Nil, |(_, value)| value))
     }
 
     fn nested(depth: usize) -> Vec<u8> {
@@ -465,11 +483,11 @@ mod tests {
 
     #[test]
     fn reads_what_godot_writes() {
-        let values = read("res://values.res", VALUES).unwrap();
+        let values = read("res://values.res", VALUES, Mode::Reuse).unwrap();
         let list = values.metadata().remove(0).1.items().unwrap();
         assert!(matches!(list[7], Value::Int(0x8000_0000)));
         assert!(matches!(&list[17], Value::Str(s) if &**s == "text é 😀\n"));
-        let scene = read("res://nodes.scn", NODES).unwrap();
+        let scene = read("res://nodes.scn", NODES, Mode::Reuse).unwrap();
         assert!(matches!(scene.native_data, Native::Scene(_)));
     }
 
@@ -478,7 +496,10 @@ mod tests {
         // Godot repeats the signature at the end, which nothing reads.
         for bytes in [VALUES, NODES] {
             for end in 0..bytes.len() - 4 {
-                assert!(read("res://cut", &bytes[..end]).is_err(), "accepted {end}");
+                assert!(
+                    read("res://cut", &bytes[..end], Mode::Reuse).is_err(),
+                    "accepted {end}"
+                );
             }
         }
     }
@@ -490,7 +511,7 @@ mod tests {
                 for change in [0xff, 0x80, 0x01] {
                     let mut bytes = bytes.to_vec();
                     bytes[at] ^= change;
-                    let _ = read("res://corrupt", &bytes);
+                    let _ = read("res://corrupt", &bytes, Mode::Reuse);
                 }
             }
         }
@@ -525,7 +546,10 @@ mod tests {
         ] {
             let mut bytes = holding(&nested(0));
             bytes[at] = value;
-            let error = format!("{:#}", read("res://old.res", &bytes).err().unwrap());
+            let error = format!(
+                "{:#}",
+                read("res://old.res", &bytes, Mode::Reuse).err().unwrap()
+            );
             assert!(error.contains(why), "{error}");
         }
     }

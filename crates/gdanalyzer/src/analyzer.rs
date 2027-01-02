@@ -2997,12 +2997,18 @@ impl<'a> Analyzer<'a> {
         };
         let var_type = self.node(var).datatype.clone();
         let set_flag = |this: &mut Self, export: bool| {
+            let initializer = this.assignable(var).and_then(|a| a.initializer);
+            let constant = initializer.and_then(|value| this.reduces(value));
             if let Kind::Variable {
-                exported, onready, ..
+                exported,
+                constant_default,
+                onready,
+                ..
             } = &mut this.p.tree[var].kind
             {
                 if export {
                     *exported = true;
+                    *constant_default = constant;
                 } else {
                     *onready = true;
                 }

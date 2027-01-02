@@ -399,6 +399,10 @@ pub enum Kind {
         getter: Option<NodeId>,
         setter_parameter: Option<NodeId>,
         exported: bool,
+        /// gdanalyzer only: whether the initializer of an exported variable is
+        /// constant, as in `folded`. Otherwise, Godot has no default value
+        /// for the variable.
+        constant_default: Option<bool>,
         onready: bool,
         assignments: i32,
         is_static: bool,

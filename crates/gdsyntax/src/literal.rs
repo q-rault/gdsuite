@@ -46,7 +46,45 @@ pub fn int_value(text: &str) -> Option<i64> {
 /// `1_000.0`.
 pub fn float_value(text: &str) -> Option<f64> {
     let cleaned: String = text.chars().filter(|&c| c != '_').collect();
-    cleaned.parse().ok()
+    cleaned.parse::<f64>().ok()?;
+    Some(to_float(&cleaned))
+}
+
+/// `String::to_float`, for a valid number. Godot keeps 18 digits and rounds
+/// twice, so the result can differ from the closest `f64`.
+pub fn to_float(text: &str) -> f64 {
+    const DIGITS: usize = 18;
+    const MAX_EXPONENT: i32 = 511;
+    /// `10^(2^i)`.
+    const POWERS: [f64; 9] = [1e1, 1e2, 1e4, 1e8, 1e16, 1e32, 1e64, 1e128, 1e256];
+    let (negative, number) = split_sign(text.trim());
+    let (mantissa, exponent) = number.split_once(['e', 'E']).unwrap_or((number, "0"));
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits: Vec<u32> = (whole.chars().chain(fraction.chars()))
+        .filter_map(|c| c.to_digit(10))
+        .collect();
+    let kept = digits.len().min(DIGITS);
+    // The last nine digits kept, and those before.
+    let (first, last) = digits[..kept].split_at(kept.saturating_sub(9));
+    let sum = |digits: &[u32]| f64::from(digits.iter().fold(0, |n, d| n * 10 + d));
+    let value = 1e9 * sum(first) + sum(last);
+    // Only one that is too long isn't valid.
+    let limit = if exponent.starts_with('-') {
+        i32::MIN
+    } else {
+        i32::MAX
+    };
+    let exponent = exponent.parse().unwrap_or(limit);
+    let exponent = exponent.saturating_add(whole.len() as i32 - kept as i32);
+    let size = exponent.saturating_abs().min(MAX_EXPONENT);
+    let scale = (POWERS.iter().enumerate())
+        .filter(|(i, _)| size >> i & 1 != 0)
+        .fold(1., |scale, (_, power)| scale * power);
+    let value = match exponent < 0 {
+        true => value / scale,
+        false => value * scale,
+    };
+    if negative { -value } else { value }
 }
 
 /// The contents of a `STRING`, `STRING_NAME` or `NODE_PATH` token, with its
@@ -150,6 +188,25 @@ fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn floats_have_the_value_godot_computes() {
+        // What `var_to_str` shows of each literal.
+        for (text, value) in [
+            ("0.1", 0.1),
+            ("-2.5e3", -2500.),
+            ("1_000.5", 1000.5),
+            (".5", 0.5),
+            ("3.", 3.),
+            ("3.3e38", 3.3000000000000003e+38),
+            ("0.30000000000000004", 0.30000000000000004),
+            ("5e-324", 0.),
+            ("1e99999999999", f64::INFINITY),
+        ] {
+            assert_eq!(float_value(text), Some(value), "{text}");
+        }
+        assert_eq!(float_value("1e"), None);
+    }
 
     #[test]
     fn integers() {
