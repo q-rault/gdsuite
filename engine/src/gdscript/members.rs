@@ -32,7 +32,7 @@ const INTERNAL: i64 = 8;
 const GROUP: i64 = 64;
 const CATEGORY: i64 = 128;
 const SUBGROUP: i64 = 256;
-const SCRIPT_VARIABLE: i64 = 4096;
+pub const SCRIPT_VARIABLE: i64 = 4096;
 const CLASS_IS_ENUM: i64 = 65536;
 const CLASS_IS_BITFIELD: i64 = 512;
 const NIL_IS_VARIANT: i64 = 131_072;
@@ -333,14 +333,19 @@ pub fn methods<'a>(found: impl IntoIterator<Item = &'a Method>) -> Result<Value>
 
 /// The classes whose lists of properties are known: others can change what ClassDB has
 /// with `_validate_property` and `_get_property_list`, or add to it.
-const LISTED: [&str; 43] = [
+const LISTED: [&str; 49] = [
+    "AESContext",
     "AStar3D",
     "AudioStream",
     "AudioStreamPlayer2D",
     "AudioStreamWAV",
     "CanvasItem",
+    "ConfigFile",
+    "Crypto",
     "FileAccess",
     "GDScript",
+    "HMACContext",
+    "HashingContext",
     "Input",
     "InputEvent",
     "InputEventAction",
@@ -360,6 +365,7 @@ const LISTED: [&str; 43] = [
     "InputEventShortcut",
     "InputEventWithModifiers",
     "InputMap",
+    "JSON",
     "MainLoop",
     "Node",
     "Node2D",

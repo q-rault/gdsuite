@@ -11,7 +11,7 @@ use super::{
     resource,
     state::{FLAG, PERSIST, State, simplified},
     system,
-    value::{Arr, Dict, Key, Value, components, escape, escape_multiline, packed_element, rows},
+    value::{Arr, Dict, Key, Value, components, escape, packed_element, rows},
     vm,
     writer::Writer,
 };
@@ -129,6 +129,7 @@ pub fn stored(object: &Obj) -> Result<Vec<Stored>> {
             let value = match &object.native_data {
                 Native::Node(_) => object.node_property(&name)?,
                 Native::Scene(_) if &*name == "_bundled" => object.native_property(&name)?,
+                Native::Json(json) if &*name == "data" => Some(json.data()),
                 _ => object.kept_property(&name),
             };
             // One the engine doesn't have can't have been set.
@@ -398,6 +399,7 @@ fn extensions(resource: &Obj) -> Result<(&'static str, &'static [&'static str])>
         "Resource" => ("tres", &["res"]),
         "PackedScene" => ("tscn", &["scn", "res"]),
         "AudioStreamWAV" => ("tres", &["sample", "res"]),
+        "JSON" => ("tres", &["res", "json"]),
         _ if resource.is_input() => ("tres", &["res"]),
         class => bail!("saving a {class} is unsupported"),
     })
@@ -454,6 +456,10 @@ pub fn save(resource: &Value, path: &str, flags: i64) -> Result<i64> {
     cache::seed_ids(string(path));
     let target = match system::to_write(path)? {
         Ok(target) => target,
+        Err(error) if extension == "json" => {
+            let code = "Condition \"err\" is true. Returning: err";
+            return refused(error, code, &format!("Cannot save json '{path}'."));
+        }
         Err(_) if is_text => {
             let why = format!("Cannot save file '{path}'.");
             let code = "Condition \"err\" is true. Returning: ERR_CANT_OPEN";
@@ -481,9 +487,10 @@ pub fn save(resource: &Value, path: &str, flags: i64) -> Result<i64> {
         internal: RefCell::default(),
     };
     saver.find(resource, true, 0)?;
-    let bytes = match is_text {
-        true => saver.text(object)?.into_bytes(),
-        false => {
+    let bytes = match (is_text, &object.native_data) {
+        (true, _) => saver.text(object)?.into_bytes(),
+        (_, Native::Json(json)) if extension == "json" => json.saved()?.into_bytes(),
+        _ => {
             let content = saver.binary(object)?;
             match flags & COMPRESS {
                 0 => content,
@@ -798,6 +805,7 @@ impl Saver<'_> {
         let encode = |value: &Value| self.reference(value);
         let writer = Writer {
             compat: self.compat,
+            pretty: true,
             encode: Some(&encode),
         };
         writer.text(value)
@@ -847,12 +855,7 @@ impl Saver<'_> {
         let value = self
             .value(value)
             .with_context(|| format!("the property {name}"))?;
-        // `String::property_name_encode`.
-        let plain = |c: char| ('!'..='~').contains(&c) && !matches!(c, '=' | '"' | ';' | '[' | ']');
-        *out += &match name.chars().all(plain) {
-            true => format!("{name} = {value}\n"),
-            false => format!("\"{}\" = {value}\n", escape_multiline(name)),
-        };
+        *out += &format!("{} = {value}\n", super::config::property_name(name));
         Ok(())
     }
 

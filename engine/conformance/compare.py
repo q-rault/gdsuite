@@ -1,5 +1,6 @@
 """Compare the complete stdout of the two runtimes, retaining raw logs."""
 
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 import json
 import os
@@ -17,7 +18,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v24"
+CONTRACT = "v25"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -36,6 +37,7 @@ CASES = {
     "binary": "binary scenes and resources", "export-scenes": "text scenes that an export made binary",
     "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
     "files": "files and folders", "pack-files": "the files and folders of a PCK",
+    "data": "configuration files, JSON, base64, hashes and encryption",
     "export-settings": "project settings that an export made binary",
     "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
 }
@@ -54,7 +56,9 @@ FRAMES = {
 }
 # The cases that must report errors, and how many. Windows has more to say about the names and attributes of files.
 ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
-          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 76, "pack-files": 5, "export-settings": 10}
+          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 76, "pack-files": 5, "data": 1555, "export-settings": 10}
+# The long cases, which share no file and run at the same time as the others.
+APART = ["spatial", "maths", "strings", "containers", "bytes", "files", "data"]
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."
@@ -98,7 +102,7 @@ def run(label, command, env, code=0, errors=0, checked=True):
     print(f"{label}: {command}", flush=True)
     with stdout.open("wb") as out, stderr.open("wb") as err:
         start = perf_counter_ns()
-        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=60)
+        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=180)
         elapsed[label] = perf_counter_ns() - start
     codes[label] = result.returncode
     diagnostics = stderr.read_text(encoding="utf-8")
@@ -262,12 +266,13 @@ def imported_replay(tmp, env):
 def main():
     LOGS.mkdir(parents=True, exist_ok=True)
     print(f"Logs in {LOGS}")
-    with tempfile.TemporaryDirectory(dir=TARGET) as tmp:
+    with tempfile.TemporaryDirectory(dir=TARGET) as tmp, ThreadPoolExecutor(3) as pool:
         env = dict(os.environ, APPDATA=tmp, LOCALAPPDATA=tmp, XDG_DATA_HOME=tmp,
                    XDG_CONFIG_HOME=tmp, XDG_CACHE_HOME=tmp)
         build = run("godot-version", [env["GODOT_EXE"], "--version"], env).strip()
         if build != BUILD:
             raise SystemExit(f"expected {BUILD}, got {build!r}")
+        apart = [pool.submit(compare, name, HERE / name, "0", env) for name in APART]
         project = HERE / "node2d"
         positive = compare("positive", project, "3", env)
         negative = compare("negative", project, "-5", env)
@@ -300,7 +305,7 @@ def main():
         compare("core", HERE / "core", "0", env)
         replay(tmp, env, HERE / "relay", "relay")
         imported_replay(Path(tmp) / "import", env)
-        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES if label != "binary"}
+        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES if label not in ("binary", "input")}
         compare("binary", written("binary", HERE / "binary/make.gd", Path(tmp), env), "0", env)
         # What Godot's export does to text scenes changes nothing for a project.
         exported = {name: written(name, HERE / "binary/export.gd", Path(tmp), env, None) for name in ("scenes", "changing")}
@@ -332,14 +337,12 @@ def main():
                 raise SystemExit(f"{label}: trace mismatch")
             passed[label] = len(packed.splitlines())
         compare("export-settings", written("settings", HERE / "binary/settings.gd", Path(tmp), env, None), "0", env)
-        compare("spatial", HERE / "spatial", "0", env)
-        compare("maths", HERE / "maths", "0", env)
-        compare("strings", HERE / "strings", "0", env)
-        compare("containers", HERE / "containers", "0", env)
-        compare("bytes", HERE / "bytes", "0", env)
-        compare("files", HERE / "files", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
         saving(Path(tmp), env)
+        for case in apart:
+            case.result()
+        # Last and alone: Godot measures the velocity of the mouse with the real time.
+        compare("input", HERE / "input", "0", env)
         if passed.keys() != CASES.keys():
             raise SystemExit("incomplete case inventory")
 

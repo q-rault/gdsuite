@@ -71,7 +71,8 @@ and rectangle collision queries. [v17](README.md#conformance-contract-v17) reads
 project setting, and makes the singletons objects. [v18](README.md#conformance-contract-v18) adds input
 actions and events, and [v19](README.md#conformance-contract-v19) the keyboard and the mouse of
 the desktop hosts. [v24](README.md#conformance-contract-v24) gives scripts
-files and folders, and reads the settings of exported games. Their compiled scripts come later.
+files and folders, and reads the settings of exported games. [v25](README.md#conformance-contract-v25) adds
+configuration files, JSON, base64, hashes and AES. Regular expressions come next, then compiled scripts.
 
 ## 4. Broaden project and platform support
 

@@ -1,7 +1,7 @@
 {
   "engine": "0.1.0",
   "godot": "4.8.stable.official.6b1d9928d",
-  "projects": 35,
+  "projects": 36,
   "gdscript_tests": [
     {
       "suite": "parser/features",
@@ -212,9 +212,9 @@
       {
         "area": "Files and system",
         "classes": 13,
-        "classes_used": 5,
+        "classes_used": 7,
         "members": 617,
-        "members_verified": 151
+        "members_verified": 177
       },
       {
         "area": "Nodes and scene tree",
@@ -296,9 +296,9 @@
       {
         "area": "Other services",
         "classes": 176,
-        "classes_used": 1,
+        "classes_used": 6,
         "members": 1655,
-        "members_verified": 1
+        "members_verified": 20
       }
     ],
     "builtin_methods": {
