@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v20](#conformance-contract-v20)
+`--replay` and `--gdscript-test` all use it. [Contract v21](#conformance-contract-v21)
 describes what projects can do today.
 
 ## Run the project
@@ -558,7 +558,27 @@ Known limits:
 
 - Godot repeats the error of a function when its arguments are constants, as it also computes the
   call while it compiles the script.
-- Strings, arrays, dictionaries and packed arrays still lack a part of their methods.
+
+## Conformance contract v21
+
+Strings, string names and node paths have every method that scripts see.
+
+| Area | Supported |
+| --- | --- |
+| Methods | The 116 of `String`, the 110 of `StringName` and the 11 of `NodePath`, static ones included |
+| Formats | The `%` operator with every flag, such as `%2$s`, `%-08.3f` and `%ux`, and `String.format` with arrays, dictionaries and objects |
+| Conversions | The same number for any text, with the 18 digits that Godot reads, and the same path for a text with slashes or colons too many |
+| Characters | The [tables](src/gdscript/chars.txt) of Godot for cases and identifiers, which [chars.py](conformance/chars.py) reads in its source |
+| Errors | The same messages and results for what Godot refuses, such as a number that is too large |
+
+The [strings](conformance/strings) project calls them all on 59 texts.
+Its 61,138 results and 2,189 errors and warnings must be the same.
+
+Known limits:
+
+- A string can't hold half of a UTF-16 pair or a code past the last character, which a few of Godot's methods can make. The engine then stops.
+- `to_multibyte_char_buffer()` needs the name of an encoding on Linux, and the names depend on the system, as in Godot.
+- Arrays, dictionaries and packed arrays still lack a part of their methods.
 
 ## Reproduce the comparison
 
@@ -580,7 +600,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `maths`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `strings`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

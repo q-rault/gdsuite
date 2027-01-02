@@ -203,19 +203,20 @@ VERIFIED = [
 BUILTIN_METHODS = [
     ("Array", ["assign"], "gdscript/errors/assign.gd"),
     ("Dictionary", ["assign"], "gdscript/errors/assign.gd"),
-    ("String", ["to_int"], "node2d/motion.gd"),
-    ("String", ["num"], "maths/rest.gd"),
-    ("String", ["similarity"], "input/actions.gd"),
     ("Signal", ["connect", "emit"], "mutations/carrier.gd"),
     ("Callable", ["call_deferred"], "frames/world.gd"),
     ("Array", ["map"], "scenes/world.gd"),
-    ("String", ["hash"], "gdscript/members.gd"),
+    ("NodePath", ["is_absolute", "get_name_count", "get_name", "get_subname_count", "get_subname",
+                  "get_concatenated_names", "get_concatenated_subnames", "slice", "get_as_property_path", "hash",
+                  "is_empty"], "strings/rest.gd"),
     ("Array", ["hash"], "gdscript/members.gd"),
     ("Dictionary", ["hash"], "gdscript/members.gd"),
 ]
 # The types whose every method is compared, with ordinary and odd values.
 MATHS = ["Vector2", "Vector2i", "Rect2", "Rect2i", "Vector3", "Vector3i", "Transform2D", "Vector4", "Vector4i", "Plane",
          "Quaternion", "AABB", "Basis", "Transform3D", "Projection", "Color"]
+# The methods of text that strings/methods.gd leaves to rest.gd, as the static ones.
+REST = {"format", "join", "to_multibyte_char_buffer"}
 FUNCTIONS = [
     (["sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "atan2", "asinh", "acosh", "atanh", "sqrt",
       "fmod", "fposmod", "posmod", "floor", "floorf", "floori", "ceil", "ceilf", "ceili", "round", "roundf", "roundi",
@@ -300,6 +301,12 @@ def measure_api(api):
             methods = cls["methods"]
             check_used([f'"{m["name"]}"' for m in methods if not m["is_static"]], "maths/methods.gd")
             check_used([f'{cls["name"]}.{m["name"]}' for m in methods if m["is_static"]], "maths/rest.gd")
+            verified_builtins += len(methods)
+        elif cls["name"] in ("String", "StringName"):
+            methods = cls["methods"]
+            rest = [m["name"] for m in methods if m["is_static"] or m["name"] in REST]
+            check_used([f'"{m["name"]}"' for m in methods if m["name"] not in rest], "strings/methods.gd")
+            check_used([f".{name}(" for name in rest], "strings/rest.gd")
             verified_builtins += len(methods)
     functions = {f["name"] for f in api["utility_functions"]}
     for used, source in FUNCTIONS:

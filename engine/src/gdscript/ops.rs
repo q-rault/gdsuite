@@ -46,7 +46,7 @@ pub fn default(t: T) -> Value {
     }
 }
 
-fn vector(t: T) -> bool {
+pub fn vector(t: T) -> bool {
     matches!(
         t,
         T::Vector2 | T::Vector2i | T::Vector3 | T::Vector3i | T::Vector4 | T::Vector4i
@@ -168,12 +168,12 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
             Array(a) => a.items.borrow().clone(),
             _ => vec![b.clone()],
         };
-        return format(f, &args)
-            .map(text)
-            .map_err(|e| match e.downcast_ref::<faults::Fault>() {
+        return super::strings::format(f, &args).map(text).map_err(|e| {
+            match e.downcast_ref::<faults::Fault>() {
                 Some(why) => faults::script(format!("{why} in operator '%'.")),
                 None => e,
-            });
+            }
+        });
     }
     Ok(match (a, b) {
         (Int(x), Int(y)) => Int(match op {
@@ -360,7 +360,7 @@ fn contains(container: &Value, item: &Value) -> Result<Option<bool>> {
         Value::Array(a) | Value::Packed(_, a) => a.items.borrow().iter().any(|v| v.found(item)),
         Value::Dict(d) => d.map.borrow().contains_key(&item.key()),
         Value::Str(s) | Value::Name(s) => match item {
-            Value::Str(item) | Value::Name(item) => s.contains(&**item),
+            Value::Str(item) | Value::Name(item) => !item.is_empty() && s.contains(&**item),
             _ => return Ok(None),
         },
         Value::Object(_) => match item {
@@ -848,11 +848,11 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
                 return Ok(if t == T::StringName {
                     Value::Name(s)
                 } else {
-                    Value::Path(s)
+                    super::strings::path(&s)
                 });
             }
-            (T::Int, Value::Str(s)) => return Ok(Value::Int(super::builtins::to_int(s))),
-            (T::Float, Value::Str(s)) => return Ok(Value::Float(super::builtins::to_float(s))),
+            (T::Int, Value::Str(s)) => return Ok(Value::Int(super::strings::to_int(s))),
+            (T::Float, Value::Str(s)) => return Ok(Value::Float(super::strings::to_float(s))),
             (T::Color, Value::Str(s)) => {
                 return Ok(vectors::value(t, colors::from_text(s)?));
             }
@@ -999,153 +999,6 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
     }
     ensure!(parts.len() == size, invalid());
     Ok(math(t, parts))
-}
-
-/// `String.sprintf`, the `%` operator of strings.
-fn format(f: &str, args: &[Value]) -> Result<String> {
-    let mut out = String::new();
-    let mut args = args.iter();
-    let mut chars = f.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '%' {
-            out.push(c);
-            continue;
-        }
-        let (mut left, mut zeros, mut plus, mut unsigned) = (false, false, false, false);
-        let (mut width, mut decimals, mut dot) = (0usize, 6usize, false);
-        loop {
-            let c = chars
-                .next()
-                .ok_or_else(|| faults::script("incomplete format"))?;
-            let mut next = || {
-                args.next()
-                    .ok_or_else(|| faults::script("not enough arguments for format string"))
-            };
-            let pad = |s: String, sign: &str, zeros: bool| {
-                let fill = width.saturating_sub(s.chars().count() + sign.len());
-                let blank = " ".repeat(fill);
-                if left {
-                    format!("{sign}{s}{blank}")
-                } else if zeros {
-                    format!("{sign}{}{s}", "0".repeat(fill))
-                } else {
-                    format!("{blank}{sign}{s}")
-                }
-            };
-            let sign = |negative: bool| match (negative, plus) {
-                (true, _) => "-",
-                (_, true) => "+",
-                _ => "",
-            };
-            match c {
-                '%' => out.push('%'),
-                '-' => {
-                    left = true;
-                    continue;
-                }
-                '+' => {
-                    plus = true;
-                    continue;
-                }
-                'u' => {
-                    unsigned = true;
-                    continue;
-                }
-                '.' => {
-                    dot = true;
-                    decimals = 0;
-                    continue;
-                }
-                '*' => {
-                    let n = next()?;
-                    demand!(number(n), "* wants number or vector");
-                    let n = n.to_int()?.try_into()?;
-                    if dot {
-                        decimals = n;
-                    } else {
-                        width = n;
-                    }
-                    continue;
-                }
-                '0'..='9' => {
-                    let digit = c as usize - '0' as usize;
-                    if dot {
-                        decimals = decimals * 10 + digit;
-                    } else if digit == 0 && width == 0 {
-                        zeros = true;
-                    } else {
-                        width = width * 10 + digit;
-                    }
-                    ensure!(width < 100_000 && decimals < 1000, "format too wide");
-                    continue;
-                }
-                'd' | 'o' | 'x' | 'X' => {
-                    let v = next()?;
-                    demand!(number(v), "a number is required");
-                    let n = v.to_int()?;
-                    ensure!(!unsigned, "unsigned formats are unsupported");
-                    let m = n.unsigned_abs();
-                    let digits = match c {
-                        'd' => m.to_string(),
-                        'o' => format!("{m:o}"),
-                        'x' => format!("{m:x}"),
-                        _ => format!("{m:X}"),
-                    };
-                    out += &pad(digits, sign(n < 0), zeros);
-                }
-                'f' => {
-                    let v = next()?;
-                    demand!(number(v), "a number is required");
-                    let n = v.to_float()?;
-                    let digits = if n.is_finite() {
-                        super::value::fixed(n.abs(), decimals.min(32))
-                    } else {
-                        super::value::num(n.abs(), 0)
-                    };
-                    out += &pad(digits, sign(n.is_sign_negative()), zeros && n.is_finite());
-                }
-                'v' => {
-                    let Value::Math(t, parts) = next()? else {
-                        fault!("%v requires a vector type (Vector2/3/4/2i/3i/4i)")
-                    };
-                    demand!(
-                        vector(*t),
-                        "%v requires a vector type (Vector2/3/4/2i/3i/4i)"
-                    );
-                    let parts: Vec<_> = parts
-                        .iter()
-                        .map(|n| {
-                            let digits = super::value::fixed(n.abs(), decimals.min(32));
-                            pad(digits, if *n < 0. { "-" } else { "" }, zeros)
-                        })
-                        .collect();
-                    out += &format!("({})", parts.join(", "));
-                }
-                's' => out += &pad(next()?.show()?, "", false),
-                'c' => {
-                    let s = match next()? {
-                        Value::Int(i) => char::from_u32((*i).try_into()?)
-                            .context("invalid character")?
-                            .to_string(),
-                        Value::Str(s) => s.to_string(),
-                        _ => String::new(),
-                    };
-                    demand!(
-                        s.chars().count() == 1,
-                        "%c requires number or single-character string"
-                    );
-                    out += &pad(s, "", false);
-                }
-                _ => fault!("unsupported format character"),
-            }
-            break;
-        }
-    }
-    demand!(
-        args.next().is_none(),
-        "not all arguments converted during string formatting"
-    );
-    Ok(out)
 }
 
 /// The elements a `for` loop or a conversion takes from an array.

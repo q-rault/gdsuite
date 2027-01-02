@@ -442,6 +442,14 @@ impl Value {
         }
     }
 
+    /// The numbers of a math type.
+    pub fn components(&self) -> Option<&[f64]> {
+        match self {
+            Self::Math(_, c) => Some(c),
+            _ => None,
+        }
+    }
+
     /// Whether what a callable is bound to still exists.
     pub fn is_alive(&self) -> bool {
         let Self::Callable(c) = self else {
@@ -685,7 +693,7 @@ impl Value {
             (T::Float, Self::Bool(_) | Self::Int(_)) => Self::Float(self.to_float()?),
             (T::String, Self::Name(s) | Self::Path(s)) => Self::Str(s.clone()),
             (T::StringName, Self::Str(s)) => Self::Name(s.clone()),
-            (T::NodePath, Self::Str(s)) => Self::Path(s.clone()),
+            (T::NodePath, Self::Str(s)) => super::strings::path(s),
             (
                 T::Vector2
                 | T::Vector2i
@@ -712,7 +720,10 @@ impl Value {
             (_, Self::Array(a)) if packed_element(t).0 != T::Nil => {
                 let target = Arr::default();
                 for item in a.items.borrow().iter() {
-                    let item = target.element(Some(t), item.clone())?;
+                    let item = match packed_element(t).0 {
+                        T::String => text(item.show()?),
+                        _ => target.element(Some(t), item.clone())?,
+                    };
                     target.items.borrow_mut().push(item);
                 }
                 Self::Packed(t, target.into())

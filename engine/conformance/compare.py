@@ -17,13 +17,13 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v20"
+CONTRACT = "v21"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
     "core": "values and resources", "relay": "input and persistence",
     "relay-wav": "WAV import and replay", "pack": "PCK", "spatial": "3D and navigation",
-    "maths": "math types and functions", "loopback": "UDP",
+    "maths": "math types and functions", "strings": "strings, formats and node paths", "loopback": "UDP",
     "scenes": "instanced scenes, autoloads and exported resources",
     "pack-scenes": "PCK with instanced scenes", "frames": "main loop, pause and timers",
     "changing": "changes of the current scene",
@@ -49,7 +49,7 @@ FRAMES = {
     "input": ["--quit-after", "14", "--fixed-fps", "40"],
 }
 # The cases that must report errors, and how many.
-ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424}
+ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."
@@ -313,6 +313,7 @@ def main():
         passed["pack-settings"] = len(packed.splitlines())
         compare("spatial", HERE / "spatial", "0", env)
         compare("maths", HERE / "maths", "0", env)
+        compare("strings", HERE / "strings", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
         saving(Path(tmp), env)
         if passed.keys() != CASES.keys():

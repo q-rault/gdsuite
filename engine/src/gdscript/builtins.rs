@@ -3,10 +3,10 @@ use super::{
     classdb, colors,
     extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    input, keys,
+    keys,
     libm::{self, Libm},
-    ops, random, saver, scalars, settings, spatial, system, typing,
-    value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, rtos, text},
+    ops, random, saver, scalars, settings, spatial, strings, system, typing,
+    value::{Arr, Callable, Dict, Value, array, escape, math, packed_ints, text},
     vectors::{self, Args},
     vm,
 };
@@ -71,6 +71,10 @@ fn refuse(args: &[Value], at: usize, expected: T, why: &str) -> Result<()> {
     Err(faults::argument(at, expected, args, why))
 }
 
+fn is_character(code: i64) -> bool {
+    u32::try_from(code).is_ok_and(|code| code > 0 && char::from_u32(code).is_some())
+}
+
 /// What Godot refuses before it runs a global function.
 fn check_utility(name: &str, args: &[Value]) -> Result<()> {
     let number = |v: &Value| matches!(v, Value::Int(_) | Value::Float(_));
@@ -109,6 +113,10 @@ fn check_utility(name: &str, args: &[Value]) -> Result<()> {
                 T::String,
                 "Expected a string of length 1 (a character).",
             ),
+            ("char", [code]) if !is_character(code.to_int()?) => {
+                let why = format!("{} is not a valid character code.", code.to_int()?);
+                refuse(args, 0, T::Int, &why)
+            }
             ("range", [_, _, step]) if step.to_int()? == 0 => {
                 refuse(args, 2, T::Int, "Step argument is 0!")
             }
@@ -387,11 +395,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             }
         }
         ("type_exists", [v]) => Bool(engine().class_exists(&v.to_text()?)),
-        ("char", [v]) => text(
-            char::from_u32(v.to_int()?.try_into()?)
-                .context("invalid character")?
-                .to_string(),
-        ),
+        ("char", [v]) => text(strings::chr(v.to_int()?)),
         ("ord", [v]) => {
             let s = v.to_text()?;
             let mut chars = s.chars();
@@ -552,6 +556,7 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         let args = typed(known, &args)?;
         let found = match class {
             "Color" => colors::static_method(name, Args(&args))?,
+            "String" => strings::static_method(name, &args)?,
             _ => spatial::static_method(class, name, Args(&args))?,
         };
         if let Some(found) = found {
@@ -559,14 +564,6 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         }
     }
     match (class, name, args.as_slice()) {
-        ("String", "num", [n, rest @ ..]) => {
-            let n = n.to_float()?;
-            Ok(text(match rest.first().map_or(Ok(-1), Value::to_int)? {
-                ..0 => rtos(n),
-                decimals => num(n, decimals.min(32) as i32),
-            }))
-        }
-        ("String", "chr", _) => utility("char", args),
         ("Callable", "create", [receiver, name]) => Ok(Value::Callable(Rc::new(Callable::Method(
             receiver.clone(),
             name.to_text()?,
@@ -757,44 +754,6 @@ fn json_parse(s: &str) -> Result<Value> {
     Ok(parsed)
 }
 
-/// `String.to_int`: the digits before the first dot, whatever is between.
-pub fn to_int(s: &str) -> i64 {
-    let mut n = 0i64;
-    let mut sign = 1;
-    for c in s.split('.').next().unwrap_or_default().chars() {
-        match c {
-            '0'..='9' => n = n.saturating_mul(10).saturating_add(c as i64 - '0' as i64),
-            '-' if n == 0 => sign = -sign,
-            _ => {}
-        }
-    }
-    n * sign
-}
-
-/// `String.to_float`: the longest prefix that is a number.
-pub fn to_float(s: &str) -> f64 {
-    let s = s.trim_start();
-    (0..=s.len())
-        .rev()
-        .filter(|i| s.is_char_boundary(*i))
-        .find_map(|i| s[..i].parse::<f64>().ok().filter(|f| f.is_finite()))
-        .unwrap_or(0.)
-}
-
-/// `String.match`, with `*` and `?`.
-pub fn matches_glob(s: &str, pattern: &str) -> bool {
-    let (s, pattern): (Vec<_>, Vec<_>) = (s.chars().collect(), pattern.chars().collect());
-    fn matches(s: &[char], pattern: &[char]) -> bool {
-        match (pattern, s) {
-            ([], rest) => rest.is_empty(),
-            (['*', after @ ..], _) => (0..=s.len()).any(|i| matches(&s[i..], after)),
-            ([p, after @ ..], [c, rest @ ..]) => (*p == '?' || p == c) && matches(rest, after),
-            _ => false,
-        }
-    }
-    matches(&s, &pattern)
-}
-
 pub fn duplicate(v: &Value, deep: bool) -> Result<Value> {
     let inner = |v: &Value| -> Result<Value> {
         match v {
@@ -848,6 +807,7 @@ pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     };
     typing::bound(known, &args, |args| match v {
         Value::Math(..) => maths(v, name, &typed(known, args)?),
+        Value::Str(_) | Value::Name(_) | Value::Path(_) => run_method(v, name, typed(known, args)?),
         _ => run_method(v, name, args.to_vec()),
     })
 }
@@ -909,6 +869,7 @@ fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Valu
     };
     Ok(Some(match (method, args) {
         ("is_empty", []) => Value::Bool(path.is_empty()),
+        ("hash", []) => Value::Int(Value::Path(path.clone()).hash()?.into()),
         ("is_absolute", []) => Value::Bool(is_absolute),
         ("get_name_count", []) => Value::Int(names.len() as i64),
         ("get_subname_count", []) => Value::Int(subnames.len() as i64),
@@ -939,11 +900,12 @@ fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Valu
             };
             let begin = place(begin)?;
             let end = rest.first().map_or(Ok(count as usize), place)?;
-            if begin > end {
-                return Ok(None);
-            }
             let within = |all: &[String], from: usize| {
                 let cut = |i: usize| i.saturating_sub(from).min(all.len());
+                if cut(begin) > cut(end) {
+                    report("Condition \"begin > end\" is true. Returning: result", "");
+                    return vec![];
+                }
                 all[cut(begin)..cut(end)].to_vec()
             };
             let (first, last) = (within(&names, 0), within(&subnames, names.len()));
@@ -954,7 +916,7 @@ fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Valu
 }
 fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     let found = match v {
-        Value::Str(s) | Value::Name(s) => string(s, name, &args)?,
+        Value::Str(s) | Value::Name(s) => strings::method(s, name, &args)?,
         Value::Path(path) => node_path(path, name, &args)?,
         Value::Array(a) | Value::Packed(_, a) => list(v, a, name, &args)?,
         Value::Dict(d) => dictionary(v, d, name, &args)?,
@@ -996,126 +958,10 @@ fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     })
 }
 
-/// A count of characters a script gives, as an index that exists.
+/// A position a script gives, as an index that exists.
 fn place(i: i64, len: usize) -> usize {
     let at = if i < 0 { i + len as i64 } else { i };
     at.clamp(0, len as i64) as usize
-}
-
-fn string(s: &str, name: &str, args: &[Value]) -> Result<Option<Value>> {
-    let count = || s.chars().count();
-    let take = |from: usize, len: usize| text(s.chars().skip(from).take(len).collect::<String>());
-    let position =
-        |at: Option<usize>| Value::Int(at.map_or(-1, |byte| s[..byte].chars().count() as i64));
-    let other = args.first().and_then(Value::as_text);
-    let other = other.as_deref();
-    Ok(Some(match (name, other, args) {
-        ("length", _, []) => Value::Int(count() as i64),
-        ("is_empty", _, []) => Value::Bool(s.is_empty()),
-        ("hash", _, []) => Value::Int(super::hash::string(s).into()),
-        ("begins_with", Some(o), [_]) => Value::Bool(s.starts_with(o)),
-        ("ends_with", Some(o), [_]) => Value::Bool(s.ends_with(o)),
-        ("contains", Some(o), [_]) => Value::Bool(s.contains(o)),
-        ("similarity", Some(o), [_]) => Value::Float(input::similarity(s, o).into()),
-        ("trim_prefix", Some(o), [_]) => text(s.strip_prefix(o).unwrap_or(s)),
-        ("trim_suffix", Some(o), [_]) => text(s.strip_suffix(o).unwrap_or(s)),
-        ("find", Some(o), [_]) if !o.is_empty() => position(s.find(o)),
-        ("rfind", Some(o), [_]) if !o.is_empty() => position(s.rfind(o)),
-        ("replace", Some(o), [_, with]) if !o.is_empty() => text(s.replace(o, &with.to_text()?)),
-        ("count", Some(o), [_]) if !o.is_empty() => Value::Int(s.matches(o).count() as i64),
-        ("to_upper", _, []) => text(s.to_uppercase()),
-        ("to_lower", _, []) => text(s.to_lowercase()),
-        ("to_int", _, []) => Value::Int(to_int(s)),
-        ("to_float", _, []) => Value::Float(to_float(s)),
-        ("is_valid_int", _, []) => {
-            let digits = s.strip_prefix(['-', '+']).unwrap_or(s);
-            Value::Bool(!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
-        }
-        ("c_escape", _, []) => text(escape(s)),
-        ("left", _, [n]) => take(0, place(n.to_int()?, count())),
-        ("right", _, [n]) => {
-            let n = n.to_int()?;
-            let skip = if n < 0 {
-                n.unsigned_abs() as usize
-            } else {
-                count().saturating_sub(n as usize)
-            };
-            take(skip, usize::MAX)
-        }
-        ("substr", _, [from, rest @ ..]) if rest.len() <= 1 => {
-            let len = rest.first().map_or(Ok(-1), Value::to_int)?;
-            take(
-                usize::try_from(from.to_int()?).context("negative position")?,
-                usize::try_from(len).unwrap_or(usize::MAX),
-            )
-        }
-        ("insert", _, [at, what]) => {
-            let at = place(at.to_int()?, count());
-            let head: String = s.chars().take(at).collect();
-            let tail: String = s.chars().skip(at).collect();
-            text(format!("{head}{}{tail}", what.to_text()?))
-        }
-        ("repeat", _, [n]) => text(s.repeat(n.to_int()?.try_into()?)),
-        ("reverse", _, []) => text(s.chars().rev().collect::<String>()),
-        ("strip_edges", _, []) => text(s.trim_matches(|c: char| c <= ' ')),
-        ("lpad" | "rpad", _, [n, rest @ ..]) if rest.len() <= 1 => {
-            let fill = rest.first().map_or(Ok(" ".into()), Value::to_text)?;
-            let missing = usize::try_from(n.to_int()?)
-                .unwrap_or(0)
-                .saturating_sub(count());
-            let pad = fill.repeat(missing);
-            text(if name == "lpad" {
-                pad + s
-            } else {
-                format!("{s}{pad}")
-            })
-        }
-        ("split", Some(o), [_, rest @ ..]) if !o.is_empty() && rest.len() <= 1 => {
-            let empty = rest.first().is_none_or(Value::truthy);
-            let parts = s
-                .split(o)
-                .filter(|p| empty || !p.is_empty())
-                .map(text)
-                .collect();
-            ops::packed(T::PackedStringArray, parts)?
-        }
-        ("join", _, [parts]) => {
-            let parts = parts.items().context("expected strings")?;
-            let parts: Vec<_> = parts.iter().map(Value::show).collect::<Result<_>>()?;
-            text(parts.join(s))
-        }
-        ("get_slice", Some(o), [_, n]) if !o.is_empty() => {
-            text(s.split(o).nth(n.to_int()?.try_into()?).unwrap_or(""))
-        }
-        ("get_slice_count", Some(o), [_]) if !o.is_empty() => Value::Int(s.split(o).count() as i64),
-        ("get_base_dir", _, []) => {
-            let (root, rest) = match s.find("://") {
-                Some(at) => s.split_at(at + 3),
-                None => ("", s),
-            };
-            text(format!(
-                "{root}{}",
-                rest.rsplit_once('/').map_or("", |p| p.0)
-            ))
-        }
-        ("get_file", _, []) => text(s.rsplit('/').next().unwrap_or(s)),
-        ("get_extension", _, []) => {
-            let file = s.rsplit('/').next().unwrap_or(s);
-            text(file.rsplit_once('.').map_or("", |p| p.1))
-        }
-        ("path_join", Some(o), [_]) => text(if s.is_empty() || s.ends_with('/') {
-            format!("{s}{o}")
-        } else {
-            format!("{s}/{o}")
-        }),
-        ("unicode_at", _, [at]) => Value::Int(
-            s.chars()
-                .nth(at.to_int()?.try_into()?)
-                .context("index out of range")? as i64,
-        ),
-        ("pad_decimals", _, [n]) => text(num(to_float(s), n.to_int()?.try_into()?)),
-        _ => return Ok(None),
-    }))
 }
 
 /// Calls what a method of an array was given. `None` when the call failed,

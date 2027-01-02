@@ -431,8 +431,8 @@ pub fn forced_to_engine(ty: &str, v: &Value) -> Result<Value> {
     }
     Ok(match (engine_type(ty).0, v) {
         (T::String, v) => Value::Str(v.show()?.into()),
-        (T::Int, Value::Str(s) | Value::Name(s)) => Value::Int(super::builtins::to_int(s)),
-        (T::Float, Value::Str(s) | Value::Name(s)) => Value::Float(super::builtins::to_float(s)),
+        (T::Int, Value::Str(s) | Value::Name(s)) => Value::Int(super::strings::to_int(s)),
+        (T::Float, Value::Str(s) | Value::Name(s)) => Value::Float(super::strings::to_float(s)),
         (T::Bool, v) => Value::Bool(v.truthy()),
         (t, _) => super::ops::default(t),
     })
