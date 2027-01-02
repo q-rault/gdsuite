@@ -18,7 +18,7 @@ use gdanalyzer::{
 use std::{cell::Cell, rc::Rc};
 
 // PropertyUsageFlags.
-const STORAGE: i64 = 2;
+pub const STORAGE: i64 = 2;
 const EDITOR: i64 = 4;
 const DEFAULT: i64 = STORAGE | EDITOR;
 const INTERNAL: i64 = 8;
@@ -42,10 +42,10 @@ const VIRTUAL_REQUIRED: i64 = 128;
 pub struct Property {
     pub name: Rc<str>,
     class_name: Rc<str>,
-    kind: i64,
-    hint: i64,
-    hint_string: Rc<str>,
-    usage: i64,
+    pub kind: i64,
+    pub hint: i64,
+    pub hint_string: Rc<str>,
+    pub usage: i64,
 }
 
 impl Property {
@@ -315,18 +315,22 @@ fn native_properties(
 
 // ---- Types ----
 
-/// The value of a `PropertyHint`.
-fn hint(name: &str) -> Result<i64> {
-    engine()
-        .global_enum_members
-        .get("PropertyHint")
+fn constant(of: &str, prefix: &str, name: &str) -> Result<i64> {
+    let members = engine().global_enum_members.get(of);
+    members
         .and_then(|members| {
-            members
-                .iter()
-                .find(|(member, _)| member.strip_prefix("PROPERTY_HINT_") == Some(name))
+            (members.iter()).find(|(member, _)| member.strip_prefix(prefix) == Some(name))
         })
         .map(|(_, value)| *value)
-        .with_context(|| format!("unknown hint {name}"))
+        .with_context(|| format!("unknown {of} {name}"))
+}
+/// The value of a `PropertyHint`.
+pub fn hint(name: &str) -> Result<i64> {
+    constant("PropertyHint", "PROPERTY_HINT_", name)
+}
+/// The value of a `PropertyUsageFlags`.
+pub fn usage(name: &str) -> Result<i64> {
+    constant("PropertyUsageFlags", "PROPERTY_USAGE_", name)
 }
 
 /// The name `class_name` gives the class of this type, if any.
@@ -974,7 +978,8 @@ impl Obj {
         Ok(())
     }
 
-    fn property_list(&self) -> Result<Value> {
+    /// `Object::get_property_list`.
+    pub fn properties(&self) -> Result<Vec<Property>> {
         let class = self.class_name();
         let check = |property: &mut Property| self.validate_in_script(property);
         let mut found = native_properties(class, |_, _| Ok(()), check)?;
@@ -991,7 +996,7 @@ impl Obj {
             }
             found.push(property);
         }
-        properties(&found)
+        Ok(found)
     }
 
     /// The methods of an object that list what it has.
@@ -1000,7 +1005,7 @@ impl Obj {
         Ok(Some(match name {
             // One a script made: what it compiled isn't known here.
             _ if self.is_native("Script") => return Ok(None),
-            "get_property_list" => self.property_list()?,
+            "get_property_list" => properties(&self.properties()?)?,
             "get_method_list" => {
                 let mut found = native_methods(class)?;
                 if let Some(class) = &self.class {

@@ -2,7 +2,7 @@
 use super::{
     canvas,
     object::{Native, Obj},
-    system,
+    resource, system,
     tree::Tree,
     value::Value,
     vm,
@@ -63,6 +63,8 @@ impl Options {
                 "expected a 320x180 viewport"
             );
             system::attach(user);
+        } else {
+            system::use_data_folder(&settings.name);
         }
         load(&tree, &settings)?;
         let mut frames = Frames {
@@ -108,10 +110,11 @@ fn load(tree: &Obj, settings: &Settings) -> Result<()> {
                 Value::Object(o) if o.is_node() => o,
                 _ => bail!("the autoload {name} is not a Node"),
             },
-            Value::Object(o) => match &o.native_data {
-                Native::Scene(scene) => scene.instantiate()?,
-                _ => bail!("the autoload {name} is not a scene"),
-            },
+            Value::Object(o) if matches!(o.native_data, Native::Scene(_)) => {
+                let node = resource::instantiate(&o)?;
+                node.with_context(|| format!("the autoload {name} is an empty scene"))?
+            }
+            Value::Object(_) => bail!("the autoload {name} is not a scene"),
             _ => bail!("can't load {path}"),
         };
         node.name_node(name);
@@ -124,10 +127,8 @@ fn load(tree: &Obj, settings: &Settings) -> Result<()> {
         tree.root.add_child(&node, false)?;
     }
     let scene = match vm::load(&settings.main_scene)? {
-        Value::Object(o) => match &o.native_data {
-            Native::Scene(scene) => scene.instantiate()?,
-            _ => bail!("{} is not a scene", settings.main_scene),
-        },
+        Value::Object(o) if matches!(o.native_data, Native::Scene(_)) => resource::instantiate(&o)?
+            .with_context(|| format!("{} is an empty scene", settings.main_scene))?,
         _ => bail!("{} is not a scene", settings.main_scene),
     };
     *tree.current.borrow_mut() = Some(scene.clone());

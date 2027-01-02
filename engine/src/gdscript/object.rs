@@ -1,18 +1,23 @@
 //! Objects: script instances and the few engine members the runtime has.
 use super::{
+    cache::{self, Place},
     container::Packed,
     faults::{self, CallFaultKind, Fault, failed, refused, report},
     ops,
-    resource::Scene,
+    resource::{self, Scene},
+    state::State,
     system,
     tree::{self, NodeData, PREDELETE, Timer, Tree},
     typing,
-    value::{Callable, Value, packed_ints, text},
+    value::{Arr, Callable, Key, Value, packed_ints, text},
     vm::{self, Class, Task},
 };
 use crate::{navigation::Graph, udp::Peer};
 use anyhow::{Context, Result, bail, ensure};
-use gdanalyzer::{engine::Method, types::VariantType as T};
+use gdanalyzer::{
+    engine::Method,
+    types::{DataType, TypeSource, VariantType as T},
+};
 use indexmap::IndexMap;
 use std::{
     cell::{Cell, RefCell},
@@ -31,7 +36,8 @@ pub enum Native {
     Node(Box<NodeData>),
     Tree(Box<Tree>),
     Timer(Timer),
-    Scene(Rc<Scene>),
+    /// What a PackedScene holds.
+    Scene(RefCell<Rc<Scene>>),
     Shader(i64),
     /// A WAV file.
     Sound(Vec<u8>),
@@ -52,6 +58,8 @@ pub struct Object {
     /// Engine properties written so far.
     props: RefCell<IndexMap<Rc<str>, Value>>,
     meta: RefCell<IndexMap<Rc<str>, Value>>,
+    /// Where a resource is.
+    pub place: RefCell<Place>,
     pub freed: Cell<bool>,
     pub dying: Cell<bool>,
     pub queued: Cell<bool>,
@@ -123,10 +131,22 @@ impl Drop for Obj {
     }
 }
 
+/// `Callable::get_base_comparator`: an object connects a signal to a method
+/// once, whatever arguments are bound to it.
+fn slot(callable: &Value) -> Key {
+    if let Value::Callable(c) = callable
+        && let Callable::Bind(inner, _) | Callable::Unbind(inner, _) = &**c
+    {
+        return slot(inner);
+    }
+    callable.key()
+}
+
 impl Obj {
     pub fn new(native: &str, class: Option<Rc<Class>>) -> Self {
         let data = match native {
             "AStar3D" => Native::Graph(Default::default()),
+            "PackedScene" => Native::Scene(Default::default()),
             "PackedDataContainer" => Native::Packed(Default::default()),
             "PacketPeerUDP" => Native::Peer(Default::default()),
             _ if vm::inherits(native, "Node") => Native::Node(NodeData::new(native).into()),
@@ -143,6 +163,7 @@ impl Obj {
             fields: Default::default(),
             props: Default::default(),
             meta: Default::default(),
+            place: Default::default(),
             freed: Cell::new(false),
             dying: Cell::new(false),
             queued: Cell::new(false),
@@ -265,13 +286,52 @@ impl Obj {
         let meta = self.meta.borrow();
         meta.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
     }
-    pub fn set_meta(&self, name: &str, value: Value) {
-        self.meta.borrow_mut().insert(name.into(), value);
+    /// `Object::set_meta`. Null takes the value away.
+    pub fn set_meta(&self, name: &str, value: Value) -> Result<()> {
+        let known = self.meta.borrow().contains_key(name);
+        let changed = match value {
+            Value::Nil => {
+                self.meta.borrow_mut().shift_remove(name);
+                known
+            }
+            value => {
+                let mut chars = name.chars();
+                let starts = chars.next().is_some_and(|c| c.is_alphabetic() || c == '_');
+                if !known && !(starts && chars.all(|c| c.is_alphanumeric() || c == '_')) {
+                    let why = format!("Invalid metadata identifier: '{name}'.");
+                    return failed("!p_name.string().is_valid_unicode_identifier()", &why);
+                }
+                let old = self.meta.borrow_mut().insert(name.into(), value);
+                drop(old);
+                !known
+            }
+        };
+        match changed && !name.starts_with('_') {
+            true => self.emit("property_list_changed", vec![]),
+            false => Ok(()),
+        }
+    }
+
+    /// An engine property written so far.
+    pub fn kept_property(&self, name: &str) -> Option<Value> {
+        self.props.borrow().get(name).cloned()
+    }
+    pub fn keep_property(&self, name: &str, value: Value) {
+        self.props.borrow_mut().insert(name.into(), value);
     }
 
     /// An engine property. One never written has to be known here: its
     /// default can't be guessed from its type.
     pub fn native_property(&self, name: &str) -> Result<Option<Value>> {
+        if let Some(name) = name.strip_prefix("metadata/") {
+            return Ok(self.meta.borrow().get(name).cloned());
+        }
+        if name == "script" {
+            return Ok(Some(match &self.class {
+                Some(class) => Value::Class(class.clone()),
+                None => Value::Nil,
+            }));
+        }
         let Some((ty, _)) = vm::native_member(&self.native, |c| c.property(name).cloned()) else {
             return Ok(None);
         };
@@ -291,13 +351,21 @@ impl Obj {
             Native::Timer(timer) if name == "time_left" => {
                 return Ok(Some(Value::Float(timer.left.get())));
             }
+            Native::Scene(scene) if name == "_bundled" => {
+                return scene.borrow().state.bundle().map(Some);
+            }
+            _ => {}
+        }
+        match name {
+            "resource_path" => return Ok(Some(Value::Str(self.resource_path()))),
+            "resource_scene_unique_id" => return Ok(Some(Value::Str(self.unique_id()))),
             _ => {}
         }
         if let Some(v) = self.props.borrow().get(name) {
             return Ok(Some(v.clone()));
         }
         Ok(Some(match name {
-            "resource_name" | "resource_path" => match ty.as_str() {
+            "resource_name" => match ty.as_str() {
                 "StringName" => Value::Name("".into()),
                 _ => text(""),
             },
@@ -321,6 +389,17 @@ impl Obj {
                 }
                 ops::default(typing::engine_type(&ty).0)
             }
+            // What a file could set and didn't.
+            _ if self.is_native("Resource")
+                && match self.native_data {
+                    Native::Plain => true,
+                    Native::Sound(_) => self.kept_property("data").is_some(),
+                    _ => false,
+                }
+                && let Some(default) = super::classdb::default_of(&self.native, name)? =>
+            {
+                default
+            }
             _ => bail!("default of {}.{name} is unsupported", self.native),
         }))
     }
@@ -332,6 +411,9 @@ impl Obj {
     /// Writes an engine property. Tells whether there is one that takes the
     /// value.
     pub fn set_native_property(&self, name: &str, value: Value) -> Result<bool> {
+        if let Some(name) = name.strip_prefix("metadata/") {
+            return self.set_meta(name, value).map(|()| true);
+        }
         let Some((ty, readonly)) = vm::native_member(&self.native, |c| c.property(name).cloned())
         else {
             return Ok(false);
@@ -347,16 +429,26 @@ impl Obj {
         let handled = match &self.native_data {
             Native::Node(_) => self.set_node_property(name, &value)?,
             Native::Tree(_) => self.set_tree_property(name, &value)?,
-            _ => {
-                let plain = matches!(
-                    name,
-                    "resource_name" | "resource_path" | "resource_local_to_scene" | "source_code"
-                );
-                if plain {
-                    self.props.borrow_mut().insert(name.into(), value);
-                }
-                plain
+            Native::Scene(scene) if name == "_bundled" => {
+                let state = State::read(&value)?;
+                *scene.borrow_mut() = Rc::new(Scene::new(state)?);
+                true
             }
+            _ => match name {
+                "resource_path" => {
+                    self.set_path(&value.to_text()?, false);
+                    true
+                }
+                "resource_scene_unique_id" => {
+                    self.set_unique_id(&value.to_text()?)?;
+                    true
+                }
+                "resource_name" | "resource_local_to_scene" | "source_code" => {
+                    self.keep_property(name, value);
+                    true
+                }
+                _ => false,
+            },
         };
         ensure!(handled, "{}.{name} is unsupported", self.native);
         Ok(true)
@@ -408,11 +500,11 @@ impl Obj {
     }
 
     pub fn disconnect(&self, signal: &str, callable: &Value) -> Result<()> {
-        let key = callable.key();
+        let key = slot(callable);
         let mut connections = self.connections.borrow_mut();
         let at = connections
             .iter()
-            .position(|(name, c, _)| &**name == signal && c.key() == key);
+            .position(|(name, c, _)| &**name == signal && slot(c) == key);
         let Some(at) = at else {
             drop(connections);
             return failed(
@@ -432,11 +524,14 @@ impl Obj {
     }
 
     pub fn is_connected(&self, signal: &str, callable: &Value) -> bool {
-        let key = callable.key();
+        let key = slot(callable);
         self.connections
             .borrow()
             .iter()
-            .any(|(name, c, _)| &**name == signal && c.key() == key)
+            .any(|(name, c, _)| &**name == signal && slot(c) == key)
+    }
+    pub fn connections(&self) -> Vec<(Rc<str>, Value, i64)> {
+        self.connections.borrow().clone()
     }
     pub fn has_connections(&self, signal: &str) -> bool {
         self.connections.borrow().iter().any(|c| &*c.0 == signal)
@@ -622,14 +717,12 @@ impl Obj {
             }
             ("to_string", []) => text(self.show()?),
             ("set_meta", [name, value]) => {
-                self.meta
-                    .borrow_mut()
-                    .insert(name.to_text()?, value.clone());
+                self.set_meta(&name.to_text()?, value.clone())?;
                 Value::Nil
             }
             ("get_meta", [name, rest @ ..]) => {
                 let found = self.meta.borrow().get(&*name.to_text()?).cloned();
-                match found.or(rest.first().cloned()) {
+                match found.or_else(|| rest.first().filter(|v| v.kind() != T::Nil).cloned()) {
                     Some(v) => v,
                     None => refused(
                         Value::Nil,
@@ -641,9 +734,21 @@ impl Obj {
                     )?,
                 }
             }
+            ("get_meta_list", []) => {
+                let names = self
+                    .metadata()
+                    .into_iter()
+                    .map(|(name, _)| Value::Name(name));
+                let element = DataType::builtin(T::StringName, TypeSource::AnnotatedExplicit);
+                Value::Array(Rc::new(Arr {
+                    items: names.collect::<Vec<_>>().into(),
+                    ty: Some(element.into()),
+                    ..Default::default()
+                }))
+            }
             ("has_meta", [name]) => Value::Bool(self.meta.borrow().contains_key(&*name.to_text()?)),
             ("remove_meta", [name]) => {
-                self.meta.borrow_mut().shift_remove(&*name.to_text()?);
+                self.set_meta(&name.to_text()?, Value::Nil)?;
                 Value::Nil
             }
             ("notification", [what, ..]) => {
@@ -676,8 +781,23 @@ impl Obj {
         Ok(Some(match (&self.native_data, name, args) {
             (Native::Node(_), ..) => return self.call_node(name, args),
             (Native::Tree(_), ..) => return self.call_tree(name, args),
-            (Native::Scene(scene), "instantiate", []) => Value::Object(scene.instantiate()?),
-            (Native::Scene(_), "can_instantiate", []) => Value::Bool(true),
+            (Native::Scene(_), "instantiate", []) => {
+                resource::instantiate(self)?.map_or(Value::Empty(T::Object), Value::Object)
+            }
+            (Native::Scene(scene), "can_instantiate", []) => {
+                Value::Bool(!scene.borrow().is_empty())
+            }
+            (Native::Scene(scene), "pack", [root]) => {
+                let (packed, error) = super::pack::pack(root)?;
+                // What it held is gone, even then.
+                *scene.borrow_mut() = Rc::new(packed);
+                Value::Int(error)
+            }
+            _ if self.is_native("Resource")
+                && let Some(value) = self.call_resource(name, args)? =>
+            {
+                value
+            }
             (Native::Shader(mode), "get_mode", []) => Value::Int(*mode),
             (Native::Graph(graph), "add_point", [id, position]) => {
                 let position = super::space::to_vector3(position)?;
@@ -729,6 +849,43 @@ impl Obj {
         }))
     }
 
+    fn call_resource(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
+        Ok(Some(match (name, args) {
+            ("get_path", []) => Value::Str(self.resource_path()),
+            ("set_path" | "take_over_path", [path]) => {
+                self.set_path(&path.to_text()?, name == "take_over_path");
+                Value::Nil
+            }
+            ("set_path_cache", [path]) => {
+                self.set_path_cache(&path.to_text()?);
+                Value::Nil
+            }
+            ("is_built_in", []) => Value::Bool(self.is_built_in()),
+            ("get_scene_unique_id", []) => Value::Str(self.unique_id()),
+            ("set_scene_unique_id", [id]) => {
+                self.set_unique_id(&id.to_text()?)?;
+                Value::Nil
+            }
+            ("get_id_for_path", [file]) => {
+                Value::Str(cache::id_in(&file.to_text()?, &self.resource_path()))
+            }
+            ("set_id_for_path", [file, id]) => {
+                let (file, id) = (file.to_text()?, id.to_text()?);
+                cache::set_id_in(&file, &self.resource_path(), &id);
+                Value::Nil
+            }
+            ("copy_from_resource", [other]) => match other {
+                Value::Object(other) => Value::Int(super::saver::copy(other, self)?),
+                _ => refused(
+                    Value::Int(31),
+                    "Required object \"p_resource\" is null.",
+                    "",
+                )?,
+            },
+            _ => return Ok(None),
+        }))
+    }
+
     /// What a PackedDataContainer holds. Godot reports an empty one.
     pub fn packed(&self) -> Result<Option<Rc<Packed>>> {
         let Native::Packed(held) = &self.native_data else {
@@ -760,14 +917,17 @@ impl Obj {
                 Self::new("Resource", None)
             }
         };
+        let own = |value: &Value| match value {
+            Value::Array(_) | Value::Dict(_) => super::builtins::duplicate(value, deep),
+            _ => Ok(value.clone()),
+        };
         for (name, value) in self.fields.borrow().iter() {
             if self.class.as_ref().is_some_and(|c| c.is_exported(name)) {
-                let value = match value {
-                    Value::Array(_) | Value::Dict(_) => super::builtins::duplicate(value, deep)?,
-                    _ => value.clone(),
-                };
-                copy.fields.borrow_mut().insert(name, value);
+                copy.fields.borrow_mut().insert(name, own(value)?);
             }
+        }
+        for (name, value) in self.metadata() {
+            copy.set_meta(&name, own(&value)?)?;
         }
         for (name, value) in self.props.borrow().iter() {
             copy.props.borrow_mut().insert(name.clone(), value.clone());

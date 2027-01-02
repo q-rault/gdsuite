@@ -20,6 +20,8 @@ struct System {
     args: RefCell<Vec<String>>,
     /// Where `user://` is. Without a folder, it is unsupported.
     user: RefCell<Option<PathBuf>>,
+    /// Whether that folder is one that only holds saves.
+    attached: Cell<bool>,
     started: Cell<Option<Instant>>,
     /// Whether sounds can play, and the WAV file to play after this frame.
     audible: Cell<bool>,
@@ -45,8 +47,49 @@ pub fn open(path: &Path, args: Vec<String>) -> Result<()> {
 pub fn attach(user: &Path) {
     SYSTEM.with(|s| {
         s.user.replace(Some(user.to_owned()));
+        s.attached.set(true);
         s.audible.set(true);
     });
+}
+/// Uses the folder that Godot has for `user://`.
+pub fn use_data_folder(project: &str) {
+    let variable = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+    let data = if cfg!(windows) {
+        variable("APPDATA").map(PathBuf::from)
+    } else {
+        let default = match cfg!(target_os = "macos") {
+            true => "Library/Application Support",
+            false => ".local/share",
+        };
+        (variable("XDG_DATA_HOME").map(PathBuf::from))
+            .filter(|folder| folder.is_absolute() && !cfg!(target_os = "macos"))
+            .or_else(|| Some(PathBuf::from(variable("HOME")?).join(default)))
+    };
+    let godot = match cfg!(target_os = "linux") {
+        true => "godot",
+        false => "Godot",
+    };
+    let folder = data.map(|data| {
+        let folder = data.join(godot).join("app_userdata");
+        folder.join(folder_name(project))
+    });
+    SYSTEM.with(|s| s.user.replace(folder));
+}
+
+/// `OS::get_safe_dir_name`.
+fn folder_name(project: &str) -> String {
+    let name: String = (project.trim_matches(|c: char| c <= ' ').chars())
+        .map(|c| match c {
+            ':' | '*' | '?' | '"' | '<' | '>' | '|' | '/' | '\\' => '-',
+            c => c,
+        })
+        .collect();
+    match &*name {
+        "" => "[unnamed project]".into(),
+        "." => "dot".into(),
+        ".." => "twodots".into(),
+        name => name.trim_end_matches('.').into(),
+    }
 }
 
 pub fn user_args() -> Vec<String> {
@@ -64,6 +107,9 @@ pub fn with_source<R>(f: impl FnOnce(&Source) -> Result<R>) -> Result<R> {
     SYSTEM.with(|s| f(s.source.borrow().as_ref().context("no project")?))
 }
 pub fn read_bytes(path: &str) -> Result<Vec<u8>> {
+    if let Some(name) = path.strip_prefix("user://") {
+        return fs::read(user_path(name)?).with_context(|| format!("read {path}"));
+    }
     with_source(|source| read_source(source, path))
 }
 pub fn read_text(path: &str) -> Result<String> {
@@ -115,16 +161,61 @@ pub fn remapped(path: &str) -> Result<String> {
     Ok(path.to_owned())
 }
 
+/// Refuses a path that could leave its folder, or that systems read differently.
+fn check(path: &str, name: &str) -> Result<()> {
+    let plain = |part: &str| {
+        let odd = |c: char| c < ' ' || r#"\:*?"<>|"#.contains(c);
+        !matches!(part, "" | "." | "..") && !part.contains(odd) && !part.ends_with(['.', ' '])
+    };
+    ensure!(name.split('/').all(plain), "the path {path} is unsupported");
+    Ok(())
+}
+
+/// The path of a file that a script names, as resources have it:
+/// `ProjectSettings.localize_path`.
+pub fn localized(path: &str) -> Result<String> {
+    let (scheme, name) = match path.split_once("://") {
+        Some((scheme @ ("res" | "user"), name)) => (scheme, name),
+        None if !path.starts_with('/') => ("res", path),
+        _ => bail!("the path {path} is unsupported to write a file"),
+    };
+    check(path, name)?;
+    Ok(format!("{scheme}://{name}"))
+}
+
+/// The file to write for this path, or Godot's error if it can't be opened.
+/// This changes nothing.
+pub fn to_write(path: &str) -> Result<Result<PathBuf, i64>> {
+    const NOT_FOUND: i64 = 7;
+    const CANT_OPEN: i64 = 12;
+    let local = localized(path)?;
+    let file = match local.strip_prefix("user://") {
+        Some(name) => user_path(name)?,
+        None => with_source(|source| match source {
+            Source::Directory(root) => Ok(root.join(&local["res://".len()..])),
+            Source::Pack(_) => bail!("writing {local} in an exported project is unsupported"),
+        })?,
+    };
+    Ok(match file.parent() {
+        Some(folder) if !folder.is_dir() => Err(NOT_FOUND),
+        _ if !file.exists() => Ok(file),
+        _ => match fs::OpenOptions::new().write(true).open(&file) {
+            Ok(_) => Ok(file),
+            Err(_) => Err(CANT_OPEN),
+        },
+    })
+}
+
 fn user_path(name: &str) -> Result<PathBuf> {
     let folder = SYSTEM
         .with(|s| s.user.borrow().clone())
-        .context("user:// needs the folder --play and --replay take")?;
+        .context("no folder is known for user://")?;
+    check(&format!("user://{name}"), name)?;
     ensure!(
-        !name.starts_with('.')
-            && !name.is_empty()
-            && name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')),
+        !SYSTEM.with(|s| s.attached.get())
+            || !name.starts_with('.')
+                && (name.chars())
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')),
         "user://{name} is unsupported: expected a plain file name"
     );
     fs::create_dir_all(&folder)?;
@@ -188,4 +279,42 @@ pub fn play_sound(player: &Obj) -> Result<()> {
 }
 pub fn take_sound() -> Option<Vec<u8>> {
     SYSTEM.with(|s| s.sound.take())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_folder_of_a_project_has_a_safe_name() {
+        for (project, expected) in [
+            ("My game", "My game"),
+            ("a:b 1", "a-b 1"),
+            (" a/b\\c? ", "a-b-c-"),
+            ("", "[unnamed project]"),
+            (".", "dot"),
+            ("..", "twodots"),
+            ("end..", "end"),
+        ] {
+            assert_eq!(folder_name(project), expected, "{project}");
+        }
+    }
+
+    #[test]
+    fn only_paths_of_the_project_are_written() {
+        assert_eq!(localized("a/b.tres").unwrap(), "res://a/b.tres");
+        assert_eq!(localized("user://a.tres").unwrap(), "user://a.tres");
+        for path in [
+            "user://../a.tres",
+            "res://a/../../b.tres",
+            "/a.tres",
+            "C:/a.tres",
+            "C:a.tres",
+            "uid://abc",
+            "user://a\\b.tres",
+            "user://",
+        ] {
+            assert!(localized(path).is_err(), "{path}");
+        }
+    }
 }

@@ -236,7 +236,7 @@ impl Value {
     pub fn as_float(&self) -> Option<f64> {
         let token = self.literal()?;
         match (token.kind(), token.text()) {
-            (K::INT | K::FLOAT, text) => text.parse().ok(),
+            (K::INT | K::FLOAT, text) => crate::literal::float_value(text),
             (K::IDENTIFIER, "inf") => Some(f64::INFINITY),
             (K::IDENTIFIER, "-inf" | "inf_neg") => Some(f64::NEG_INFINITY),
             (K::IDENTIFIER, "nan") => Some(f64::NAN),

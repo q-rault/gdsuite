@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://part.tscn" id="2_scene"]
+[ext_resource type="Script" path="res://part.gd" id="10_script"]
+
+[sub_resource type="Resource" id="first"]
+resource_name = "first"
+
+[node name="Whole" type="Node2D" unique_id=1 node_paths=PackedStringArray("target", "crowd") groups=["zoo", "ant"]]
+position = Vector2(0.1, -2)
+script = ExtResource("10_script")
+item = SubResource("first")
+target = NodePath("Part/Tip")
+crowd = [NodePath("Part"), NodePath("Late")]
+
+[node name="Part" parent="." unique_id=2 instance=ExtResource("2_scene")]
+speed = 3.0
+
+[node name="Tip" parent="Part" index="0" groups=["marked"]]
+position = Vector2(7, 7)
+
+[node name="Added" type="Node" parent="Part/Tip" index="0" unique_id=5]
+process_mode = 3
+
+[node name="Late" type="Node2D" parent="." unique_id=3]
+unique_name_in_owner = true
+
+[connection signal="struck" from="." to="Part" method="_on_struck" flags=3]
+[connection signal="struck" from="Part" to="." method="_on_struck" binds= ["bound", 2]]
+[connection signal="visibility_changed" from="Late" to="." method="queue_redraw"]
+[connection signal="renamed" from="Part" to="Late" method="show" unbinds=1]
+
+[editable path="Part"]

@@ -11,7 +11,7 @@ use super::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::types::VariantType as T;
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
@@ -88,7 +88,12 @@ pub struct NodeData {
     ready_notified: Cell<bool>,
     was_ready: Cell<bool>,
     blocked: Cell<u32>,
-    groups: RefCell<IndexSet<Rc<str>>>,
+    /// Whether a scene saves each.
+    pub groups: RefCell<IndexMap<Rc<str>, bool>>,
+    /// The number that stays when the node is renamed, or nothing.
+    pub unique_id: Cell<i64>,
+    /// Whether a scene saves the changes of what this instance holds.
+    pub editable: Cell<bool>,
     mode: Cell<i64>,
     process_owner: RefCell<Option<WeakObj>>,
     process: Cell<bool>,
@@ -666,12 +671,16 @@ impl Obj {
         }
     }
 
+    /// In the order of their indices.
+    pub fn children(&self) -> Vec<Obj> {
+        self.data().children.borrow().clone()
+    }
     fn by_addition(&self) -> Vec<Obj> {
         let mut children = self.data().children.borrow().clone();
         children.sort_by_key(|c| c.data().added.get());
         children
     }
-    fn index(&self) -> Option<usize> {
+    pub fn index(&self) -> Option<usize> {
         let parent = self.parent()?;
         let children = parent.data().children.borrow();
         children.iter().position(|c| c.is(self))
@@ -687,7 +696,7 @@ impl Obj {
         path.reverse();
         path
     }
-    fn is_ancestor_of(&self, node: &Obj) -> bool {
+    pub fn is_ancestor_of(&self, node: &Obj) -> bool {
         let mut above = node.parent();
         while let Some(n) = above {
             if n.is(self) {
@@ -900,7 +909,7 @@ impl Obj {
         );
         data.inside.set(true);
         let tree = vm::tree()?;
-        for group in data.groups.borrow().iter() {
+        for group in data.groups.borrow().keys() {
             tree.scene_tree().join(group, self);
         }
         self.notification(ENTER_TREE)?;
@@ -959,7 +968,7 @@ impl Obj {
         if let Some(parent) = self.parent() {
             parent.emit("child_exiting_tree", this())?;
         }
-        for group in data.groups.borrow().iter() {
+        for group in data.groups.borrow().keys() {
             tree.leave(group, self);
         }
         object.emit("tree_changed", vec![])?;
@@ -1293,7 +1302,17 @@ impl Obj {
         path
     }
 
-    fn path_to(&self, node: &Obj) -> Result<String> {
+    /// `Node.is_editable_instance`.
+    pub fn is_editable(&self, child: &Obj) -> bool {
+        if !self.is_ancestor_of(child) {
+            let code = "Condition \"!is_ancestor_of(p_node)\" is true. Returning: false";
+            report(code, "");
+            return false;
+        }
+        child.data().editable.get()
+    }
+
+    pub fn path_to(&self, node: &Obj) -> Result<String> {
         if self.is(node) {
             return Ok(".".into());
         }
@@ -1722,7 +1741,7 @@ impl Obj {
         Ok(true)
     }
 
-    pub fn add_to_group(&self, name: &Value) -> Result<()> {
+    pub fn add_to_group(&self, name: &Value, persistent: bool) -> Result<()> {
         let name = name.to_text()?;
         if name.is_empty() {
             let why = format!(
@@ -1731,8 +1750,13 @@ impl Obj {
             );
             return failed("p_identifier.is_empty()", &why);
         }
-        if self.data().groups.borrow_mut().insert(name.clone()) && self.is_inside() {
-            vm::tree()?.scene_tree().join(&name, self);
+        let known = self.data().groups.borrow().contains_key(&name);
+        if !known {
+            let groups = &self.data().groups;
+            groups.borrow_mut().insert(name.clone(), persistent);
+            if self.is_inside() {
+                vm::tree()?.scene_tree().join(&name, self);
+            }
         }
         Ok(())
     }
@@ -1904,19 +1928,31 @@ impl Obj {
                 Value::Nil
             }
             ("add_to_group", [group, ..]) if args.len() <= 2 => {
-                self.add_to_group(group)?;
+                self.add_to_group(group, flag(1, false))?;
                 Value::Nil
             }
             ("remove_from_group", [group]) => {
                 let group = group.to_text()?;
-                if data.groups.borrow_mut().shift_remove(&group) && self.is_inside() {
+                if data.groups.borrow_mut().shift_remove(&group).is_some() && self.is_inside() {
                     vm::tree()?.scene_tree().leave(&group, self);
                 }
                 Value::Nil
             }
             ("is_in_group", [group]) => {
-                Value::Bool(data.groups.borrow().contains(&*group.to_text()?))
+                Value::Bool(data.groups.borrow().contains_key(&*group.to_text()?))
             }
+            ("set_editable_instance", [child, on]) => {
+                let child = node(child)?;
+                if !self.is_ancestor_of(&child) {
+                    return failed("!is_ancestor_of(p_node)", "").map(|()| Some(Value::Nil));
+                }
+                child.data().editable.set(on.truthy());
+                Value::Nil
+            }
+            ("is_editable_instance", [child]) => Value::Bool(match child.truthy() {
+                true => self.is_editable(&node(child)?),
+                false => false,
+            }),
             ("set_process", [on]) => {
                 self.set_processing(false, on.truthy())?;
                 Value::Nil

@@ -1,7 +1,6 @@
 //! Variant values, with Godot's equality, text and conversion rules.
 use super::{object::Obj, typing, vm};
 use anyhow::{Result, bail, ensure};
-use gdanalyzer::engine::engine;
 use gdanalyzer::types::{DataType, TypeKind, VariantType as T};
 use indexmap::IndexMap;
 use std::{
@@ -238,37 +237,6 @@ pub fn num_real(n: f64, single: bool, trailing: bool) -> String {
     num(n, decimals)
 }
 
-/// `rtos_fix`: the shortest text that reads back as the same number.
-fn shortest(n: f64) -> String {
-    if n == 0. {
-        return "0".into();
-    }
-    if !n.is_finite() {
-        return num(n, 0);
-    }
-    let single = n as f32 as f64 == n;
-    let scientific = if single {
-        format!("{:e}", n as f32)
-    } else {
-        format!("{n:e}")
-    };
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let (most, least) = (if single { 9 } else { 15 }, -4);
-    if exponent < least || exponent >= most {
-        return format!(
-            "{mantissa}e{}{:02}",
-            if exponent < 0 { '-' } else { '+' },
-            exponent.abs()
-        );
-    }
-    if single {
-        format!("{}", n as f32)
-    } else {
-        format!("{n}")
-    }
-}
-
 pub fn escape(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars() {
@@ -289,7 +257,7 @@ pub fn escape(s: &str) -> String {
     out
 }
 
-fn escape_multiline(s: &str) -> String {
+pub fn escape_multiline(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
@@ -579,100 +547,6 @@ impl Value {
             Self::Name(s) => format!("&\"{}\"", escape(s)),
             Self::Path(s) => format!("^\"{}\"", escape(s)),
             _ => self.show()?,
-        })
-    }
-
-    /// `var_to_str`.
-    pub fn write(&self) -> Result<String> {
-        let list = |items: &[Value]| -> Result<String> {
-            Ok(items
-                .iter()
-                .map(Self::write)
-                .collect::<Result<Vec<_>>>()?
-                .join(", "))
-        };
-        Ok(match self {
-            Self::Nil => "null".into(),
-            Self::Bool(_) | Self::Int(_) => self.show()?,
-            Self::Float(f) => {
-                let s = shortest(*f);
-                if f.is_finite() && !s.contains(['.', 'e']) {
-                    s + ".0"
-                } else {
-                    s
-                }
-            }
-            Self::Str(s) => format!("\"{}\"", escape_multiline(s)),
-            Self::Name(s) => format!("&\"{}\"", escape(s)),
-            Self::Path(s) => format!("NodePath(\"{}\")", escape(s)),
-            Self::Math(t, c) => {
-                let c = match t {
-                    T::Basis | T::Transform3D => rows(c),
-                    _ => c.to_vec(),
-                };
-                let parts: Vec<_> = c.iter().map(|f| shortest(*f)).collect();
-                format!("{}({})", t.name(), parts.join(", "))
-            }
-            Self::Array(a) => {
-                let body = format!("[{}]", list(&a.items.borrow())?);
-                match &a.ty {
-                    Some(ty) => format!("Array[{}]({body})", type_name(ty)),
-                    None => body,
-                }
-            }
-            Self::Packed(T::PackedByteArray, a) if !a.items.borrow().is_empty() => {
-                bail!("text of a non-empty PackedByteArray is unsupported")
-            }
-            Self::Packed(t, a) => {
-                let items = a.items.borrow();
-                let body = match packed_element(*t).0 {
-                    T::Float => items
-                        .iter()
-                        .map(|v| v.to_float().map(shortest))
-                        .collect::<Result<Vec<_>>>()?
-                        .join(", "),
-                    T::Int | T::String => list(&items)?,
-                    _ => items
-                        .iter()
-                        .flat_map(|v| match v {
-                            Self::Math(_, c) => c.iter().map(|f| shortest(*f)).collect(),
-                            _ => vec![],
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                };
-                format!("{}({body})", t.name())
-            }
-            Self::Dict(d) => {
-                let mut pairs: Vec<_> = d.map.borrow().values().cloned().collect();
-                super::ops::sort(&mut pairs, |(a, _), (b, _)| super::ops::order(a, b))?;
-                let body = if pairs.is_empty() {
-                    "{}".into()
-                } else {
-                    let lines = pairs
-                        .iter()
-                        .map(|(k, v)| Ok(format!("{}: {}", k.write()?, v.write()?)))
-                        .collect::<Result<Vec<_>>>()?;
-                    format!("{{\n{}\n}}", lines.join(",\n"))
-                };
-                match &d.ty {
-                    Some(ty) => format!(
-                        "Dictionary[{}, {}]({body})",
-                        type_name(&ty[0]),
-                        type_name(&ty[1])
-                    ),
-                    None => body,
-                }
-            }
-            Self::Empty(T::Object) => "null".into(),
-            Self::Empty(t) => format!("{}()", t.name()),
-            Self::Callable(_) => "Callable()".into(),
-            Self::Signal(..) => "Signal()".into(),
-            Self::Object(o) if o.freed.get() => "null".into(),
-            Self::Native(name) if engine().classes.contains_key(&**name) => {
-                "Object(GDScriptNativeClass,\"script\":null)\n".into()
-            }
-            _ => bail!("text of an object is unsupported"),
         })
     }
 

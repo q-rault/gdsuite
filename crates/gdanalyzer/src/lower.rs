@@ -398,14 +398,7 @@ fn number_value(text: &str, is_float: bool) -> Variant {
         let v = i64::from_str_radix(&unsigned[2..], base).unwrap_or(0);
         Variant::Int(if negative { -v } else { v })
     } else if is_float {
-        Variant::Float(number.parse::<f64>().unwrap_or_else(|_| {
-            let fixed = if number.ends_with('.') {
-                format!("{number}0")
-            } else {
-                number.clone()
-            };
-            fixed.parse().unwrap_or(0.0)
-        }))
+        Variant::Float(gdsyntax::literal::to_float(&number))
     } else {
         Variant::Int(number.parse::<i64>().unwrap_or(0))
     }
@@ -1094,6 +1087,7 @@ impl Lowerer<'_> {
             getter: None,
             setter_parameter: None,
             exported: false,
+            constant_default: None,
             onready: false,
             assignments: 0,
             is_static,

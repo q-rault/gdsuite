@@ -2,53 +2,60 @@
 //! either applied or refused.
 use super::{
     binary,
+    cache::{self, Mode},
+    faults::refused,
     object::{Native, Obj},
-    ops, system,
-    value::{Callable, Dict, Value, array, math, text},
+    ops, saver,
+    state::{FLAG, INSTANTIATED, Link, Node, PERSIST, State, simplified},
+    system,
+    value::{Callable, Dict, Value, array, components, math, packed_element, packed_ints, text},
     vm,
+    writer::from_base64,
 };
 use crate::project;
 use anyhow::{Context, Result, bail, ensure};
-use gdanalyzer::types::VariantType as T;
+use gdanalyzer::{
+    engine::engine,
+    types::{DataType, TypeSource, VariantType as T},
+};
 use gdsyntax::resource::{self, AstNode, Section, Value as Written};
-use std::{collections::HashMap, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
+/// A scene ready to make its nodes, and the state it was read from.
+#[derive(Default)]
 pub struct Scene {
-    /// Empty for a scene inside another file.
-    path: Rc<str>,
+    pub state: State,
     nodes: Vec<Entry>,
     connections: Vec<Connection>,
 }
 
-/// One `[node]`.
 struct Entry {
-    name: String,
-    class: Option<String>,
+    name: Rc<str>,
+    class: Option<Rc<str>>,
     parent: Option<String>,
-    instance: Option<Rc<Scene>>,
+    instance: Option<Obj>,
     script: Option<Value>,
-    properties: Vec<(String, Value)>,
+    properties: Vec<(Rc<str>, Value)>,
     /// The properties that name a node by its path.
-    paths: Vec<String>,
+    paths: Vec<Rc<str>>,
     groups: Vec<Value>,
     index: Option<i64>,
 }
 
 struct Connection {
-    signal: String,
+    signal: Rc<str>,
     from: String,
     to: String,
-    method: String,
+    method: Rc<str>,
     flags: i64,
     unbinds: usize,
     binds: Vec<Value>,
 }
 
-const PERSIST: i64 = 2;
-
 /// The sections of one file, and the resources they refer to by id.
 struct File {
     path: String,
+    mode: Mode,
     external: HashMap<String, Value>,
     internal: HashMap<String, Value>,
 }
@@ -72,15 +79,78 @@ fn required(section: &Section, name: &str) -> Result<String> {
 
 /// A value that refers to no resource.
 pub fn written(v: &Written) -> Result<Value> {
-    let file = File {
-        path: String::new(),
-        external: HashMap::new(),
-        internal: HashMap::new(),
+    File::new("", Mode::Reuse).value(v)
+}
+
+/// The values with the types of elements that `like` has, if it holds some too.
+fn retyped(value: Value, like: &Value) -> Result<Value> {
+    let typed = |t: T, types: Vec<DataType>| DataType {
+        container_element_types: types,
+        ..DataType::builtin(t, TypeSource::AnnotatedExplicit)
     };
-    file.value(v)
+    match (&value, like) {
+        (Value::Array(a), Value::Array(b)) => match (&a.ty, &b.ty) {
+            (None, None) => Ok(value),
+            (Some(a), Some(b)) if a.same_as(b) => Ok(value),
+            (_, ty) => {
+                let plain = array(a.items.borrow().clone());
+                match ty {
+                    Some(ty) => plain.convert(&typed(T::Array, vec![(**ty).clone()])),
+                    None => Ok(plain),
+                }
+            }
+        },
+        (Value::Dict(a), Value::Dict(b)) => match (&a.ty, &b.ty) {
+            (None, None) => Ok(value),
+            (Some(a), Some(b)) if a[0].same_as(&b[0]) && a[1].same_as(&b[1]) => Ok(value),
+            (_, ty) => {
+                let plain = Dict::default();
+                for (key, value) in a.map.borrow().values() {
+                    plain.set(key.clone(), value.clone())?;
+                }
+                match ty {
+                    Some(ty) => Value::Dict(plain.into())
+                        .convert(&typed(T::Dictionary, ty.iter().cloned().collect())),
+                    None => Ok(Value::Dict(plain.into())),
+                }
+            }
+        },
+        _ => Ok(value),
+    }
 }
 
 impl File {
+    fn new(path: &str, mode: Mode) -> Self {
+        Self {
+            path: path.into(),
+            mode,
+            external: HashMap::new(),
+            internal: HashMap::new(),
+        }
+    }
+
+    /// The type of elements that a file writes: `int`, `Node`,
+    /// `ExtResource("2")`.
+    fn element(&self, written: &str) -> Result<DataType> {
+        const SOURCE: TypeSource = TypeSource::AnnotatedExplicit;
+        if written == "Variant" {
+            return Ok(DataType::variant());
+        }
+        if let Some(t) = T::from_name(written) {
+            return Ok(DataType::builtin(t, SOURCE));
+        }
+        if engine().classes.contains_key(written) {
+            return Ok(DataType::native(written, SOURCE));
+        }
+        let parsed = resource::parse_config(format!("[type]\nof={written}"));
+        let section = parsed.file().section("type");
+        let value = section.and_then(|s| s.property("of"));
+        match self.value(&value.context("expected a type")?)? {
+            Value::Class(class) => Ok(class.instance_type()),
+            _ => bail!("unknown type {written}"),
+        }
+    }
+
     fn value(&self, v: &Written) -> Result<Value> {
         if v.is_null() {
             return Ok(Value::Nil);
@@ -121,33 +191,61 @@ impl File {
                 bail!("unsupported value {written}")
             };
         };
-        // The declared type of the property gives the elements theirs.
         match name.as_str() {
-            "Array" => return values(v.items()).map(array),
-            "Dictionary" => return self.dictionary(v),
+            "Array" | "Dictionary" => {
+                let (value, count) = match name.as_str() {
+                    "Array" => (values(v.items()).map(array)?, 1),
+                    _ => (self.dictionary(v)?, 2),
+                };
+                let types = (v.type_arguments().iter())
+                    .map(|written| self.element(written))
+                    .collect::<Result<Vec<_>>>()?;
+                let t = value.kind();
+                return match types.len() {
+                    0 => Ok(value),
+                    n if n == count => value.convert(&DataType {
+                        container_element_types: types,
+                        ..DataType::builtin(t, TypeSource::AnnotatedExplicit)
+                    }),
+                    _ => bail!("expected {count} types of elements"),
+                };
+            }
+            "Resource" => {
+                let parts = values(v.items())?;
+                let (uid, path) = match parts.as_slice() {
+                    [path] => (None, path.to_text()?),
+                    [uid, path] => (Some(uid.to_text()?), path.to_text()?),
+                    _ => bail!("expected a path in Resource(...)"),
+                };
+                let uid = uid.and_then(|uid| project::uid(uid.strip_prefix("uid://")?));
+                return external("res://", &path, uid);
+            }
+            "Callable" | "Signal" | "RID" if v.items().is_empty() => {
+                return Ok(Value::Empty(T::from_name(&name).context("unknown type")?));
+            }
             _ => {}
         }
         let t = T::from_name(&name).with_context(|| format!("unsupported value {name}(...)"))?;
         let args = values(v.items())?;
+        if t == T::PackedByteArray
+            && let [Value::Str(written)] = args.as_slice()
+        {
+            let bytes = from_base64(written).context("invalid base64 bytes")?;
+            return Ok(packed_ints(t, bytes.into_iter().map(i64::from)));
+        }
         match t {
             T::PackedStringArray
             | T::PackedByteArray
             | T::PackedInt32Array
             | T::PackedInt64Array
             | T::PackedFloat32Array
-            | T::PackedFloat64Array => {
-                ensure!(
-                    t != T::PackedByteArray || args.iter().all(|a| matches!(a, Value::Int(_))),
-                    "base64 bytes are unsupported"
-                );
-                array(args).cast(t)
-            }
-            T::PackedVector2Array | T::PackedVector3Array | T::PackedColorArray => {
-                let (element, size) = match t {
-                    T::PackedVector2Array => (T::Vector2, 2),
-                    T::PackedVector3Array => (T::Vector3, 3),
-                    _ => (T::Color, 4),
-                };
+            | T::PackedFloat64Array => array(args).cast(t),
+            T::PackedVector2Array
+            | T::PackedVector3Array
+            | T::PackedColorArray
+            | T::PackedVector4Array => {
+                let element = packed_element(t).0;
+                let (size, _) = components(element).context("expected a vector")?;
                 let items = args
                     .chunks(size)
                     .map(|c| ops::construct(element, c.to_vec()))
@@ -167,7 +265,12 @@ impl File {
                 let columns = (0..3).flat_map(|c| [n[c], n[c + 3], n[c + 6]]);
                 Ok(math(t, columns.chain(n[9..].iter().copied())))
             }
-            T::Projection | T::Object | T::Callable | T::Signal | T::Rid => {
+            T::Projection => {
+                let parts = (args.iter().map(Value::to_float)).collect::<Result<Vec<_>>>()?;
+                ensure!(parts.len() == 16, "invalid {name}");
+                Ok(math(t, parts))
+            }
+            T::Object | T::Callable | T::Signal | T::Rid => {
                 bail!("unsupported value {name}(...)")
             }
             _ => ops::construct(t, args),
@@ -212,19 +315,23 @@ impl File {
                 let uid = section.field_str("uid");
                 let uid = uid.and_then(|uid| project::uid(uid.strip_prefix("uid://")?));
                 let resource = external(&self.path, &path, uid)?;
-                self.external.insert(required(section, "id")?, resource);
+                let id = required(section, "id")?;
+                let found = match &resource {
+                    Value::Object(resource) => resource.resource_path(),
+                    Value::Class(class) => class.resource_path().into(),
+                    _ => bail!("expected a resource"),
+                };
+                // Saving the file again gives it the same one.
+                cache::set_id_in(&self.path, &found, &id);
+                self.external.insert(id, resource);
             }
             Some("sub_resource") => {
                 fields(section, &["type", "id"])?;
                 let id = required(section, "id")?;
-                let path = format!("{}::{id}", self.path);
-                let object = match vm::cached(&path) {
-                    Some(known) => known,
-                    None => {
-                        let class = required(section, "type")?;
-                        make(&class, &path, self.properties(section)?)?
-                    }
-                };
+                let class = required(section, "type")?;
+                let object = inside(&self.path, &id, &class, self.mode, || {
+                    self.properties(section)
+                })?;
                 self.internal.insert(id, Value::Object(object));
             }
             _ => return Ok(false),
@@ -232,14 +339,29 @@ impl File {
         Ok(true)
     }
 
-    fn node(&self, section: &Section) -> Result<Entry> {
+    /// The numbers of a path, in the header of a section.
+    fn ids(&self, section: &Section, field: &str) -> Result<Vec<i64>> {
+        match section.field(field) {
+            Some(v) => (self.value(&v)?.items())
+                .context("expected a list")?
+                .iter()
+                .map(Value::to_int)
+                .collect(),
+            None => Ok(vec![]),
+        }
+    }
+
+    /// `ResourceLoaderText::_parse_node_tag`, for a `[node]`.
+    fn node(&self, section: &Section, state: &mut State) -> Result<()> {
         fields(
             section,
             &[
                 "name",
                 "type",
                 "parent",
+                "parent_id_path",
                 "instance",
+                "instance_placeholder",
                 "groups",
                 "index",
                 "node_paths",
@@ -252,50 +374,77 @@ impl File {
                 None => Ok(vec![]),
             }
         };
-        let instance = match section.field("instance") {
-            Some(v) => match self.value(&v)? {
-                Value::Object(o) => match &o.native_data {
-                    Native::Scene(scene) => Some(scene.clone()),
-                    _ => bail!("expected a scene to instance"),
-                },
-                _ => bail!("expected a scene to instance"),
-            },
-            None => None,
+        let integer = |field: &str, default: i64| match section.field(field) {
+            // An index is written as a string.
+            Some(v) => (v.as_int().or_else(|| v.as_str()?.parse().ok()))
+                .with_context(|| format!("invalid {field} of a node")),
+            None => Ok(default),
         };
-        let mut properties = self.properties(section)?;
-        let script = properties
-            .iter()
-            .position(|(key, _)| key == "script")
-            .map(|at| properties.remove(at).1);
-        Ok(Entry {
-            name: required(section, "name")?,
-            class: section.field_str("type"),
-            parent: section.field_str("parent"),
-            instance,
-            script,
-            properties,
-            paths: list("node_paths")?
-                .iter()
-                .map(|p| Ok(p.to_text()?.to_string()))
-                .collect::<Result<_>>()?,
-            groups: list("groups")?,
-            // Written as a string.
-            index: match section.field("index") {
-                Some(v) => Some(
-                    v.as_int()
-                        .or_else(|| v.as_str()?.parse().ok())
-                        .context("invalid node index")?,
-                ),
-                None => None,
-            },
-        })
+        let is_first = state.nodes.is_empty();
+        let name = state.add_name(required(section, "name")?);
+        let mut node = Node {
+            parent: -1,
+            owner: -1,
+            class: INSTANTIATED,
+            name,
+            instance: -1,
+            index: integer("index", -1)?,
+            properties: vec![],
+            groups: vec![],
+        };
+        if let Some(parent) = section.field_str("parent") {
+            let parent = match parent.as_str() {
+                "." => parent,
+                parent if parent.starts_with("./") => parent.into(),
+                parent => format!("./{parent}"),
+            };
+            node.parent = state.add_path(parent, self.ids(section, "parent_id_path")?);
+        }
+        let id = integer("unique_id", 0)?;
+        if let Some(class) = section.field_str("type") {
+            node.class = state.add_name(class);
+        }
+        let paths = list("node_paths")?;
+        let paths: Vec<_> = paths.iter().map(Value::to_text).collect::<Result<_>>()?;
+        if let Some(v) = section.field("instance") {
+            let scene = state.add_value(self.value(&v)?);
+            match is_first && node.parent == -1 {
+                true => state.base = Some(scene),
+                false => node.instance = scene,
+            }
+        }
+        if let Some(path) = section.field_str("instance_placeholder") {
+            node.instance = state.add_value(text(path)) | FLAG;
+        }
+        if node.parent != -1 && (node.class != INSTANTIATED || node.instance != -1) {
+            node.owner = 0;
+        }
+        for group in list("groups")? {
+            node.groups.push(state.add_name(group.to_text()?));
+        }
+        for (key, value) in self.properties(section)? {
+            let is_node = paths.iter().any(|path| **path == *key);
+            let name = state.add_name(key) | if is_node { FLAG } else { 0 };
+            node.properties.push((name, state.add_value(value)));
+        }
+        state.nodes.push(node);
+        state.ids.get_mut().push(id);
+        Ok(())
     }
 
-    fn connection(&self, section: &Section) -> Result<Connection> {
+    fn connection(&self, section: &Section, state: &mut State) -> Result<()> {
         fields(
             section,
             &[
-                "signal", "from", "to", "method", "flags", "unbinds", "binds",
+                "signal",
+                "from",
+                "to",
+                "method",
+                "flags",
+                "unbinds",
+                "binds",
+                "from_uid_path",
+                "to_uid_path",
             ],
         )?;
         let number = |name: &str, default| {
@@ -303,18 +452,58 @@ impl File {
                 .field(name)
                 .map_or(Ok(default), |v| v.as_int().context("expected a number"))
         };
-        Ok(Connection {
-            signal: required(section, "signal")?,
-            from: required(section, "from")?,
-            to: required(section, "to")?,
-            method: required(section, "method")?,
+        let binds = match section.field("binds") {
+            Some(v) => self.value(&v)?.items().context("expected a list")?,
+            None => vec![],
+        };
+        let binds = binds.into_iter().map(|v| state.add_value(v)).collect();
+        let (from, to) = (required(section, "from")?, required(section, "to")?);
+        // The order in which Godot, as GCC compiles it, adds them.
+        let method = state.add_name(required(section, "method")?);
+        let signal = state.add_name(required(section, "signal")?);
+        let to = state.add_path(simplified(&to), self.ids(section, "to_uid_path")?);
+        let from = state.add_path(simplified(&from), self.ids(section, "from_uid_path")?);
+        let link = Link {
+            binds,
+            from,
+            to,
+            signal,
+            method,
             flags: number("flags", PERSIST)?,
-            unbinds: usize::try_from(number("unbinds", 0)?)?,
-            binds: match section.field("binds") {
-                Some(v) => self.value(&v)?.items().context("expected a list")?,
-                None => vec![],
-            },
-        })
+            unbinds: number("unbinds", 0)?,
+        };
+        state.links.push(link);
+        Ok(())
+    }
+}
+
+/// The resource with this name in a file, whose properties are only read when
+/// they are needed.
+pub fn inside(
+    file: &str,
+    id: &str,
+    class: &str,
+    mode: Mode,
+    properties: impl FnOnce() -> Result<Vec<(String, Value)>>,
+) -> Result<Obj> {
+    let path = format!("{file}::{id}");
+    let known = cache::get(&path).filter(|_| mode != Mode::Ignore);
+    let place = |object: &Obj| {
+        match mode {
+            Mode::Ignore => object.set_path_cache(&path),
+            _ => object.set_path(&path, mode == Mode::Replace),
+        }
+        object.set_unique_id(id)
+    };
+    match known {
+        Some(known) if mode == Mode::Reuse => Ok(known),
+        Some(known) if *known.native == *class => {
+            let properties = properties()?;
+            place(&known)?;
+            fill(&known, properties)?;
+            Ok(known)
+        }
+        _ => make(class, properties()?, place),
     }
 }
 
@@ -327,255 +516,179 @@ fn create(class: &str, script: Option<&Value>) -> Result<Obj> {
     }
 }
 
-/// A resource of this class with the properties of a file, in their order.
-pub fn make(class: &str, path: &str, mut properties: Vec<(String, Value)>) -> Result<Obj> {
-    let mut take = |name: &str| {
-        let at = properties.iter().position(|(key, _)| key == name)?;
-        Some(properties.remove(at).1)
-    };
-    let script = take("script");
+/// Takes the script out of the properties of a file.
+fn script_of<K: AsRef<str>>(properties: &mut Vec<(K, Value)>) -> Option<Value> {
+    let at = properties
+        .iter()
+        .position(|(key, _)| key.as_ref() == "script")?;
+    Some(properties.remove(at).1)
+}
+
+/// A resource of this class with the properties of a file, in their order. Its
+/// setters already find the path that `place` gives it.
+pub fn make(
+    class: &str,
+    mut properties: Vec<(String, Value)>,
+    place: impl FnOnce(&Obj) -> Result<()>,
+) -> Result<Obj> {
+    let script = script_of(&mut properties);
     let object = match class {
         "AudioStreamWAV" | "PackedScene" => {
             ensure!(
                 matches!(script, Some(Value::Nil) | None),
                 "a {class} with a script is unsupported"
             );
-            let data = match class {
-                "PackedScene" => {
-                    let bundle = take("_bundled").context("the scene is empty")?;
-                    Native::Scene(Scene::unbundle(path, &bundle)?.into())
+            let (sound, others): (Vec<_>, Vec<_>) = std::mem::take(&mut properties)
+                .into_iter()
+                .partition(|(key, _)| {
+                    let common = ["resource_", "metadata/"];
+                    class == "AudioStreamWAV" && !common.iter().any(|c| key.starts_with(c))
+                });
+            properties = others;
+            if sound.is_empty() {
+                Obj::new(class, None)
+            } else {
+                let data = Native::Sound(super::canvas::wave(&sound)?);
+                let object = Obj::with(class, None, data);
+                for (key, value) in sound {
+                    object.keep_property(&key, value);
                 }
-                _ => Native::Sound(super::canvas::wave(&std::mem::take(&mut properties))?),
-            };
-            Obj::with(class, None, data)
+                object
+            }
         }
         "Resource" => create(class, script.as_ref())?,
         _ => bail!("the resource class {class} is unsupported"),
     };
-    object.set_native_property("resource_path", text(path))?;
-    if path.contains("::") {
-        vm::cache(path, &object);
+    place(&object)?;
+    fill(&object, properties)?;
+    Ok(object)
+}
+
+/// Gives a resource the properties of a file.
+fn fill(object: &Obj, mut properties: Vec<(String, Value)>) -> Result<()> {
+    if let Some(script) = script_of(&mut properties) {
+        saver::check_script(object, &script)?;
     }
     for (key, value) in properties {
         ensure!(
             key != "resource_local_to_scene" || !value.truthy(),
             "resources local to a scene are unsupported"
         );
-        assign(&object, &key, value)?;
+        assign(object, &key, value)?;
     }
-    Ok(object)
+    Ok(())
 }
-
-/// The numbers of a bundled scene, one after the other.
-struct Numbers(std::vec::IntoIter<Value>);
-impl Numbers {
-    fn next(&mut self) -> Result<i64> {
-        self.0.next().context("the scene is truncated")?.to_int()
-    }
-}
-
-/// What a bundled scene refers to by number.
-struct Bundle {
-    names: Vec<Value>,
-    variants: Vec<Value>,
-    node_paths: Vec<Value>,
-    /// The path of each node read so far.
-    places: Vec<String>,
-}
-impl Bundle {
-    fn of(items: &[Value], index: i64) -> Result<&Value> {
-        let found = usize::try_from(index).ok().and_then(|i| items.get(i));
-        found.with_context(|| format!("the scene has no item {index}"))
-    }
-    fn name(&self, index: i64) -> Result<String> {
-        Ok(Self::of(&self.names, index)?.to_text()?.to_string())
-    }
-    fn variant(&self, index: i64) -> Result<Value> {
-        Self::of(&self.variants, index).cloned()
-    }
-    /// The path of a node, which a flag gives in place of its number.
-    fn place(&self, id: i64) -> Result<String> {
-        if id & IS_PATH != 0 {
-            let path = Self::of(&self.node_paths, id & ID)?;
-            return Ok(path.to_text()?.to_string());
-        }
-        let place = usize::try_from(id).ok().and_then(|i| self.places.get(i));
-        place.cloned().with_context(|| format!("unknown node {id}"))
-    }
-}
-
-const IS_PATH: i64 = 1 << 30;
-/// The same flag on the scene of a node, and on the name of a property.
-const IS_PLACEHOLDER: i64 = IS_PATH;
-const IS_NODE: i64 = IS_PATH;
-const ID: i64 = (1 << 24) - 1;
-/// The type of a node that another scene makes.
-const INSTANTIATED: i64 = 0x7FFF_FFFF;
-const NAME_BITS: u32 = 18;
 
 impl Scene {
-    /// The scene that a PackedScene keeps in `_bundled`.
-    fn unbundle(path: &str, bundle: &Value) -> Result<Self> {
-        let Value::Dict(fields) = bundle else {
-            bail!("expected a dictionary in _bundled")
-        };
-        let field = |name: &str| fields.get(&text(name));
-        let number = |name: &str, default: Option<i64>| match field(name) {
-            Some(v) => v.to_int(),
-            None => default.with_context(|| format!("the scene has no {name}")),
-        };
-        let list = |name: &str| match field(name) {
-            Some(v) => v
-                .items()
-                .with_context(|| format!("expected a list in {name}")),
-            None => Ok(vec![]),
-        };
-        let version = number("version", Some(1))?;
-        ensure!(
-            (1..=3).contains(&version),
-            "the version {version} of scenes is unsupported"
-        );
-        let base = number("base_scene", Some(-1))?;
-        let mut bundle = Bundle {
-            names: list("names")?,
-            variants: list("variants")?,
-            node_paths: list("node_paths")?,
-            places: vec![],
-        };
-        let mut scene = Self {
-            path: if path.contains("::") { "" } else { path }.into(),
-            nodes: vec![],
-            connections: vec![],
-        };
-        let mut numbers = Numbers(list("nodes")?.into_iter());
-        for i in 0..number("node_count", None)? {
-            let node = bundle.node(&mut numbers, if i == 0 { base } else { -1 })?;
-            scene.nodes.push(node);
+    pub fn new(state: State) -> Result<Self> {
+        let mut nodes = vec![];
+        for (i, node) in state.nodes.iter().enumerate() {
+            let name = state.name(node.name)?;
+            nodes.push(Entry::new(&state, i, node).with_context(|| format!("the node {name}"))?);
         }
-        ensure!(!scene.nodes.is_empty(), "the scene has no root node");
-        let mut numbers = Numbers(list("conns")?.into_iter());
-        for _ in 0..number("conn_count", None)? {
-            scene.connections.push(Connection {
-                from: bundle.place(numbers.next()?)?,
-                to: bundle.place(numbers.next()?)?,
-                signal: bundle.name(numbers.next()?)?,
-                method: bundle.name(numbers.next()?)?,
-                flags: numbers.next()?,
-                binds: (0..numbers.next()?)
-                    .map(|_| bundle.variant(numbers.next()?))
-                    .collect::<Result<_>>()?,
-                unbinds: match version {
-                    3 => usize::try_from(numbers.next()?)?,
-                    _ => 0,
-                },
-            });
-        }
-        Ok(scene)
+        let connections = (state.links.iter())
+            .map(|link| {
+                Ok(Connection {
+                    signal: state.name(link.signal)?,
+                    from: state.path(link.from)?,
+                    to: state.path(link.to)?,
+                    method: state.name(link.method)?,
+                    flags: link.flags,
+                    unbinds: usize::try_from(link.unbinds)?,
+                    binds: (link.binds.iter().map(|i| state.value(*i))).collect::<Result<_>>()?,
+                })
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            state,
+            nodes,
+            connections,
+        })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
     }
 }
 
-impl Bundle {
-    /// Reads the next node. `base` is the scene that the root inherits.
-    fn node(&mut self, numbers: &mut Numbers, base: i64) -> Result<Entry> {
-        let (parent, owner) = (numbers.next()?, numbers.next()?);
-        let class = numbers.next()?;
-        let name = numbers.next()? as u32;
-        let instance = numbers.next()?;
-        let index = i64::from(name >> NAME_BITS) - 1;
-        let name = self.name(i64::from(name & ((1 << NAME_BITS) - 1)))?;
-        let is_root = self.places.is_empty();
+impl Entry {
+    fn new(state: &State, i: usize, node: &Node) -> Result<Self> {
+        let is_root = i == 0;
         ensure!(
-            (parent == -1) == is_root,
+            (node.parent == -1) == is_root,
             "only the first node of a scene is its root"
         );
-        let instance = if base >= 0 { base } else { instance };
-        let class = match class {
-            INSTANTIATED => None,
-            _ if base >= 0 => None,
-            class => Some(self.name(class)?),
-        };
         ensure!(
-            owner
-                == if is_root || (class.is_none() && instance < 0) {
-                    -1
-                } else {
-                    0
-                },
-            "the owner of the node {name} is unsupported"
+            node.instance < 0 || node.instance & FLAG == 0,
+            "the placeholder of a scene is unsupported"
         );
-        let instance = match instance {
-            ..0 => None,
-            _ if instance & IS_PLACEHOLDER != 0 => {
-                bail!("the placeholder {name} of a scene is unsupported")
+        let instance = match state.instance(node)? {
+            Some(Value::Object(scene)) if matches!(scene.native_data, Native::Scene(_)) => {
+                Some(scene)
             }
-            instance => match self.variant(instance)? {
-                Value::Object(ref o) if let Native::Scene(scene) = &o.native_data => {
-                    Some(scene.clone())
+            Some(_) => bail!("expected a scene to instance"),
+            None => None,
+        };
+        let class = match node.class {
+            INSTANTIATED => None,
+            _ if is_root && state.base.is_some() => None,
+            class => Some(state.name(class)?),
+        };
+        let owned = !is_root && (class.is_some() || instance.is_some());
+        ensure!(
+            node.owner == if owned { 0 } else { -1 },
+            "the owner of the node is unsupported"
+        );
+        let mut paths = vec![];
+        let mut properties = (node.properties.iter())
+            .map(|(name, value)| {
+                let key = state.name(name & !FLAG)?;
+                if name & FLAG != 0 {
+                    paths.push(key.clone());
                 }
-                _ => bail!("expected a scene to instance"),
-            },
-        };
-        let parent = match is_root {
-            true => None,
-            false => Some(self.place(parent)?),
-        };
-        self.places.push(match parent.as_deref() {
-            None => ".".into(),
-            Some("." | "") => name.clone(),
-            Some(parent) => format!("{parent}/{name}"),
-        });
-        let (mut script, mut properties, mut paths) = (None, vec![], vec![]);
-        for _ in 0..numbers.next()? {
-            let (key, value) = (numbers.next()?, self.variant(numbers.next()?)?);
-            let is_node = key & IS_NODE != 0;
-            let key = self.name(key & !IS_NODE)?;
-            if key == "script" {
-                script = Some(value);
-                continue;
-            }
-            if is_node {
-                paths.push(key.clone());
-            }
-            properties.push((key, value));
-        }
-        Ok(Entry {
-            name,
+                Ok((key, state.value(*value)?))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Self {
+            name: state.name(node.name)?,
             class,
-            parent,
+            parent: state.parent(node)?,
             instance,
-            script,
+            script: script_of(&mut properties),
             properties,
             paths,
-            groups: (0..numbers.next()?)
-                .map(|_| {
-                    self.name(numbers.next()?)
-                        .map(|group| Value::Name(group.as_str().into()))
-                })
+            groups: (node.groups.iter())
+                .map(|group| state.name(*group).map(Value::Name))
                 .collect::<Result<_>>()?,
-            index: (index >= 0).then_some(index),
+            index: (node.index >= 0).then_some(node.index),
         })
     }
 }
 
 /// `Object.set`, as loaders call it. A property neither the class nor the
 /// script has is ignored, as in Godot.
-fn assign(object: &Obj, key: &str, value: Value) -> Result<()> {
-    if let Some(name) = key.strip_prefix("metadata/") {
-        object.set_meta(name, value);
-        return Ok(());
-    }
+pub fn assign(object: &Obj, key: &str, value: Value) -> Result<()> {
     // Every instance gets its own arrays and dictionaries.
-    let value = match value {
-        Value::Array(_) | Value::Dict(_) => super::builtins::duplicate(&value, false)?,
-        value => value,
+    let is_container = matches!(value, Value::Array(_) | Value::Dict(_));
+    let value = match is_container {
+        true => super::builtins::duplicate(&value, false)?,
+        false => value,
     };
-    if let Some(ty) = object.class.as_ref().and_then(|c| c.variable_type(key)) {
-        // A file can leave out the type of the elements. A value of another
-        // type is ignored.
-        let value = match &value {
-            Value::Array(a) if a.ty.is_none() => value.convert(ty),
-            Value::Dict(d) if d.ty.is_none() => value.convert(ty),
-            _ => Ok(value),
+    if let Some(name) = key.strip_prefix("metadata/") {
+        return object.set_meta(name, value);
+    }
+    if object
+        .class
+        .as_ref()
+        .and_then(|c| c.variable_type(key))
+        .is_some()
+    {
+        // The variable decides of the type of the elements. A value of
+        // another type is ignored.
+        let value = match is_container {
+            true => vm::get_member(&Value::Object(object.clone()), key)
+                .and_then(|current| retyped(value, &current)),
+            false => Ok(value),
         };
         return value
             .and_then(|value| vm::try_set_member(object, key, value))
@@ -640,18 +753,31 @@ const OTHERS: [&str; 22] = [
     "stex",
 ];
 
-fn extension(path: &str) -> &str {
-    path.rsplit_once('.').map_or("", |(_, e)| e)
+/// Loaders ignore the case of an extension.
+fn extension(path: &str) -> String {
+    let found = path.rsplit_once('.');
+    found.map_or_else(String::new, |(_, e)| e.to_lowercase())
 }
 pub fn is_text(path: &str) -> bool {
-    matches!(extension(path), "tscn" | "tres")
+    matches!(&*extension(path), "tscn" | "tres")
 }
 pub fn is_binary(path: &str) -> bool {
-    BINARY.contains(&extension(path))
+    BINARY.contains(&&*extension(path))
 }
 /// Whether Godot loads files with this extension that it didn't import.
 pub fn is_recognized(path: &str) -> bool {
-    is_text(path) || is_binary(path) || OTHERS.contains(&extension(path))
+    is_text(path) || is_binary(path) || OTHERS.contains(&&*extension(path))
+}
+
+/// Whether the loader of this file takes it when this class is expected.
+pub fn is_expected(path: &str, class: &str) -> Result<bool> {
+    Ok(match (&*extension(path), class) {
+        (_, "") | ("res", _) | ("scn", "PackedScene" | "Resource") => true,
+        ("tscn", class) => class == "PackedScene",
+        ("tres", class) => class != "PackedScene",
+        ("gd", "Script" | "GDScript") => true,
+        _ => bail!("loading {path} as a {class} is unsupported"),
+    })
 }
 
 /// The resource a file refers to. Its UID comes first, when it is known.
@@ -662,15 +788,16 @@ pub fn external(from: &str, path: &str, uid: Option<u64>) -> Result<Value> {
     }
 }
 
-pub fn load(path: &str) -> Result<Obj> {
+/// The resource of a file, which doesn't have its path yet.
+pub fn load(path: &str, mode: Mode) -> Result<Obj> {
     let file = &*system::remapped(path)?;
-    let object = match extension(file) {
+    Ok(match extension(file).as_str() {
         "tscn" => {
-            let scene = read_scene(path, file)?;
-            Obj::with("PackedScene", None, Native::Scene(scene.into()))
+            let scene = RefCell::new(read_scene(path, file, mode)?.into());
+            Obj::with("PackedScene", None, Native::Scene(scene))
         }
-        "tres" => read_resource(path, file)?,
-        _ if is_binary(file) => binary::read(path, &system::read_bytes(file)?)?,
+        "tres" => read_resource(path, file, mode)?,
+        _ if is_binary(file) => binary::read(path, &system::read_bytes(file)?, mode)?,
         "gdshader" => Obj::with("Shader", None, Native::Shader(shader_mode(file)?)),
         "wav" => Obj::with(
             "AudioStreamWAV",
@@ -678,9 +805,7 @@ pub fn load(path: &str) -> Result<Obj> {
             Native::Sound(crate::wav::import(&system::read_bytes(file)?)?),
         ),
         _ => bail!("loading {file} is unsupported"),
-    };
-    object.set_native_property("resource_path", text(path))?;
-    Ok(object)
+    })
 }
 
 fn sections(path: &str, kind: &str) -> Result<Vec<Section>> {
@@ -705,19 +830,23 @@ fn sections(path: &str, kind: &str) -> Result<Vec<Section>> {
 }
 
 /// Reads the text resource at `path`, whose content is in `file`.
-fn read_resource(path: &str, file: &str) -> Result<Obj> {
+fn read_resource(path: &str, file: &str, mode: Mode) -> Result<Obj> {
     let sections = sections(file, "gd_resource")?;
     let class = required(&sections[0], "type")?;
-    let mut file = File {
-        path: path.into(),
-        external: HashMap::new(),
-        internal: HashMap::new(),
-    };
+    let mut file = File::new(path, mode);
     let mut object = None;
     for section in &sections[1..] {
         if section.name().as_deref() == Some("resource") && object.is_none() {
-            // It gets its path once it has its properties.
-            object = Some(make(&class, "", file.properties(section)?)?);
+            let known =
+                cache::get(path).filter(|known| mode == Mode::Replace && *known.native == *class);
+            let properties = file.properties(section)?;
+            object = Some(match known {
+                Some(known) => {
+                    fill(&known, properties)?;
+                    known
+                }
+                None => make(&class, properties, |_| Ok(()))?,
+            });
         } else {
             ensure!(
                 file.add(section)?,
@@ -729,31 +858,19 @@ fn read_resource(path: &str, file: &str) -> Result<Obj> {
     object.with_context(|| format!("{path} has no [resource]"))
 }
 
-fn read_scene(path: &str, file: &str) -> Result<Scene> {
+fn read_scene(path: &str, file: &str, mode: Mode) -> Result<Scene> {
     let sections = sections(file, "gd_scene")?;
-    let mut file = File {
-        path: path.into(),
-        external: HashMap::new(),
-        internal: HashMap::new(),
-    };
-    let mut scene = Scene {
-        path: path.into(),
-        nodes: vec![],
-        connections: vec![],
-    };
+    let mut file = File::new(path, mode);
+    let mut state = State::default();
     for section in &sections[1..] {
         match section.name().as_deref() {
-            Some("node") => {
-                let node = file.node(section)?;
-                ensure!(
-                    node.parent.is_none() == scene.nodes.is_empty(),
-                    "only the first node of {path} is its root"
-                );
-                scene.nodes.push(node);
+            Some("node") => file.node(section, &mut state)?,
+            Some("connection") => file.connection(section, &mut state)?,
+            Some("editable") => {
+                fields(section, &["path"])?;
+                let editable = simplified(&required(section, "path")?);
+                state.editable.push(editable.into());
             }
-            Some("connection") => scene.connections.push(file.connection(section)?),
-            // Only the editor uses it.
-            Some("editable") => {}
             _ => ensure!(
                 file.add(section)?,
                 "unsupported section [{}] in {path}",
@@ -761,8 +878,8 @@ fn read_scene(path: &str, file: &str) -> Result<Scene> {
             ),
         }
     }
-    ensure!(!scene.nodes.is_empty(), "{path} has no root node");
-    Ok(scene)
+    ensure!(!state.nodes.is_empty(), "{path} has no node");
+    Scene::new(state)
 }
 
 fn shader_mode(path: &str) -> Result<i64> {
@@ -776,35 +893,73 @@ fn shader_mode(path: &str) -> Result<i64> {
     })
 }
 
+/// `PackedScene.instantiate`. Godot reports an empty scene.
+pub fn instantiate(scene: &Obj) -> Result<Option<Obj>> {
+    instance(scene, None)
+}
+
+/// An instance, for itself or for a scene that inherits this one.
+fn instance(resource: &Obj, heir: Option<&mut Paths>) -> Result<Option<Obj>> {
+    let Native::Scene(scene) = &resource.native_data else {
+        bail!("expected a scene")
+    };
+    let scene = scene.borrow().clone();
+    let path = resource.resource_path();
+    if scene.is_empty() {
+        let why = format!(
+            "Failed to instantiate scene state of \"{path}\", node count is 0. Make sure the \
+             PackedScene resource is valid."
+        );
+        return refused(
+            None,
+            "Condition \"nc == 0\" is true. Returning: nullptr",
+            &why,
+        );
+    }
+    let root = scene.build(heir)?;
+    if !cache::is_built_in(&path) {
+        *root.data().scene_path.borrow_mut() = path;
+    }
+    root.scene_ready()?;
+    Ok(Some(root))
+}
+
+/// The properties that hold nodes, with the paths of these.
+type Paths = Vec<(Obj, Rc<str>, Value)>;
+
 impl Scene {
-    pub fn instantiate(&self) -> Result<Obj> {
-        self.make(None)
-    }
-
-    /// An instance, for itself or for a scene that inherits this one.
-    fn make(&self, heir: Option<&mut Vec<(Obj, String, Value)>>) -> Result<Obj> {
-        let root = self.build(heir)?;
-        if !self.path.is_empty() {
-            *root.data().scene_path.borrow_mut() = self.path.clone();
-        }
-        root.scene_ready()?;
-        Ok(root)
-    }
-
     /// Gives the properties that hold nodes their nodes.
-    fn resolve(paths: Vec<(Obj, String, Value)>) -> Result<()> {
+    fn resolve(paths: Paths) -> Result<()> {
         for (node, property, value) in paths {
             let find = |path: &Value| -> Result<Value> {
-                Ok(node
-                    .node(&path.to_text()?)?
-                    .map_or(Value::Nil, Value::Object))
+                let found = match path.as_text() {
+                    Some(path) => node.node(&path)?,
+                    None => None,
+                };
+                Ok(found.map_or(Value::Empty(T::Object), Value::Object))
             };
             let value = match &value {
                 Value::Array(items) => {
                     let items = items.items.borrow().clone();
                     array(items.iter().map(find).collect::<Result<_>>()?)
                 }
-                Value::Dict(_) => bail!("dictionaries of nodes are unsupported in a scene"),
+                // They join those that the property has.
+                Value::Dict(paths) => {
+                    let current = vm::get_member(&Value::Object(node.clone()), &property)?;
+                    let Value::Dict(dict) = super::builtins::duplicate(&current, false)? else {
+                        bail!("expected a dictionary in {property}")
+                    };
+                    let holds_nodes = |i: usize| {
+                        let ty = dict.ty.as_ref().map(|ty| &ty[i]);
+                        ty.is_some_and(|ty| vm::inherits(&ty.native_type, "Node"))
+                    };
+                    let (keys, items) = (holds_nodes(0), holds_nodes(1));
+                    for (key, item) in paths.map.borrow().values() {
+                        let key = if keys { find(key)? } else { key.clone() };
+                        dict.set(key, if items { find(item)? } else { item.clone() })?;
+                    }
+                    Value::Dict(dict)
+                }
                 path => find(path)?,
             };
             assign(&node, &property, value)?;
@@ -814,10 +969,10 @@ impl Scene {
 
     /// Makes the nodes and connects them. A scene that inherits this one finds
     /// the nodes of its properties itself, once it has its own.
-    fn build(&self, heir: Option<&mut Vec<(Obj, String, Value)>>) -> Result<Obj> {
+    fn build(&self, heir: Option<&mut Paths>) -> Result<Obj> {
         let mut paths = vec![];
         let mut root: Option<Obj> = None;
-        for entry in &self.nodes {
+        for (i, entry) in self.nodes.iter().enumerate() {
             let parent = match (&root, &entry.parent) {
                 (Some(root), Some(path)) => Some(
                     root.node(path)?
@@ -827,10 +982,11 @@ impl Scene {
             };
             let mut exists = false;
             let node = if let Some(scene) = &entry.instance {
-                match root {
-                    None => scene.make(Some(&mut paths))?,
-                    Some(_) => scene.instantiate()?,
-                }
+                let made = match root {
+                    None => instance(scene, Some(&mut paths))?,
+                    Some(_) => instantiate(scene)?,
+                };
+                made.with_context(|| format!("the scene of the node {} is empty", entry.name))?
             } else if let Some(class) = &entry.class {
                 create(class, entry.script.as_ref())?
             } else {
@@ -847,6 +1003,13 @@ impl Scene {
                     "changing the script of an instanced node is unsupported"
                 );
             }
+            if let Some(id) = self.state.ids.borrow_mut().get_mut(i) {
+                // The scene takes the number that a node has in its own.
+                match exists {
+                    true => *id = node.data().unique_id.get(),
+                    false => node.data().unique_id.set(*id),
+                }
+            }
             for (key, value) in &entry.properties {
                 if entry.paths.contains(key) {
                     paths.push((node.clone(), key.clone(), value.clone()));
@@ -856,7 +1019,7 @@ impl Scene {
                 }
             }
             for group in &entry.groups {
-                node.add_to_group(group)?;
+                node.add_to_group(group, true)?;
             }
             if exists {
                 continue;
@@ -887,9 +1050,8 @@ impl Scene {
             let (Some(from), Some(to)) = (root.node(&c.from)?, root.node(&c.to)?) else {
                 continue;
             };
-            let mut callable = Value::Callable(
-                Callable::Method(Value::Object(to), c.method.as_str().into()).into(),
-            );
+            let mut callable =
+                Value::Callable(Callable::Method(Value::Object(to), c.method.clone()).into());
             if !c.binds.is_empty() {
                 callable = Value::Callable(Callable::Bind(callable, c.binds.clone()).into());
             }
@@ -897,6 +1059,11 @@ impl Scene {
                 callable = Value::Callable(Callable::Unbind(callable, c.unbinds).into());
             }
             from.connect(&c.signal, callable, c.flags | PERSIST)?;
+        }
+        for path in &self.state.editable {
+            if let Some(node) = root.node(path)? {
+                node.data().editable.set(true);
+            }
         }
         Ok(root)
     }

@@ -461,6 +461,23 @@ fn instantiate(name: &str, today: &str, class: &Class) -> Result<Value> {
     Ok(Value::Object(Obj::new(today, None)))
 }
 
+/// The value a property has in a new object of the class, if Godot knows it.
+pub fn default_of(name: &str, property: &str) -> Result<Option<Value>> {
+    let chain = natives(name)?;
+    ensure!(
+        chain.first().is_some_and(|(_, c)| c.has_defaults),
+        "the default values of {name} are unsupported"
+    );
+    let mut defaults = chain.iter().flat_map(|(_, c)| &c.defaults);
+    let Some(found) = defaults.find(|d| &*d.property == property) else {
+        return Ok(None);
+    };
+    let value = found.value.clone();
+    value
+        .with_context(|| format!("the default value of {name}.{property} is unsupported"))
+        .map(Some)
+}
+
 /// `class_get_property_default_value`. Godot makes an object of the class to read them.
 fn default_value(name: &str, class: Option<&Class>, property: &str) -> Result<Value> {
     thread_local! {

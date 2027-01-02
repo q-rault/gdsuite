@@ -3,24 +3,30 @@
 //! names. Anything it doesn't know is an error.
 mod binary;
 mod builtins;
+mod cache;
 mod canvas;
 mod classdb;
 mod colors;
 mod container;
 mod faults;
+mod grisu;
 mod hash;
 mod main_loop;
 mod members;
 mod object;
 mod ops;
+mod pack;
 mod random;
 mod resource;
+mod saver;
 mod space;
+mod state;
 mod system;
 mod tree;
 mod typing;
 mod value;
 mod vm;
+mod writer;
 
 pub use builtins::bytes;
 pub use main_loop::{Options, Output, run};

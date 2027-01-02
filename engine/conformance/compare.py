@@ -17,7 +17,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v14"
+CONTRACT = "v15"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -30,6 +30,7 @@ CASES = {
     "errors": "runtime errors, which don't stop the project",
     "binary": "binary scenes and resources", "export-scenes": "text scenes that an export made binary",
     "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
+    "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
 }
 # How long the cases that need frames run. A fixed frame rate makes the
 # number of physics steps the same each time.
@@ -141,6 +142,61 @@ def compare(label, project, value, env):
     return expected
 
 
+def saving(tmp, env):
+    """Both runtimes save the same resources. Their files are the same, and each reads those of the other."""
+    runtimes = {"godot": [env["GODOT_EXE"], "--headless", "--no-header", "--quit"], "engine": [ENGINE]}
+    traces, files, folders = {}, {}, {}
+
+    def same(label, found):
+        theirs, ours = found["godot"], found["engine"]
+        if ours != theirs:
+            diff = difflib.unified_diff(theirs, ours, fromfile="Godot", tofile="GDSuite Engine", lineterm="")
+            raise SystemExit(f"{label}: mismatch\n" + "\n".join(diff))
+
+    def trace(runtime, label, project, home, count):
+        home = dict(env, **{name: str(home) for name in (
+            "APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")})
+        name = f"{runtime}-{label}"
+        lines = run(name, [*runtimes[runtime], "--path", project, "--", label], home, errors=count).splitlines()
+        errors = reported((LOGS / f"{name}.stderr.log").read_text(encoding="utf-8"))
+        return lines + [line for line in errors if line != CERTIFICATES]
+
+    for runtime in runtimes:
+        project = shutil.copytree(HERE / "saving", tmp / f"saving-{runtime}", ignore=shutil.ignore_patterns(".godot"))
+        home = tmp / f"home-{runtime}"
+        home.mkdir()
+        folders[runtime] = project, home
+        traces[runtime] = trace(runtime, "saving", project, home, 32)
+        users = [folder for folder in home.rglob("app_userdata") if folder.is_dir()]
+        if len(users) != 1:
+            raise SystemExit(f"{runtime}: expected one folder for user://, got {users}")
+        files[runtime] = {
+            path.relative_to(root).as_posix(): path.read_bytes() for root in (project, users[0])
+            for path in root.rglob("*") if path.is_file() and not {".godot", "logs"} & set(path.parts)}
+    same("saving", traces)
+    same("saving", {runtime: sorted(found) for runtime, found in files.items()})
+    for name, theirs in files["godot"].items():
+        ours, stem = files["engine"][name], Path(name).stem
+        if theirs[:4] == b"RSCC":
+            # Another compressor: the blocks differ, but not their count nor the size of the content.
+            theirs, ours = theirs[:16], ours[:16]
+        elif stem == "made":
+            # The numbers of its new nodes are random.
+            if name.endswith("scn") and not name.endswith("tscn"):
+                theirs, ours = len(theirs), len(ours)
+            else:
+                theirs, ours = (re.sub(rb"(?<=unique_id=)\d+|(?<=parent_id_path=)[^)]*", b"", text) for text in (theirs, ours))
+        if theirs != ours:
+            raise SystemExit(f"saving: {name} differs from the file of Godot")
+    print(f"saving: matched {len(traces['godot'])} lines and {len(files['godot'])} files")
+    passed["saving"] = len(traces["godot"])
+    other = {"godot": "engine", "engine": "godot"}
+    reads = {runtime: trace(runtime, "reading", *folders[other[runtime]], 6) for runtime in runtimes}
+    same("reading", reads)
+    print(f"reading: matched {len(reads['godot'])} lines")
+    passed["reading"] = len(reads["godot"])
+
+
 def replay(tmp, env, project, label):
     actions = ["ui_right"] * 6 + ["ui_up"] * 2 + ["ui_right"] * 6 + ["ui_down"] * 2
     expected = run(f"godot-{label}", [env["GODOT_EXE"], "--headless", "--no-header",
@@ -239,6 +295,7 @@ def main():
             passed[label] = len(packed.splitlines())
         compare("spatial", HERE / "spatial", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
+        saving(Path(tmp), env)
         if passed.keys() != CASES.keys():
             raise SystemExit("incomplete case inventory")
 
