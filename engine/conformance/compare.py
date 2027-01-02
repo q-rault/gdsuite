@@ -52,9 +52,9 @@ FRAMES = {
     "binary": ["--quit-after", "3", "--fixed-fps", "60"],
     "input": ["--quit-after", "14", "--fixed-fps", "40"],
 }
-# The cases that must report errors, and how many.
+# The cases that must report errors, and how many. Windows has more to say about the names and attributes of files.
 ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
-          "containers": 3708, "bytes": 2371, "files": 89, "pack-files": 5, "export-settings": 10}
+          "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 73, "pack-files": 5, "export-settings": 10}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."

@@ -267,7 +267,7 @@ func wrong_ways() -> void:
 		say("read", [way, FileAccess.open(way, FileAccess.READ), FileAccess.get_open_error()])
 		say("exists", [way, FileAccess.file_exists(way), DirAccess.dir_exists_absolute(way)])
 	for way: String in ["user://t/way/x", "user://t", "user://t/none/x", "user://t/way/"]:
-		say("write", [way, FileAccess.open(way, FileAccess.WRITE), FileAccess.get_open_error()])
+		say("write", [way, FileAccess.open(way, FileAccess.WRITE) != null, FileAccess.get_open_error()])
 	for way: String in ["user://t/./way", "user://t/../t/way", "user://t//way", "user://t\\way", home + "/t/way"]:
 		var file := FileAccess.open(way, FileAccess.READ)
 		say("same", [way, file != null and file.get_as_text() == "abc", FileAccess.file_exists(way)])

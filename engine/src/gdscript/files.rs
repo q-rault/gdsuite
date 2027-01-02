@@ -854,7 +854,7 @@ impl Kind {
             Self::Base(Base::Disk(file)) => {
                 match &file.stream {
                     Some(stream) => stream.flush(),
-                    None => return Ok(closed((), false)),
+                    None => closed((), false),
                 }
                 if file.last == WRITE {
                     file.last = 0;
@@ -902,7 +902,7 @@ impl Kind {
             if matches!(c, b'\r' | b'\n' | 0) || self.error() != 0 {
                 if c == b'\r' {
                     let before = self.position() - 1;
-                    if self.number()? != [b'\n'] {
+                    if self.number()? != *b"\n" {
                         self.seek(before)?;
                         self.number::<1>()?;
                     }
@@ -1204,7 +1204,9 @@ fn create_temp(mode: i64, prefix: &str, extension: &str, keep: bool) -> Result<V
 
 /// Writes a file that holds only this.
 pub fn write_whole(path: &str, bytes: &[u8]) -> Result<Result<(), i64>> {
-    Ok(Base::open(path, WRITE)?.map(|mut file| drop(file.write(bytes))))
+    Ok(Base::open(path, WRITE)?.map(|mut file| {
+        file.write(bytes);
+    }))
 }
 pub fn whole(path: &str) -> Result<Result<Vec<u8>, i64>> {
     let mut file = match Base::open(path, READ)? {
