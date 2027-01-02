@@ -434,8 +434,16 @@ pub struct Node {
     pub datatype: DataType,
     // ExpressionNode
     pub reduced: bool,
+    /// Whether `reduced_value` is the value of this constant expression.
+    /// Godot has more constants than gdanalyzer has values: see `folded`.
     pub is_constant: bool,
     pub reduced_value: Variant,
+    /// gdanalyzer only: whether Godot folds the expression into a constant
+    /// while it analyzes the script (its `is_constant`), even when its value
+    /// isn't held here (`Vector2(1, 2)`). `None` when gdanalyzer can't tell,
+    /// and before the analysis. `Some(true)` supposes that Godot accepts the
+    /// script.
+    pub folded: Option<bool>,
 }
 
 impl Node {
@@ -490,6 +498,7 @@ impl Tree {
             reduced: false,
             is_constant: false,
             reduced_value: Variant::Nil,
+            folded: None,
         });
         NodeId(self.nodes.len() as u32 - 1)
     }

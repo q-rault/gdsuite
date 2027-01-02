@@ -289,6 +289,9 @@ Objects and scripts list their members, with the content and the order of Godot.
 | `get_script_property_list`, `get_script_method_list`, `get_script_signal_list` | The members of a script and of those it extends |
 | `get_script_constant_map` | The constants, enums and inner classes of the script alone |
 
+A parameter's default value is only listed when Godot folds it into a constant, which
+gdanalyzer tells. The listing stops with an error when gdanalyzer can't.
+
 Called on a script itself, the first two give what the GDScript object has, with
 the static variables. `hash()` takes every value but callables and signals.
 

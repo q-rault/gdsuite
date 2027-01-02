@@ -16,6 +16,7 @@ error.
 | `comparison-operands` | `==` and `!=` between types that have no such operator (`1 == "1"`) |
 | `null-object` | a failed `preload`: a null object, not `null` |
 | `constant-calls` | built-in constructors and math functions on constants: Godot calls them while analyzing (`Vector2(1.0)`, `String(1)`, `maxf(1.0)`) |
+| `constant-expressions` | which expressions are constant where Godot wants one: constants, enum values, annotations, match patterns (`tests/folding.txt` lists more) |
 | `class-db-members` | what ClassDB has: methods without a bind (`free`, `_ready`), enum values, members the extension API leaves out (`Control._set_position`), `Object`'s virtual methods |
 
 Each folder is its own project: several declare the same `class_name`.

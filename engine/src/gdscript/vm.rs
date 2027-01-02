@@ -2007,10 +2007,10 @@ impl Frame {
                 is_attribute,
             } => {
                 let base_id = base.context("missing base")?;
-                let base = self.eval(base_id)?;
                 let index = index.context("missing index")?;
                 if *is_attribute {
-                    // Constants are read from the type: the object can be null.
+                    // Constants are read from the type: the object can be null,
+                    // and Godot doesn't evaluate it.
                     let ty = self.datatype(base_id);
                     if ty.kind == TypeKind::Class
                         && ty.is_hard_type()
@@ -2019,8 +2019,9 @@ impl Frame {
                     {
                         return Ok(value);
                     }
-                    get_member(&base, self.name(index)?)?
+                    get_member(&self.eval(base_id)?, self.name(index)?)?
                 } else {
+                    let base = self.eval(base_id)?;
                     let direct = self.has_indexes(base_id) && self.is_int(index);
                     let index = self.eval(index)?;
                     ops::index(&base, &index, direct)?
