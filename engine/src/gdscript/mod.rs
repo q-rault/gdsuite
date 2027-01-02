@@ -38,6 +38,7 @@ mod ops;
 mod pack;
 mod random;
 mod reader;
+mod regex;
 mod resource;
 mod saver;
 mod scalars;

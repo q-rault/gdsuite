@@ -135,7 +135,7 @@ func _physics_process(delta):
 func _process(delta):
 	frame += 1
 	prints("frame", frame, delta, Engine.get_frames_drawn(), Engine.get_process_frames(),
-			Engine.get_frames_per_second(), Engine.get_physics_interpolation_fraction())
+			Engine.get_frames_per_second() > 0, Engine.get_physics_interpolation_fraction())
 	match frame:
 		1:
 			for value in [4, 4]:

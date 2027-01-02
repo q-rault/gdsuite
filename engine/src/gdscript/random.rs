@@ -1,13 +1,19 @@
-//! Godot's global random numbers: PCG32, with its seeds and its conversions.
+//! Godot's random numbers: PCG32, with its seeds and its conversions.
 use super::libm::{self, Libm};
-use super::value::{Arr, Value};
+use super::{
+    faults::refused,
+    lists, strings,
+    value::{Arr, Value},
+};
 use anyhow::{Result, ensure};
 use gdanalyzer::types::VariantType as T;
 use std::{cell::RefCell, time::SystemTime};
 
+const DEFAULT_SEED: u64 = 12_047_754_176_567_800_795;
 const INCREMENT: u64 = 1_442_695_040_888_963_407;
 
 pub struct Random {
+    seed: u64,
     state: u64,
     inc: u64,
 }
@@ -23,12 +29,22 @@ thread_local! {
 impl Random {
     pub fn new(seed: u64) -> Self {
         let mut random = Self {
+            seed,
             state: 0,
             inc: INCREMENT << 1 | 1,
         };
         random.bits();
         random.state = random.state.wrapping_add(seed);
         random.bits();
+        random
+    }
+
+    /// A generator with a seed of its own, as an object makes it.
+    pub fn any() -> Self {
+        let mut random = Self::new(DEFAULT_SEED);
+        // Two objects made in the same microsecond don't give the same numbers.
+        random.state ^= u64::from(bits()) << 32 | u64::from(bits());
+        random.randomize();
         random
     }
 
@@ -65,6 +81,16 @@ impl Random {
         let high = u64::from(self.bits()) << 32;
         let significand = high | u64::from(self.bits()) | 1 << 63 | 1;
         significand as f64 * 2f64.powi(-64 - zeros.leading_zeros() as i32)
+    }
+
+    /// As `double`, with the bits that a smaller number holds.
+    fn single(&mut self) -> f32 {
+        let zeros = self.bits();
+        if zeros == 0 {
+            return 0.;
+        }
+        let significand = self.bits() | 1 << 31 | 1;
+        significand as f32 * 2f32.powi(-32 - zeros.leading_zeros() as i32)
     }
 
     fn between(&mut self, from: i32, to: i32) -> i64 {
@@ -133,4 +159,111 @@ pub fn utility(name: &str, args: &[Value]) -> Result<Option<Value>> {
             _ => return Ok(None),
         }))
     })
+}
+
+/// `RandomNumberGenerator`, whose numbers are of single precision.
+pub struct Generator(RefCell<Random>);
+impl Default for Generator {
+    fn default() -> Self {
+        Self(Random::any().into())
+    }
+}
+impl Generator {
+    pub fn property(&self, name: &str) -> Option<Value> {
+        let random = self.0.borrow();
+        Some(Value::Int(match name {
+            "seed" => random.seed as i64,
+            "state" => random.state as i64,
+            _ => return None,
+        }))
+    }
+    pub fn set_property(&self, name: &str, value: &Value) -> Result<bool> {
+        let value = value.to_int()? as u64;
+        let mut random = self.0.borrow_mut();
+        match name {
+            "seed" => *random = Random::new(value),
+            "state" => random.state = value,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    pub fn call(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
+        let real = |at: usize, default: f32| {
+            let given = args.get(at).map(Value::to_float);
+            given.map_or(Ok(default), |value| Ok::<_, anyhow::Error>(value? as f32))
+        };
+        let mut random = self.0.borrow_mut();
+        Ok(Some(match (name, args) {
+            ("randomize", []) => {
+                random.randomize();
+                Value::Nil
+            }
+            ("randi", []) => Value::Int(random.bits().into()),
+            ("randf", []) => Value::Float(random.single().into()),
+            ("randi_range", [_, _]) => {
+                let (from, to) = (lists::narrow(args, 0, 0)?, lists::narrow(args, 1, 0)?);
+                Value::Int(random.between(from as i32, to as i32))
+            }
+            ("randf_range", [_, _]) => {
+                let (from, to) = (real(0, 0.)?, real(1, 0.)?);
+                Value::Float((random.single() * (to - from) + from).into())
+            }
+            ("randfn", _) => {
+                let (mean, deviation) = (real(0, 0.)?, real(1, 1.)?);
+                let mut first = random.single();
+                if f64::from(first) < 0.00001 {
+                    first = (f64::from(first) + 0.00001) as f32;
+                }
+                let angle = (std::f32::consts::TAU * random.single()).cosine();
+                let logarithm = libm::logarithm(first.into()) as f32;
+                let far = f64::from(angle) * (-2. * f64::from(logarithm)).sqrt();
+                let value = f64::from(mean) + f64::from(deviation) * far;
+                Value::Float((value as f32).into())
+            }
+            ("rand_weighted", [weights]) => {
+                let Value::Packed(_, weights) = weights.clone().cast(T::PackedFloat32Array)? else {
+                    return Ok(None);
+                };
+                let weights = weights.items.borrow();
+                let weights = weights.iter().map(|w| Ok(w.to_float()? as f32));
+                weighted(&mut random, &weights.collect::<Result<Vec<f32>>>()?)?
+            }
+            _ => return Ok(None),
+        }))
+    }
+}
+
+/// `RandomPCG::rand_weighted`: the index of a weight, the larger the likelier.
+fn weighted(random: &mut Random, weights: &[f32]) -> Result<Value> {
+    let none = Value::Int(-1);
+    if weights.is_empty() {
+        return refused(
+            none,
+            "Condition \"p_weights.is_empty()\" is true. Returning: -1",
+            "Weights array is empty.",
+        );
+    }
+    let mut sum = 0f32;
+    for (at, weight) in weights.iter().enumerate() {
+        if *weight < 0. {
+            let args = [Value::Float((*weight).into()), Value::Int(at as i64)];
+            let why = "Weight array contains the negative value %f at index %d.";
+            return refused(
+                none,
+                "Condition \"weights[i] < 0.0\" is true. Returning: -1",
+                &strings::format(why, &args)?,
+            );
+        }
+        sum += weight;
+    }
+    let mut left = random.single() * sum;
+    for (at, weight) in weights.iter().enumerate() {
+        left -= weight;
+        if left < 0. {
+            return Ok(Value::Int(at as i64));
+        }
+    }
+    let last = weights.iter().rposition(|weight| *weight > 0.);
+    Ok(last.map_or(none, |at| Value::Int(at as i64)))
 }

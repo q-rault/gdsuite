@@ -15,6 +15,19 @@ pub fn int(args: &[Value], at: usize, default: i32) -> Result<i64> {
     args.get(at)
         .map_or(Ok(default.into()), |v| Ok(i64::from(v.to_int()? as i32)))
 }
+/// An argument that the method of a class takes as an `int`. A decimal number out
+/// of its range gives what the processor makes of it.
+pub fn narrow(args: &[Value], at: usize, default: i32) -> Result<i64> {
+    match args.get(at) {
+        Some(Value::Float(value)) => {
+            let whole = value.trunc();
+            let fits = (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&whole);
+            let wraps = !fits && cfg!(target_arch = "x86_64");
+            Ok(i64::from(if wraps { i32::MIN } else { whole as i32 }))
+        }
+        _ => int(args, at, default),
+    }
+}
 /// One that it takes whole.
 fn long(args: &[Value], at: usize, default: i64) -> Result<i64> {
     args.get(at).map_or(Ok(default), Value::to_int)
