@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://part.tscn" id="1"]
+
+[node name="Heir" unique_id=201 node_paths=PackedStringArray("target") instance=ExtResource("1")]
+speed = 2.0
+target = NodePath("Late")
+
+[node name="Tip" parent="." index="0"]
+position = Vector2(7, 7)
+
+[node name="Late" type="Node2D" parent="." index="1" unique_id=202]

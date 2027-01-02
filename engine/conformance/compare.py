@@ -166,7 +166,7 @@ def saving(tmp, env):
         home = tmp / f"home-{runtime}"
         home.mkdir()
         folders[runtime] = project, home
-        traces[runtime] = trace(runtime, "saving", project, home, 32)
+        traces[runtime] = trace(runtime, "saving", project, home, 36)
         users = [folder for folder in home.rglob("app_userdata") if folder.is_dir()]
         if len(users) != 1:
             raise SystemExit(f"{runtime}: expected one folder for user://, got {users}")
@@ -180,18 +180,22 @@ def saving(tmp, env):
         if theirs[:4] == b"RSCC":
             # Another compressor: the blocks differ, but not their count nor the size of the content.
             theirs, ours = theirs[:16], ours[:16]
-        elif stem == "made":
-            # The numbers of its new nodes are random.
-            if name.endswith("scn") and not name.endswith("tscn"):
+        elif stem in ("made", "space", "scene_inside"):
+            # The numbers of new nodes are random.
+            if name.endswith((".scn", ".res")):
                 theirs, ours = len(theirs), len(ours)
             else:
-                theirs, ours = (re.sub(rb"(?<=unique_id=)\d+|(?<=parent_id_path=)[^)]*", b"", text) for text in (theirs, ours))
+                number = rb"(unique_id=|(?:parent_id_path=|\"node_ids\": )PackedInt32Array\()[-\d, ]+"
+                theirs, ours = (re.sub(number, rb"\1", text) for text in (theirs, ours))
         if theirs != ours:
             raise SystemExit(f"saving: {name} differs from the file of Godot")
     print(f"saving: matched {len(traces['godot'])} lines and {len(files['godot'])} files")
     passed["saving"] = len(traces["godot"])
     other = {"godot": "engine", "engine": "godot"}
     reads = {runtime: trace(runtime, "reading", *folders[other[runtime]], 6) for runtime in runtimes}
+    # Each one reads the random numbers that the other gave.
+    ids = re.compile(r'("node_ids": 30 PackedInt32Array\()[-\d, ]+')
+    reads = {runtime: [ids.sub(r"\1", line) for line in lines] for runtime, lines in reads.items()}
     same("reading", reads)
     print(f"reading: matched {len(reads['godot'])} lines")
     passed["reading"] = len(reads["godot"])

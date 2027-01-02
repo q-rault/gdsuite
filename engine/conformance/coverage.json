@@ -1,7 +1,7 @@
 {
   "engine": "0.1.0",
   "godot": "4.8.stable.official.6b1d9928d",
-  "projects": 23,
+  "projects": 25,
   "gdscript_tests": [
     {
       "suite": "parser/features",
@@ -205,9 +205,9 @@
       {
         "area": "Objects and resources",
         "classes": 108,
-        "classes_used": 6,
+        "classes_used": 7,
         "members": 1212,
-        "members_verified": 51
+        "members_verified": 60
       },
       {
         "area": "Files and system",
@@ -221,7 +221,7 @@
         "classes": 13,
         "classes_used": 4,
         "members": 245,
-        "members_verified": 69
+        "members_verified": 74
       },
       {
         "area": "2D nodes",

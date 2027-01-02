@@ -878,7 +878,8 @@ impl Obj {
                 Value::Object(other) => Value::Int(super::saver::copy(other, self)?),
                 _ => refused(
                     Value::Int(31),
-                    "Required object \"p_resource\" is null.",
+                    "Condition \"p_resource.is_null()\" is true. Returning: \
+                     ERR_INVALID_PARAMETER",
                     "",
                 )?,
             },

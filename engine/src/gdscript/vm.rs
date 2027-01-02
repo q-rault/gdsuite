@@ -246,9 +246,15 @@ impl Class {
         };
         let is_constant = constant_default
             .with_context(|| format!("whether the default of {name} is constant is unknown"))?;
-        Ok(Some(match is_constant {
-            true => (class.frame(None)).initializer(initializer, &node.datatype)?,
-            false => Value::Nil,
+        if !is_constant {
+            return Ok(Some(Value::Nil));
+        }
+        let written = class.evaluate(initializer)?;
+        let is_packed = super::value::packed_element(typing::builtin(&node.datatype)).0 != T::Nil;
+        Ok(Some(match &written {
+            // Godot doesn't convert this one.
+            Value::Array(_) if is_packed => written,
+            _ => class.frame(None).initializer(initializer, &node.datatype)?,
         }))
     }
     pub fn arity(self: &Rc<Self>, name: &str) -> i64 {

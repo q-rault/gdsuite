@@ -63,9 +63,6 @@ pub fn utility_from(script: &str, name: &str, args: Vec<Value>) -> Result<Value>
         && path.as_text().is_some()
     {
         let path = path.to_text()?;
-        if path.contains("://") && !path.starts_with("res://") {
-            return vm::load_or_null(&path);
-        }
         return vm::load_or_null(&gdanalyzer::project::resolve_path(script, &path));
     }
     utility(name, args)

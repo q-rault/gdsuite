@@ -128,6 +128,55 @@ fn what_is_unsupported_stops_with_an_error() {
     );
 }
 
+/// What can't be saved stops the project, and leaves the file that was there.
+#[test]
+fn a_refused_save_keeps_the_file() {
+    let folder = std::env::temp_dir().join(format!("gdsuite-engine-saves-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
+    write(
+        "project.godot",
+        "config_version=5\n[application]\nrun/main_scene=\"res://world.tscn\"\n",
+    );
+    write(
+        "world.tscn",
+        "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://world.gd\" id=\"1\"]\n\
+         [node name=\"World\" type=\"Node\"]\nscript = ExtResource(\"1\")\n",
+    );
+    let run = |lines: &str| {
+        write(
+            "world.gd",
+            &format!(
+                "extends Node\nclass Inner extends Resource:\n\tpass\nfunc _ready():\n\
+                 \tvar it := Resource.new()\n{lines}\tprinterr(\"went on\")\n"
+            ),
+        );
+        let output = Command::new(env!("CARGO_BIN_EXE_gdsuite-engine"))
+            .arg("--path")
+            .arg(&folder)
+            .output()
+            .unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        (output.status.success(), error)
+    };
+    for (name, value, why) in [
+        ("kept.tres", "Inner.new()", "inner class"),
+        ("kept.res", "Inner.new()", "inner class"),
+        ("kept.tres", "self", "(Node) is unsupported"),
+    ] {
+        write(name, "before");
+        // Writing step by step would already have put the first value in the file.
+        let (done, error) = run(&format!(
+            "\tit.set_meta(\"a\", \"text\")\n\tit.set_meta(\"b\", {value})\n\
+             \tResourceSaver.save(it, \"res://{name}\")\n"
+        ));
+        assert!(!done && !error.contains("went on"), "{error}");
+        assert!(error.contains(why), "{error}");
+        assert_eq!(std::fs::read(folder.join(name)).unwrap(), b"before");
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn replay_draws_the_last_frame() {
     let save = std::env::temp_dir().join(format!("gdsuite-engine-replay-{}", std::process::id()));

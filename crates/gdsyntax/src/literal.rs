@@ -69,7 +69,11 @@ pub fn to_float(text: &str) -> f64 {
     let sum = |digits: &[u32]| f64::from(digits.iter().fold(0, |n, d| n * 10 + d));
     let value = 1e9 * sum(first) + sum(last);
     // Only one that is too long isn't valid.
-    let limit = if exponent.starts_with('-') { i32::MIN } else { i32::MAX };
+    let limit = if exponent.starts_with('-') {
+        i32::MIN
+    } else {
+        i32::MAX
+    };
     let exponent = exponent.parse().unwrap_or(limit);
     let exponent = exponent.saturating_add(whole.len() as i32 - kept as i32);
     let size = exponent.saturating_abs().min(MAX_EXPONENT);

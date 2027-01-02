@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v14](#conformance-contract-v14)
+`--replay` and `--gdscript-test` all use it. [Contract v15](#conformance-contract-v15)
 describes what projects can do today.
 
 ## Run the project
@@ -362,7 +362,7 @@ a folder or a PCK.
 | Format | Versions 4 to 6, uncompressed or compressed by `ResourceSaver`, both byte orders | Files of Godot 3, another compression |
 | Values | Every type Godot writes, `Projection` included | More than 100 nested arrays and dictionaries |
 | Resources | Those inside the file, one object as long as something uses it, and those of other files | The same classes as in text: others than `Resource`, `PackedScene` and short `AudioStreamWAV`. Scripts inside a file, resources local to a scene |
-| Scenes | Instances, overrides, inherited scenes, groups, connections, exported nodes, a scene inside a resource | Placeholders, dictionaries of nodes |
+| Scenes | Instances, overrides, inherited scenes, groups, connections, exported nodes, a scene inside a resource, dictionaries of nodes | Placeholders |
 | UIDs | `uid://` paths, and references to a file that moved, from `.godot/uid_cache.bin` | A `uid://` in `preload` or the settings that this file doesn't have |
 | Exports | The `.remap` files an export leaves in place of its scenes and resources | `project.binary` and compiled scripts, which a PCK exported by Godot has |
 | Imports | The `.import` files that lead to one binary scene or resource of these classes | Textures, fonts, sounds other than short WAV files, paths that depend on the platform |
@@ -387,13 +387,47 @@ inherit another one, in text too, now notify and connect their nodes in the orde
 
 Known limits:
 
-- `ResourceSaver.save` is unsupported, in text and in binary, and stops the project.
-- `ResourceLoader.load` only takes a path: the type hint and the cache modes are unsupported.
+- Saving is in [v15](#conformance-contract-v15), with the type hint and the cache modes of
+  `ResourceLoader.load`.
 - `--export-pack` leaves `.godot` out of the PCK, and with it the UIDs and what Godot imported.
 - Godot warns about a UID it doesn't know and takes the path written next to it. The engine
   doesn't warn.
 - A `PackedDataContainer` can't be loaded from a file. It refuses to pack the types Godot
   loses, such as `Color` and `Vector2i`.
+
+## Conformance contract v15
+
+`ResourceSaver.save` writes the files Godot writes, byte for byte, and `PackedScene.pack`
+makes scenes of nodes.
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Files | `.tres`, `.tscn`, `.res` and `.scn`, compressed or not, in `user://` and in a project folder | `res://` in a PCK, paths with `..`, `uid://` and paths of the system, saving scripts and shaders |
+| Values | Every type the engine loads, exported properties of scripts with their default values, metadata, resources inside the file or in others | Scripts of inner classes or without a file, sounds read from a WAV file, objects with `_get`, `_set`, `_property_can_revert` or `_property_get_revert` |
+| Flags | All of them | `FLAG_BUNDLE_RESOURCES` when the resource uses another file |
+| Paths | `resource_path`, `take_over_path`, `resource_scene_unique_id`, and what `load` gives after a save | |
+| Scenes | Instances and their overrides, inherited scenes, editable children, owners, groups, connections, unique names | Connections to lambdas |
+| `ResourceLoader.load` | The type hint, and the cache modes up to `CACHE_MODE_REPLACE` | The two modes that also load again what the resource refers to |
+
+The whole file is made before anything is written. A resource that can't be saved leaves the
+file that was there as it was, and so does a path that can't be opened, for which
+`save` returns the error code of Godot.
+
+`user://` is the folder Godot has for the project, also without a display. `--play` and
+`--replay` still use the folder they are given.
+
+The [saving](conformance/saving) project runs in both engines, each on its own copy. The test
+compares the output, the errors and all 111 files. Then each engine reads the files of the other, and
+both must print the same. Godot gives new nodes random numbers, and those are left out. The two
+compress with other libraries, so compressed files are compared by what they hold.
+
+Known limits:
+
+- As in the editor build of Godot, a property with the default value of its script isn't
+  written. An exported game doesn't know these values, and writes more.
+- Godot can't read back some paths that it writes with `FLAG_RELATIVE_PATHS`. The
+  engine writes the same ones, and stops with an error when it reads those with `..` in a binary file.
+- The engine only loads, so can only save, the classes of [v14](#conformance-contract-v14).
 
 ## Reproduce the comparison
 
@@ -415,7 +449,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors` and `binary` cases must have a set number of them, the same in both) or a
+(the `errors`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

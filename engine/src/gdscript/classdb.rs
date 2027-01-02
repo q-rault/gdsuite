@@ -92,6 +92,12 @@ fn typed(v: &Written) -> Result<Value> {
         "Callable()" => return Ok(Value::Empty(T::Callable)),
         _ => {}
     }
+    // These numbers are exact: Godot has them in its code, and rounds those it reads in a file.
+    if v.as_int().is_none()
+        && let Ok(number) = source.parse()
+    {
+        return Ok(Value::Float(number));
+    }
     let element = source.strip_prefix("Array[");
     if element.is_none() && !source.starts_with('[') {
         return written(v);

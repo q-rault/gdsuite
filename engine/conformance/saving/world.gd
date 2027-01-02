@@ -3,6 +3,7 @@ extends Node
 const ItemScript = preload("res://item.gd")
 const PartScript = preload("res://part.gd")
 const Show = preload("res://show.gd")
+const More = preload("res://more.gd")
 
 var files: Array[String] = []
 
@@ -298,6 +299,7 @@ func read():
 func _ready():
 	if OS.get_cmdline_user_args() == PackedStringArray(["reading"]):
 		read()
+		More.read()
 		return
 	save_values()
 	save_items()
@@ -305,4 +307,5 @@ func _ready():
 	save_errors()
 	load_again()
 	save_scenes()
+	More.save(self)
 	print(files.size(), " files")

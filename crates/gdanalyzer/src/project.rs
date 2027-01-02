@@ -491,16 +491,16 @@ pub fn resolve_path(from_script: &str, path: &str) -> String {
     if path.starts_with("uid://") {
         return path.to_string();
     }
-    let joined = if path.starts_with("res://") {
+    let joined = if path.starts_with("res://") || path.starts_with("user://") {
         path.to_string()
     } else {
         let dir = from_script.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
         format!("{dir}/{path}")
     };
-    let (prefix, rest) = match joined.strip_prefix("res://") {
-        Some(rest) => ("res://", rest),
-        None => ("", joined.as_str()),
-    };
+    let (prefix, rest) = ["res://", "user://"]
+        .into_iter()
+        .find_map(|prefix| Some((prefix, joined.strip_prefix(prefix)?)))
+        .unwrap_or(("", &joined));
     let mut parts: Vec<&str> = Vec::new();
     for part in rest.split('/') {
         match part {
@@ -528,5 +528,7 @@ mod tests {
             "res://x/y.gd"
         );
         assert_eq!(resolve_path("res://a/b.gd", "uid://c3"), "uid://c3");
+        assert_eq!(resolve_path("res://a/b.gd", "user://c.gd"), "user://c.gd");
+        assert_eq!(resolve_path("user://a/b.gd", "../c.gd"), "user://c.gd");
     }
 }

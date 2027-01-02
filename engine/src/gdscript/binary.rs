@@ -469,9 +469,11 @@ mod tests {
         parts.concat()
     }
 
+    /// Metadata with the value null is none.
     fn held(value: &[u8]) -> Result<Value> {
         let resource = read("res://one.res", &holding(value), Mode::Reuse)?;
-        Ok(resource.metadata().remove(0).1)
+        let held = resource.metadata().pop();
+        Ok(held.map_or(Value::Nil, |(_, value)| value))
     }
 
     fn nested(depth: usize) -> Vec<u8> {
