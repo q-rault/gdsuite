@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v17](#conformance-contract-v17)
+`--replay` and `--gdscript-test` all use it. [Contract v18](#conformance-contract-v18)
 describes what projects can do today.
 
 ## Run the project
@@ -163,7 +163,7 @@ The [gate](conformance/gate.py) writes gate.json and results.json under
 engine/target/conformance. A failed or interrupted run has no complete
 passing report. The repository's [starter](../examples/starter) deliberately
 uses a missing static method. Godot reports that error during import, while
-the engine rejects the input/move_left setting first. The ordinary gate checks
+the engine first stops at a `SpriteFrames`, a class it doesn't have. The ordinary gate checks
 that these diagnostics remain reproducible. The stricter
 `--require-corpus` option blocks on this known difference. A passing
 ordinary gate does not imply the starter runs or that the full Godot
@@ -407,7 +407,7 @@ file that was there as it was, and so does a path that can't be opened, for whic
 `--replay` still use the folder they are given.
 
 The [saving](conformance/saving) project runs in both engines, each on its own copy. The test
-compares the output, the errors and all 111 files. Then each engine reads the files of the other, and
+compares the output, the errors and all 118 files. Then each engine reads the files of the other, and
 both must print the same. Godot gives new nodes random numbers, and those are left out. The two
 compress with other libraries, so compressed files are compared by what they hold.
 
@@ -467,7 +467,7 @@ as the objects they are.
 
 | Area | Supported | Unsupported, and an error |
 | --- | --- | --- |
-| Files | `project.godot`, `override.cfg`, the file named by `project_settings_override` | `project.binary`, which Godot puts in the games it exports. Settings that hold an object, as input actions do |
+| Files | `project.godot`, `override.cfg`, the file named by `project_settings_override` | `project.binary`, which Godot puts in the games it exports. Settings that hold an object, until [v18](#conformance-contract-v18) for input actions |
 | Settings | The 980 settings of Godot 4.8 with their defaults, those of the project, overrides for a feature such as `max_fps.windows` | Another value than the default for the [few](src/gdscript/settings.rs) that the engine would have to obey: `main_loop_type`, `print_fps`, `verbose_stdout` and others |
 | `ProjectSettings` | Reading, writing, order, property information, `settings_changed`, paths | `save`, `save_custom`, `load_resource_pack`, `get_global_class_list` |
 | `Engine` | Ticks per second, steps per frame, jitter fix, `max_fps`, `time_scale`, printing, singletons that scripts register, `get_version_info` | `get_singleton_list`, script languages, credits and licences |
@@ -491,6 +491,31 @@ Known limits:
 - The name of the default audio driver is taken from Godot's source for Linux and macOS.
 - With a window, the project still needs a 320x180 viewport with the stretch mode `viewport`.
 
+## Conformance contract v18
+
+Projects run with their input actions, and nodes get the events that scripts give to `Input`.
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Events | The twelve classes of `InputEvent`, with their text, matching, accumulation and transforms, and `Shortcut` | |
+| `InputMap` | The actions of the project and those of Godot, and every method that changes them | |
+| `Input` | The state of keys, buttons, axes and actions, per frame and per physics frame, `parse_input_event`, accumulated events, mouse and touch emulating each other | Joypads, sensors and cursors of the system |
+| Nodes | `_input`, `_shortcut_input`, `_unhandled_key_input` and `_unhandled_input` in the order of Godot, `set_input_as_handled`, pause, `get_viewport`, `get_window`, the position of the mouse | `Control` nodes, `SubViewport`, physics picking |
+| Window | The size and the transforms that the stretch settings give | Changing them while the project runs |
+| Files | Events and shortcuts in project files, scenes and resources, also saved | |
+| `Resource` | `duplicate` and `duplicate_deep`, in their three modes | |
+
+No joypad is ever connected, and the sensors and the vibration answer as Godot does without any.
+
+The [input](conformance/input) project gives events to `Input` for 14 frames. The output and the
+32 errors must be the same. The [saving](conformance/saving) project also copies resources, and
+writes and reads events.
+
+Known limits:
+
+- The desktop hosts only know the arrow keys, which they now send as key events. Other keys
+  and the mouse come next.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -511,7 +536,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

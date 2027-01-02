@@ -1,0 +1,29 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://world.gd" id="1"]
+[ext_resource type="Script" path="res://listener.gd" id="2"]
+[ext_resource type="Shortcut" path="res://quit.tres" id="3"]
+
+[sub_resource type="InputEventKey" id="key"]
+device = -1
+ctrl_pressed = true
+keycode = 65
+
+[sub_resource type="Shortcut" id="shortcut"]
+events = [SubResource("key")]
+
+[node name="World" type="Node"]
+script = ExtResource("1")
+shortcut = SubResource("shortcut")
+quit = ExtResource("3")
+
+[node name="First" type="Node2D" parent="."]
+position = Vector2(10, 5)
+scale = Vector2(2, 2)
+script = ExtResource("2")
+
+[node name="Second" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="Inner" type="Node" parent="Second"]
+script = ExtResource("2")

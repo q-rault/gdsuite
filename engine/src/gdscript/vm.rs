@@ -240,14 +240,6 @@ impl Class {
         let (class, m) = self.find(name)?;
         (m.kind == MemberKind::Variable).then(|| &class.script.tree[m.node].datatype)
     }
-    pub fn is_exported(self: &Rc<Self>, name: &str) -> bool {
-        self.find(name).is_some_and(|(c, m)| {
-            matches!(
-                c.script.tree[m.node].kind,
-                Kind::Variable { exported: true, .. }
-            )
-        })
-    }
     /// `Script::get_property_default_value`: what an exported variable has
     /// when nothing sets it. Godot knows none in the classes inside a script.
     pub fn default_value(self: &Rc<Self>, name: &str) -> Result<Option<Value>> {
@@ -774,6 +766,7 @@ pub fn create(native: &str) -> Result<Obj> {
 /// Lets go of what the engine holds, before the extensions stop.
 pub fn forget_objects() {
     RT.with(|rt| {
+        super::input::forget_objects();
         drop(rt.tree.take());
         drop(rt.autoloads.take());
         drop(rt.singletons.take());

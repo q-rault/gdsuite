@@ -1,0 +1,10 @@
+[gd_resource type="Shortcut" format=3]
+
+[sub_resource type="InputEventKey" id="q"]
+device = 16
+command_or_control_autoremap = true
+keycode = 81
+
+[resource]
+resource_name = "Quit"
+events = [SubResource("q")]

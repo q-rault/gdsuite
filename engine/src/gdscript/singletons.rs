@@ -2,7 +2,7 @@
 use super::{
     builtins,
     faults::{failed, refused, report},
-    settings,
+    input, settings,
     value::{Dict, Value, text},
     vm,
 };
@@ -75,8 +75,10 @@ pub fn configure() -> Result<()> {
 
 /// A property of a singleton. `None` when it is unsupported.
 pub fn property(singleton: &str, name: &str) -> Result<Option<Value>> {
-    if singleton != "Engine" {
-        return Ok(None);
+    match singleton {
+        "Engine" => {}
+        "Input" => return Ok(input::property(name)),
+        _ => return Ok(None),
     }
     ENGINE.with(|e| {
         Ok(Some(match name {
@@ -95,6 +97,7 @@ pub fn property(singleton: &str, name: &str) -> Result<Option<Value>> {
 pub fn set_property(singleton: &str, name: &str, value: &Value) -> Result<bool> {
     match singleton {
         "Engine" => set_engine(name, value),
+        "Input" => input::set_property(name, value),
         _ => Ok(false),
     }
 }
@@ -136,6 +139,8 @@ pub fn call(singleton: &str, name: &str, args: &[Value]) -> Result<Option<Value>
     match singleton {
         "ProjectSettings" => settings::call(name, args),
         "Engine" => engine(name, args),
+        "Input" => input::call(name, args),
+        "InputMap" => input::call_map(name, args),
         _ => builtins::static_method(singleton, name, args.to_vec()).map(Some),
     }
 }

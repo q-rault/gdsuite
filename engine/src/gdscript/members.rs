@@ -2,6 +2,7 @@
 //! script have, in Godot's order.
 use super::{
     classdb::{native_methods, native_signals, natives},
+    event::REMAP,
     extension::{self, engine},
     faults::{Fault, failed, report},
     hash::{finish, mix, start, string},
@@ -35,7 +36,8 @@ const SCRIPT_VARIABLE: i64 = 4096;
 const CLASS_IS_ENUM: i64 = 65536;
 const CLASS_IS_BITFIELD: i64 = 512;
 const NIL_IS_VARIANT: i64 = 131_072;
-const NEVER_DUPLICATE: i64 = 1 << 20;
+pub const ALWAYS_DUPLICATE: i64 = 1 << 19;
+pub const NEVER_DUPLICATE: i64 = 1 << 20;
 
 // MethodFlags.
 const NORMAL: i64 = 1;
@@ -331,7 +333,7 @@ pub fn methods<'a>(found: impl IntoIterator<Item = &'a Method>) -> Result<Value>
 
 /// The classes whose lists of properties are known: others can change what ClassDB has
 /// with `_validate_property` and `_get_property_list`, or add to it.
-const LISTED: [&str; 23] = [
+const LISTED: [&str; 43] = [
     "AStar3D",
     "AudioStream",
     "AudioStreamPlayer2D",
@@ -339,6 +341,25 @@ const LISTED: [&str; 23] = [
     "CanvasItem",
     "FileAccess",
     "GDScript",
+    "Input",
+    "InputEvent",
+    "InputEventAction",
+    "InputEventFromWindow",
+    "InputEventGesture",
+    "InputEventJoypadButton",
+    "InputEventJoypadMotion",
+    "InputEventKey",
+    "InputEventMIDI",
+    "InputEventMagnifyGesture",
+    "InputEventMouse",
+    "InputEventMouseButton",
+    "InputEventMouseMotion",
+    "InputEventPanGesture",
+    "InputEventScreenDrag",
+    "InputEventScreenTouch",
+    "InputEventShortcut",
+    "InputEventWithModifiers",
+    "InputMap",
     "MainLoop",
     "Node",
     "Node2D",
@@ -347,13 +368,14 @@ const LISTED: [&str; 23] = [
     "PackedScene",
     "PacketPeer",
     "PacketPeerUDP",
+    "ProjectSettings",
     "RefCounted",
     "Resource",
     "SceneTree",
     "SceneTreeTimer",
     "Script",
-    "ProjectSettings",
     "Shader",
+    "Shortcut",
     "WeakRef",
 ];
 /// A class of an extension changes the list with functions the engine doesn't call.
@@ -1094,7 +1116,16 @@ impl Obj {
     /// `Object::get_property_list`.
     pub fn properties(&self) -> Result<Vec<Property>> {
         let class = self.class_name();
-        let check = |property: &mut Property| self.validate_in_script(property);
+        let unsaved = self.unsaved_modifiers()?;
+        let check = |property: &mut Property| {
+            if unsaved.contains(&&*property.name) {
+                property.usage &= match &*property.name {
+                    REMAP => !STORAGE,
+                    _ => !DEFAULT,
+                };
+            }
+            self.validate_in_script(property)
+        };
         let own = |name: &str, found: &mut Vec<Property>| {
             if name == "ProjectSettings" {
                 found.extend(super::settings::listed());

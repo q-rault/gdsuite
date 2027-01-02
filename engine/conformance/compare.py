@@ -17,7 +17,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v17"
+CONTRACT = "v18"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -29,6 +29,7 @@ CASES = {
     "transforms": "rotated, scaled and skewed transforms", "changes": "notifications and live tree changes",
     "errors": "runtime errors, which don't stop the project",
     "settings": "project settings and the singletons", "pack-settings": "PCK with settings",
+    "input": "input events, actions and how nodes get them",
     "binary": "binary scenes and resources", "export-scenes": "text scenes that an export made binary",
     "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
     "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
@@ -44,9 +45,10 @@ FRAMES = {
     "errors": ["--quit-after", "8", "--fixed-fps", "60"],
     "settings": ["--quit-after", "14", "--fixed-fps", "40"],
     "binary": ["--quit-after", "3", "--fixed-fps", "60"],
+    "input": ["--quit-after", "14", "--fixed-fps", "40"],
 }
 # The cases that must report errors, and how many.
-ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11}
+ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."

@@ -6,12 +6,12 @@ use super::{
     cache::{self, Mode, new_id},
     faults::{refused, report, warn},
     hash::string,
-    members::{STORAGE, usage},
+    members::{ALWAYS_DUPLICATE, NEVER_DUPLICATE, STORAGE, usage},
     object::{Native, Obj},
     resource,
     state::{FLAG, PERSIST, State, simplified},
     system,
-    value::{Key, Value, components, escape, escape_multiline, packed_element, rows},
+    value::{Arr, Dict, Key, Value, components, escape, escape_multiline, packed_element, rows},
     vm,
     writer::Writer,
 };
@@ -55,6 +55,7 @@ pub struct Stored {
     pub kind: i64,
     pub hint: i64,
     pub hint_string: Rc<str>,
+    pub usage: i64,
     pub value: Value,
     /// What the object has when nothing sets it, if Godot knows it.
     pub default: Option<Value>,
@@ -96,7 +97,7 @@ pub fn stored(object: &Obj) -> Result<Vec<Stored>> {
     ] {
         ensure!(
             !object.script_function(virtual_method),
-            "saving an object with {virtual_method}() is unsupported"
+            "saving or duplicating an object with {virtual_method}() is unsupported"
         );
     }
     let (if_null, not_persistent) = (usage("STORE_IF_NULL")?, usage("RESOURCE_NOT_PERSISTENT")?);
@@ -139,6 +140,7 @@ pub fn stored(object: &Obj) -> Result<Vec<Stored>> {
             kind: property.kind,
             hint: property.hint,
             hint_string: property.hint_string.clone(),
+            usage: property.usage,
             value,
             default,
         });
@@ -188,6 +190,109 @@ pub fn copy(from: &Obj, to: &Obj) -> Result<i64> {
     Ok(0)
 }
 
+// ---- Duplicating ----
+
+/// Which resources inside another one are duplicated with it.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Inside {
+    None,
+    /// Those without a file of their own.
+    BuiltIn,
+    All,
+}
+
+/// `Resource::_duplicate`. Without `deep`, the copy shares everything.
+pub fn duplicate(object: &Obj, deep: bool, inside: Inside) -> Result<Obj> {
+    Copies {
+        deep,
+        inside,
+        made: vec![],
+    }
+    .resource(object)
+}
+
+struct Copies {
+    deep: bool,
+    inside: Inside,
+    /// Each resource, and its only copy.
+    made: Vec<(Obj, Obj)>,
+}
+impl Copies {
+    fn resource(&mut self, object: &Obj) -> Result<Obj> {
+        ensure!(
+            !matches!(object.native_data, Native::Shader(_) | Native::Sound(_)),
+            "duplicating a {} is unsupported",
+            object.native
+        );
+        let copy = match object.class.as_ref() {
+            Some(class) => vm::instantiate_as(&object.native, class, vec![])?,
+            None => vm::create(&object.native)?,
+        };
+        self.made.push((object.clone(), copy.clone()));
+        for property in stored(object)? {
+            let is_shared = matches!(property.value, Value::Array(_) | Value::Dict(_));
+            let is_native = object.class.is_none() && !property.name.contains('/');
+            // The engine has no value for some of these.
+            if &*property.name == "script" || is_native && !is_shared && property.is_default() {
+                continue;
+            }
+            let value = self.value(&property.value, property.usage)?;
+            vm::try_set_member(&copy, &property.name, value)?;
+        }
+        Ok(copy)
+    }
+
+    fn value(&mut self, value: &Value, usage: i64) -> Result<Value> {
+        Ok(match value {
+            Value::Object(object) if object.is_native("Resource") => {
+                let is_copied = if usage & ALWAYS_DUPLICATE != 0 {
+                    true
+                } else if usage & NEVER_DUPLICATE != 0 {
+                    false
+                } else {
+                    self.deep
+                        && !object.is_native("Script")
+                        && match self.inside {
+                            Inside::None => false,
+                            Inside::BuiltIn => object.is_built_in(),
+                            Inside::All => true,
+                        }
+                };
+                if !is_copied {
+                    return Ok(value.clone());
+                }
+                let made = self.made.iter().find(|(from, _)| from.is(object));
+                Value::Object(match made {
+                    Some((_, copy)) => copy.clone(),
+                    None => self.resource(object)?,
+                })
+            }
+            Value::Array(a) if self.deep => {
+                let items = a.items.borrow().clone();
+                let items = items.iter().map(|item| self.value(item, 0));
+                Value::Array(Rc::new(Arr {
+                    items: items.collect::<Result<Vec<_>>>()?.into(),
+                    ty: a.ty.clone(),
+                    ..Default::default()
+                }))
+            }
+            Value::Dict(d) if self.deep => {
+                let copy = Dict {
+                    ty: d.ty.clone(),
+                    ..Default::default()
+                };
+                let entries: Vec<_> = d.map.borrow().values().cloned().collect();
+                for (key, value) in entries {
+                    copy.set(self.value(&key, 0)?, self.value(&value, 0)?)?;
+                }
+                Value::Dict(copy.into())
+            }
+            Value::Packed(..) if self.deep => super::builtins::duplicate(value, false)?,
+            _ => value.clone(),
+        })
+    }
+}
+
 // ---- Saving ----
 
 fn extension(path: &str) -> String {
@@ -202,6 +307,7 @@ fn extensions(resource: &Obj) -> Result<(&'static str, &'static [&'static str])>
         "Resource" => ("tres", &["res"]),
         "PackedScene" => ("tscn", &["scn", "res"]),
         "AudioStreamWAV" => ("tres", &["sample", "res"]),
+        _ if resource.is_input() => ("tres", &["res"]),
         class => bail!("saving a {class} is unsupported"),
     })
 }

@@ -39,7 +39,7 @@ def starter():
         with (LOGS / "starter-engine.log").open("wb") as stream:
             result = subprocess.run([ENGINE, "--path", project, "--", "0"], env=env,
                                     stdout=stream, stderr=subprocess.STDOUT, timeout=15)
-        if result.returncode != 1 or "unsupported project setting input/move_left" not in (
+        if result.returncode != 1 or "the resource class SpriteFrames is unsupported" not in (
                 LOGS / "starter-engine.log").read_text(encoding="utf-8"):
             raise SystemExit("Starter project behavior changed. Review the retained discrepancy.")
     return "known gap"

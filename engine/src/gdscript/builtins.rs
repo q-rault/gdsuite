@@ -3,7 +3,7 @@ use super::{
     classdb,
     extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    ops, random, saver, settings, system, typing,
+    input, keys, ops, random, saver, settings, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
     vm,
 };
@@ -620,6 +620,9 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
             Ok(text(folder.strip_suffix('/').unwrap_or(&folder)))
         }
         ("OS", "has_feature", [tag]) => Ok(Value::Bool(settings::has_feature(&tag.to_text()?))),
+        ("OS", "get_keycode_string", [code]) => Ok(text(keys::show(code.to_int()?))),
+        ("OS", "find_keycode_from_string", [name]) => Ok(Value::Int(keys::find(&name.to_text()?))),
+        ("OS", "is_keycode_unicode", [code]) => Ok(Value::Bool(keys::has_unicode(code.to_int()?))),
         ("ClassDB", ..) => classdb::call(name, &args),
         ("ResourceLoader", "load", [path, rest @ ..]) if rest.len() <= 2 => {
             let hint = rest.first().map_or(Ok("".into()), Value::to_text)?;
@@ -1142,6 +1145,7 @@ fn string(s: &str, name: &str, args: &[Value]) -> Result<Option<Value>> {
         ("begins_with", Some(o), [_]) => Value::Bool(s.starts_with(o)),
         ("ends_with", Some(o), [_]) => Value::Bool(s.ends_with(o)),
         ("contains", Some(o), [_]) => Value::Bool(s.contains(o)),
+        ("similarity", Some(o), [_]) => Value::Float(input::similarity(s, o).into()),
         ("trim_prefix", Some(o), [_]) => text(s.strip_prefix(o).unwrap_or(s)),
         ("trim_suffix", Some(o), [_]) => text(s.strip_suffix(o).unwrap_or(s)),
         ("find", Some(o), [_]) if !o.is_empty() => position(s.find(o)),

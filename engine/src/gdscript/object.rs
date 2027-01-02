@@ -2,10 +2,12 @@
 use super::{
     cache::{self, Place},
     container::Packed,
+    event::Kind,
     extension::{self, Extended},
     faults::{self, CallFaultKind, Fault, failed, refused, report},
     ops,
     resource::{self, Scene},
+    saver::{self, Inside},
     settings, singletons,
     state::State,
     system,
@@ -51,8 +53,8 @@ pub enum Native {
     File(system::OpenFile),
     /// What an extension knows by an address, and the engine without an object.
     Proxy(Value),
-    /// A key pressed for an action.
-    Key(Rc<str>),
+    /// An InputEvent, whose values are properties.
+    Event(Kind),
 }
 
 /// The engine class of an object, or the one an extension made of it.
@@ -234,6 +236,7 @@ impl Obj {
             "PackedScene" => Native::Scene(Default::default()),
             "PackedDataContainer" => Native::Packed(Default::default()),
             "PacketPeerUDP" => Native::Peer(Default::default()),
+            _ if vm::inherits(native, "InputEvent") => Native::Event(Kind::of(native)),
             _ if vm::inherits(native, "Node") => Native::Node(NodeData::new(native).into()),
             _ => Native::Plain,
         };
@@ -339,6 +342,9 @@ impl Obj {
         }
         if let Some(text) = self.extension_text() {
             return Ok(text.to_string());
+        }
+        if let Some(text) = self.show_event()? {
+            return Ok(text);
         }
         let id = self.show_id();
         let name = match &self.native_data {
@@ -476,6 +482,7 @@ impl Obj {
         match name {
             "resource_path" => return Ok(Some(Value::Str(self.resource_path()))),
             "resource_scene_unique_id" => return Ok(Some(Value::Str(self.unique_id()))),
+            "events" if self.is_native("Shortcut") => return Ok(Some(self.shortcut_events())),
             _ => {}
         }
         if let Some(v) = self.props.borrow().get(name) {
@@ -509,7 +516,7 @@ impl Obj {
             // What a file could set and didn't.
             _ if self.is_native("Resource")
                 && match self.native_data {
-                    Native::Plain => true,
+                    Native::Plain | Native::Event(_) => true,
                     Native::Sound(_) => self.kept_property("data").is_some(),
                     _ => false,
                 }
@@ -570,10 +577,16 @@ impl Obj {
                     self.set_unique_id(&value.to_text()?)?;
                     true
                 }
-                "resource_name" | "resource_local_to_scene" | "source_code" => {
+                "resource_name" => {
+                    self.keep_property(name, value);
+                    self.emit("changed", vec![])?;
+                    true
+                }
+                "resource_local_to_scene" | "source_code" => {
                     self.keep_property(name, value);
                     true
                 }
+                _ if self.is_input() => self.set_event_property(name, &value)?,
                 _ => false,
             },
         };
@@ -892,10 +905,25 @@ impl Obj {
             ("get_reference_count", []) => {
                 Value::Int((Rc::strong_count(&self.0) as i64 - 1).max(1))
             }
-            ("duplicate", rest) if is_resource && rest.iter().all(|v| !v.truthy()) => {
-                self.copy(false)?
+            ("duplicate", deep) if is_resource => {
+                let deep = deep.first().is_some_and(Value::truthy);
+                Value::Object(saver::duplicate(self, deep, Inside::BuiltIn)?)
             }
-            ("duplicate_deep", []) if is_resource => self.copy(true)?,
+            ("duplicate_deep", mode) if is_resource => {
+                let inside = match mode.first().map_or(Ok(1), Value::to_int)? {
+                    0 => Inside::None,
+                    1 => Inside::BuiltIn,
+                    2 => Inside::All,
+                    mode => {
+                        let why = format!(
+                            "Index p_deep_subresources_mode = {mode} is out of bounds \
+                             (RESOURCE_DEEP_DUPLICATE_MAX = 3)."
+                        );
+                        return refused(Some(Value::Empty(T::Object)), &why, "");
+                    }
+                };
+                Value::Object(saver::duplicate(self, true, inside)?)
+            }
             (_, []) if let Some(listed) = self.listed(name)? => listed,
             (_, args) => match self.call_class(name, args)? {
                 Some(value) => value,
@@ -967,16 +995,12 @@ impl Obj {
             }
             (Native::Peer(peer), ..) => return peer.borrow_mut().call(name, args).map(Some),
             (Native::File(file), ..) => return file.call(name, args),
-            (Native::Key(action), "is_action_pressed" | "is_action", [wanted]) => {
-                let wanted = wanted.to_text()?;
-                ensure!(
-                    super::main_loop::ACTIONS.contains(&&*wanted),
-                    "the input action {wanted} is unsupported"
-                );
-                Value::Bool(wanted == *action)
+            (Native::Event(_), ..) if let Some(value) = self.call_event(name, args)? => value,
+            _ if self.is_native("Shortcut")
+                && let Some(value) = self.call_shortcut(name, args)? =>
+            {
+                value
             }
-            (Native::Key(_), "is_pressed", []) => Value::Bool(true),
-            (Native::Key(_), "is_echo", []) => Value::Bool(false),
             // Its property is resource_name.
             (_, "get_name" | "set_name", _) if self.is_native("Resource") => {
                 let name = name.replace("name", "resource_name");
@@ -1012,7 +1036,7 @@ impl Obj {
                 Value::Nil
             }
             ("copy_from_resource", [other]) => match other {
-                Value::Object(other) => Value::Int(super::saver::copy(other, self)?),
+                Value::Object(other) => Value::Int(saver::copy(other, self)?),
                 _ => refused(
                     Value::Int(31),
                     "Condition \"p_resource.is_null()\" is true. Returning: \
@@ -1037,39 +1061,5 @@ impl Obj {
             );
         }
         Ok(held)
-    }
-
-    /// `Resource.duplicate`, for the fields scripts export.
-    fn copy(&self, deep: bool) -> Result<Value> {
-        let copy = match self.class.as_ref() {
-            Some(class) => match vm::instantiate(class, vec![])? {
-                Value::Object(copy) => copy,
-                _ => bail!("expected an object"),
-            },
-            None => {
-                ensure!(
-                    &*self.native == "Resource",
-                    "duplicating a {} is unsupported",
-                    self.native
-                );
-                Self::new("Resource", None)
-            }
-        };
-        let own = |value: &Value| match value {
-            Value::Array(_) | Value::Dict(_) => super::builtins::duplicate(value, deep),
-            _ => Ok(value.clone()),
-        };
-        for (name, value) in self.fields.borrow().iter() {
-            if self.class.as_ref().is_some_and(|c| c.is_exported(name)) {
-                copy.fields.borrow_mut().insert(name, own(value)?);
-            }
-        }
-        for (name, value) in self.metadata() {
-            copy.set_meta(&name, own(&value)?)?;
-        }
-        for (name, value) in self.props.borrow().iter() {
-            copy.props.borrow_mut().insert(name.clone(), value.clone());
-        }
-        Ok(Value::Object(copy))
     }
 }
