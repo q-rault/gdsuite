@@ -13,7 +13,7 @@ use crate::gdscript::{
     builtins, faults,
     faults::report,
     members::{Method, Property},
-    ops,
+    ops, saver,
     typing::convertible,
     value::{Arr, Callable, Dict, Value, text},
     vm,
@@ -496,12 +496,12 @@ interface! {
         value(v).hash().map_or_else(|e| { vm::record_error(e); 0 }, i64::from)
     }
     fn variant_hash_compare(a: *const Variant, b: *const Variant) -> u8 {
-        value(a).identical(&value(b)).into()
+        value(a).hash_compare(&value(b)).into()
     }
     fn variant_booleanize(v: *const Variant) -> u8 { value(v).truthy().into() }
     fn variant_duplicate(v: *const Variant, out: *mut Variant, deep: u8) {
         let copy = match value(v) {
-            v @ (Value::Array(_) | Value::Dict(_)) => builtins::duplicate(&v, deep != 0),
+            v @ (Value::Array(_) | Value::Dict(_)) => saver::duplicate_value(&v, (deep != 0).then_some(0)),
             v => Ok(v),
         };
         let copy = copy.unwrap_or_else(|e| { vm::record_error(e); Value::Nil });

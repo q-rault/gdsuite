@@ -132,17 +132,26 @@ struct Types {
 
 /// The hashes that only the extension API gives: those of built-in types and utility
 /// functions, and those methods had before. `conformance/hashes.py` says how they are written.
-fn hash_of(name: &str, hash: i64) -> Option<&'static str> {
+fn hashes_of(name: &str) -> Option<&'static str> {
     use std::sync::OnceLock;
     static HASHES: OnceLock<HashMap<&str, &str>> = OnceLock::new();
     let known = HASHES.get_or_init(|| {
         let lines = include_str!("hashes.txt").lines();
         lines.filter_map(|line| line.split_once(' ')).collect()
     });
-    known.get(name)?.split(' ').find_map(|known| {
+    known.get(name).copied()
+}
+fn hash_of(name: &str, hash: i64) -> Option<&'static str> {
+    hashes_of(name)?.split(' ').find_map(|known| {
         let end = known.find([':', '=']).unwrap_or(known.len());
         (known[..end].parse() == Ok(hash)).then(|| &known[end..])
     })
+}
+
+/// The hash of a method of a built-in type, or 0 when there is none.
+pub fn builtin_hash(name: &str) -> u32 {
+    let first = hashes_of(name).and_then(|known| known.split([' ', ':', '=']).next());
+    first.and_then(|hash| hash.parse().ok()).unwrap_or(0)
 }
 
 pub fn method_bind(class: &str, name: &str, hash: i64) -> Option<&'static Bind> {

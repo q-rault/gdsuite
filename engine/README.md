@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v21](#conformance-contract-v21)
+`--replay` and `--gdscript-test` all use it. [Contract v22](#conformance-contract-v22)
 describes what projects can do today.
 
 ## Run the project
@@ -578,7 +578,31 @@ Known limits:
 
 - A string can't hold half of a UTF-16 pair or a code past the last character, which a few of Godot's methods can make. The engine then stops.
 - `to_multibyte_char_buffer()` needs the name of an encoding on Linux, and the names depend on the system, as in Godot.
-- Arrays, dictionaries and packed arrays still lack a part of their methods.
+
+## Conformance contract v22
+
+Arrays, dictionaries, callables and signals have every method that scripts see, except for remote
+calls. Packed arrays have those that they share.
+
+| Area | Supported |
+| --- | --- |
+| Containers | The methods of `Array`, `Dictionary` and the ten packed arrays, with typed and read-only ones |
+| Order | The same sort as Godot, step by step, and so the same result for a comparison that contradicts itself |
+| Equality | The same rules for the kinds of text, for NaN, for whole and real numbers and for containers inside of each other |
+| Callables | What they tell of their object, method and arguments, whether bound or not, and on a built-in value |
+| Signals | Connections in order, counted, deferred, for one emission or with their source, and the result of `emit_signal` |
+| Errors | The same messages and results for what Godot refuses, such as an element of another type |
+
+The [containers](conformance/containers) project calls them all.
+Its 9,774 results and 3,708 errors and warnings must be the same.
+
+Known limits:
+
+- Godot sorts string names by their address, which changes from a run to the next. The engine sorts them as texts.
+- `Callable.rpc()` and `rpc_id()` stop the engine on a node.
+- Godot crashes when the function given to `map()` makes its array longer. The engine stops with an error.
+- A signal can't be made on a null object.
+- `to_byte_array()` and the methods that only `PackedByteArray` has are still to be done.
 
 ## Reproduce the comparison
 

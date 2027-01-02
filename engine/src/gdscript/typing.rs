@@ -50,6 +50,11 @@ fn is_packed(t: T) -> bool {
     super::value::packed_element(t).0 != T::Nil
 }
 
+/// Whether a container was made for elements of this type only.
+pub fn is_typed(ty: Option<&DataType>) -> bool {
+    ty.is_some_and(|ty| !ty.unknown && builtin(ty) != T::Nil)
+}
+
 /// How a value suits the type of what receives it.
 enum Fit {
     Same,
@@ -200,10 +205,7 @@ impl Value {
         match &**c {
             Callable::Method(v, name) => of(v, name),
             Callable::Lambda(l) => of(&l.owner(), &l.method()),
-            Callable::Utility(name) if super::builtins::is_gdscript_utility(name) => {
-                format!("@GDScript::{name}")
-            }
-            Callable::Utility(name) => format!("@GlobalScope::{name}"),
+            Callable::Utility(name) => name.to_string(),
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.target(),
             Callable::Resume(_) => "GDScriptFunctionState::_signal_callback".into(),
             Callable::Redraw(_) => "_redraw_callback".into(),
@@ -406,7 +408,9 @@ pub fn check_arguments(method: &Method, args: &[Value]) -> Result<()> {
 }
 /// Calls an engine method. An argument of the wrong type doesn't prevent it:
 /// the method runs with what Godot makes of it, and the call fails after.
-pub fn bound<V>(
+///
+/// What the method gives all the same is kept for `take_forced`.
+pub fn bound<V: Into<Option<Value>>>(
     method: &Method,
     args: &[Value],
     run: impl FnOnce(&[Value]) -> Result<V>,
@@ -420,22 +424,28 @@ pub fn bound<V>(
         let forced = forced.map(|(ty, v)| forced_to_engine(ty, v));
         let mut forced = forced.collect::<Result<Vec<_>>>()?;
         forced.extend(args.iter().skip(method.args.len()).cloned());
-        run(&forced)?;
+        let result = run(&forced)?.into();
+        drop(FORCED.replace(result));
     }
     Err(e)
+}
+thread_local! {
+    static FORCED: std::cell::RefCell<Option<Value>> = const { std::cell::RefCell::new(None) };
+}
+/// What the last method gave that was called with arguments it refuses.
+pub fn take_forced() -> Option<Value> {
+    FORCED.take()
 }
 /// What Godot makes of a value for this type, even when it refuses it.
 pub fn forced_to_engine(ty: &str, v: &Value) -> Result<Value> {
     if fits_engine(ty, v) {
         return Ok(v.clone());
     }
-    Ok(match (engine_type(ty).0, v) {
-        (T::String, v) => Value::Str(v.show()?.into()),
-        (T::Int, Value::Str(s) | Value::Name(s)) => Value::Int(super::strings::to_int(s)),
-        (T::Float, Value::Str(s) | Value::Name(s)) => Value::Float(super::strings::to_float(s)),
-        (T::Bool, v) => Value::Bool(v.truthy()),
-        (t, _) => super::ops::default(t),
-    })
+    match engine_type(ty).0 {
+        // One of another class.
+        T::Object => Ok(super::ops::default(T::Object)),
+        t => v.lenient(t),
+    }
 }
 /// Whether an argument or a property of this type takes the value.
 pub fn fits_engine(ty: &str, v: &Value) -> bool {

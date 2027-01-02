@@ -9,6 +9,7 @@ mod lend;
 mod objects;
 
 pub use abi::immortal;
+pub use binds::builtin_hash;
 pub use descriptor::{architecture, has_feature};
 pub use lend::{settle, take_back};
 pub use objects::{Extended, by_id};
@@ -451,6 +452,12 @@ impl Custom {
         match valid {
             0 => "<CallableCustom>".into(),
             _ => abi::from_text(&out),
+        }
+    }
+    pub fn hash(&self) -> u32 {
+        match self.0.hash {
+            Some(hash) => enter(|| unsafe { hash(self.0.userdata) }),
+            None => (self.0.userdata as usize as u64 >> 4) as u32,
         }
     }
     pub fn arity(&self) -> i64 {

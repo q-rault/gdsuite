@@ -376,7 +376,7 @@ fn contains(container: &Value, item: &Value) -> Result<Option<bool>> {
 }
 
 /// `<` and its relatives. `None` when the types have no order.
-fn compare(a: &Value, b: &Value) -> Option<Option<Ordering>> {
+pub fn compare(a: &Value, b: &Value) -> Option<Option<Ordering>> {
     use Value::*;
     Some(match (a, b) {
         (Int(a), Int(b)) => Some(a.cmp(b)),
@@ -384,16 +384,18 @@ fn compare(a: &Value, b: &Value) -> Option<Option<Ordering>> {
         (Int(_) | Float(_), Int(_) | Float(_)) => {
             a.to_float().ok()?.partial_cmp(&b.to_float().ok()?)
         }
-        (Str(a) | Name(a), Str(b) | Name(b)) => Some(a.chars().cmp(b.chars())),
-        (Math(t, a), Math(u, b)) if t == u && (vector(*t) || *t == T::Color) => {
-            a.iter().partial_cmp(b.iter())
-        }
+        // Godot orders names by their address, which no script can know.
+        (Str(a), Str(b)) | (Name(a), Name(b)) => Some(a.chars().cmp(b.chars())),
+        (Math(t, a), Math(u, b)) if t == u && vector(*t) => a.iter().partial_cmp(b.iter()),
+        (Empty(T::Rid), Empty(T::Rid)) => Some(Ordering::Equal),
         (Array(a), Array(b)) => {
             let (a, b) = (a.items.borrow(), b.items.borrow());
             for (a, b) in a.iter().zip(b.iter()) {
-                match compare(a, b)? {
-                    Some(Ordering::Equal) => {}
-                    order => return Some(order),
+                if before(a, b) {
+                    return Some(Some(Ordering::Less));
+                }
+                if before(b, a) {
+                    return Some(Some(Ordering::Greater));
                 }
             }
             Some(a.len().cmp(&b.len()))
@@ -402,39 +404,23 @@ fn compare(a: &Value, b: &Value) -> Option<Option<Ordering>> {
     })
 }
 
-/// The order `sort` uses: by value, then by type when values have no order.
-pub fn order(a: &Value, b: &Value) -> Result<bool> {
-    Ok(match compare(a, b) {
-        Some(order) => order == Some(Ordering::Less),
-        None => (a.kind() as u8) < (b.kind() as u8),
-    })
+/// How arrays sort: two values without an order are as good in any.
+pub fn less(a: &Value, b: &Value) -> Result<bool> {
+    Ok(compare(a, b) == Some(Some(Ordering::Less)))
 }
-
-/// A stable sort whose comparison can fail. `less` may come from a script and
-/// contradict itself, which the standard sorts are allowed to panic on.
-pub fn sort<I: Clone>(items: &mut [I], mut less: impl FnMut(&I, &I) -> Result<bool>) -> Result<()> {
-    let mut width = 1;
-    while width < items.len() {
-        for run in items.chunks_mut(width * 2) {
-            if run.len() <= width {
-                continue;
-            }
-            let (left, right) = (run[..width].to_vec(), run[width..].to_vec());
-            let (mut i, mut j) = (0, 0);
-            for slot in run.iter_mut() {
-                let take_right = i == left.len() || (j < right.len() && less(&right[j], &left[i])?);
-                *slot = if take_right {
-                    j += 1;
-                    right[j - 1].clone()
-                } else {
-                    i += 1;
-                    left[i - 1].clone()
-                };
-            }
-        }
-        width *= 2;
+/// `Variant::operator<`: by type, then by value.
+fn before(a: &Value, b: &Value) -> bool {
+    match a.kind() == b.kind() {
+        true => compare(a, b) == Some(Some(Ordering::Less)),
+        false => (a.kind() as u8) < (b.kind() as u8),
     }
-    Ok(())
+}
+/// `StringLikeVariantOrder`, which sorts keys: two kinds of text are one.
+pub fn order(a: &Value, b: &Value) -> Result<bool> {
+    Ok(match (a, b) {
+        (Value::Str(a) | Value::Name(a), Value::Str(b) | Value::Name(b)) => a.chars().lt(b.chars()),
+        _ => before(a, b),
+    })
 }
 
 /// Where a member sits among the components of a math value.
@@ -934,10 +920,10 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
             return Ok(Value::Dict(made.into()));
         }
         (T::Callable, [object, name]) => {
-            return Ok(Value::Callable(Rc::new(super::value::Callable::Method(
-                object.clone(),
-                name.to_text()?,
-            ))));
+            return super::callables::of_object(object, name.to_text()?);
+        }
+        (T::Signal, [Value::Nil | Value::Empty(T::Object), _]) => {
+            bail!("a signal of a null object is unsupported");
         }
         (T::Signal, [Value::Object(o), name]) => {
             return Ok(Value::Signal(o.clone(), name.to_text()?));
