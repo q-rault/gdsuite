@@ -566,6 +566,10 @@ pub fn from_utf16(units: &[u16]) -> Result<String> {
     read.map_err(|_| anyhow::anyhow!("text with half of a UTF-16 pair is unsupported"))
 }
 
+/// `String::is_valid_filename`.
+pub fn is_file_name(s: &str) -> bool {
+    !s.is_empty() && trimmed(s, true, true) == s && !s.contains(NOT_IN_FILES)
+}
 /// `String::utf8`, which stops at a zero and replaces what isn't UTF-8.
 pub fn from_utf8(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
@@ -1405,9 +1409,7 @@ pub fn method(s: &str, name: &str, args: &[Value]) -> Result<Option<Value>> {
         }
         "validate_node_name" => text(s.replace(['.', ':', '@', '/', '"', '%'], "_")),
         "validate_filename" => text(trimmed(s, true, true).replace(NOT_IN_FILES, "_")),
-        "is_valid_filename" => {
-            Value::Bool(!s.is_empty() && trimmed(s, true, true) == s && !s.contains(NOT_IN_FILES))
-        }
+        "is_valid_filename" => Value::Bool(is_file_name(s)),
         "is_valid_ascii_identifier" | "is_valid_identifier" => Value::Bool(
             !s.is_empty()
                 && !s.starts_with(|c: char| c.is_ascii_digit())

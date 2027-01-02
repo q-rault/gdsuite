@@ -3,9 +3,10 @@ use super::{
     classdb::typed,
     extension,
     faults::{failed, refused, report, warn},
+    marshalls,
     members::{Property, STORAGE},
     resource::written,
-    system,
+    strings, system,
     value::{Callable, Value, array, text},
     vm,
 };
@@ -320,7 +321,10 @@ pub fn load(source: &Source) -> Result<()> {
         *s = Settings::default();
         early.into_iter().for_each(|setting| s.register(setting));
     });
-    read(&read_bytes(source, "res://project.godot")?, "project.godot")?;
+    match source.has("res://project.binary") {
+        true => read_binary(&read_bytes(source, "res://project.binary")?)?,
+        false => read(&read_bytes(source, "res://project.godot")?, "project.godot")?,
+    }
     if !flag("application/config/disable_project_settings_override")? {
         // Next to the files of a directory, or to a pack.
         let near = match source {
@@ -384,6 +388,26 @@ fn read(bytes: &[u8], file: &str) -> Result<()> {
                 written(&value).with_context(|| format!("unsupported project setting {name}"))?;
             set(&name, value)?;
         }
+    }
+    Ok(())
+}
+
+/// The settings of an exported game: `ProjectSettings::_load_settings_binary`.
+fn read_binary(mut bytes: &[u8]) -> Result<()> {
+    let mut take = |size: usize| {
+        bytes
+            .split_off(..size)
+            .context("project.binary is truncated")
+    };
+    let word = |bytes: &[u8]| -> Result<u32> { Ok(u32::from_le_bytes(bytes.try_into()?)) };
+    ensure!(take(4)? == b"ECFG", "project.binary has another header");
+    for _ in 0..word(take(4)?)? {
+        let size = word(take(4)?)? as usize;
+        let name = strings::from_utf8(take(size)?);
+        let size = word(take(4)?)? as usize;
+        let value = marshalls::decode(take(size)?, true)?;
+        let (value, _) = value.with_context(|| format!("project.binary: unreadable {name}"))?;
+        set(&name, value)?;
     }
     Ok(())
 }

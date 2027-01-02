@@ -43,6 +43,7 @@ name = "pack-check"
 path = "{(HERE / 'check.rs').as_posix()}"
 [dependencies]
 anyhow = "1"
+indexmap = "2"
 """, encoding="utf-8")
     for action in ["test", "run"]:
         subprocess.run(["cargo", action], cwd=WORK, check=True, timeout=120)

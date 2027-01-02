@@ -3,11 +3,12 @@ use std::{collections::HashMap, fs, path::Path};
 
 use anyhow::{Context, Result, ensure};
 use gdanalyzer::{engine::GodotVersion, project::Project};
+use indexmap::IndexMap;
 
 pub(crate) enum Source {
     Directory(std::path::PathBuf),
     /// The files of a pack, and the folder it is in.
-    Pack(HashMap<String, Vec<u8>>, std::path::PathBuf),
+    Pack(IndexMap<String, Vec<u8>>, std::path::PathBuf),
 }
 
 impl Source {

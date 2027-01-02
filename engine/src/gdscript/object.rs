@@ -5,12 +5,11 @@ use super::{
     event::Kind,
     extension::{self, Extended},
     faults::{self, CallFaultKind, Fault, failed, refused, report},
-    ops,
+    files, folders, ops,
     resource::{self, Scene},
     saver::{self, Inside},
     settings, singletons,
     state::State,
-    system,
     tree::{self, NodeData, PREDELETE, Timer, Tree},
     typing,
     value::{Arr, Callable, Key, Value, packed_ints, text},
@@ -60,7 +59,8 @@ pub enum Native {
     /// What a PackedDataContainer packed, or a part of it.
     Packed(RefCell<Option<Rc<Packed>>>),
     Peer(RefCell<Peer>),
-    File(system::OpenFile),
+    File(files::File),
+    Folder(folders::Folder),
     /// What an extension knows by an address, and the engine without an object.
     Proxy(Value),
     /// An InputEvent, whose values are properties.
@@ -496,6 +496,12 @@ impl Obj {
                     .with_context(|| format!("{}.{name} is unsupported", self.native))
                     .map(Some);
             }
+            Native::File(file) if name == "big_endian" => {
+                return Ok(Some(Value::Bool(file.is_big_endian())));
+            }
+            Native::Folder(folder) if let Some(flag) = folder.flag(name) => {
+                return Ok(Some(Value::Bool(flag)));
+            }
             Native::Timer(timer) if name == "time_left" => {
                 return Ok(Some(Value::Float(timer.left.get())));
             }
@@ -588,6 +594,11 @@ impl Obj {
             Native::Node(_) => self.set_node_property(name, &value)?,
             Native::Tree(_) => self.set_tree_property(name, &value)?,
             Native::Singleton => singletons::set_property(&self.native, name, &value)?,
+            Native::File(file) if name == "big_endian" => {
+                file.set_big_endian(value.truthy())?;
+                true
+            }
+            Native::Folder(folder) => folder.set_flag(name, value.truthy()),
             Native::Scene(scene) if name == "_bundled" => {
                 let state = State::read(&value)?;
                 *scene.borrow_mut() = Rc::new(Scene::new(state)?);
@@ -1133,7 +1144,8 @@ impl Obj {
                 Value::Int(self.packed()?.map_or(0, |packed| packed.len() as i64))
             }
             (Native::Peer(peer), ..) => return peer.borrow_mut().call(name, args).map(Some),
-            (Native::File(file), ..) => return file.call(name, args),
+            (Native::File(file), ..) if let Some(value) = file.call(name, args)? => value,
+            (Native::Folder(folder), ..) if let Some(value) = folder.call(name, args)? => value,
             (Native::Event(_), ..) if let Some(value) = self.call_event(name, args)? => value,
             _ if self.is_native("Shortcut")
                 && let Some(value) = self.call_shortcut(name, args)? =>

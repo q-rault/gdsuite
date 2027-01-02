@@ -11,7 +11,7 @@ use anyhow::Result;
 use gdanalyzer::types::VariantType as T;
 
 /// What `decode_half` gives.
-fn from_half(half: u16) -> f64 {
+pub fn from_half(half: u16) -> f64 {
     let (sign, rest) = (u32::from(half & 0x8000) << 16, u32::from(half & 0x7fff));
     match rest >> 10 {
         // A denormal has the value of its bits.
@@ -24,7 +24,7 @@ fn from_half(half: u16) -> f64 {
     }
 }
 /// `make_half_float`, which loses the smallest numbers and their sign.
-fn to_half(n: f64) -> u16 {
+pub fn to_half(n: f64) -> u16 {
     let bits = (n as f32).to_bits();
     let sign = (bits >> 31 << 15) as u16;
     let (mantissa, exponent) = (bits & 0x7f_ffff, bits & 0x7f80_0000);

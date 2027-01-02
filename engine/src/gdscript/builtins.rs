@@ -3,7 +3,7 @@ use super::{
     callables, classdb, colors, dictionaries,
     extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    keys,
+    files, folders, keys,
     libm::{self, Libm},
     lists, marshalls, ops, random, saver, scalars, settings, sorting, spatial, strings, system,
     typing,
@@ -673,14 +673,27 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
             return Ok(found);
         }
     }
+    let found = match class {
+        "FileAccess" => files::call(name, &args)?,
+        "DirAccess" => folders::call(name, &args)?,
+        _ => None,
+    };
+    if let Some(found) = found {
+        return Ok(found);
+    }
     match (class, name, args.as_slice()) {
         ("Callable", "create", [receiver, name]) => callables::create(receiver, name.to_text()?),
         ("JSON", "stringify", [v]) => json(v).map(text),
         ("JSON", "parse_string", [v]) => json_parse(&v.to_text()?),
-        ("FileAccess", "open", [path, mode]) => system::open_file(&path.to_text()?, mode.to_int()?),
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
+        ("OS", "get_name", []) => Ok(text(match std::env::consts::OS {
+            "windows" => "Windows",
+            "linux" => "Linux",
+            "macos" => "macOS",
+            other => bail!("the name of {other} is unsupported"),
+        })),
         ("OS", "get_user_data_dir", []) => {
             let folder = system::globalize("user://")?;
             Ok(text(folder.strip_suffix('/').unwrap_or(&folder)))
@@ -734,9 +747,6 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
                 "Node.print_orphan_nodes() is unsupported when there are some"
             );
             Ok(Value::Nil)
-        }
-        ("FileAccess", "file_exists", [path]) => {
-            system::file_exists(&path.to_text()?).map(Value::Bool)
         }
         _ => bail!("{class}.{name}() is unsupported"),
     }

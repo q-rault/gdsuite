@@ -1,6 +1,6 @@
 //! Standalone, unencrypted Godot 4.8 PCKs with a trailing directory.
 use anyhow::{Context, Result, ensure};
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::fs;
 use std::path::Path;
 
@@ -16,7 +16,7 @@ fn validate(name: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn read(path: &Path) -> Result<HashMap<String, Vec<u8>>> {
+pub fn read(path: &Path) -> Result<IndexMap<String, Vec<u8>>> {
     decode(&fs::read(path)?).with_context(|| format!("reading {}", path.display()))
 }
 
@@ -32,7 +32,7 @@ fn offset(input: &mut &[u8]) -> Result<usize> {
     Ok(u64::from_le_bytes(take(input, 8)?.try_into()?).try_into()?)
 }
 
-fn decode(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>> {
+fn decode(bytes: &[u8]) -> Result<IndexMap<String, Vec<u8>>> {
     let mut header = bytes;
     ensure!(take(&mut header, 4)? == b"GDPC", "bad PCK magic");
     ensure!(word(&mut header)? == 4, "unsupported PCK format");
@@ -54,7 +54,7 @@ fn decode(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>> {
         .get(base..directory)
         .context("invalid PCK data range")?;
     let mut index = &bytes[directory..];
-    let mut files = HashMap::new();
+    let mut files = IndexMap::new();
     let mut budget = data.len();
     for _ in 0..word(&mut index)? {
         let len = word(&mut index)? as usize;
