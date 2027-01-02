@@ -33,6 +33,16 @@ use std::{
 const ONE_SHOT: i64 = 4;
 const DEFERRED: i64 = 1;
 const REFERENCE_COUNTED: i64 = 8;
+const APPEND_SOURCE: i64 = 16;
+
+/// `Object::SignalData::Slot`.
+#[derive(Clone)]
+struct Connection {
+    signal: Rc<str>,
+    callable: Value,
+    flags: i64,
+    references: i64,
+}
 
 /// What the engine keeps in an object of one of its classes.
 pub enum Native {
@@ -114,7 +124,9 @@ pub struct Object {
     pub ready: Cell<bool>,
     /// How many calls and signals of this object are running.
     locks: Cell<usize>,
-    connections: RefCell<Vec<(Rc<str>, Value, i64)>>,
+    connections: RefCell<Vec<Connection>>,
+    /// The signals of the script that something was connected to once.
+    used: RefCell<Vec<Rc<str>>>,
     pub native_data: Native,
     /// The calls of this object's functions that wait for a signal.
     waiting: RefCell<Vec<Weak<Task>>>,
@@ -258,6 +270,7 @@ impl Obj {
             ready: Cell::new(false),
             locks: Default::default(),
             connections: Default::default(),
+            used: Default::default(),
             native_data: data,
             waiting: Default::default(),
             task: Default::default(),
@@ -352,7 +365,16 @@ impl Obj {
             _ => "".into(),
         };
         let colon = if name.is_empty() { "" } else { ":" };
-        Ok(format!("{name}{colon}<{}#{id}>", self.native))
+        let object = format!("{name}{colon}<{}#{id}>", self.native);
+        if !self.is_native("Resource") {
+            return Ok(object);
+        }
+        // `Resource::_to_string`.
+        let named = self
+            .kept_property("resource_name")
+            .map_or(Ok("".into()), |v| v.to_text())?;
+        let space = if named.is_empty() { "" } else { " " };
+        Ok(format!("{named}{space}({}):{object}", self.resource_path()))
     }
 
     pub fn show_id(&self) -> i64 {
@@ -364,6 +386,9 @@ impl Obj {
         }
     }
 
+    pub fn has_native_method(&self, name: &str) -> bool {
+        vm::native_member(&self.native, |c| c.has_method(name).then_some(())).is_some()
+    }
     pub fn script_function(&self, name: &str) -> bool {
         self.class.as_ref().is_some_and(|c| c.has_function(name))
     }
@@ -600,115 +625,234 @@ impl Obj {
             || vm::native_member(&self.native, |c| c.has_signal(name).then_some(())).is_some()
     }
 
+    fn has_native_signal(&self, name: &str) -> bool {
+        (&*self.native == "GDScriptFunctionState" && name == "completed")
+            || vm::native_member(&self.native, |c| c.has_signal(name).then_some(())).is_some()
+    }
+
+    fn connection(&self, signal: &str, callable: &Value) -> Option<usize> {
+        let key = slot(callable);
+        let connections = self.connections.borrow();
+        let mut connections = connections.iter();
+        connections.position(|c| &*c.signal == signal && slot(&c.callable) == key)
+    }
+
     pub fn connect(&self, signal: &str, callable: Value, flags: i64) -> Result<Value> {
-        let refuse = |condition: &str, why: &str| {
-            let code =
-                format!("Condition \"{condition}\" is true. Returning: ERR_INVALID_PARAMETER");
+        let refuse = |code: &str, why: &str| {
+            let code = format!("{code} Returning: ERR_INVALID_PARAMETER");
             refused(Value::Int(31), &code, why)
         };
+        let Value::Callable(target) = &callable else {
+            return refuse(
+                "Condition \"p_callable.is_null()\" is true.",
+                &format!("Cannot connect to '{signal}': the provided callable is null."),
+            );
+        };
+        if target.is_standard() {
+            if !target.has_object() {
+                return refuse(
+                    "Parameter \"target_object\" is null.",
+                    &format!(
+                        "Cannot connect to '{signal}' to callable '{}': the callable object is \
+                         null.",
+                        callable.show()?
+                    ),
+                );
+            }
+        } else if !target.is_valid() {
+            return refuse(
+                "Condition \"!p_callable.is_valid()\" is true.",
+                &format!(
+                    "Cannot connect to '{signal}': the provided callable is not valid: '{}'.",
+                    callable.show()?
+                ),
+            );
+        }
         if !self.has_signal(signal) {
             return refuse(
-                "!signal_is_valid",
+                "Condition \"!signal_is_valid\" is true.",
                 &format!(
                     "In Object of type '{}': Attempt to connect nonexistent signal '{signal}' to \
                      callable '{}'.",
-                    self.described(),
-                    callable.target()
+                    self.native,
+                    callable.show()?
                 ),
             );
         }
-        if matches!(callable, Value::Empty(_)) {
-            return refuse(
-                "p_callable.is_null()",
-                &format!("Cannot connect to '{signal}': the provided callable is null."),
+        let counted = flags & REFERENCE_COUNTED != 0;
+        if let Some(at) = self.connection(signal, &callable) {
+            if counted {
+                self.connections.borrow_mut()[at].references += 1;
+                return Ok(Value::Int(0));
+            }
+            let why = format!(
+                "Signal '{signal}' is already connected to given callable '{}' in that object.",
+                callable.show()?
             );
+            return refuse("Method/function failed.", &why);
         }
-        if flags & REFERENCE_COUNTED == 0 && self.is_connected(signal, &callable) {
-            return refused(
-                Value::Int(31),
-                &format!(
-                    "Signal '{signal}' is already connected to given callable '{}' in that object.",
-                    callable.target()
-                ),
-                "",
-            );
+        if !self.has_native_signal(signal) && !self.was_used(signal) {
+            self.used.borrow_mut().push(signal.into());
         }
-        self.connections
-            .borrow_mut()
-            .push((signal.into(), callable, flags));
+        self.connections.borrow_mut().push(Connection {
+            signal: signal.into(),
+            callable,
+            flags,
+            references: i64::from(counted),
+        });
         Ok(Value::Int(0))
     }
 
+    /// Whether Godot still has an entry for a signal that nothing is connected to. It
+    /// keeps those of scripts.
+    fn was_used(&self, signal: &str) -> bool {
+        self.used.borrow().iter().any(|used| &**used == signal)
+    }
+
     pub fn disconnect(&self, signal: &str, callable: &Value) -> Result<()> {
-        let key = slot(callable);
-        let mut connections = self.connections.borrow_mut();
-        let at = connections
-            .iter()
-            .position(|(name, c, _)| &**name == signal && slot(c) == key);
-        let Some(at) = at else {
-            drop(connections);
-            return failed(
-                "!s->slot_map.has(*p_callable.get_base_comparator())",
+        if !matches!(callable, Value::Callable(_)) {
+            let why = format!("Cannot disconnect from '{signal}': the provided callable is null.");
+            let code = "Condition \"p_callable.is_null()\" is true. Returning: false";
+            return refused((), code, &why);
+        }
+        let Some(at) = self.connection(signal, callable) else {
+            let known = self.has_signal(signal);
+            let used = self
+                .connections
+                .borrow()
+                .iter()
+                .any(|c| &*c.signal == signal)
+                || self.was_used(signal);
+            let condition = match (known, used) {
+                (false, _) => {
+                    let why = format!(
+                        "Disconnecting nonexistent signal '{signal}' in '{}'.",
+                        self.show()?
+                    );
+                    return refused((), "Parameter \"s\" is null. Returning: false", &why);
+                }
+                (_, false) => "signal_is_valid",
+                _ => "!s->slot_map.has(*p_callable.get_base_comparator())",
+            };
+            return refused(
+                (),
+                &format!("Condition \"{condition}\" is true. Returning: false"),
                 &format!(
                     "Attempt to disconnect a nonexistent connection from '{}'. Signal: '{signal}', \
                      callable: '{}'.",
                     self.show()?,
-                    callable.target()
+                    callable.show()?
                 ),
             );
         };
-        let gone = connections.remove(at);
-        drop(connections);
-        drop(gone);
+        let mut connections = self.connections.borrow_mut();
+        connections[at].references -= 1;
+        if connections[at].references <= 0 {
+            let gone = connections.remove(at);
+            drop(connections);
+            drop(gone);
+        }
         Ok(())
     }
 
-    pub fn is_connected(&self, signal: &str, callable: &Value) -> bool {
-        let key = slot(callable);
-        self.connections
-            .borrow()
-            .iter()
-            .any(|(name, c, _)| &**name == signal && slot(c) == key)
+    fn nonexistent(&self, signal: &str) -> Result<bool> {
+        if self.has_signal(signal) {
+            return Ok(false);
+        }
+        let why = format!("Nonexistent signal: '{signal}'.");
+        refused(false, "Method/function failed. Returning: false", &why)
+    }
+    pub fn is_connected(&self, signal: &str, callable: &Value) -> Result<bool> {
+        if !matches!(callable, Value::Callable(_)) {
+            let why = format!(
+                "Cannot determine if connected to '{signal}': the provided callable is null."
+            );
+            let code = "Condition \"p_callable.is_null()\" is true. Returning: false";
+            return refused(false, code, &why);
+        }
+        match self.connection(signal, callable) {
+            Some(_) => Ok(true),
+            None => self.nonexistent(signal),
+        }
     }
     pub fn connections(&self) -> Vec<(Rc<str>, Value, i64)> {
-        self.connections.borrow().clone()
+        let connections = self.connections.borrow();
+        let all = connections.iter().cloned();
+        all.map(|c| (c.signal, c.callable, c.flags)).collect()
     }
-    pub fn has_connections(&self, signal: &str) -> bool {
-        self.connections.borrow().iter().any(|c| &*c.0 == signal)
-    }
-
-    pub fn emit(&self, signal: &str, args: Vec<Value>) -> Result<()> {
-        let _lock = self.lock();
-        let snapshot: Vec<_> = self
+    pub fn has_connections(&self, signal: &str) -> Result<bool> {
+        let connected = self
             .connections
             .borrow()
             .iter()
-            .filter(|(name, ..)| &**name == signal)
-            .map(|(_, c, flags)| (c.clone(), *flags))
-            .collect();
+            .any(|c| &*c.signal == signal);
+        match connected {
+            true => Ok(true),
+            false => self.nonexistent(signal),
+        }
+    }
+
+    pub fn emit(&self, signal: &str, args: Vec<Value>) -> Result<()> {
+        self.emit_signal(signal, args).map(drop)
+    }
+
+    /// `Object::emit_signalp`, with the error it gives.
+    pub fn emit_signal(&self, signal: &str, args: Vec<Value>) -> Result<i64> {
+        const UNAVAILABLE: i64 = 2;
+        const METHOD_NOT_FOUND: i64 = 37;
+        let connections = self.connections.borrow();
+        let connected = connections.iter().filter(|c| &*c.signal == signal);
+        let snapshot: Vec<_> = connected.cloned().collect();
+        drop(connections);
+        if snapshot.is_empty() {
+            if self.was_used(signal) {
+                return Ok(0);
+            }
+            if self.class.is_some() && !self.has_signal(signal) {
+                let why = format!("Can't emit non-existing signal \"{signal}\".");
+                let code = "Condition \"!signal_is_valid && script_instance && \
+                            !script_instance->get_script()->has_script_signal(p_name)\" is true. \
+                            Returning: ERR_UNAVAILABLE";
+                report(code, &why);
+            }
+            return Ok(UNAVAILABLE);
+        }
+        let _lock = self.lock();
         // One-shot connections go first, so that a handler can emit again.
-        self.connections
-            .borrow_mut()
-            .retain(|(name, _, flags)| &**name != signal || flags & ONE_SHOT == 0);
-        for (callable, flags) in snapshot {
-            if !callable.is_alive() {
+        for c in snapshot.iter().filter(|c| c.flags & ONE_SHOT != 0) {
+            self.disconnect(signal, &c.callable)?;
+        }
+        let mut error = 0;
+        for Connection {
+            callable, flags, ..
+        } in snapshot
+        {
+            let Value::Callable(target) = &callable else {
+                continue;
+            };
+            if !target.is_valid() {
                 continue;
             }
-            if flags & DEFERRED != 0 {
-                vm::defer(callable, args.clone());
-            } else {
-                let result = vm::call_value(&callable, args.clone());
-                faults::or_call_fault(result, |fault| {
-                    let why = fault.of_callable(&callable);
-                    report(
-                        &format!("Error calling from signal '{signal}' to callable: {why}."),
-                        "",
-                    );
-                    Value::Nil
-                })?;
+            let mut args = args.clone();
+            if flags & APPEND_SOURCE != 0
+                && let Some(at) = args.len().checked_sub(target.unbound())
+            {
+                args.insert(at, Value::Object(self.clone()));
             }
+            if flags & DEFERRED != 0 {
+                vm::defer(callable, args);
+                continue;
+            }
+            let result = vm::call_value(&callable, args);
+            faults::or_call_fault(result, |fault| {
+                let why = fault.of_callable(&callable);
+                let why = format!("Error calling from signal '{signal}' to callable: {why}.");
+                report(&why, "");
+                error = METHOD_NOT_FOUND;
+                Value::Nil
+            })?;
         }
-        Ok(())
+        Ok(error)
     }
 
     /// The type of this object, as errors write it.
@@ -843,16 +987,11 @@ impl Obj {
                 Value::Nil
             }
             ("is_connected", [signal, callable]) => {
-                Value::Bool(self.is_connected(&signal.to_text()?, callable))
+                Value::Bool(self.is_connected(&signal.to_text()?, callable)?)
             }
+            ("has_connections", [signal]) => Value::Bool(self.has_connections(&signal.to_text()?)?),
             ("emit_signal", [signal, rest @ ..]) => {
-                let signal = signal.to_text()?;
-                if self.has_signal(&signal) {
-                    self.emit(&signal, rest.to_vec())?;
-                    Value::Int(0)
-                } else {
-                    Value::Int(2)
-                }
+                Value::Int(self.emit_signal(&signal.to_text()?, rest.to_vec())?)
             }
             ("notify_property_list_changed", []) => {
                 self.emit("property_list_changed", vec![])?;

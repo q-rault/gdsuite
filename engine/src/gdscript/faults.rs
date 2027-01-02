@@ -196,19 +196,6 @@ pub fn or_call_fault<V>(result: Result<V>, tell: impl FnOnce(&CallFault) -> V) -
     }
 }
 
-/// For a call whose failure Godot reports in a way the engine doesn't follow.
-pub fn or_unsupported<V>(result: Result<V>, what: &str) -> Result<V> {
-    result.map_err(|e| match e.downcast_ref::<Fault>() {
-        Some(Fault::Call(fault)) => {
-            anyhow::anyhow!(
-                "{what} can't make its call ({}): unsupported",
-                fault.reason()
-            )
-        }
-        _ => e,
-    })
-}
-
 // ---- Output ----
 
 /// What a GDScript test prints, as Godot's test runner gathers it.

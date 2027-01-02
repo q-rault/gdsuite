@@ -211,6 +211,30 @@ pub fn duplicate(object: &Obj, deep: bool, inside: Inside) -> Result<Obj> {
     .resource(object)
 }
 
+/// How many arrays and dictionaries Godot follows inside of each other.
+const MAX_RECURSION: usize = 100;
+
+/// `Variant::duplicate`, or `duplicate_deep` with a `Resource.DeepDuplicateMode`. Without
+/// one, the copy shares everything.
+pub fn duplicate_value(value: &Value, mode: Option<i64>) -> Result<Value> {
+    let mut copies = Copies {
+        deep: mode.is_some(),
+        inside: match mode {
+            None | Some(0) => Inside::None,
+            Some(1) => Inside::BuiltIn,
+            Some(2) => Inside::All,
+            Some(mode) => bail!("the duplication mode {mode} is unsupported"),
+        },
+        made: vec![],
+    };
+    match value {
+        Value::Object(object) if object.is_native("Resource") && !object.freed.get() => {
+            copies.resource(object).map(Value::Object)
+        }
+        value => copies.nested(value, 0),
+    }
+}
+
 struct Copies {
     deep: bool,
     inside: Inside,
@@ -287,7 +311,74 @@ impl Copies {
                 }
                 Value::Dict(copy.into())
             }
-            Value::Packed(..) if self.deep => super::builtins::duplicate(value, false)?,
+            Value::Packed(..) if self.deep => self.nested(value, 0)?,
+            _ => value.clone(),
+        })
+    }
+
+    /// `Variant::recursive_duplicate`, where the limit of its recursion is.
+    fn nested(&mut self, value: &Value, depth: usize) -> Result<Value> {
+        if let Value::Packed(t, a) = value {
+            let items = a.items.borrow().clone();
+            return Ok(Value::Packed(
+                *t,
+                Rc::new(Arr {
+                    items: items.into(),
+                    ..Default::default()
+                }),
+            ));
+        }
+        if matches!(value, Value::Array(_) | Value::Dict(_)) && depth > MAX_RECURSION {
+            report("Max recursion reached", "");
+        }
+        let (full, deep) = (depth > MAX_RECURSION, self.deep);
+        let mut inner = |v: &Value| match v {
+            Value::Object(object)
+                if self.inside != Inside::None
+                    && object.is_native("Resource")
+                    && !object.freed.get() =>
+            {
+                let made = self.made.iter().find(|(from, _)| from.is(object));
+                Ok(Value::Object(match made {
+                    Some((_, copy)) => copy.clone(),
+                    None => self.resource(object)?,
+                }))
+            }
+            Value::Class(_) if self.inside != Inside::None => {
+                bail!("duplicating a GDScript is unsupported")
+            }
+            v => self.nested(v, depth + 1),
+        };
+        Ok(match value {
+            Value::Array(a) => {
+                let items = match (full, deep) {
+                    (true, _) => vec![],
+                    (_, false) => a.items.borrow().clone(),
+                    _ => {
+                        let items = a.items.borrow().clone();
+                        items.iter().map(&mut inner).collect::<Result<_>>()?
+                    }
+                };
+                Value::Array(Rc::new(Arr {
+                    items: items.into(),
+                    ty: a.ty.clone(),
+                    ..Default::default()
+                }))
+            }
+            Value::Dict(d) => {
+                let copy = Dict {
+                    ty: d.ty.clone(),
+                    ..Default::default()
+                };
+                let entries: Vec<_> = d.map.borrow().values().cloned().collect();
+                for (key, value) in entries.into_iter().filter(|_| !full) {
+                    match deep {
+                        true => copy.set(inner(&key)?, inner(&value)?)?,
+                        false => copy.set(key, value)?,
+                    }
+                }
+                Value::Dict(copy.into())
+            }
             _ => value.clone(),
         })
     }

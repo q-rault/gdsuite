@@ -621,7 +621,7 @@ pub fn call(name: &str, args: &[Value]) -> Result<Option<Value>> {
 /// A copy, so that changing the value doesn't change its default.
 fn copied(value: &Value) -> Result<Value> {
     match value {
-        Value::Array(_) | Value::Dict(_) => super::builtins::duplicate(value, false),
+        Value::Array(_) | Value::Dict(_) => super::saver::duplicate_value(value, None),
         _ => Ok(value.clone()),
     }
 }

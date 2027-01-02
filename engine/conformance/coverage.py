@@ -201,22 +201,23 @@ VERIFIED = [
     ("Resource", ["duplicate", "duplicate_deep"], "saving/copies.gd"),
 ]
 BUILTIN_METHODS = [
-    ("Array", ["assign"], "gdscript/errors/assign.gd"),
-    ("Dictionary", ["assign"], "gdscript/errors/assign.gd"),
-    ("Signal", ["connect", "emit"], "mutations/carrier.gd"),
-    ("Callable", ["call_deferred"], "frames/world.gd"),
-    ("Array", ["map"], "scenes/world.gd"),
     ("NodePath", ["is_absolute", "get_name_count", "get_name", "get_subname_count", "get_subname",
                   "get_concatenated_names", "get_concatenated_subnames", "slice", "get_as_property_path", "hash",
                   "is_empty"], "strings/rest.gd"),
-    ("Array", ["hash"], "gdscript/members.gd"),
-    ("Dictionary", ["hash"], "gdscript/members.gd"),
+    ("Callable", ["create", "callv", "is_null", "is_custom", "is_standard", "is_valid", "get_object", "get_object_id",
+                  "get_method", "get_argument_count", "get_bound_arguments_count", "get_bound_arguments",
+                  "get_unbound_arguments_count", "hash", "bindv", "unbind", "call", "call_deferred", "bind"],
+     "containers/callables.gd"),
+    ("Signal", ["is_null", "get_object", "get_object_id", "get_name", "connect", "disconnect", "is_connected",
+                "get_connections", "has_connections", "emit"], "containers/callables.gd"),
 ]
 # The types whose every method is compared, with ordinary and odd values.
 MATHS = ["Vector2", "Vector2i", "Rect2", "Rect2i", "Vector3", "Vector3i", "Transform2D", "Vector4", "Vector4i", "Plane",
          "Quaternion", "AABB", "Basis", "Transform3D", "Projection", "Color"]
 # The methods of text that strings/methods.gd leaves to rest.gd, as the static ones.
 REST = {"format", "join", "to_multibyte_char_buffer"}
+# The methods of packed arrays that are about their bytes.
+BYTES = {"to_byte_array"}
 FUNCTIONS = [
     (["sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "atan2", "asinh", "acosh", "atanh", "sqrt",
       "fmod", "fposmod", "posmod", "floor", "floorf", "floori", "ceil", "ceilf", "ceili", "round", "roundf", "roundi",
@@ -229,6 +230,8 @@ FUNCTIONS = [
      "maths/rest.gd"),
     (["print", "var_to_bytes", "bytes_to_var"], "core/values.gd"),
     (["maxi", "mini", "str"], "relay/relay.gd"),
+    (["is_same"], "containers/rest.gd"),
+    (["seed", "var_to_str"], "containers/methods.gd"),
     (["is_instance_valid"], "changes/world.gd"),
     (["hash", "type_string"], "gdscript/members.gd"),
 ]
@@ -308,6 +311,12 @@ def measure_api(api):
             check_used([f'"{m["name"]}"' for m in methods if m["name"] not in rest], "strings/methods.gd")
             check_used([f".{name}(" for name in rest], "strings/rest.gd")
             verified_builtins += len(methods)
+        elif cls["name"] in ("Array", "Dictionary") or cls["name"].startswith("Packed"):
+            # What only PackedByteArray has is about bytes too.
+            common = builtins["PackedInt32Array"] if cls["name"] == "PackedByteArray" else builtins[cls["name"]]
+            used = [name for name in builtins[cls["name"]] if name in common and name not in BYTES]
+            check_used([f'"{name}"' for name in used], "containers/methods.gd")
+            verified_builtins += len(used)
     functions = {f["name"] for f in api["utility_functions"]}
     for used, source in FUNCTIONS:
         check_used(used, source)

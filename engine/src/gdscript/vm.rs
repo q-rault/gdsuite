@@ -312,7 +312,7 @@ impl Class {
         self.outer.is_some()
     }
     /// The function a script can call on the class itself.
-    fn static_function(self: &Rc<Self>, name: &str) -> Option<(Rc<Class>, NodeId, bool)> {
+    pub fn static_function(self: &Rc<Self>, name: &str) -> Option<(Rc<Class>, NodeId, bool)> {
         let (class, m) = self.find(name)?;
         let is_static = match &class.script.tree[m.node].kind {
             Kind::Function(f) => f.is_static,
@@ -767,6 +767,7 @@ pub fn create(native: &str) -> Result<Obj> {
 pub fn forget_objects() {
     RT.with(|rt| {
         super::input::forget_objects();
+        drop(typing::take_forced());
         drop(rt.tree.take());
         drop(rt.autoloads.take());
         drop(rt.singletons.take());
@@ -918,16 +919,17 @@ impl Lambda {
             None => Value::Class(self.class.clone()),
         }
     }
-    pub fn name(&self) -> String {
-        let tree = &self.class.script.tree;
-        match tree.function(self.function).identifier {
-            Some(id) => format!("{}(lambda)", tree.name_of(id)),
-            None => "<anonymous lambda>(lambda)".into(),
-        }
+    /// Its text.
+    pub fn show(&self) -> String {
+        let of_self = if self.this.is_some() { "self " } else { "" };
+        format!("{}({of_self}lambda)", self.method())
     }
     pub fn method(&self) -> String {
-        let name = self.name();
-        name.trim_end_matches("(lambda)").into()
+        let tree = &self.class.script.tree;
+        match tree.function(self.function).identifier {
+            Some(id) => tree.name_of(id),
+            None => "<anonymous lambda>".into(),
+        }
     }
     pub fn arity(&self) -> usize {
         self.class
@@ -950,6 +952,9 @@ pub struct Task {
 }
 
 impl Task {
+    pub fn state(&self) -> &Obj {
+        &self.state
+    }
     pub fn is_waiting(&self) -> bool {
         self.routine.borrow().is_some()
     }
@@ -1113,6 +1118,7 @@ pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
         return Err(faults::call(CallFaultKind::NoInstance, args.len()));
     };
     match &**c {
+        Callable::Method(Value::Nil, _) => Err(faults::call(CallFaultKind::NoInstance, args.len())),
         Callable::Method(receiver, name) => call_locked(receiver, name, args),
         Callable::Lambda(l) => {
             if !l.is_alive() {

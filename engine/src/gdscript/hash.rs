@@ -1,7 +1,9 @@
 //! `Variant::hash`. Only an object has one that changes from a run to the next.
 use super::{
+    extension::builtin_hash,
     faults::report,
-    value::{Value, packed_element, rows},
+    object::Obj,
+    value::{Callable, Value, packed_element, rows},
 };
 use anyhow::{Result, bail};
 use gdanalyzer::types::VariantType as T;
@@ -152,6 +154,33 @@ fn packed(t: T, items: &[Value]) -> Result<u32> {
     Ok(finish(h))
 }
 
+impl Callable {
+    fn hash(&self) -> Result<u32> {
+        let method = |id: i64, name: &str| finish(long(id as u64, string(name)));
+        let object = |o: &Obj, name: &str| method(o.show_id(), name);
+        Ok(match self {
+            Self::Method(Value::Nil, name) => method(0, name),
+            Self::Method(Value::Object(o), name) => object(o, name),
+            Self::Method(Value::Class(class), name) => method(class.id as i64, name),
+            Self::Method(v @ Value::Native(_), _) => {
+                bail!("the hash of a method of {} is unsupported", v.described())
+            }
+            Self::Method(v, name) => {
+                let method = builtin_hash(&format!("{}.{name}", v.kind().name()));
+                long(method.into(), v.hash()?)
+            }
+            Self::Utility(name) => string(name),
+            Self::Bind(inner, _) | Self::Unbind(inner, _) => inner.hash()?,
+            Self::Resume(task) => object(task.state(), "_signal_callback"),
+            Self::Custom(custom) => custom.hash(),
+            // Godot takes addresses here.
+            Self::Redraw(o) => object(o, "_redraw_callback"),
+            Self::SettingsChanged => string("_emit_changed"),
+            Self::Lambda(_) => integer(std::ptr::from_ref(self) as u64),
+        })
+    }
+}
+
 impl Value {
     pub fn hash(&self) -> Result<u32> {
         self.nested_hash(0)
@@ -189,6 +218,9 @@ impl Value {
             Self::Empty(T::Object | T::Rid) => integer(0),
             // That of the empty name, then the object it doesn't have.
             Self::Empty(T::Callable) => finish(long(0, string(""))),
+            Self::Empty(T::Signal) => long(0, string("")),
+            Self::Signal(o, name) => long(o.show_id() as u64, string(name)),
+            Self::Callable(c) => c.hash()?,
             // Godot takes the address of the object.
             Self::Object(o) if o.freed.get() => integer(0),
             Self::Object(o) => integer(o.id),

@@ -1,8 +1,8 @@
 //! What a PackedDataContainer holds: a copy of an array or a dictionary that
 //! nothing can change.
 use super::{
-    builtins::duplicate,
     object::{Native, Obj},
+    saver::duplicate_value,
     value::Value,
 };
 use anyhow::{Result, bail, ensure};
@@ -54,7 +54,7 @@ impl Item {
     }
     fn copied(&self) -> Result<Self> {
         Ok(match self {
-            Self::Plain(v @ Value::Packed(..)) => Self::Plain(duplicate(v, false)?),
+            Self::Plain(v @ Value::Packed(..)) => Self::Plain(duplicate_value(v, None)?),
             Self::Plain(v) => Self::Plain(v.clone()),
             Self::Nested(inner) => Self::Nested(inner.clone()),
         })

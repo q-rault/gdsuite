@@ -126,11 +126,18 @@ pub enum Key {
     Int(i64),
     Float(u64),
     Text(Rc<str>),
+    /// A StringName inside of an array, where it is not the String.
+    Name(Rc<str>),
     Path(Rc<str>),
     Math(T, Vec<u64>),
     List(T, Vec<Key>),
     Pointer(usize, Rc<str>),
     Custom(extension::CustomKey),
+    /// A callable with bound arguments, or without the last ones when negative. Which
+    /// ones are bound doesn't matter.
+    Bound(Box<Key>, isize),
+    /// A method of a built-in value, by its hash.
+    Hash(u32),
 }
 
 pub fn text(s: impl AsRef<str>) -> Value {
@@ -159,6 +166,12 @@ impl Arr {
         match (packed, &self.ty) {
             (Some(t), _) => {
                 let (element, _) = packed_element(t);
+                let v = match (t, v) {
+                    (T::PackedByteArray | T::PackedInt32Array, Value::Float(f)) => {
+                        Value::Int(super::scalars::to_i32(f).into())
+                    }
+                    (_, v) => v,
+                };
                 let v = v.cast(element)?;
                 Ok(match (t, v) {
                     (T::PackedByteArray, Value::Int(i)) => Value::Int(i as u8 as i64),
@@ -482,7 +495,15 @@ impl Value {
 
     pub fn key(&self) -> Key {
         let pointer = |p: usize| Key::Pointer(p, "".into());
-        let bits = |f: f64| if f == 0. { 0 } else { f.to_bits() };
+        let bits = |f: f64| match f {
+            0. => 0,
+            f if f.is_nan() => f64::NAN.to_bits(),
+            f => f.to_bits(),
+        };
+        let inside = |v: &Self| match v {
+            Self::Name(s) => Key::Name(s.clone()),
+            v => v.key(),
+        };
         match self {
             Self::Nil | Self::Empty(T::Object) => Key::Nil,
             Self::Empty(t) => Key::Pointer(0, t.name().into()),
@@ -492,16 +513,22 @@ impl Value {
             Self::Str(s) | Self::Name(s) => Key::Text(s.clone()),
             Self::Path(s) => Key::Path(s.clone()),
             Self::Math(t, c) => Key::Math(*t, c.iter().map(|f| bits(*f)).collect()),
-            Self::Array(a) | Self::Packed(_, a) => Key::List(
-                self.kind(),
-                a.items.borrow().iter().map(Self::key).collect(),
-            ),
+            // A NaN inside is not even itself: only the same container has the same key.
+            Self::Array(a) if a.items.borrow().iter().any(Self::is_nan) => {
+                Key::Pointer(Rc::as_ptr(a) as usize, "nan".into())
+            }
+            Self::Dict(d) if d.map.borrow().values().any(|(_, v)| v.is_nan()) => {
+                Key::Pointer(Rc::as_ptr(d) as usize, "nan".into())
+            }
+            Self::Array(a) | Self::Packed(_, a) => {
+                Key::List(self.kind(), a.items.borrow().iter().map(inside).collect())
+            }
             Self::Dict(d) => Key::List(
                 T::Dictionary,
                 d.map
                     .borrow()
                     .iter()
-                    .flat_map(|(k, (_, v))| [k.clone(), v.key()])
+                    .flat_map(|(k, (_, v))| [k.clone(), inside(v)])
                     .collect(),
             ),
             Self::Object(o) => pointer(o.id as usize),
@@ -513,7 +540,18 @@ impl Value {
                 Callable::Method(Self::Class(c), name) => {
                     Key::Pointer(Rc::as_ptr(c) as usize, name.clone())
                 }
-                Callable::Utility(name) => Key::Pointer(0, name.clone()),
+                Callable::Method(Self::Nil, name) => Key::Pointer(0, name.clone()),
+                Callable::Method(Self::Native(class), name) => {
+                    Key::Pointer(2, format!("{class}.{name}").into())
+                }
+                Callable::Method(..) => Key::Hash(self.hash().unwrap_or(0)),
+                Callable::Utility(name) => Key::Pointer(3, name.clone()),
+                Callable::Bind(inner, bound) => {
+                    Key::Bound(inner.key().into(), bound.len() as isize)
+                }
+                Callable::Unbind(inner, count) => {
+                    Key::Bound(inner.key().into(), -(*count as isize))
+                }
                 Callable::Custom(_) => Key::Custom(extension::CustomKey(c.clone())),
                 _ => pointer(Rc::as_ptr(c) as *const u8 as usize),
             },
@@ -529,19 +567,11 @@ impl Value {
             (Self::Float(a), Self::Float(b)) => a == b,
             (Self::Math(t, a), Self::Math(u, b)) => t == u && a == b,
             (Self::Path(a), Self::Str(b)) | (Self::Str(b), Self::Path(a)) => a == b,
-            (Self::Array(a), Self::Array(b)) => {
-                Rc::ptr_eq(a, b) || {
-                    let (a, b) = (a.items.borrow(), b.items.borrow());
-                    a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| a.identical(b))
-                }
-            }
-            (Self::Dict(a), Self::Dict(b)) => {
-                Rc::ptr_eq(a, b) || {
-                    let (a, b) = (a.map.borrow(), b.map.borrow());
-                    a.len() == b.len()
-                        && a.iter()
-                            .all(|(k, (_, v))| b.get(k).is_some_and(|(_, w)| v.identical(w)))
-                }
+            (Self::Array(a), Self::Array(b)) => Self::equal_items(a, b, 0),
+            (Self::Dict(a), Self::Dict(b)) => Self::equal_entries(a, b, 0),
+            (Self::Packed(t, a), Self::Packed(u, b)) => {
+                let (a, b) = (a.items.borrow(), b.items.borrow());
+                t == u && a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| a.same(b))
             }
             (Self::Nil | Self::Empty(T::Object), Self::Object(o))
             | (Self::Object(o), Self::Nil | Self::Empty(T::Object)) => o.freed.get(),
@@ -549,22 +579,101 @@ impl Value {
         }
     }
 
-    /// How containers compare their elements: also by type.
+    /// `==` between values of the same type.
     pub fn identical(&self, other: &Self) -> bool {
         self.kind() == other.kind() && self.same(other)
+    }
+    /// `Variant::hash_compare`: the same type and value, where NaN is itself.
+    pub fn hash_compare(&self, other: &Self) -> bool {
+        self.strict(other, 0, true)
+    }
+    /// How containers compare their elements. There only the NaN of a float, and not that
+    /// of a vector or a packed array, is different from itself.
+    fn strict(&self, other: &Self, depth: i64, semantic: bool) -> bool {
+        let close = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+        self.kind() == other.kind()
+            && match (self, other) {
+                (Self::Float(a), Self::Float(b)) if semantic => close(*a, *b),
+                (Self::Math(_, a), Self::Math(_, b)) => {
+                    a.iter().zip(b.iter()).all(|(a, b)| close(*a, *b))
+                }
+                (Self::Packed(_, a), Self::Packed(_, b)) => {
+                    let (a, b) = (a.items.borrow(), b.items.borrow());
+                    a.len() == b.len()
+                        && a.iter()
+                            .zip(b.iter())
+                            .all(|(a, b)| a.strict(b, depth, true))
+                }
+                (Self::Array(a), Self::Array(b)) => Self::equal_items(a, b, depth),
+                (Self::Dict(a), Self::Dict(b)) => Self::equal_entries(a, b, depth),
+                _ => self.same(other),
+            }
+    }
+    /// Two containers deeper than the limit are the same.
+    fn too_deep(depth: i64) -> bool {
+        const MAX_RECURSION: i64 = 100;
+        if depth > MAX_RECURSION {
+            super::faults::report("Max recursion reached", "");
+        }
+        depth > MAX_RECURSION
+    }
+    /// `Array::recursive_equal`. Each level counts for two.
+    fn equal_items(a: &Rc<Arr>, b: &Rc<Arr>, depth: i64) -> bool {
+        if Rc::ptr_eq(a, b) {
+            return true;
+        }
+        let (a, b) = (a.items.borrow(), b.items.borrow());
+        a.len() == b.len()
+            && (Self::too_deep(depth)
+                || a.iter()
+                    .zip(b.iter())
+                    .all(|(a, b)| a.strict(b, depth + 2, false)))
+    }
+    /// `Dictionary::recursive_equal`.
+    pub fn equal_entries(a: &Rc<Dict>, b: &Rc<Dict>, depth: i64) -> bool {
+        if Rc::ptr_eq(a, b) {
+            return true;
+        }
+        let (a, b) = (a.map.borrow(), b.map.borrow());
+        a.len() == b.len()
+            && (Self::too_deep(depth)
+                || a.iter().all(|(key, (_, v))| {
+                    b.get(key)
+                        .is_some_and(|(_, w)| w.strict(v, depth + 2, false))
+                }))
     }
 
     /// How arrays search: both kinds of text are the same, and NaN is itself.
     pub fn found(&self, wanted: &Self) -> bool {
         match (self, wanted) {
             (Self::Str(a) | Self::Name(a), Self::Str(b) | Self::Name(b)) => a == b,
-            (Self::Float(a), Self::Float(b)) if a.is_nan() && b.is_nan() => true,
-            _ => self.identical(wanted),
+            _ => self.hash_compare(wanted),
         }
+    }
+
+    fn is_nan(&self) -> bool {
+        matches!(self, Self::Float(f) if f.is_nan())
     }
 
     /// What `print` and `str` show.
     pub fn show(&self) -> Result<String> {
+        self.show_inside(0)
+    }
+    /// `Variant::stringify`, this many containers deep.
+    fn show_inside(&self, depth: usize) -> Result<String> {
+        const MAX_RECURSION: usize = 100;
+        if depth > MAX_RECURSION {
+            let (kind, short) = match self {
+                Self::Array(_) => ("array", "[...]"),
+                Self::Dict(_) => ("dictionary", "{ ... }"),
+                _ => ("", ""),
+            };
+            if !kind.is_empty() {
+                let why = format!("Maximum {kind} recursion reached!");
+                super::faults::report(&why, "");
+                return Ok(short.into());
+            }
+        }
         let real = |f: f64| num_real(f, true, true);
         let vector = |c: &[f64]| {
             let parts: Vec<_> = c.iter().map(|f| real(*f)).collect();
@@ -614,14 +723,23 @@ impl Value {
             },
             Self::Array(a) | Self::Packed(_, a) => {
                 let items = a.items.borrow().clone();
-                let parts: Vec<_> = items.iter().map(Self::nested).collect::<Result<_>>()?;
+                let parts: Vec<_> = items
+                    .iter()
+                    .map(|v| v.nested(depth + 1))
+                    .collect::<Result<_>>()?;
                 format!("[{}]", parts.join(", "))
             }
             Self::Dict(d) => {
                 let pairs: Vec<_> = d.map.borrow().values().cloned().collect();
                 let parts: Vec<_> = pairs
                     .iter()
-                    .map(|(k, v)| Ok(format!("{}: {}", k.nested()?, v.nested()?)))
+                    .map(|(k, v)| {
+                        Ok(format!(
+                            "{}: {}",
+                            k.nested(depth + 1)?,
+                            v.nested(depth + 1)?
+                        ))
+                    })
                     .collect::<Result<_>>()?;
                 if parts.is_empty() {
                     "{  }".into()
@@ -634,9 +752,15 @@ impl Value {
             Self::Empty(T::Callable) => "null::null".into(),
             Self::Empty(_) => "null::[signal]".into(),
             Self::Object(o) => o.show()?,
-            Self::Class(c) => format!("<GDScript#{}>", c.id),
+            Self::Class(c) => format!("({}):<GDScript#{}>", c.resource_path(), c.id),
             Self::Native(_) => bail!("text of an engine class is unsupported"),
-            Self::Signal(o, name) => format!("{}::[signal]{name}", o.class_name()),
+            Self::Signal(o, name) if o.freed.get() => format!("null::[signal]{name}"),
+            Self::Signal(o, name) => {
+                let file = o.class.as_ref().map(|class| class.file());
+                let file = file.filter(|file| !file.is_empty());
+                let script = file.map_or_else(String::new, |file| format!("({file})"));
+                format!("{}{script}::[signal]{name}", o.class_name())
+            }
             Self::Callable(c) => match &**c {
                 Callable::Method(Self::Object(o), name) if o.freed.get() => {
                     format!("null::{name}")
@@ -653,8 +777,9 @@ impl Value {
                 Callable::Method(Self::Native(_), name) => {
                     format!("GDScriptNativeClass::{name}")
                 }
+                Callable::Method(Self::Nil, name) => format!("null::{name}"),
                 Callable::Method(v, name) => format!("{}::{name}", v.kind().name()),
-                Callable::Lambda(l) => l.name(),
+                Callable::Lambda(l) => l.show(),
                 Callable::Utility(name) => {
                     let scope = if super::builtins::is_gdscript_utility(name) {
                         "@GDScript"
@@ -672,12 +797,57 @@ impl Value {
         })
     }
 
-    fn nested(&self) -> Result<String> {
+    fn nested(&self, depth: usize) -> Result<String> {
         Ok(match self {
             Self::Str(s) => format!("\"{}\"", escape(s)),
             Self::Name(s) => format!("&\"{}\"", escape(s)),
             Self::Path(s) => format!("^\"{}\"", escape(s)),
-            _ => self.show()?,
+            _ => self.show_inside(depth)?,
+        })
+    }
+
+    /// The conversion that `Variant` has in C++, which gives a default value when there
+    /// is none.
+    pub fn lenient(&self, t: T) -> Result<Self> {
+        if self.kind() == t || t == T::Nil {
+            return Ok(self.clone());
+        }
+        Ok(match (t, self) {
+            (T::Bool, _) => Self::Bool(self.truthy()),
+            (T::Int, Self::Str(s)) => Self::Int(super::strings::to_int(s)),
+            (T::Float, Self::Str(s)) => Self::Float(super::strings::to_float(s)),
+            (T::Int | T::Float, Self::Bool(_) | Self::Int(_) | Self::Float(_)) => {
+                self.clone().cast(t)?
+            }
+            (T::String, _) => text(self.show()?),
+            (T::StringName, Self::Str(s)) => Self::Name(s.clone()),
+            (T::Color, Self::Int(i)) => {
+                // `Color::hex`, of the red in the highest byte.
+                let parts = (*i as u32).to_be_bytes();
+                super::vectors::value(t, super::colors::hex(parts))
+            }
+            (
+                T::Vector2 | T::Vector2i | T::Vector3 | T::Vector3i | T::Vector4 | T::Vector4i,
+                Self::Math(
+                    T::Vector2 | T::Vector2i | T::Vector3 | T::Vector3i | T::Vector4 | T::Vector4i,
+                    c,
+                ),
+            ) => {
+                let size = components(t).map_or(0, |(size, _)| size);
+                let all = c.iter().copied().chain(std::iter::repeat(0.));
+                math(t, all.take(size))
+            }
+            (T::Basis | T::Quaternion, Self::Math(T::Transform3D, c)) => {
+                math(T::Basis, c[..9].iter().copied()).lenient(t)?
+            }
+            (T::Quaternion, Self::Math(T::Basis, _)) => {
+                super::ops::construct(t, vec![self.clone()])?
+            }
+            (T::Projection, Self::Math(T::Basis | T::Quaternion | T::Transform2D, _)) => {
+                self.lenient(T::Transform3D)?.lenient(t)?
+            }
+            _ if typing::convertible(self.kind(), t) => self.clone().cast(t)?,
+            _ => super::ops::default(t),
         })
     }
 
@@ -716,14 +886,16 @@ impl Value {
                 super::ops::construct(t, vec![self])?
             }
             (T::Color, Self::Str(_)) => super::ops::construct(t, vec![self])?,
+            (T::Color, Self::Int(_)) => self.lenient(t)?,
             (T::Array, Self::Packed(_, a)) => array(a.items.borrow().clone()),
             (_, Self::Array(a)) if packed_element(t).0 != T::Nil => {
                 let target = Arr::default();
                 for item in a.items.borrow().iter() {
-                    let item = match packed_element(t).0 {
-                        T::String => text(item.show()?),
-                        _ => target.element(Some(t), item.clone())?,
+                    let item = match (packed_element(t).0, item) {
+                        (T::Int, Self::Float(_)) => item.clone(),
+                        (wanted, _) => item.lenient(wanted)?,
                     };
+                    let item = target.element(Some(t), item)?;
                     target.items.borrow_mut().push(item);
                 }
                 Self::Packed(t, target.into())

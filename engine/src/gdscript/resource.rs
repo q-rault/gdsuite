@@ -690,7 +690,7 @@ pub fn assign(object: &Obj, key: &str, value: Value) -> Result<()> {
     // Every instance gets its own arrays and dictionaries.
     let is_container = matches!(value, Value::Array(_) | Value::Dict(_));
     let value = match is_container {
-        true => super::builtins::duplicate(&value, false)?,
+        true => super::saver::duplicate_value(&value, None)?,
         false => value,
     };
     if let Some(name) = key.strip_prefix("metadata/") {
@@ -965,7 +965,7 @@ impl Scene {
                 // They join those that the property has.
                 Value::Dict(paths) => {
                     let current = vm::get_member(&Value::Object(node.clone()), &property)?;
-                    let Value::Dict(dict) = super::builtins::duplicate(&current, false)? else {
+                    let Value::Dict(dict) = super::saver::duplicate_value(&current, None)? else {
                         bail!("expected a dictionary in {property}")
                     };
                     let holds_nodes = |i: usize| {

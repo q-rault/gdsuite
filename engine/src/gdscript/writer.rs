@@ -3,7 +3,7 @@
 use super::{
     extension::engine,
     faults::report,
-    grisu, ops, system,
+    grisu, ops, sorting, system,
     value::{
         Value, components, escape, escape_multiline, num, packed_element, rows, type_name, typed,
     },
@@ -31,15 +31,6 @@ pub fn var_to_str(value: &Value) -> Result<String> {
         encode: None,
     };
     writer.text(value)
-}
-
-/// `StringLikeVariantOrder`: by type, but for texts, then by value.
-fn key_order(a: &Value, b: &Value) -> Result<bool> {
-    let is_text = |v: &Value| matches!(v.kind(), T::String | T::StringName);
-    match a.kind() == b.kind() || is_text(a) && is_text(b) {
-        true => ops::order(a, b),
-        false => Ok((a.kind() as u8) < (b.kind() as u8)),
-    }
 }
 
 impl Writer<'_> {
@@ -159,7 +150,7 @@ impl Writer<'_> {
                     *out += &format!("Dictionary[{key}, {value}](");
                 }
                 let mut pairs: Vec<_> = d.map.borrow().values().cloned().collect();
-                ops::sort(&mut pairs, |(a, _), (b, _)| key_order(a, b))?;
+                sorting::sort(&mut pairs, |(a, _), (b, _)| ops::order(a, b))?;
                 out.push('{');
                 if !too_deep && !pairs.is_empty() {
                     for (i, (key, value)) in pairs.iter().enumerate() {
