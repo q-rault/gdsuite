@@ -6,10 +6,16 @@ use libloading::{Library, Symbol};
 use std::{
     ffi::{CStr, c_char, c_void},
     ptr,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
-use crate::desktop::Frame;
+use crate::{
+    desktop::{
+        CAPTURED, Event, FRAME, Frame, Key, LEFT, MIDDLE, Modifiers, Mouse, RIGHT, THUMB_1,
+        THUMB_2, WHEEL_DOWN, WHEEL_LEFT, WHEEL_RIGHT, WHEEL_UP, wheel,
+    },
+    keymap,
+};
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 180;
@@ -32,10 +38,16 @@ struct AudioSpec {
 
 // SDL_Event is a 56-byte union on x86-64. Only read the active member's
 // fields, never padding or the unused tail of a shorter event.
+#[derive(Clone, Copy)]
 #[repr(C)]
-union Event {
+union Raw {
     kind: u32,
     key: KeyboardEvent,
+    text: TextEvent,
+    window: WindowEvent,
+    motion: MotionEvent,
+    button: ButtonEvent,
+    wheel: WheelEvent,
     storage: [u64; 7],
 }
 
@@ -48,8 +60,63 @@ struct KeyboardEvent {
     state: u8,
     repeat: u8,
     padding: [u8; 2],
-    scancode: i32,
-    sym: i32,
+    scancode: u32,
+    sym: u32,
+    modifiers: u16,
+}
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct TextEvent {
+    kind: u32,
+    timestamp: u32,
+    window_id: u32,
+    text: [u8; 32],
+}
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct WindowEvent {
+    kind: u32,
+    timestamp: u32,
+    window_id: u32,
+    event: u8,
+}
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct MotionEvent {
+    kind: u32,
+    timestamp: u32,
+    window_id: u32,
+    which: u32,
+    state: u32,
+    at: [i32; 2],
+    by: [i32; 2],
+}
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct ButtonEvent {
+    kind: u32,
+    timestamp: u32,
+    window_id: u32,
+    which: u32,
+    button: u8,
+    state: u8,
+    clicks: u8,
+    padding: u8,
+    at: [i32; 2],
+}
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct WheelEvent {
+    kind: u32,
+    timestamp: u32,
+    window_id: u32,
+    which: u32,
+    by: [i32; 2],
 }
 
 // Keep each SDL symbol beside its C signature. Symbol borrows the library
@@ -89,7 +156,17 @@ bindings! {
     UpdateTexture(Handle, *const c_void, *const c_void, i32) -> i32;
     RenderCopy(Handle, Handle, *const c_void, *const c_void) -> i32;
     RenderPresent(Handle);
-    WaitEventTimeout(*mut Event, i32) -> i32;
+    WaitEventTimeout(*mut Raw, i32) -> i32;
+    PollEvent(*mut Raw) -> i32;
+    GetMouseState(*mut i32, *mut i32) -> u32;
+    GetModState() -> u32;
+    SetRelativeMouseMode(i32) -> i32;
+    SetWindowGrab(Handle, i32);
+    ShowCursor(i32) -> i32;
+    CreateSystemCursor(u32) -> Handle;
+    SetCursor(Handle);
+    FreeCursor(Handle);
+    WarpMouseInWindow(Handle, i32, i32);
     OpenAudioDevice(*const c_char, i32, *const AudioSpec, *mut AudioSpec, i32) -> u32;
     CloseAudioDevice(u32);
     QueueAudio(u32, *const c_void, u32) -> i32;
@@ -114,6 +191,7 @@ struct Desktop<'a> {
     renderer: Handle,
     texture: Handle,
     audio: u32,
+    cursor: Handle,
 }
 
 impl<'a> Desktop<'a> {
@@ -124,6 +202,7 @@ impl<'a> Desktop<'a> {
             renderer: ptr::null_mut(),
             texture: ptr::null_mut(),
             audio: 0,
+            cursor: ptr::null_mut(),
         };
         let s = &host.sdl;
         const CENTERED: i32 = 0x2fff_0000;
@@ -202,27 +281,213 @@ impl<'a> Desktop<'a> {
         Ok(())
     }
 
-    /// The next event, or the next frame when its time comes.
-    fn wait(&self, frame: Instant) -> Input {
-        let mut event = Event { storage: [0; 7] };
-        let left = frame.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Input::Action("frame");
-        }
-        // SAFETY: the union has SDL_Event size and alignment. WaitEventTimeout
-        // initializes the tag on success and key fields only for key events.
-        unsafe {
-            if (self.sdl.WaitEventTimeout)(&mut event, left.as_millis() as i32 + 1) == 0 {
-                return Input::Action("frame");
+    /// Every event until the next frame.
+    fn gather(&self, frame: Instant, events: &mut Vec<Raw>) -> Result<()> {
+        loop {
+            let mut event = Raw { storage: [0; 7] };
+            // SAFETY: the union has SDL_Event size and alignment.
+            while unsafe { (self.sdl.PollEvent)(&mut event) } != 0 {
+                events.push(event);
             }
-            match event.kind {
-                0x100 => Input::Exit,   // SDL_QUIT
-                0x200 => Input::Redraw, // SDL_WINDOWEVENT, including expose
-                0x300 => keydown(event.key.sym, event.key.repeat),
-                _ => Input::Ignore,
+            let left = frame.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(());
+            }
+            // SAFETY: as above.
+            if unsafe { (self.sdl.WaitEventTimeout)(&mut event, left.as_millis() as i32 + 1) } != 0
+            {
+                events.push(event);
             }
         }
     }
+
+    /// Does what the project wants of the mouse.
+    fn set_mouse(&mut self, mouse: &Mouse) {
+        // The cursors of SDL for the shapes of Godot.
+        const SHAPES: [u32; 17] = [0, 1, 11, 3, 2, 4, 9, 0, 10, 8, 7, 6, 5, 9, 8, 7, 0];
+        let shape = usize::try_from(mouse.cursor).ok();
+        let shape = shape.and_then(|i| SHAPES.get(i)).copied().unwrap_or(0);
+        let s = &self.sdl;
+        // SAFETY: the window is open, and the old cursor is no longer in use
+        // when it is freed.
+        unsafe {
+            (s.SetRelativeMouseMode)((mouse.mode == CAPTURED).into());
+            (s.SetWindowGrab)(self.window, mouse.is_held().into());
+            (s.ShowCursor)(mouse.is_shown().into());
+            let cursor = (s.CreateSystemCursor)(shape);
+            if !cursor.is_null() {
+                (s.SetCursor)(cursor);
+                if !self.cursor.is_null() {
+                    (s.FreeCursor)(self.cursor);
+                }
+                self.cursor = cursor;
+            }
+        }
+    }
+    fn held(&self) -> Held {
+        let mut at = [0; 2];
+        let [x, y] = &mut at;
+        // SAFETY: both pointers are to integers.
+        let (buttons, modifiers) =
+            unsafe { ((self.sdl.GetMouseState)(x, y), (self.sdl.GetModState)()) };
+        Held {
+            at,
+            buttons: mask(buttons),
+            modifiers: modifiers_of(modifiers),
+        }
+    }
+}
+
+/// What is pressed, and where the mouse is.
+#[derive(Clone, Copy, Default)]
+struct Held {
+    at: [i32; 2],
+    buttons: i64,
+    modifiers: Modifiers,
+}
+
+const CENTER: [i32; 2] = [WIDTH * SCALE / 2, HEIGHT * SCALE / 2];
+
+/// The buttons of SDL are left, middle, right and the two of the thumb.
+fn button(sdl: u32) -> Option<i64> {
+    [LEFT, MIDDLE, RIGHT, THUMB_1, THUMB_2]
+        .get(sdl.checked_sub(1)? as usize)
+        .copied()
+}
+fn mask(state: u32) -> i64 {
+    (1..=5)
+        .filter(|i| state & 1 << (i - 1) != 0)
+        .filter_map(button)
+        .fold(0, |mask, button| mask | 1 << (button - 1))
+}
+fn modifiers_of(state: u32) -> Modifiers {
+    Modifiers {
+        shift: state & 0x3 != 0,
+        ctrl: state & 0xc0 != 0,
+        alt: state & 0x300 != 0,
+        meta: state & 0xc00 != 0,
+    }
+}
+
+/// A key, and the characters that came with it.
+fn key(event: &KeyboardEvent, text: &str) -> Vec<Event> {
+    const PLACE: u32 = 1 << 30; // SDLK_SCANCODE_MASK
+    let place = keymap::at_usb(event.scancode);
+    let code = match event.sym {
+        0x20..=0x7e => keymap::label(event.sym, 0),
+        sym if sym & PLACE != 0 => keymap::at_usb(sym & !PLACE),
+        // Backspace, tab, enter, escape and delete are where they always are.
+        _ => place,
+    };
+    let label = match event.sym & PLACE {
+        0 => keymap::label(event.sym, code),
+        _ => code,
+    };
+    if code == 0 && place == 0 && text.is_empty() {
+        return vec![];
+    }
+    let pressed = event.kind == 0x300;
+    let key = |character: Option<char>| {
+        Event::Key(Key {
+            pressed,
+            echo: event.repeat != 0,
+            code,
+            place,
+            label,
+            unicode: character.map_or(0, |c| keymap::written(c.into())),
+            location: match event.scancode {
+                224..=227 => 1,
+                228..=231 => 2,
+                _ => 0,
+            },
+            modifiers: modifiers_of(event.modifiers.into()),
+        })
+    };
+    let mut events: Vec<_> = text.chars().map(|c| key(Some(c))).collect();
+    if events.is_empty() {
+        events.push(key(None));
+    }
+    events
+}
+/// The text of an event, up to its zero.
+fn text(event: &Raw) -> String {
+    // SAFETY: the caller has read the kind of an SDL_TEXTINPUT.
+    let bytes = unsafe { event.text.text };
+    let bytes = bytes.split(|byte| *byte == 0).next().unwrap_or_default();
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// The events of Godot in those of SDL.
+fn translate(raw: &[Raw], held: Held, is_captured: bool) -> Vec<Event> {
+    let mut events = vec![];
+    let mut raw = raw.iter().peekable();
+    while let Some(event) = raw.next() {
+        // SAFETY: each kind is read through its own member.
+        unsafe {
+            match event.kind {
+                0x100 => events.push(Event::Close),
+                0x200 => match event.window.event {
+                    10 => events.push(Event::Hover(true)),
+                    11 => events.push(Event::Hover(false)),
+                    12 => events.push(Event::Focus(true)),
+                    13 => events.push(Event::Focus(false)),
+                    _ => {}
+                },
+                0x300 | 0x301 => {
+                    let next = raw.next_if(|next| event.kind == 0x300 && next.kind == 0x303);
+                    let text = next.map(text).unwrap_or_default();
+                    events.extend(key(&event.key, &text));
+                }
+                // What an input method wrote.
+                0x303 => events.extend(text(event).chars().map(|c| {
+                    Event::Key(Key {
+                        pressed: true,
+                        unicode: keymap::written(c.into()),
+                        ..Default::default()
+                    })
+                })),
+                0x400 => {
+                    let motion = event.motion;
+                    let at = if is_captured { CENTER } else { motion.at };
+                    events.push(Event::Motion {
+                        at: at.map(|v| v as f32),
+                        by: motion.by.map(|v| v as f32),
+                        mask: mask(motion.state),
+                        modifiers: held.modifiers,
+                    });
+                }
+                0x401 | 0x402 => {
+                    let Some(button) = button(event.button.button.into()) else {
+                        continue;
+                    };
+                    let pressed = event.kind == 0x401;
+                    events.push(Event::Button {
+                        button,
+                        pressed,
+                        double: pressed && event.button.clicks.is_multiple_of(2),
+                        mask: held.buttons,
+                        factor: 1.,
+                        at: event.button.at.map(|v| v as f32),
+                        modifiers: held.modifiers,
+                    });
+                }
+                0x403 => {
+                    let [x, y] = event.wheel.by;
+                    for (by, negative, positive) in
+                        [(x, WHEEL_LEFT, WHEEL_RIGHT), (y, WHEEL_DOWN, WHEEL_UP)]
+                    {
+                        let button = if by < 0 { negative } else { positive };
+                        for _ in 0..by.unsigned_abs().min(100) {
+                            let at = held.at.map(|v| v as f32);
+                            events.extend(wheel(button, 1., at, held.buttons, held.modifiers));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    events
 }
 
 impl Drop for Desktop<'_> {
@@ -233,6 +498,9 @@ impl Drop for Desktop<'_> {
         unsafe {
             if self.audio != 0 {
                 (s.CloseAudioDevice)(self.audio);
+            }
+            if !self.cursor.is_null() {
+                (s.FreeCursor)(self.cursor);
             }
             if !self.texture.is_null() {
                 (s.DestroyTexture)(self.texture);
@@ -264,64 +532,48 @@ fn check_frame(pixels: &[u32]) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug, PartialEq)]
-enum Input {
-    Exit,
-    Redraw,
-    Action(&'static str),
-    Ignore,
-}
-
-fn keydown(sym: i32, repeat: u8) -> Input {
-    if repeat != 0 {
-        return Input::Ignore;
-    }
-    // SDL arrow keycodes are scancodes with SDLK_SCANCODE_MASK set.
-    match sym {
-        27 => Input::Exit,
-        0x4000_004f => Input::Action("ui_right"),
-        0x4000_0050 => Input::Action("ui_left"),
-        0x4000_0051 => Input::Action("ui_down"),
-        0x4000_0052 => Input::Action("ui_up"),
-        _ => Input::Ignore,
-    }
-}
-
-pub fn play(mut step: impl FnMut(&str) -> Result<Frame>) -> Result<()> {
-    let Some((mut pixels, mut sound)) = step("start")? else {
+pub fn play(mut step: impl FnMut(Vec<Event>) -> Result<Option<Frame>>) -> Result<()> {
+    let Some(mut frame) = step(vec![])? else {
         return Ok(());
     };
-    check_frame(&pixels)?;
+    check_frame(&frame.pixels)?;
     // SAFETY: load the system SDL2 SONAME on the desktop thread. All SDL
     // resources and symbols drop before the library can be unloaded.
     let lib = unsafe { Library::new("libSDL2-2.0.so.0") }
         .context("install the SDL2 runtime (libSDL2-2.0.so.0) for desktop play")?;
     let mut host = Desktop::open(&lib)?;
-    host.draw(&pixels)?;
-    let mut next_frame = Instant::now();
+    host.draw(&frame.pixels)?;
+    if frame.mouse != Mouse::default() {
+        host.set_mouse(&frame.mouse);
+    }
+    let mut next = Instant::now();
     loop {
-        if let Some(wav) = sound.take() {
+        if let Some(wav) = frame.sound.take() {
             host.queue(&wav)?;
         }
-        match host.wait(next_frame) {
-            Input::Exit => return Ok(()),
-            Input::Redraw => host.draw(&pixels)?,
-            Input::Action(name) => {
-                if name == "frame" {
-                    next_frame = Instant::now() + Duration::from_millis(16);
-                }
-                let Some((new, heard)) = step(name)? else {
-                    return Ok(());
-                };
-                check_frame(&new)?;
-                sound = heard;
-                if new != pixels {
-                    pixels = new;
-                    host.draw(&pixels)?;
-                }
-            }
-            Input::Ignore => {}
+        let mut raw = vec![];
+        host.gather(next, &mut raw)?;
+        next = (next + FRAME).max(Instant::now());
+        let events = translate(&raw, host.held(), frame.mouse.mode == CAPTURED);
+        let Some(new) = step(events)? else {
+            return Ok(());
+        };
+        check_frame(&new.pixels)?;
+        if new.mouse != frame.mouse {
+            host.set_mouse(&new.mouse);
         }
+        if let Some([x, y]) = new.warp
+            && new.mouse.mode != CAPTURED
+        {
+            // SAFETY: the window is open.
+            unsafe { (host.sdl.WarpMouseInWindow)(host.window, x as i32, y as i32) };
+        }
+        // SAFETY: every event starts with its kind. SDL_WINDOWEVENT covers
+        // a window that needs to be drawn again.
+        if new.pixels != frame.pixels || raw.iter().any(|event| unsafe { event.kind } == 0x200) {
+            host.draw(&new.pixels)?;
+        }
+        frame = new;
     }
 }
 
@@ -329,18 +581,119 @@ pub fn play(mut step: impl FnMut(&str) -> Result<Frame>) -> Result<()> {
 mod tests {
     use super::*;
 
+    use crate::gdscript::keys::find;
+
+    fn pressed(kind: u32, scancode: u32, sym: u32, modifiers: u16, repeat: u8) -> Raw {
+        let key = KeyboardEvent {
+            kind,
+            timestamp: 0,
+            window_id: 1,
+            state: 0,
+            repeat,
+            padding: [0; 2],
+            scancode,
+            sym,
+            modifiers,
+        };
+        Raw { key }
+    }
+    fn typed(written: &str) -> Raw {
+        let mut text = [0; 32];
+        text[..written.len()].copy_from_slice(written.as_bytes());
+        let text = TextEvent {
+            kind: 0x303,
+            timestamp: 0,
+            window_id: 1,
+            text,
+        };
+        Raw { text }
+    }
+
     #[test]
-    fn keyboard_actions_ignore_repeats() {
-        for (code, action) in ["ui_right", "ui_left", "ui_down", "ui_up"]
+    fn keys_have_their_code_their_place_and_their_text() {
+        let raw = [
+            pressed(0x300, 20, u32::from('a'), 1, 0),
+            typed("A"),
+            pressed(0x301, 20, u32::from('a'), 0, 0),
+            pressed(0x300, 31, 0xe9, 0, 1),
+            typed("é"),
+            pressed(0x300, 82, 1 << 30 | 82, 0, 0),
+            pressed(0x300, 228, 1 << 30 | 228, 0xc0, 0),
+            typed("ô"),
+            pressed(0x300, 41, 27, 0, 0),
+        ];
+        let keys: Vec<_> = translate(&raw, Held::default(), false)
             .into_iter()
-            .enumerate()
-        {
-            let sym = 0x4000_004f + code as i32;
-            assert_eq!(keydown(sym, 0), Input::Action(action));
-            assert_eq!(keydown(sym, 1), Input::Ignore);
-        }
-        assert_eq!(keydown(27, 0), Input::Exit);
-        assert_eq!(keydown(32, 0), Input::Ignore);
+            .map(|event| match event {
+                Event::Key(key) => key,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        let of = |f: fn(&Key) -> i64| keys.iter().map(f).collect::<Vec<_>>();
+        let (a, two) = (find("A"), find("2"));
+        let (up, ctrl, escape) = (find("Up"), find("Ctrl"), find("Escape"));
+        assert_eq!(of(|k| k.code), [a, a, two, up, ctrl, escape]);
+        assert_eq!(
+            of(|k| k.place),
+            [find("Q"), find("Q"), two, up, ctrl, escape]
+        );
+        assert_eq!(of(|k| k.label), [a, a, 0xc9, up, ctrl, escape]);
+        assert_eq!(of(|k| k.unicode), [0x41, 0, 0xe9, 0, 0xf4, 0]);
+        assert_eq!(of(|k| k.location), [0, 0, 0, 0, 2, 0]);
+        assert_eq!(of(|k| k.pressed.into()), [1, 0, 1, 1, 1, 1]);
+        assert_eq!(of(|k| k.echo.into()), [0, 0, 1, 0, 0, 0]);
+        assert!(keys[0].modifiers.shift && keys[4].modifiers.ctrl);
+    }
+
+    #[test]
+    fn the_mouse_has_the_buttons_of_godot() {
+        let button = |kind, button, clicks| Raw {
+            button: ButtonEvent {
+                kind,
+                timestamp: 0,
+                window_id: 1,
+                which: 0,
+                button,
+                state: 0,
+                clicks,
+                padding: 0,
+                at: [3, 4],
+            },
+        };
+        let wheel = Raw {
+            wheel: WheelEvent {
+                kind: 0x403,
+                timestamp: 0,
+                window_id: 1,
+                which: 0,
+                by: [0, -2],
+            },
+        };
+        let held = Held {
+            buttons: mask(0b110),
+            ..Default::default()
+        };
+        assert_eq!(held.buttons, 0b110);
+        let raw = [button(0x401, 3, 2), button(0x402, 2, 1), wheel];
+        let found: Vec<_> = translate(&raw, held, false)
+            .into_iter()
+            .map(|event| match event {
+                Event::Button {
+                    button,
+                    pressed,
+                    double,
+                    mask,
+                    ..
+                } => (button, pressed, double, mask),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        let turn = [
+            (WHEEL_DOWN, true, false, 0b10110),
+            (WHEEL_DOWN, false, false, 0b110),
+        ];
+        let clicks = [(RIGHT, true, true, 0b110), (MIDDLE, false, false, 0b110)];
+        assert_eq!(found, [&clicks[..], &turn, &turn].concat());
     }
 
     #[test]
@@ -356,9 +709,14 @@ mod tests {
 
     #[test]
     fn invalid_start_frame_fails_before_loading_sdl() {
-        let error = play(|name| {
-            assert_eq!(name, "start");
-            Ok(Some((vec![], None)))
+        let error = play(|events| {
+            assert!(events.is_empty());
+            Ok(Some(Frame {
+                pixels: vec![],
+                sound: None,
+                mouse: Mouse::default(),
+                warp: None,
+            }))
         })
         .unwrap_err();
         assert_eq!(error.to_string(), "expected a 320x180 frame");

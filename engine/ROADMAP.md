@@ -65,8 +65,8 @@ UI and cross-runtime audiovisual comparison remain open. The
 [v5 import case](README.md#conformance-contract-v5) exercises a WAV source
 and rectangle collision queries. [v17](README.md#conformance-contract-v17) reads every
 project setting, and makes the singletons objects. [v18](README.md#conformance-contract-v18) adds input
-actions and events. The keyboard and the mouse of the desktop hosts come next, then
-the settings of exported games and the access to files and folders.
+actions and events, and [v19](README.md#conformance-contract-v19) the keyboard and the mouse of
+the desktop hosts. The settings of exported games and the access to files and folders come next.
 
 ## 4. Broaden project and platform support
 

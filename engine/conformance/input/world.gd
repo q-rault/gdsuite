@@ -132,11 +132,11 @@ func _process(_delta: float) -> void:
 		9:
 			errors()
 			get_tree().paused = true
+			get_tree().process_frame.connect(func(): get_tree().paused = false, CONNECT_ONE_SHOT)
 			$Second.process_mode = Node.PROCESS_MODE_ALWAYS
 			give(Events.key(KEY_F5))
 			stop = "First_input"
 		10:
-			get_tree().paused = false
 			$Second.queue_free()
 			get_viewport().gui_disable_input = true
 			give(Events.key(KEY_F6))
@@ -152,6 +152,40 @@ func _process(_delta: float) -> void:
 			stop = ""
 		12:
 			actions(["save"])
+			Input.ignore_joypad_on_unfocused_application = false
+			hold()
+			get_tree().notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+			held("unfocused")
+			Input.ignore_joypad_on_unfocused_application = true
+			held("without joypads")
+			hold()
+			get_tree().notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+			held("focused")
+			get_tree().root.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+			get_tree().root.propagate_notification(NOTIFICATION_OS_MEMORY_WARNING)
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_OS_MEMORY_WARNING, NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		print("told ", what)
+
+
+## Presses a key, a button of the mouse and one of a joypad.
+func hold() -> void:
+	give(Events.key(KEY_ENTER))
+	click(MOUSE_BUTTON_LEFT, true, Vector2(3, 3))
+	axis(-1)
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_A
+	button.pressed = true
+	give(button)
+	Input.action_press("right")
+
+
+func held(when: String) -> void:
+	print(when, " ", Input.is_key_pressed(KEY_ENTER), Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), Input.is_joy_button_pressed(0, JOY_BUTTON_A),
+			Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.is_anything_pressed())
+	actions(["ui_accept", "shoot", "jump", "left", "right", "save"])
 
 
 func click(button: MouseButton, pressed: bool, at: Vector2) -> void:

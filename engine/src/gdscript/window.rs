@@ -25,6 +25,10 @@ thread_local! {
 pub fn show(size: [i64; 2]) {
     SHOWN.set(Some(size));
 }
+/// The size of the window on the screen, if there is one.
+pub fn shown() -> Option<[i64; 2]> {
+    SHOWN.get()
+}
 /// For what does nothing without a window, and is unsupported with one.
 pub fn needs_none(what: &str) -> Result<()> {
     ensure!(SHOWN.get().is_none(), "{what} is unsupported with a window");
@@ -212,6 +216,20 @@ pub fn receive(event: &Obj) -> Result<()> {
         true => push(root, event, false),
         false => Ok(()),
     }
+}
+
+/// `_propagate_window_notification`, from the root window.
+pub fn tell(what: i64) -> Result<()> {
+    fn tell(node: &Obj, what: i64) -> Result<()> {
+        node.notification(what)?;
+        for child in node.children() {
+            if !vm::inherits(&child.native, "Window") {
+                tell(&child, what)?;
+            }
+        }
+        Ok(())
+    }
+    tell(&vm::tree()?.scene_tree().root, what)
 }
 
 /// `Viewport::push_input`. There is no interface between `_input` and the rest.

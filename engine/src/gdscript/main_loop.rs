@@ -91,16 +91,10 @@ impl Options {
                     && &*settings::string("display/window/stretch/mode")? == "viewport",
                 "expected a 320x180 viewport, and the stretch mode viewport"
             );
-            for name in [
-                "application/config/auto_accept_quit",
-                "physics/common/physics_interpolation",
-            ] {
-                let initial = name.ends_with("quit");
-                ensure!(
-                    settings::flag(name)? == initial,
-                    "unsupported value of the project setting {name} with a window"
-                );
-            }
+            ensure!(
+                !settings::flag("physics/common/physics_interpolation")?,
+                "physics interpolation is unsupported with a window"
+            );
             system::attach(user);
         } else {
             system::use_data_folder()?;
@@ -136,15 +130,21 @@ impl Options {
                 frames.step()?;
                 save_frame(folder, &canvas::render(&tree.nodes())?)?;
             }
-            Output::Play(_) => desktop::play(|event| {
-                if let Some(key) = input::arrow(event, true) {
-                    input::parse(&key)?;
+            Output::Play(_) => desktop::play(|events| {
+                for event in &events {
+                    input::receive(event)?;
                 }
                 let goes_on = frames.step()?;
-                if let Some(key) = input::arrow(event, false) {
-                    input::parse(&key)?;
-                }
-                Ok(goes_on.then_some((canvas::render(&tree.nodes())?, system::take_sound())))
+                let (mouse, warp) = input::wanted();
+                let pixels = canvas::render(&tree.nodes())?;
+                let sound = system::take_sound();
+                let frame = desktop::Frame {
+                    pixels,
+                    sound,
+                    mouse,
+                    warp,
+                };
+                Ok(goes_on.then_some(frame))
             })?,
         }
         tree.finish()?;

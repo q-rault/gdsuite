@@ -5,6 +5,7 @@ use super::{
     event::INTERNAL,
     extension,
     faults::{self, failed, refused, report},
+    input,
     object::{Native, Obj, WeakObj},
     singletons::ENGINE,
     space::{self, Space2, Space3, Transform2, Transform3},
@@ -231,6 +232,24 @@ impl Tree {
             physics_delta: Cell::new(0.),
         };
         Obj::with("SceneTree", None, Native::Tree(tree.into()))
+    }
+
+    /// The window asks to close.
+    pub fn close(&self) {
+        if self.accepts[0].get() && self.quit.get().is_none() {
+            self.quit.set(Some(0));
+        }
+    }
+    /// `SceneTree::_notification`: what the system tells it goes to the nodes.
+    pub fn system_notification(&self, what: i64) -> Result<()> {
+        // From the lack of memory to picture in picture.
+        if (2009..=2020).contains(&what) && what != 2018 {
+            if let input::APPLICATION_FOCUS_IN | input::APPLICATION_FOCUS_OUT = what {
+                input::focus(what == input::APPLICATION_FOCUS_IN)?;
+            }
+            self.root.propagate(what)?;
+        }
+        Ok(())
     }
 
     /// Runs `f` while remembering the nodes that leave the tree.
@@ -807,6 +826,9 @@ impl Obj {
                 ),
             "sending the notification {what} by hand is unsupported"
         );
+        if let Native::Tree(tree) = &self.native_data {
+            tree.system_notification(what)?;
+        }
         self.notify(what, false)
     }
 
