@@ -1095,7 +1095,7 @@ pub fn native_method(class: &str, name: &str) -> Option<&'static Method> {
     }
     None
 }
-fn static_call(class: &str, method: &Method, name: &str, args: Vec<Value>) -> Result<Value> {
+pub fn static_call(class: &str, method: &Method, name: &str, args: Vec<Value>) -> Result<Value> {
     typing::check_arguments(method, &args)?;
     let result = builtins::static_method(class, name, args)?;
     typing::engine_result(method, result)

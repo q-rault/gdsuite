@@ -1,5 +1,6 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
+    classdb,
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
     ops, random, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
@@ -605,16 +606,13 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
-        ("ClassDB", "class_exists", [class]) => {
-            Ok(Value::Bool(engine().class_exists(&class.to_text()?)))
-        }
-        ("ClassDB", "is_parent_class", [class, base]) => Ok(Value::Bool(vm::inherits(
-            &class.to_text()?,
-            &base.to_text()?,
-        ))),
+        ("ClassDB", ..) => classdb::call(name, &args),
         ("ResourceLoader", "load", [path]) => vm::load_or_null(&path.to_text()?),
         ("ResourceLoader", "exists", [path]) => {
             system::file_exists(&path.to_text()?).map(Value::Bool)
+        }
+        ("Engine", "has_singleton", [name]) => {
+            Ok(Value::Bool(engine().singletons.contains(&*name.to_text()?)))
         }
         ("Engine", "is_editor_hint", []) => Ok(Value::Bool(false)),
         ("Engine", "get_main_loop", []) => vm::tree().map(Value::Object),

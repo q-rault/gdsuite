@@ -1,10 +1,10 @@
 //! The lists of properties, methods, signals and constants an object and a
 //! script have, in Godot's order.
 use super::{
+    classdb::{native_methods, native_signals, natives},
     faults::{Fault, failed, report},
     hash::{finish, mix, start, string},
     object::Obj,
-    resource::written,
     typing::{self, builtin},
     value::{Arr, Dict, Value, array, packed_element, text},
     vm::{self, Class},
@@ -15,14 +15,7 @@ use gdanalyzer::{
     engine::engine,
     types::{DataType, TypeKind, TypeSource, VariantType as T},
 };
-use std::{
-    cell::{Cell, OnceCell},
-    collections::HashMap,
-    rc::Rc,
-};
-
-/// What ClassDB has, as conformance/members.py writes it.
-const NATIVE: &str = include_str!("members.tres");
+use std::{cell::Cell, rc::Rc};
 
 // PropertyUsageFlags.
 const STORAGE: i64 = 2;
@@ -46,8 +39,8 @@ const VIRTUAL_REQUIRED: i64 = 128;
 
 /// `PropertyInfo`.
 #[derive(Clone)]
-struct Property {
-    name: Rc<str>,
+pub struct Property {
+    pub name: Rc<str>,
     class_name: Rc<str>,
     kind: i64,
     hint: i64,
@@ -102,8 +95,8 @@ impl Property {
         Ok(())
     }
 
-    fn read(v: &Value) -> Result<Self> {
-        let parts = v.items().context("expected a property")?;
+    /// The parts members.tres gives, without the accessors.
+    pub fn read(parts: &[Value]) -> Result<Self> {
         let part = |i: usize| parts.get(i).cloned();
         let mut found = Self::new(T::Nil, &part(0).context("no name")?.to_text()?);
         found.kind = part(1).context("no type")?.to_int()?;
@@ -122,6 +115,9 @@ impl Property {
         Ok(found)
     }
 
+    pub fn is_group(&self) -> bool {
+        self.usage & (GROUP | SUBGROUP) != 0
+    }
     fn is_something(&self) -> bool {
         self.kind != 0 || self.usage & NIL_IS_VARIANT != 0
     }
@@ -136,9 +132,9 @@ impl Property {
 
 /// `MethodInfo`.
 #[derive(Clone)]
-struct Method {
-    name: Rc<str>,
-    args: Vec<Property>,
+pub struct Method {
+    pub name: Rc<str>,
+    pub args: Vec<Property>,
     defaults: Vec<Value>,
     flags: i64,
     id: i64,
@@ -178,7 +174,7 @@ impl Method {
         })
     }
 
-    fn value(&self) -> Result<Value> {
+    pub fn value(&self) -> Result<Value> {
         let dict = Dict::default();
         dict.set(text("name"), Value::Str(self.name.clone()))?;
         dict.set(text("hash"), Value::Int(self.hash))?;
@@ -190,34 +186,32 @@ impl Method {
         Ok(Value::Dict(dict.into()))
     }
 
-    fn read(v: &Value) -> Result<Self> {
-        let parts = v.items().context("expected a method")?;
-        let [name, id, hash, flags, returns, args, defaults] = parts.as_slice() else {
+    pub fn read(parts: &[Value]) -> Result<Self> {
+        let [name, id, hash, flags, returns, args, defaults] = parts else {
             bail!("expected the seven parts of a method")
         };
         let args = args.items().context("expected arguments")?;
-        let args: Vec<_> = args.iter().map(Property::read).collect::<Result<_>>()?;
-        let mut defaults = defaults.items().context("expected default values")?;
-        for (value, arg) in defaults.iter_mut().rev().zip(args.iter().rev()) {
-            // The file doesn't tell them apart.
-            if matches!(value, Value::Nil) && arg.kind == T::Object as i64 {
-                *value = Value::Empty(T::Object);
-            }
-        }
+        let args: Vec<_> = args.iter().map(listed_property).collect::<Result<_>>()?;
+        let defaults = defaults.items().context("expected default values")?;
         Ok(Self {
             name: name.to_text()?,
             args,
             defaults,
             flags: flags.to_int()?,
             id: id.to_int()?,
-            returns: Property::read(returns)?,
+            returns: listed_property(returns)?,
             hash: hash.to_int()?,
         })
     }
 }
 
+/// An argument or what a method returns, in members.tres.
+fn listed_property(v: &Value) -> Result<Property> {
+    Property::read(&v.items().context("expected a property")?)
+}
+
 /// An `Array[Dictionary]`.
-fn list(items: impl Iterator<Item = Result<Value>>) -> Result<Value> {
+pub fn list(items: impl Iterator<Item = Result<Value>>) -> Result<Value> {
     let element = DataType::builtin(T::Dictionary, TypeSource::AnnotatedExplicit);
     Ok(Value::Array(Rc::new(Arr {
         items: items.collect::<Result<Vec<_>>>()?.into(),
@@ -225,83 +219,41 @@ fn list(items: impl Iterator<Item = Result<Value>>) -> Result<Value> {
         ..Default::default()
     })))
 }
-fn properties(found: &[Property]) -> Result<Value> {
-    list(found.iter().map(Property::value))
+pub fn properties<'a>(found: impl IntoIterator<Item = &'a Property>) -> Result<Value> {
+    list(found.into_iter().map(Property::value))
 }
-fn methods(found: &[Method]) -> Result<Value> {
-    list(found.iter().map(Method::value))
+pub fn methods<'a>(found: impl IntoIterator<Item = &'a Method>) -> Result<Value> {
+    list(found.into_iter().map(Method::value))
 }
 
 // ---- Engine classes ----
 
-/// What one class adds to those it inherits.
-#[derive(Default)]
-struct Native {
-    properties: Vec<Property>,
-    methods: Vec<Method>,
-    virtuals: Vec<Method>,
-    signals: Vec<Method>,
-}
-
-fn read_natives() -> Result<HashMap<String, Rc<Native>>> {
-    let parsed = gdsyntax::resource::parse_config(NATIVE);
-    ensure!(!parsed.has_errors(), "invalid members.tres");
-    let mut classes = HashMap::new();
-    for section in parsed.file().sections() {
-        let mut class = Native::default();
-        for property in section.properties() {
-            let value = written(&property.value().context("missing value")?)?;
-            match property.key().as_str() {
-                "property" => class.properties.push(Property::read(&value)?),
-                "method" => class.methods.push(Method::read(&value)?),
-                "virtual" => class.virtuals.push(Method::read(&value)?),
-                "signal" => class.signals.push(Method::read(&value)?),
-                key => bail!("unknown key {key} in members.tres"),
-            }
-        }
-        let name = section.name().context("a class has no name")?;
-        classes.insert(name, class.into());
-    }
-    Ok(classes)
-}
-
-/// A class and those it inherits, nearest first.
-fn natives(class: &str) -> Result<Vec<(&str, Rc<Native>)>> {
-    thread_local! {
-        static CLASSES: OnceCell<HashMap<String, Rc<Native>>> = const { OnceCell::new() };
-    }
-    CLASSES.with(|known| {
-        if known.get().is_none() {
-            let _ = known.set(read_natives()?);
-        }
-        let known = known.get().context("no classes")?;
-        let mut chain = vec![];
-        let mut name = class;
-        while !name.is_empty() {
-            let found = known
-                .get(name)
-                .with_context(|| format!("the members of {class} are unsupported"))?;
-            chain.push((name, found.clone()));
-            name = engine()
-                .classes
-                .get(name)
-                .map_or("", |c| c.inherits.as_str());
-        }
-        Ok(chain)
-    })
-}
-
-fn native_methods(class: &str) -> Result<Vec<Method>> {
-    let chain = natives(class)?;
-    let bound = chain.iter().flat_map(|(_, c)| &c.methods);
-    let virtuals = chain.iter().flat_map(|(_, c)| &c.virtuals);
-    Ok(bound.chain(virtuals).cloned().collect())
-}
-fn native_signals(class: &str) -> Result<Vec<Method>> {
-    let chain = natives(class)?;
-    let signals = chain.iter().rev().flat_map(|(_, c)| &c.signals);
-    Ok(signals.cloned().collect())
-}
+/// The classes whose lists of properties are known: others can change what ClassDB has
+/// with `_validate_property` and `_get_property_list`, or add to it.
+const LISTED: [&str; 22] = [
+    "AStar3D",
+    "AudioStream",
+    "AudioStreamPlayer2D",
+    "AudioStreamWAV",
+    "CanvasItem",
+    "FileAccess",
+    "GDScript",
+    "MainLoop",
+    "Node",
+    "Node2D",
+    "Node3D",
+    "Object",
+    "PackedScene",
+    "PacketPeer",
+    "PacketPeerUDP",
+    "RefCounted",
+    "Resource",
+    "SceneTree",
+    "SceneTreeTimer",
+    "Script",
+    "Shader",
+    "WeakRef",
+];
 
 /// What `_validate_property` of the engine's classes changes. It depends on
 /// properties the engine doesn't have, and that keep their default value.
@@ -324,6 +276,10 @@ fn native_properties(
     own: impl Fn(&str, &mut Vec<Property>) -> Result<()>,
     check: impl Fn(&mut Property) -> Result<()>,
 ) -> Result<Vec<Property>> {
+    ensure!(
+        LISTED.contains(&class),
+        "the list of properties of {class} is unsupported"
+    );
     let chain = natives(class)?;
     let mut found = vec![];
     for (name, members) in chain.iter().rev().skip(1) {
