@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v12](#conformance-contract-v12)
+`--replay` and `--gdscript-test` all use it. [Contract v13](#conformance-contract-v13)
 describes what projects can do today.
 
 ## Run the project
@@ -74,7 +74,7 @@ Six named headless cases use the v1 oracle and targets. The sixth runs
 | Area | Observations | Gaps |
 | --- | --- | --- |
 | Values | Integer expressions, 32/64-bit integer Variant bytes and round trips, string and boolean output | Collections, most operators and wire types, exact general float formatting |
-| Objects | Local aliases, identity, free, class queries for Object, RefCounted and Resource | General ClassDB, global object registry, leak reporting and cross-frame lifetime |
+| Objects | Local aliases, identity, free, class queries for Object, RefCounted and Resource | Global object registry, leak reporting and cross-frame lifetime |
 | Resources | Shared preloads of a format 3 text Resource with resource_name | Other properties, binary resources, import remaps |
 | Language | Initialized locals, selected calls, unary minus and binary expressions | General typing, closures and exceptions |
 
@@ -206,7 +206,7 @@ write the list again. The report with the reason of each failure is in
 | Language | Inner and outer classes, inheritance, static data, accessors, lambdas, `match`, iterators, typed containers, enums, `super` | See v11 for runtime errors |
 | Coroutines | `await` of signals and calls, each on a stack of its own, freed with the object that waits | Awaiting frames and timers in this mode: it has no main loop |
 | Built-in types | The constructors, operators, methods and text the cases use, seeded random numbers compared with Godot | Methods that no case uses |
-| Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, engine defaults not listed in the source. See v12 for the lists of members |
+| Objects | Script instances, signals, metadata, weak references, a minimal Node tree | Most engine classes, engine defaults not listed in the source. See v12 for the lists of members, v13 for ClassDB |
 
 What is missing stops the script with an error instead of giving a guessed
 value.
@@ -297,23 +297,59 @@ the static variables. `hash()` takes every value but callables and signals.
 
 [members.gd](conformance/gdscript/members.gd) prints each list in both engines, over
 3,000 lines. [Its errors](conformance/gdscript/errors/members.gd) are those of
-`_get_property_list` and `_validate_property`. With them, 306 of the 312 cases of
-Godot's GDScript tests pass.
+`_get_property_list` and `_validate_property`.
 
-The engine classes come from [members.tres](src/gdscript/members.tres), which
-Godot writes. It has those the engine implements, with the classes they inherit.
-To add one, name it in [members.py](conformance/members.py), set `GODOT_EXE` and run
+The engine classes come from the data [v13](#conformance-contract-v13) describes.
+
+Known limits:
+
+- `get_property_list` stops the project with an error for an object of a class that
+  `LISTED` in [members.rs](src/gdscript/members.rs) doesn't name: it may change what
+  ClassDB has. The lists of a script made with `GDScript.new()` do too.
+- The hash of an object comes from its identifier, as Godot's comes from its
+  address. Neither is the same in another run.
+
+## Conformance contract v13
+
+`ClassDB` answers what scripts ask about each of Godot's 1,086 classes, including the
+editor's and those Godot doesn't expose, with the content, the order and the errors of Godot.
+
+| Methods | What they give |
+| --- | --- |
+| `get_class_list`, `get_parent_class`, `get_inheriters_from_class`, `is_parent_class`, `class_exists`, `class_get_api_type`, `is_class_enabled`, `is_class_exposed` | The classes and their inheritance |
+| `can_instantiate`, `instantiate` | A new object, also by the name a class had in Godot 3. As in a running project, those of the editor can't be made |
+| `class_get_method_list`, `class_get_property_list`, `class_get_signal_list`, `class_get_enum_list`, `class_get_integer_constant_list` and the queries about one member | The members of a class, with or without those it inherits |
+| `class_get_property_default_value` | The value Godot gives a property of a new object |
+| `class_get_property`, `class_set_property` | A property of an object, as far as the engine has it |
+| `class_call_static` | The static methods the engine has |
+
+[classdb.gd](conformance/gdscript/classdb.gd) asks for all of this, class by class, in both
+engines. It prints over 7,000 lines.
+
+The answers come from [members.tres](src/gdscript/members.tres), which Godot writes. It
+has every class: a script can ask about one the engine doesn't implement. The file takes
+3 MB in the executable. Nothing reads it at startup. The first question finds where each
+class is, in 2 to 3 ms, and a class is only read when a question needs its members.
+To write the file again, set `GODOT_EXE` and run
 
 ```sh
 python -B engine/conformance/members.py
 ```
 
-Known limits:
+`Array.assign`, `Dictionary.assign` and the typed constructors convert, accept or refuse
+the elements of another type as Godot does, and like it change a read-only container.
+[assign.gd](conformance/gdscript/errors/assign.gd) compares each pair of types. With them,
+309 of the 312 cases of Godot's GDScript tests pass. Godot disables two others, and the
+last one needs `PackedDataContainer`.
 
-- The lists of an engine class that isn't in this file stop the project with an
-  error, as do those of a script made with `GDScript.new()`.
-- The hash of an object comes from its identifier, as Godot's comes from its
-  address. Neither is the same in another run.
+Known limits. The first three stop the project with an error:
+
+- `instantiate` and the default values of singletons, and of the few classes that report an
+  error when Godot makes one, such as `Tween`.
+- `class_get_property` and `class_set_property` on a script.
+- `Node.print_orphan_nodes()` when there are some. It prints nothing otherwise.
+- Godot registers a few internal classes only once an object needs them, such as
+  `AnimationNodeStartState`. They aren't in the lists.
 
 ## Reproduce the comparison
 

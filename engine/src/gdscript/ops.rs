@@ -780,13 +780,6 @@ fn parse_color(s: &str) -> Result<Value> {
         .with_context(|| format!("Invalid color name: {s}."))
 }
 
-fn container(t: T, types: Vec<DataType>) -> DataType {
-    DataType {
-        container_element_types: types,
-        ..DataType::builtin(t, TypeSource::AnnotatedExplicit)
-    }
-}
-
 /// The element type the long constructors of containers describe.
 fn element(kind: &Value, class: &Value, script: &Value) -> Result<DataType> {
     let source = TypeSource::AnnotatedExplicit;
@@ -881,16 +874,30 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
     }
     match (t, args.as_slice()) {
         (T::Array, [items, kind, class, script]) => {
-            return items
-                .clone()
-                .convert(&container(t, vec![element(kind, class, script)?]));
+            let element = element(kind, class, script)?;
+            let made = Arr {
+                ty: Some(element).filter(super::value::typed).map(Into::into),
+                ..Default::default()
+            };
+            made.assign(items)?;
+            return Ok(Value::Array(made.into()));
         }
         (T::Dictionary, [pairs, k, k_class, k_script, v, v_class, v_script]) => {
-            let types = vec![
+            let types = [
                 element(k, k_class, k_script)?,
                 element(v, v_class, v_script)?,
             ];
-            return pairs.clone().convert(&container(t, types));
+            let made = Dict {
+                ty: Some(types)
+                    .filter(|types| types.iter().any(super::value::typed))
+                    .map(Into::into),
+                ..Default::default()
+            };
+            let Value::Dict(pairs) = pairs else {
+                bail!("expected a dictionary")
+            };
+            made.assign(pairs)?;
+            return Ok(Value::Dict(made.into()));
         }
         (T::Callable, [object, name]) => {
             return Ok(Value::Callable(Rc::new(super::value::Callable::Method(

@@ -3,6 +3,7 @@
 //! names. Anything it doesn't know is an error.
 mod builtins;
 mod canvas;
+mod classdb;
 mod colors;
 mod faults;
 mod hash;

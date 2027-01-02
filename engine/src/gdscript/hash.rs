@@ -187,6 +187,8 @@ impl Value {
                 finish(h)
             }
             Self::Empty(T::Object | T::Rid) => integer(0),
+            // That of the empty name, then the object it doesn't have.
+            Self::Empty(T::Callable) => finish(long(0, string(""))),
             // Godot takes the address of the object.
             Self::Object(o) if o.freed.get() => integer(0),
             Self::Object(o) => integer(o.id),

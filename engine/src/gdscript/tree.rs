@@ -107,8 +107,29 @@ pub struct NodeData {
     pub scene_path: RefCell<Rc<str>>,
 }
 
+thread_local! {
+    /// How many nodes were made and not freed.
+    static ALIVE: Cell<usize> = const { Cell::new(0) };
+}
+
+/// How many nodes are outside of the tree.
+pub fn orphans() -> usize {
+    fn count(node: &Obj) -> usize {
+        1 + node
+            .data()
+            .children
+            .borrow()
+            .iter()
+            .map(count)
+            .sum::<usize>()
+    }
+    let inside = vm::tree().map_or(0, |tree| count(&tree.scene_tree().root));
+    ALIVE.get().saturating_sub(inside)
+}
+
 impl NodeData {
     pub fn new(class: &str) -> Self {
+        ALIVE.set(ALIVE.get() + 1);
         Self {
             canvas: vm::inherits(class, "CanvasItem"),
             space2: vm::inherits(class, "Node2D").then(Default::default),
@@ -844,6 +865,9 @@ impl Obj {
         }
         self.notify(PREDELETE_CLEANUP, true)?;
         self.freed.set(true);
+        if self.is_node() {
+            ALIVE.set(ALIVE.get() - 1);
+        }
         self.release();
         Ok(())
     }

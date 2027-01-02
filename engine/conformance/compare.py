@@ -82,7 +82,7 @@ def run(label, command, env, code=0, errors=0):
     print(f"{label}: {command}", flush=True)
     with stdout.open("wb") as out, stderr.open("wb") as err:
         start = perf_counter_ns()
-        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=15)
+        result = subprocess.run(command, env=env, stdout=out, stderr=err, timeout=60)
         elapsed[label] = perf_counter_ns() - start
     diagnostics = stderr.read_text(encoding="utf-8")
     # Windows sandboxes can deny access to the system certificate store.

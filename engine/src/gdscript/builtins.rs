@@ -1,5 +1,6 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
+    classdb,
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
     ops, random, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
@@ -576,6 +577,11 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
     })
 }
 
+thread_local! {
+    /// The favorite and the recent folders of every FileDialog.
+    static FOLDERS: [std::cell::RefCell<Vec<Value>>; 2] = Default::default();
+}
+
 pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value> {
     match (class, name, args.as_slice()) {
         ("Vector2", "from_angle", [angle]) => {
@@ -605,16 +611,13 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
-        ("ClassDB", "class_exists", [class]) => {
-            Ok(Value::Bool(engine().class_exists(&class.to_text()?)))
-        }
-        ("ClassDB", "is_parent_class", [class, base]) => Ok(Value::Bool(vm::inherits(
-            &class.to_text()?,
-            &base.to_text()?,
-        ))),
+        ("ClassDB", ..) => classdb::call(name, &args),
         ("ResourceLoader", "load", [path]) => vm::load_or_null(&path.to_text()?),
         ("ResourceLoader", "exists", [path]) => {
             system::file_exists(&path.to_text()?).map(Value::Bool)
+        }
+        ("Engine", "has_singleton", [name]) => {
+            Ok(Value::Bool(engine().singletons.contains(&*name.to_text()?)))
         }
         ("Engine", "is_editor_hint", []) => Ok(Value::Bool(false)),
         ("Engine", "get_main_loop", []) => vm::tree().map(Value::Object),
@@ -629,6 +632,31 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         }
         ("Time", "get_ticks_msec", []) => Ok(Value::Int(system::ticks_usec() / 1000)),
         ("Time", "get_ticks_usec", []) => Ok(Value::Int(system::ticks_usec())),
+        ("FileDialog", "set_favorite_list" | "set_recent_list", [paths]) => {
+            let paths = paths.items().context("expected paths")?;
+            let folder = |path: &Value| -> Result<Value> {
+                let path = path.to_text()?;
+                Ok(text(format!(
+                    "{}/",
+                    path.strip_suffix('/').unwrap_or(&path)
+                )))
+            };
+            let paths = paths.iter().map(folder).collect::<Result<Vec<_>>>()?;
+            FOLDERS.with(|lists| lists[usize::from(name == "set_recent_list")].replace(paths));
+            Ok(Value::Nil)
+        }
+        ("FileDialog", "get_favorite_list" | "get_recent_list", []) => {
+            let list = usize::from(name == "get_recent_list");
+            array(FOLDERS.with(|lists| lists[list].borrow().clone())).cast(T::PackedStringArray)
+        }
+        (_, "print_orphan_nodes", []) if vm::inherits(class, "Node") => {
+            // A script can lose a node and leave it in memory: what it was is then unknown.
+            ensure!(
+                super::tree::orphans() == 0,
+                "Node.print_orphan_nodes() is unsupported when there are some"
+            );
+            Ok(Value::Nil)
+        }
         ("FileAccess", "file_exists", [path]) => {
             system::file_exists(&path.to_text()?).map(Value::Bool)
         }
@@ -1156,11 +1184,11 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             _ => Value::Array(copy),
         }
     };
+    // Not `assign`, which Godot lets change a read-only array.
     let writes = matches!(
         name,
         "append"
             | "append_array"
-            | "assign"
             | "clear"
             | "erase"
             | "fill"
@@ -1252,13 +1280,7 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             Value::Nil
         }
         ("assign", [other]) => {
-            let items = other
-                .items()
-                .context("expected an array")?
-                .into_iter()
-                .map(|v| a.element(packed, v))
-                .collect::<Result<Vec<_>>>()?;
-            drop(a.items.replace(items));
+            a.assign(other)?;
             Value::Nil
         }
         ("insert", [index, item]) => {
@@ -1287,7 +1309,9 @@ fn list(v: &Value, a: &Arr, name: &str, args: &[Value]) -> Result<Option<Value>>
             ensure!(n <= 1 << 27, "array too large");
             let fill = match (packed, &a.ty) {
                 (Some(t), _) => ops::default(super::value::packed_element(t).0),
-                (_, Some(ty)) if ty.kind == TypeKind::Builtin => ops::default(ty.builtin_type),
+                (_, Some(ty)) if typing::builtin(ty) != T::Object => {
+                    ops::default(typing::builtin(ty))
+                }
                 _ => Value::Nil,
             };
             let gone = a.items.borrow_mut().split_off(n.min(len));
@@ -1564,7 +1588,7 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
         }
     }
     let args = args.as_slice();
-    if d.readonly.get() && matches!(name, "clear" | "erase" | "merge" | "sort" | "assign") {
+    if d.readonly.get() && matches!(name, "clear" | "erase" | "merge" | "sort") {
         let (value, returning) = match name {
             "erase" => (Value::Bool(false), " Returning: false"),
             _ => (Value::Nil, ""),
@@ -1646,6 +1670,10 @@ fn dictionary(v: &Value, d: &Dict, name: &str, args: &[Value]) -> Result<Option<
                     d.set(k, v)?;
                 }
             }
+            Value::Nil
+        }
+        ("assign", [Value::Dict(other)]) => {
+            d.assign(other)?;
             Value::Nil
         }
         ("is_read_only", []) => Value::Bool(d.readonly.get()),

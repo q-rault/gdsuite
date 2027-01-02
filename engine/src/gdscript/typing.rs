@@ -524,7 +524,112 @@ pub fn element(ty: &DataType, v: Value, doing: &str, place: &str) -> Result<Opti
     faults::refused(None, "Method/function failed. Returning: false", &why)
 }
 
+/// `ContainerTypeValidate::can_reference`: whether everything a container of `other`
+/// has can go in one of this type.
+fn can_reference(ty: &DataType, other: &DataType) -> Result<bool> {
+    if builtin(ty) != builtin(other) || builtin(ty) != T::Object {
+        return Ok(builtin(ty) == builtin(other));
+    }
+    if !vm::inherits(&other.native_type, &ty.native_type) {
+        return Ok(false);
+    }
+    let is_script = |ty: &DataType| matches!(ty.kind, TypeKind::Class | TypeKind::Script);
+    if !is_script(ty) || !is_script(other) {
+        return Ok(!is_script(ty));
+    }
+    let wanted = vm::class_of(ty)?;
+    let chain = vm::class_of(other)?.chain();
+    Ok(chain
+        .iter()
+        .any(|class| std::rc::Rc::ptr_eq(class, &wanted)))
+}
+
+/// Why `assign` refuses the elements of another container.
+enum Refused {
+    /// The one at this index can't become one of this container.
+    At(usize),
+    /// None can, whatever they are. Tells whether one of the types is a class.
+    All(bool),
+}
+
+/// What `assign` makes of the elements of another container.
+fn assigned(
+    ty: &DataType,
+    from: &DataType,
+    items: Vec<Value>,
+    place: &str,
+) -> Result<Result<Vec<Value>, Refused>> {
+    let (wanted, given) = (builtin(ty), builtin(from));
+    let same = given == wanted && ty.same_as(from);
+    if wanted == T::Nil || same || given == T::Object && can_reference(ty, from)? {
+        return Ok(Ok(items));
+    }
+    let narrows = match given {
+        T::Nil => wanted == T::Object,
+        T::Object => can_reference(from, ty)?,
+        _ => false,
+    };
+    if narrows {
+        for (i, item) in items.iter().enumerate() {
+            let fits = match item.kind() {
+                T::Nil => true,
+                T::Object => element(ty, item.clone(), "assign", place)?.is_some(),
+                _ => false,
+            };
+            if !fits {
+                return Ok(Err(Refused::At(i)));
+            }
+        }
+        return Ok(Ok(items));
+    }
+    if wanted == T::Object || given == T::Object {
+        return Ok(Err(Refused::All(true)));
+    }
+    if given != T::Nil && !convertible(given, wanted) {
+        return Ok(Err(Refused::All(false)));
+    }
+    let mut made = vec![];
+    for (i, item) in items.into_iter().enumerate() {
+        if item.kind() != wanted && !convertible(item.kind(), wanted) {
+            return Ok(Err(Refused::At(i)));
+        }
+        made.push(item.cast(wanted)?);
+    }
+    Ok(Ok(made))
+}
+fn not_assigned(why: String) -> Result<()> {
+    faults::refused((), "Method/function failed.", &why)
+}
+
 impl Arr {
+    /// `Array::assign`.
+    pub fn assign(&self, other: &Value) -> Result<()> {
+        let items = other.items().context("expected an array")?;
+        let (any, kinds) = (DataType::default(), items.clone());
+        let ty = self.ty.as_deref().unwrap_or(&any);
+        let from = match other {
+            Value::Array(a) => a.ty.as_deref().unwrap_or(&any),
+            _ => &any,
+        };
+        let (given, wanted) = (builtin(from).name(), builtin(ty).name());
+        match assigned(ty, from, items, "TypedArray")? {
+            Ok(items) => {
+                drop(self.items.replace(items));
+                Ok(())
+            }
+            Err(Refused::At(i)) => not_assigned(format!(
+                "Unable to convert array index {i} from '{}' to '{wanted}'.",
+                kinds[i].kind().name()
+            )),
+            Err(Refused::All(true)) => not_assigned(format!(
+                "Cannot assign contents of \"Array[{given}]\" to \"Array[{wanted}]\"."
+            )),
+            Err(Refused::All(false)) => not_assigned(format!(
+                "Cannot assign contents of 'Array[{given}]' to 'Array[{wanted}]'."
+            )),
+        }
+    }
+
     /// What a typed array keeps of a value. Without one, it told why.
     pub fn validated(&self, v: Value, doing: &str) -> Result<Option<Value>> {
         let Some(ty) = &self.ty else {
@@ -539,6 +644,61 @@ impl Arr {
 }
 
 impl Dict {
+    /// `Dictionary::assign`.
+    pub fn assign(&self, other: &Self) -> Result<()> {
+        let any = [DataType::default(), DataType::default()];
+        let side = |d: &'_ Self, i: usize| d.ty.as_ref().map_or(any[i].clone(), |ty| ty[i].clone());
+        let name = |d: &Self, i| builtin(&side(d, i)).name();
+        let (keys, values): (Vec<_>, Vec<_>) = other.map.borrow().values().cloned().unzip();
+        // Godot forgets a quote in one of the two.
+        let all = |is_object| {
+            not_assigned(format!(
+                "Cannot assign contents of \"Dictionary[{}, {}]\" to \"Dictionary[{}, {}]{}.",
+                name(other, 0),
+                name(other, 1),
+                name(self, 0),
+                name(self, 1),
+                if is_object { "\"" } else { "" }
+            ))
+        };
+        let given = keys.clone();
+        let place = "TypedDictionary.Key";
+        let keys = match assigned(&side(self, 0), &side(other, 0), keys, place)? {
+            Ok(keys) => keys,
+            Err(Refused::At(i)) => {
+                return not_assigned(format!(
+                    "Unable to convert key from \"{}\" to \"{}\".",
+                    given[i].kind().name(),
+                    name(self, 0)
+                ));
+            }
+            Err(Refused::All(is_object)) => return all(is_object),
+        };
+        let given = values.clone();
+        let place = "TypedDictionary.Value";
+        let values = match assigned(&side(self, 1), &side(other, 1), values, place)? {
+            Ok(values) => values,
+            Err(Refused::At(i)) => {
+                return not_assigned(format!(
+                    "Unable to convert value at key \"{}\" from \"{}\" to \"{}\".",
+                    keys[i].show()?,
+                    given[i].kind().name(),
+                    name(self, 1)
+                ));
+            }
+            Err(Refused::All(is_object)) => return all(is_object),
+        };
+        let made = Self {
+            ty: self.ty.clone(),
+            ..Self::default()
+        };
+        for (key, value) in keys.into_iter().zip(values) {
+            made.set(key, value)?;
+        }
+        drop(self.map.replace(made.map.take()));
+        Ok(())
+    }
+
     pub fn validated(&self, side: usize, v: Value, doing: &str) -> Result<Option<Value>> {
         let Some(ty) = &self.ty else {
             return Ok(Some(v));
