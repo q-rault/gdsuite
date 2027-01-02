@@ -45,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -237,16 +238,20 @@ def main() -> None:
     root = args.work or Path(tempfile.mkdtemp(prefix="gdtest-corpus-"))
     report, status = [], 0
     gaps = {fw: dict(known.get(fw, {})) for fw in FRAMEWORKS}
+
+    def outcomes_of(fw: str) -> tuple[dict, dict, Path]:
+        work = root / fw
+        copy_corpus(work)
+        if fw in originals:
+            return original_outcomes(fw, originals[fw], work, args)
+        return migrated_outcomes(fw, work, args, installed.get(fw))
+
     try:
-        for fw in frameworks:
-            work = root / fw
-            copy_corpus(work)
-            if fw in originals:
-                outcomes, issues, logs = original_outcomes(fw, originals[fw], work, args)
-                rows = check(fw, outcomes, issues, {})
-            else:
-                outcomes, issues, logs = migrated_outcomes(fw, work, args, installed.get(fw))
-                rows = check(fw, outcomes, issues, known.get(fw, {}))
+        # Together: each framework has its own folder, and mostly waits for Godot to start.
+        with ThreadPoolExecutor() as pool:
+            results = list(pool.map(outcomes_of, frameworks))
+        for fw, (outcomes, issues, logs) in zip(frameworks, results):
+            rows = check(fw, outcomes, issues, {} if fw in originals else known.get(fw, {}))
             if not outcomes:
                 sys.exit(f"migration_corpus: no test results for {fw}; logs in {logs}")
             if args.write_known_gaps and fw not in originals:
