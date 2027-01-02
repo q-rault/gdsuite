@@ -4,7 +4,7 @@
 //! A [`Fault`] travels as an `anyhow::Error`. A script error ends the function
 //! that made it, and a call error ends its caller. Any other error means the
 //! engine can't go on without guessing, and stops the project.
-use super::value::Value;
+use super::{singletons::ENGINE, value::Value};
 use anyhow::Result;
 use gdanalyzer::types::VariantType as T;
 use std::{cell::RefCell, fmt};
@@ -244,14 +244,18 @@ pub fn transcript() -> (String, bool) {
 }
 
 pub fn print(text: &str) {
-    if !transcribed(|t| t.text += text) {
+    if !transcribed(|t| t.text += text) && ENGINE.with(|e| e.prints.get()) {
         print!("{text}");
     }
 }
 pub fn print_error(text: &str) {
-    if !transcribed(|t| t.text += text) {
+    if !transcribed(|t| t.text += text) && prints_errors() {
         eprint!("{text}");
     }
+}
+
+fn prints_errors() -> bool {
+    ENGINE.with(|e| e.prints_errors.get())
 }
 
 fn write(kind: &str, code: &str, why: &str) {
@@ -262,7 +266,7 @@ fn write(kind: &str, code: &str, why: &str) {
             t.text += &format!(">>   {why}\n");
         }
     });
-    if !gathered {
+    if !gathered && prints_errors() {
         eprintln!("{kind}: {}", if why.is_empty() { code } else { why });
     }
 }
@@ -292,7 +296,7 @@ pub fn report_script(text: &str, path: &str, line: i32, function: &str) {
         let file = path.strip_prefix("res://").unwrap_or(path);
         t.text += &format!(">> SCRIPT ERROR at {file}:{line} on {function}(): {text}\n");
     });
-    if !gathered {
+    if !gathered && prints_errors() {
         eprintln!("SCRIPT ERROR: {text}\n   at: {function} ({path}:{line})");
     }
 }

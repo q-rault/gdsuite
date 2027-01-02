@@ -44,7 +44,7 @@ thread_local! {
     /// The objects that gave their identifier.
     /// Never destroyed, as the last objects of the thread leave it.
     static KNOWN: &'static RefCell<HashMap<i64, WeakObj>> = Box::leak(Box::default());
-    /// Objects that stand for a class or a singleton.
+    /// Objects that stand for a class.
     static PROXIES: RefCell<HashMap<Key, Obj>> = RefCell::default();
 }
 
@@ -363,8 +363,8 @@ pub fn with_name<R>(name: &str, f: impl FnOnce(Const) -> R) -> R {
 
 /// `global_get_singleton`.
 pub fn singleton(name: &str) -> *const Object {
-    if super::engine().singletons.contains(name) {
-        return pointer(&Value::Native(name.into()));
+    if let Some(found) = vm::find_singleton(name) {
+        return pointer(&found);
     }
     let why = format!("Failed to retrieve non-existent singleton '{name}'.");
     report("Condition \"!E\" is true. Returning: nullptr", &why);

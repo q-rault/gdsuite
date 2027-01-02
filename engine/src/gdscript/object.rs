@@ -6,6 +6,7 @@ use super::{
     faults::{self, CallFaultKind, Fault, failed, refused, report},
     ops,
     resource::{self, Scene},
+    settings, singletons,
     state::State,
     system,
     tree::{self, NodeData, PREDELETE, Timer, Tree},
@@ -34,6 +35,7 @@ const REFERENCE_COUNTED: i64 = 8;
 /// What the engine keeps in an object of one of its classes.
 pub enum Native {
     Plain,
+    Singleton,
     Node(Box<NodeData>),
     Tree(Box<Tree>),
     Timer(Timer),
@@ -433,6 +435,9 @@ impl Obj {
                 None => Value::Nil,
             }));
         }
+        if &*self.native == "ProjectSettings" {
+            return settings::property(name);
+        }
         if let Some(value) = self.extension_get(name) {
             return Ok(Some(value));
         }
@@ -452,6 +457,11 @@ impl Obj {
             Native::Tree(_) => {
                 return self
                     .tree_property(name)
+                    .with_context(|| format!("{}.{name} is unsupported", self.native))
+                    .map(Some);
+            }
+            Native::Singleton => {
+                return singletons::property(&self.native, name)?
                     .with_context(|| format!("{}.{name} is unsupported", self.native))
                     .map(Some);
             }
@@ -521,6 +531,9 @@ impl Obj {
         if let Some(name) = name.strip_prefix("metadata/") {
             return self.set_meta(name, value).map(|()| true);
         }
+        if &*self.native == "ProjectSettings" && name != "script" {
+            return settings::set_property(name, value).map(|()| true);
+        }
         if self.extension_set(name, &value) {
             return Ok(true);
         }
@@ -542,6 +555,7 @@ impl Obj {
         let handled = match &self.native_data {
             Native::Node(_) => self.set_node_property(name, &value)?,
             Native::Tree(_) => self.set_tree_property(name, &value)?,
+            Native::Singleton => singletons::set_property(&self.native, name, &value)?,
             Native::Scene(scene) if name == "_bundled" => {
                 let state = State::read(&value)?;
                 *scene.borrow_mut() = Rc::new(Scene::new(state)?);
@@ -900,6 +914,10 @@ impl Obj {
         Ok(Some(match (&self.native_data, name, args) {
             (Native::Node(_), ..) => return self.call_node(name, args),
             (Native::Tree(_), ..) => return self.call_tree(name, args),
+            (Native::Singleton, ..) => match singletons::call(&self.native, name, args)? {
+                Some(value) => value,
+                None => return tree::property_method(self, name, args),
+            },
             (Native::Scene(_), "instantiate", []) => {
                 resource::instantiate(self)?.map_or(Value::Empty(T::Object), Value::Object)
             }

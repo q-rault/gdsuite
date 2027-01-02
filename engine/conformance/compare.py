@@ -17,7 +17,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v15"
+CONTRACT = "v17"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -28,6 +28,7 @@ CASES = {
     "changing": "changes of the current scene",
     "transforms": "rotated, scaled and skewed transforms", "changes": "notifications and live tree changes",
     "errors": "runtime errors, which don't stop the project",
+    "settings": "project settings and the singletons", "pack-settings": "PCK with settings",
     "binary": "binary scenes and resources", "export-scenes": "text scenes that an export made binary",
     "export-changing": "changes between exported scenes", "pack-export-scenes": "PCK with exported scenes",
     "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
@@ -41,10 +42,11 @@ FRAMES = {
     "transforms": ["--quit-after", "3", "--fixed-fps", "60"],
     "changes": ["--quit-after", "3", "--fixed-fps", "60"],
     "errors": ["--quit-after", "8", "--fixed-fps", "60"],
+    "settings": ["--quit-after", "14", "--fixed-fps", "40"],
     "binary": ["--quit-after", "3", "--fixed-fps", "60"],
 }
 # The cases that must report errors, and how many.
-ERRORS = {"errors": 41, "binary": 7}
+ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11}
 # What frames/world.gd gives to quit().
 EXIT_CODES = {"frames": 3}
 CERTIFICATES = "ERROR: Failed to read the root certificate store."
@@ -297,6 +299,15 @@ def main():
                 raise SystemExit(f"{label}: packed trace differs from source project")
             print(f"{label}: matched source and packed traces")
             passed[label] = len(packed.splitlines())
+        # A pack has no folder to name, nor the override.cfg of its source.
+        pack = Path(tmp) / "settings.pck"
+        run("engine-export-pack-settings", [ENGINE, "--export-pack", HERE / "settings", pack], env)
+        args = [pack, *FRAMES["settings"]]
+        packed = run("godot-pack-settings", [env["GODOT_EXE"], "--headless", "--no-header", "--main-pack", *args],
+                     env, errors=ERRORS["pack-settings"])
+        if run("engine-pack-settings", [ENGINE, "--path", *args], env, errors=ERRORS["pack-settings"]) != packed:
+            raise SystemExit("pack-settings: trace mismatch")
+        passed["pack-settings"] = len(packed.splitlines())
         compare("spatial", HERE / "spatial", "0", env)
         compare("loopback", HERE / "loopback", "0", env)
         saving(Path(tmp), env)

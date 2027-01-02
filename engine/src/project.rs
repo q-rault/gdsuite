@@ -1,9 +1,8 @@
-//! Where a project's files are, and its settings.
+//! Where a project's files are.
 use std::{collections::HashMap, fs, path::Path};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use gdanalyzer::{engine::GodotVersion, project::Project};
-use gdsyntax::resource;
 
 pub(crate) enum Source {
     Directory(std::path::PathBuf),
@@ -133,10 +132,6 @@ pub(crate) fn uid(text: &str) -> Option<u64> {
     Some(id & (u64::MAX >> 1))
 }
 
-fn read(root: &Source, uri: &str) -> Result<String> {
-    Ok(String::from_utf8(read_bytes(root, uri)?)?)
-}
-
 pub(crate) fn read_bytes(root: &Source, uri: &str) -> Result<Vec<u8>> {
     let root = match root {
         Source::Directory(root) => root,
@@ -156,119 +151,37 @@ pub(crate) fn read_bytes(root: &Source, uri: &str) -> Result<Vec<u8>> {
     fs::read(path).with_context(|| format!("read {uri}"))
 }
 
-/// What the engine uses of project.godot. A setting it would ignore is an
-/// error, unless it changes nothing when a project runs without a display.
-pub struct Settings {
-    pub name: String,
-    pub main_scene: String,
-    /// Name, path, and whether scripts can use the name.
-    pub autoloads: Vec<(String, String, bool)>,
-    pub viewport: Option<(i64, i64)>,
-    text: String,
-}
-
-impl Settings {
-    pub fn read(source: &Source) -> Result<Self> {
-        let text = read(source, "res://project.godot")?;
-        let config = resource::parse_config(text.as_str());
-        ensure!(
-            !config.has_errors(),
-            "invalid project.godot: {:?}",
-            config.errors()
-        );
-        for property in config.file().properties() {
-            ensure!(
-                property.key() == "config_version"
-                    && property.value().and_then(|v| v.as_int()) == Some(5),
-                "expected config_version=5, found {}",
-                property.key()
-            );
-        }
-        let uids = Uids::read(source)?;
-        let locate = |path: &str| {
-            let found = uids.locate(path)?;
-            found.with_context(|| format!("no file has the UID {path}"))
-        };
-        let mut main_scene = None;
-        let mut title = None;
-        let mut autoloads = vec![];
-        let (mut width, mut height) = (None, None);
-        for section in config.file().sections() {
-            let name = section.name().context("missing section name")?;
-            for property in section.properties() {
-                let key = format!("{name}/{}", property.key());
-                let value = property.value().context("missing setting value")?;
-                match key.as_str() {
-                    "application/run/main_scene" => main_scene = value.as_str(),
-                    // The window has a fixed size, and shows the viewport.
-                    "display/window/size/window_width_override"
-                    | "display/window/size/window_height_override" => {}
-                    "display/window/stretch/mode" => ensure!(
-                        value.as_str().as_deref() == Some("viewport"),
-                        "unsupported value of {key}"
-                    ),
-                    "display/window/size/viewport_width" => width = value.as_int(),
-                    "display/window/size/viewport_height" => height = value.as_int(),
-                    _ if name == "autoload" => {
-                        let path = value.as_str().context("expected a path")?;
-                        let global = path.starts_with('*');
-                        let path = locate(path.trim_start_matches('*'))?;
-                        autoloads.push((property.key(), path, global));
-                    }
-                    // Only the editor and the analyzer read these.
-                    "application/config/name" => title = value.as_str(),
-                    "application/config/description"
-                    | "application/config/version"
-                    | "application/config/features"
-                    | "application/config/icon"
-                    | "application/config/tags" => {}
-                    _ if name == "editor_plugins"
-                        || name == "editor"
-                        || key.starts_with("debug/gdscript/warnings/") => {}
-                    _ => bail!("unsupported project setting {key}"),
+/// The scripts of a project, for the analyzer. `features` is the setting that tells
+/// its version of Godot.
+pub fn scripts<'a>(
+    source: &Source,
+    features: &str,
+    globals: impl Iterator<Item = (&'a str, &'a str)>,
+) -> Project {
+    let mut project = match source {
+        Source::Directory(root) => Project::open(root),
+        Source::Pack(files, _) => {
+            let mut project = Project::new();
+            let version = format!("config/features={features}");
+            project.set_godot_version(GodotVersion::of_project_godot(&version));
+            // Of two scripts declaring one class name, the first path wins.
+            let mut paths: Vec<_> = files.keys().collect();
+            paths.sort();
+            for path in paths {
+                let Ok(text) = std::str::from_utf8(&files[path]) else {
+                    continue;
+                };
+                if path.ends_with(".gd") {
+                    project.add_script(path, text);
+                } else {
+                    project.add_text(path, text);
                 }
             }
+            project
         }
-        let main_scene = locate(&main_scene.context("missing application/run/main_scene")?)?;
-        ensure!(
-            main_scene.starts_with("res://"),
-            "the main scene {main_scene} needs a res:// path"
-        );
-        Ok(Self {
-            name: title.unwrap_or_default(),
-            main_scene,
-            autoloads,
-            viewport: width.zip(height),
-            text,
-        })
+    };
+    for (name, path) in globals {
+        project.add_autoload(name, path);
     }
-
-    /// The scripts, for the analyzer.
-    pub fn project(&self, source: &Source) -> Result<Project> {
-        let files = match source {
-            Source::Directory(root) => return Ok(Project::open(root)),
-            Source::Pack(files, _) => files,
-        };
-        let mut project = Project::new();
-        project.set_godot_version(GodotVersion::of_project_godot(&self.text));
-        // Of two scripts declaring one class name, the first path wins.
-        let mut paths: Vec<_> = files.keys().collect();
-        paths.sort();
-        for path in paths {
-            let Ok(text) = std::str::from_utf8(&files[path]) else {
-                continue;
-            };
-            if path.ends_with(".gd") {
-                project.add_script(path, text);
-            } else {
-                project.add_text(path, text);
-            }
-        }
-        for (name, path, global) in &self.autoloads {
-            if *global {
-                project.add_autoload(name, path);
-            }
-        }
-        Ok(project)
-    }
+    project
 }

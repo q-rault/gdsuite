@@ -5,6 +5,7 @@ use super::{
     extension,
     faults::{self, failed, refused, report},
     object::{Native, Obj, WeakObj},
+    singletons::ENGINE,
     space::{self, Space2, Space3, Transform2, Transform3},
     system,
     value::{Callable, Value, array, text},
@@ -170,6 +171,8 @@ pub struct Tree {
     /// Nodes that will hear that their transform changed, the last first.
     moved: RefCell<Vec<Obj>>,
     paused: Cell<bool>,
+    /// `auto_accept_quit` and `quit_on_go_back`.
+    accepts: [Cell<bool>; 2],
     pub quit: Cell<Option<i32>>,
     pub frame: Cell<i64>,
     pub process_frames: Cell<i64>,
@@ -189,10 +192,12 @@ pub struct Timer {
     pub left: Cell<f64>,
     always: bool,
     physics: bool,
+    /// Whether `Engine.time_scale` changes nothing for it.
+    unscaled: bool,
 }
 
 impl Tree {
-    pub fn create() -> Obj {
+    pub fn create(accepts: [bool; 2]) -> Obj {
         let root = Obj::new("Window", None);
         *root.data().name.borrow_mut() = "root".into();
         // The root is never Inherit.
@@ -211,6 +216,7 @@ impl Tree {
             timers: Default::default(),
             moved: Default::default(),
             paused: Cell::new(false),
+            accepts: accepts.map(Cell::new),
             quit: Cell::new(None),
             frame: Cell::new(0),
             process_frames: Cell::new(0),
@@ -310,6 +316,10 @@ impl Tree {
             if (self.paused.get() && !t.always) || t.physics != physics {
                 continue;
             }
+            let delta = match t.unscaled {
+                true => ENGINE.with(|e| e.step.get()),
+                false => delta,
+            };
             t.left.set(t.left.get() - delta);
             if t.left.get() <= 0. {
                 timer.emit("timeout", vec![])?;
@@ -481,6 +491,7 @@ impl Tree {
                         left: Cell::new(time.to_float()?),
                         always: flag(0, true),
                         physics: flag(1, false),
+                        unscaled: flag(2, false),
                     }),
                 );
                 self.timers.borrow_mut().push(timer.clone());
@@ -611,6 +622,10 @@ pub fn property_method(obj: &Obj, name: &str, args: &[Value]) -> Result<Option<V
             let property = ["get_", "is_"]
                 .iter()
                 .find_map(|prefix| name.strip_prefix(prefix).filter(|p| known(p)));
+            let property = match property {
+                Some(property) => Some(property),
+                None => super::classdb::property_of(&obj.native, name, 1)?,
+            };
             match property {
                 Some(property) => obj.native_property(property),
                 None => Ok(None),
@@ -2060,6 +2075,8 @@ impl Obj {
                 object(current.as_ref().filter(|scene| !scene.freed.get()))
             }
             "paused" => Value::Bool(tree.paused.get()),
+            "auto_accept_quit" => Value::Bool(tree.accepts[0].get()),
+            "quit_on_go_back" => Value::Bool(tree.accepts[1].get()),
             _ => return None,
         })
     }
@@ -2072,6 +2089,8 @@ impl Obj {
                     tree.root.propagate_pause(paused)?;
                 }
             }
+            "auto_accept_quit" => tree.accepts[0].set(value.truthy()),
+            "quit_on_go_back" => tree.accepts[1].set(value.truthy()),
             "current_scene" => {
                 *tree.current.borrow_mut() = match value {
                     Value::Object(o) if o.is_node() => Some(o.clone()),

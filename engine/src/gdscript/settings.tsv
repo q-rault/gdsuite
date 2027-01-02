@@ -1,0 +1,980 @@
+application/config/name	0	134217734	4	0		""
+application/config/name_localized	1	6	27	33		{}
+application/config/description	2	134217734	4	18		""
+application/config/version	3	134217734	4	0		""
+application/config/tags	4	10	4	0		PackedStringArray()
+application/run/main_scene	5	134217734	4	13	*.tscn,*.scn,*.res	""
+application/run/disable_stdout	6	6	1	0		false
+application/run/disable_stderr	7	6	1	0		false
+application/run/print_header	8	6	1	0		true
+application/run/enable_alt_space_menu	9	6	1	0		false
+application/config/use_hidden_project_data_directory	10	2054	1	0		true
+application/config/use_custom_user_dir	11	6	1	0		false
+application/config/custom_user_dir_name	12	6	4	0		""
+application/config/project_settings_override	13	6	4	0		""
+application/config/disable_project_settings_override	14	6	1	0		false
+application/run/main_loop_type	15	6	4	0		"SceneTree"
+application/config/auto_accept_quit	16	6	1	0		true
+application/config/quit_on_go_back	17	6	1	0		true
+accessibility/general/accessibility_support	18	134217734	2	2	Auto (When Screen Reader is Running),Always Active,Disabled	0
+accessibility/general/updates_per_second	19	134217734	2	1	1,100,1	60
+accessibility/general/accessibility_driver	20	6	4	2	accesskit,dummy	"accesskit"
+display/window/size/viewport_width	21	134217734	2	1	1,7680,1,or_greater	1152
+display/window/size/viewport_height	22	134217734	2	1	1,4320,1,or_greater	648
+display/window/size/mode	23	134217734	2	2	Windowed,Minimized,Maximized,Fullscreen,Exclusive Fullscreen	0
+display/window/size/initial_position_type	24	134217734	2	2	Absolute:0,Center of Primary Screen:1,Center of Other Screen:3,Center of Screen With Mouse Pointer:4,Center of Screen With Keyboard Focus:5	1
+display/window/size/initial_position	25	134217734	6	0		Vector2i(0, 0)
+display/window/size/initial_screen	26	134217734	2	1	0,64,1,or_greater	0
+display/window/size/resizable	27	134217734	1	0		true
+display/window/size/borderless	28	134217734	1	0		false
+display/window/size/always_on_top	29	6	1	0		false
+display/window/size/transparent	30	6	1	0		false
+display/window/size/extend_to_title	31	6	1	0		false
+display/window/size/no_focus	32	6	1	0		false
+display/window/size/sharp_corners	33	6	1	0		false
+display/window/size/minimize_disabled	34	6	1	0		false
+display/window/size/maximize_disabled	35	6	1	0		false
+display/window/size/enable_toggle_fullscreen_shortcut	36	6	1	0		true
+display/window/size/window_width_override	37	6	2	1	0,7680,1,or_greater	0
+display/window/size/window_height_override	38	6	2	1	0,4320,1,or_greater	0
+display/window/hdr/request_hdr_output	39	134217734	1	0		false
+display/window/energy_saving/keep_screen_on	40	6	1	0		true
+animation/warnings/check_invalid_skeleton_modifier_node_paths	41	6	1	0		true
+animation/warnings/check_invalid_track_paths	42	6	1	0		true
+animation/warnings/check_angle_interpolation_type_conflicting	43	6	1	0		true
+animation/compatibility/default_parent_skeleton_in_mesh_instance_3d	44	2054	1	0		false
+audio/buses/default_bus_layout	45	134217734	4	13	*.tres	"res://default_bus_layout.tres"
+audio/buses/gui_theme_bus	46	134217734	21	45		&"Master"
+audio/general/default_playback_type	47	6	2	2	Stream,Sample	0
+audio/general/default_playback_type.web	48	6	2	2	Stream,Sample	1
+audio/general/text_to_speech	49	2054	1	0		false
+audio/general/2d_panning_strength	50	2054	3	1	0,2,0.01	0.5
+audio/general/3d_panning_strength	51	2054	3	1	0,2,0.01	0.5
+audio/general/ios/session_category	52	6	2	2	Ambient,Multi Route,Play and Record,Playback,Record,Solo Ambient	0
+audio/general/ios/mix_with_others	53	6	1	0		false
+input/ui_accept	54	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":32,"physical_keycode":0,"key_label":0,"unicode":32,"location":0,"echo":false,"script":null) ] }
+input/ui_select	55	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":3,"pressure":0.0,"pressed":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":32,"physical_keycode":0,"key_label":0,"unicode":32,"location":0,"echo":false,"script":null) ] }
+input/ui_cancel	56	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194305,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_close_dialog	57	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194305,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_close_dialog.macos	58	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":true,"pressed":false,"keycode":87,"physical_keycode":0,"key_label":0,"unicode":87,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194305,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_focus_next	59	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194306,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_focus_prev	60	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194306,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_left	61	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":13,"pressure":0.0,"pressed":false,"script":null) , Object(InputEventJoypadMotion,"resource_local_to_scene":false,"resource_name":"","device":-1,"axis":0,"axis_value":-1.0,"script":null) ] }
+input/ui_right	62	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":14,"pressure":0.0,"pressed":false,"script":null) , Object(InputEventJoypadMotion,"resource_local_to_scene":false,"resource_name":"","device":-1,"axis":0,"axis_value":1.0,"script":null) ] }
+input/ui_up	63	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194320,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":11,"pressure":0.0,"pressed":false,"script":null) , Object(InputEventJoypadMotion,"resource_local_to_scene":false,"resource_name":"","device":-1,"axis":1,"axis_value":-1.0,"script":null) ] }
+input/ui_down	64	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194322,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":12,"pressure":0.0,"pressed":false,"script":null) , Object(InputEventJoypadMotion,"resource_local_to_scene":false,"resource_name":"","device":-1,"axis":1,"axis_value":1.0,"script":null) ] }
+input/ui_page_up	65	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194323,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_page_down	66	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194324,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_home	67	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194317,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_end	68	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194318,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_accessibility_drag_and_drop	69	2	27	0		{ "deadzone": 0.5, "events": [] }
+input/ui_cut	70	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":88,"physical_keycode":0,"key_label":0,"unicode":88,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_copy	71	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":67,"physical_keycode":0,"key_label":0,"unicode":67,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194311,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_focus_mode	72	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":true,"meta_pressed":false,"pressed":false,"keycode":77,"physical_keycode":0,"key_label":0,"unicode":77,"location":0,"echo":false,"script":null) ] }
+input/ui_paste	73	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":86,"physical_keycode":0,"key_label":0,"unicode":86,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194311,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_undo	74	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":90,"physical_keycode":0,"key_label":0,"unicode":90,"location":0,"echo":false,"script":null) ] }
+input/ui_redo	75	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":90,"physical_keycode":0,"key_label":0,"unicode":90,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":89,"physical_keycode":0,"key_label":0,"unicode":89,"location":0,"echo":false,"script":null) ] }
+input/ui_text_completion_query	76	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":true,"meta_pressed":false,"pressed":false,"keycode":32,"physical_keycode":0,"key_label":0,"unicode":32,"location":0,"echo":false,"script":null) ] }
+input/ui_text_completion_accept	77	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194306,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_completion_replace	78	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194306,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_newline	79	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_newline_blank	80	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_newline_above	81	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_indent	82	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194306,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_dedent	83	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194306,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_backspace	84	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_backspace_word	85	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_backspace_word.macos	86	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_backspace_all_to_left	87	2	27	0		{ "deadzone": 0.5, "events": [] }
+input/ui_text_backspace_all_to_left.macos	88	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_delete	89	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_delete_word	90	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_delete_word.macos	91	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_delete_all_to_right	92	2	27	0		{ "deadzone": 0.5, "events": [] }
+input/ui_text_delete_all_to_right.macos	93	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_left	94	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_word_left	95	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_word_left.macos	96	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_right	97	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_word_right	98	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_word_right.macos	99	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_up	100	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194320,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_down	101	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194322,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_line_start	102	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194317,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_line_start.macos	103	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":true,"meta_pressed":false,"pressed":false,"keycode":65,"physical_keycode":0,"key_label":0,"unicode":65,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194317,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_line_end	104	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194318,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_line_end.macos	105	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":true,"meta_pressed":false,"pressed":false,"keycode":69,"physical_keycode":0,"key_label":0,"unicode":69,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194318,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_page_up	106	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194323,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_page_down	107	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194324,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_document_start	108	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194317,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_document_start.macos	109	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194320,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194317,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_document_end	110	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194318,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_document_end.macos	111	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194322,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194318,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_add_below	112	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":4194322,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_add_below.macos	113	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":76,"physical_keycode":0,"key_label":0,"unicode":76,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_add_above	114	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":4194320,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_caret_add_above.macos	115	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":true,"pressed":false,"keycode":79,"physical_keycode":0,"key_label":0,"unicode":79,"location":0,"echo":false,"script":null) ] }
+input/ui_text_scroll_up	116	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194320,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_scroll_up.macos	117	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":true,"shift_pressed":false,"pressed":false,"keycode":4194320,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_scroll_down	118	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194322,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_scroll_down.macos	119	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":true,"shift_pressed":false,"pressed":false,"keycode":4194322,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_select_all	120	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":65,"physical_keycode":0,"key_label":0,"unicode":65,"location":0,"echo":false,"script":null) ] }
+input/ui_text_select_word_under_caret	121	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":71,"physical_keycode":0,"key_label":0,"unicode":71,"location":0,"echo":false,"script":null) ] }
+input/ui_text_select_word_under_caret.macos	122	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":true,"meta_pressed":true,"pressed":false,"keycode":71,"physical_keycode":0,"key_label":0,"unicode":71,"location":0,"echo":false,"script":null) ] }
+input/ui_text_add_selection_for_next_occurrence	123	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":68,"physical_keycode":0,"key_label":0,"unicode":68,"location":0,"echo":false,"script":null) ] }
+input/ui_text_skip_selection_for_next_occurrence	124	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":true,"shift_pressed":false,"pressed":false,"keycode":68,"physical_keycode":0,"key_label":0,"unicode":68,"location":0,"echo":false,"script":null) ] }
+input/ui_text_clear_carets_and_selection	125	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194305,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_toggle_insert_mode	126	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194311,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_menu	127	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194370,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_text_submit	128	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_unicode_start	129	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":true,"meta_pressed":false,"pressed":false,"keycode":85,"physical_keycode":0,"key_label":0,"unicode":85,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_duplicate	130	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":68,"physical_keycode":0,"key_label":0,"unicode":68,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_delete	131	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_delete.macos	132	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_follow_left	133	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_follow_left.macos	134	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194319,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_follow_right	135	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_graph_follow_right.macos	136	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194321,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_delete	137	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_up_one_level	138	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194308,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_refresh	139	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194336,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_show_hidden	140	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":72,"physical_keycode":0,"key_label":0,"unicode":72,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_find	141	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":70,"physical_keycode":0,"key_label":0,"unicode":70,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_focus_path	142	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":76,"physical_keycode":0,"key_label":0,"unicode":76,"location":0,"echo":false,"script":null) ] }
+input/ui_filedialog_focus_path.macos	143	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":71,"physical_keycode":0,"key_label":0,"unicode":71,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":76,"physical_keycode":0,"key_label":0,"unicode":76,"location":0,"echo":false,"script":null) ] }
+input/ui_swap_input_direction	144	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"command_or_control_autoremap":true,"alt_pressed":false,"shift_pressed":false,"pressed":false,"keycode":96,"physical_keycode":0,"key_label":0,"unicode":96,"location":0,"echo":false,"script":null) ] }
+input/ui_colorpicker_delete_preset	145	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":2,"pressure":0.0,"pressed":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194312,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_toggle_fullscreen	146	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+input/ui_toggle_fullscreen.macos	147	2	27	0		{ "deadzone": 0.5, "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":true,"meta_pressed":true,"pressed":false,"keycode":70,"physical_keycode":0,"key_label":0,"unicode":70,"location":0,"echo":false,"script":null) , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":true,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null) ] }
+display/window/subwindows/embed_subwindows	148	6	1	0		true
+display/window/frame_pacing/android/enable_frame_pacing	149	6	1	0		true
+display/window/frame_pacing/android/swappy_mode	150	6	2	2	pipeline_forced_on,auto_fps_pipeline_forced_on,auto_fps_auto_pipeline	2
+physics/2d/run_on_separate_thread	151	6	1	0		false
+physics/3d/run_on_separate_thread	152	6	1	0		false
+display/window/stretch/mode	153	134217734	4	2	disabled,canvas_items,viewport	"disabled"
+display/window/stretch/aspect	154	134217734	4	2	ignore,keep,keep_width,keep_height,expand	"keep"
+display/window/stretch/scale	155	134217734	3	1	0.5,8.0,0.01	1.0
+display/window/stretch/scale_mode	156	134217734	4	2	fractional,integer	"fractional"
+debug/settings/profiler/max_functions	157	6	2	1	128,65535,1	16384
+debug/settings/profiler/max_timestamp_query_elements	158	2054	2	1	256,65535,1	256
+compression/formats/zstd/long_distance_matching	159	6	1	0		false
+compression/formats/zstd/compression_level	160	6	2	1	1,22,1	3
+compression/formats/zstd/window_log_size	161	6	2	1	10,30,1	27
+compression/formats/zlib/compression_level	162	6	2	1	-1,9,1	-1
+compression/formats/gzip/compression_level	163	6	2	1	-1,9,1	-1
+debug/settings/crash_handler/message	164	6	4	0		"Please include this when reporting the bug to the project developer."
+debug/settings/crash_handler/message.editor	165	6	4	0		"Please include this when reporting the bug on: https://github.com/godotengine/godot/issues"
+rendering/occlusion_culling/bvh_build_quality	166	2054	2	2	Low,Medium,High	2
+rendering/occlusion_culling/jitter_projection	167	2054	1	0		true
+internationalization/rendering/force_right_to_left_layout_direction	168	2054	1	0		false
+internationalization/rendering/root_node_layout_direction	169	134217734	2	2	Based on Application Locale,Left-to-Right,Right-to-Left,Based on System Locale	0
+internationalization/rendering/root_node_auto_translate	170	134217734	1	0		true
+gui/timers/incremental_search_max_interval_msec	171	6	2	1	0,10000,1,or_greater	2000
+gui/timers/tooltip_delay_sec	172	6	3	1	0,5,0.01,or_greater	0.5
+gui/timers/tooltip_delay_sec.editor_hint	173	6	3	1	0,5,0.01,or_greater	0.5
+gui/common/drag_threshold	174	6	2	0		10
+gui/common/snap_controls_to_pixels	175	134217734	1	0		true
+gui/common/show_focus_state_on_pointer_event	176	6	2	2	Never,Text Input Controls,Always	1
+gui/fonts/dynamic_fonts/use_oversampling	177	134217734	1	0		true
+gui/common/auto_focus_strategy	178	6	2	2	Legacy,Balloon	0
+rendering/rendering_device/vsync/frame_queue_size	179	2054	2	1	2,3,1	2
+rendering/rendering_device/vsync/swapchain_image_count	180	2054	2	1	2,4,1	3
+rendering/rendering_device/staging_buffer/block_size_kb	181	6	2	1	4,2048,1,or_greater	256
+rendering/rendering_device/staging_buffer/max_size_mb	182	6	2	1	1,1024,1,or_greater	128
+rendering/rendering_device/staging_buffer/texture_upload_region_size_px	183	6	2	1	1,256,1,or_greater	64
+rendering/rendering_device/staging_buffer/texture_download_region_size_px	184	6	2	1	1,256,1,or_greater	64
+rendering/rendering_device/pipeline_cache/enable	185	2054	1	0		true
+rendering/rendering_device/pipeline_cache/save_chunk_size_mb	186	6	3	1	0.000001,64.0,0.001,or_greater	3.0
+rendering/rendering_device/vulkan/max_descriptors_per_pool	187	6	2	1	1,256,1,or_greater	64
+rendering/rendering_device/d3d12/max_resource_descriptors	188	2054	2	1	512,1000000	65536
+rendering/rendering_device/d3d12/max_sampler_descriptors	189	2054	2	1	256,2048	1024
+rendering/rendering_device/d3d12/agility_sdk_version	190	2054	2	1	0,10000,1,or_greater,hide_control	618
+rendering/textures/canvas_textures/default_texture_filter	191	134217734	2	2	Nearest,Linear,Linear Mipmap,Nearest Mipmap	1
+rendering/textures/canvas_textures/default_texture_repeat	192	134217734	2	2	Disable,Enable,Mirror	0
+collada/use_ambient	193	6	1	0		false
+input_devices/pointing/android/enable_long_press_as_right_click	194	134217734	1	0		false
+input_devices/pointing/android/enable_pan_and_scale_gestures	195	134217734	1	0		false
+input_devices/pointing/android/rotary_input_scroll_axis	196	134217734	2	2	Horizontal,Vertical	1
+input_devices/pointing/android/override_volume_buttons	197	6	1	0		false
+input_devices/pointing/android/disable_scroll_deadzone	198	134217734	1	0		false
+input_devices/compatibility/windows/disable_raw_event_bulk_processing	199	134217734	1	0		false
+application/config/features	200	10	34	0		PackedStringArray()
+internationalization/locale/translation_remaps	201	10	34	0		PackedStringArray()
+internationalization/locale/translations	202	10	34	0		PackedStringArray()
+internationalization/locale/translations_pot_files	203	10	34	0		PackedStringArray()
+internationalization/locale/translation_add_builtin_strings_to_pot	204	10	1	0		false
+internationalization/locale/translation_add_project_title_to_translation_template	205	10	1	0		false
+navigation/world/map_use_async_iterations	206	6	1	0		true
+navigation/world/region_use_async_iterations	207	6	1	0		true
+navigation/avoidance/thread_model/avoidance_use_multiple_threads	208	6	1	0		true
+navigation/avoidance/thread_model/avoidance_use_high_priority_threads	209	6	1	0		true
+navigation/pathfinding/max_threads	210	6	2	0		4
+navigation/baking/use_crash_prevention_checks	211	6	1	0		true
+navigation/baking/thread_model/baking_use_multiple_threads	212	6	1	0		true
+navigation/baking/thread_model/baking_use_high_priority_threads	213	6	1	0		true
+navigation/2d/warnings/navmesh_edge_merge_errors	214	6	1	0		true
+navigation/2d/warnings/navmesh_cell_size_mismatch	215	6	1	0		true
+navigation/3d/warnings/navmesh_edge_merge_errors	216	6	1	0		true
+navigation/3d/warnings/navmesh_cell_size_mismatch	217	6	1	0		true
+network/limits/tcp/connect_timeout_seconds	218	6	2	1	1,1800,1	30
+network/limits/unix/connect_timeout_seconds	219	6	2	1	1,1800,1	30
+network/limits/packet_peer_stream/max_buffer_po2	220	2054	2	1	8,64,1,or_greater	16
+network/tls/certificate_bundle_override	221	6	4	13	*.crt	""
+threading/worker_pool/max_threads	222	6	2	0		-1
+threading/worker_pool/low_priority_thread_ratio	223	6	3	0		0.3
+application/run/flush_stdout_on_print	224	2054	1	0		false
+application/run/flush_stdout_on_print.debug	225	2054	1	0		true
+physics/common/physics_ticks_per_second	226	134217734	2	1	1,1000,1	60
+physics/common/max_physics_steps_per_frame	227	134217734	2	1	1,100,1	8
+physics/common/physics_jitter_fix	228	6	3	1	0,2,0.001,or_greater	0.5
+application/run/max_fps	229	6	2	1	0,1000,1	0
+application/run/low_processor_mode	230	6	1	0		false
+application/run/low_processor_mode_sleep_usec	231	6	2	1	0,33200,1,or_greater	6900
+application/run/delta_smoothing	232	6	1	0		true
+debug/settings/stdout/print_fps	233	6	1	0		false
+debug/settings/stdout/print_gpu_profile	234	6	1	0		false
+debug/settings/stdout/verbose_stdout	235	6	1	0		false
+debug/settings/physics_interpolation/enable_warnings	236	6	1	0		true
+network/tls/enable_tls_v1.3	237	6	1	0		true
+rendering/textures/streaming/enabled	238	2054	1	0		false
+rendering/textures/streaming/memory_budget_enabled	239	6	1	0		false
+rendering/textures/streaming/memory_budget_mb	240	6	2	0		512
+rendering/textures/streaming/max_ops_per_second	241	6	2	0		200
+rendering/textures/streaming/min_lod	242	6	2	1	0,13,1	0
+rendering/textures/streaming/max_lod	243	6	2	1	0,13,1	3
+rendering/textures/streaming/inactivity_decay_rate_ms	244	6	2	1	0,60000,100,or_greater	5000
+network/limits/debugger/max_chars_per_second	245	6	2	1	256,4096,1,or_greater	32768
+network/limits/debugger/max_queued_messages	246	6	2	1	128,8192,1,or_greater	2048
+network/limits/debugger/max_errors_per_second	247	6	2	1	1,200,1,or_greater	400
+network/limits/debugger/max_warnings_per_second	248	6	2	1	1,200,1,or_greater	400
+debug/file_logging/enable_file_logging	249	6	1	0		false
+debug/file_logging/enable_file_logging.pc	250	6	1	0		true
+debug/file_logging/log_path	251	6	4	0		"user://logs/godot.log"
+debug/file_logging/max_log_files	252	6	2	1	0,20,1,or_greater	5
+rendering/rendering_device/driver	253	2054	4	0		"vulkan"
+rendering/rendering_device/driver.macos	259	2054	4	2	metal,vulkan	"metal"
+rendering/rendering_device/driver.visionos	258	2054	4	2	metal	"metal"
+rendering/rendering_device/driver.ios	257	2054	4	2	metal,vulkan	"metal"
+rendering/rendering_device/driver.android	256	2054	4	2	vulkan	"vulkan"
+rendering/rendering_device/driver.linuxbsd	255	2054	4	2	vulkan	"vulkan"
+rendering/rendering_device/driver.windows	254	2054	4	2	vulkan,d3d12	"vulkan"
+rendering/rendering_device/fallback_to_vulkan	260	2054	1	0		true
+rendering/rendering_device/fallback_to_d3d12	261	2054	1	0		true
+rendering/rendering_device/fallback_to_opengl3	262	2054	1	0		true
+rendering/gl_compatibility/driver	263	2054	4	0		"opengl3"
+rendering/gl_compatibility/driver.macos	269	2054	4	2	opengl3,opengl3_angle	"opengl3"
+rendering/gl_compatibility/driver.ios	268	2054	4	2	opengl3	"opengl3"
+rendering/gl_compatibility/driver.android	267	2054	4	2	opengl3	"opengl3"
+rendering/gl_compatibility/driver.web	266	2054	4	2	opengl3	"opengl3"
+rendering/gl_compatibility/driver.linuxbsd	265	2054	4	2	opengl3,opengl3_es	"opengl3"
+rendering/gl_compatibility/driver.windows	264	2054	4	2	opengl3,opengl3_angle	"opengl3"
+rendering/gl_compatibility/nvidia_disable_threaded_optimization	270	2054	1	0		true
+rendering/gl_compatibility/fallback_to_angle	271	2054	1	0		true
+rendering/gl_compatibility/fallback_to_native	272	2054	1	0		true
+rendering/gl_compatibility/fallback_to_gles	273	2054	1	0		true
+rendering/gl_compatibility/force_angle_on_devices	274	2054	28	31	27/0:	[{ "name": "Radeon 9", "vendor": "ATI" }, { "name": "Radeon X", "vendor": "ATI" }, { "name": "Radeon HD 2", "vendor": "ATI" }, { "name": "Radeon HD 3", "vendor": "ATI" }, { "name": "Radeon HD 4", "vendor": "ATI" }, { "name": "Radeon HD 5", "vendor": "ATI" }, { "name": "Radeon HD 6", "vendor": "ATI" }, { "name": "Radeon HD 7", "vendor": "ATI" }, { "name": "Radeon HD 8", "vendor": "ATI" }, { "name": "Radeon(TM) R2 Graphics", "vendor": "ATI" }, { "name": "Radeon(TM) R3 Graphics", "vendor": "ATI" }, { "name": "Radeon(TM) R4 Graphics", "vendor": "ATI" }, { "name": "Radeon(TM) R5 Graphics", "vendor": "ATI" }, { "name": "Radeon(TM) R6 Graphics", "vendor": "ATI" }, { "name": "Radeon(TM) R7 Graphics", "vendor": "ATI" }, { "name": "Radeon(TM) R7 Graphics", "vendor": "AMD" }, { "name": "Radeon(TM) R8 Graphics", "vendor": "AMD" }, { "name": "Radeon R5 Graphics", "vendor": "ATI" }, { "name": "Radeon R6 Graphics", "vendor": "ATI" }, { "name": "Radeon R7 Graphics", "vendor": "ATI" }, { "name": "Radeon R7 Graphics", "vendor": "AMD" }, { "name": "Radeon R8 Graphics", "vendor": "AMD" }, { "name": "Radeon R5 2", "vendor": "ATI" }, { "name": "Radeon R7 2", "vendor": "ATI" }, { "name": "Radeon R9 2", "vendor": "ATI" }, { "name": "Radeon R5 M2", "vendor": "ATI" }, { "name": "Radeon R7 M2", "vendor": "ATI" }, { "name": "Radeon R9 M2", "vendor": "ATI" }, { "name": "Radeon (TM) R9 Fury", "vendor": "ATI" }, { "name": "Radeon (TM) R5 3", "vendor": "ATI" }, { "name": "Radeon (TM) R5 3", "vendor": "AMD" }, { "name": "Radeon (TM) R7 3", "vendor": "ATI" }, { "name": "Radeon (TM) R7 3", "vendor": "AMD" }, { "name": "Radeon (TM) R9 3", "vendor": "ATI" }, { "name": "Radeon (TM) R9 3", "vendor": "AMD" }, { "name": "Radeon (TM) R5 M3", "vendor": "ATI" }, { "name": "Radeon (TM) R5 M3", "vendor": "AMD" }, { "name": "Radeon (TM) R7 M3", "vendor": "ATI" }, { "name": "Radeon (TM) R7 M3", "vendor": "AMD" }, { "name": "Radeon (TM) R9 M3", "vendor": "ATI" }, { "name": "Radeon (TM) R9 M3", "vendor": "AMD" }, { "name": "Intel(R) HD Graphics", "vendor": "Intel" }, { "name": "Intel HD Graphics", "vendor": "Intel" }, { "name": "Intel(R) Vallyview Graphics", "vendor": "Intel" }, { "name": "Intel(R) Iris(TM) Graphics 5100", "vendor": "Intel" }, { "name": "Intel(R) Iris(TM) Pro Graphics 5200", "vendor": "Intel" }, { "name": "Intel(R) Iris(TM) Graphics 6100", "vendor": "Intel" }, { "name": "Intel(R) Iris(TM) Pro Graphics 6200", "vendor": "Intel" }, { "name": "Intel(R) Iris(TM) Pro Graphics P6300", "vendor": "Intel" }, { "name": "Intel(R) Iris Graphics 540", "vendor": "Intel" }, { "name": "Intel(R) Iris Plus Graphics 640", "vendor": "Intel" }, { "name": "Intel(R) Iris Plus Graphics 650", "vendor": "Intel" }, { "name": "Intel(R) Iris Pro Graphics 580", "vendor": "Intel" }, { "name": "Intel(R) Iris Pro Graphics P580", "vendor": "Intel" }]
+rendering/renderer/rendering_method	275	134219782	4	2	forward_plus,mobile,gl_compatibility	"forward_plus"
+rendering/renderer/rendering_method.web	277	134219782	4	2	gl_compatibility	"gl_compatibility"
+rendering/renderer/rendering_method.mobile	276	134219782	4	2	forward_plus,mobile,gl_compatibility	"mobile"
+display/window/dpi/allow_hidpi	278	6	1	0		true
+display/window/per_pixel_transparency/allowed	279	2054	1	0		false
+application/run/load_shell_environment	280	6	1	0		false
+rendering/driver/threads/thread_model	281	6	2	2	Unsafe (deprecated),Safe,Separate	1
+display/display_server/driver	282	6	4	0		"default"
+display/display_server/driver.macos	288	6	4	2	default,macos,headless	"default"
+display/display_server/driver.visionos	287	6	4	2	default,visionOS,headless	"default"
+display/display_server/driver.ios	286	6	4	2	default,iOS,headless	"default"
+display/display_server/driver.android	285	6	4	2	default,android,headless	"default"
+display/display_server/driver.linuxbsd	284	6	4	2	default,x11,wayland,headless	"default"
+display/display_server/driver.windows	283	6	4	2	default,windows,headless	"default"
+audio/driver/driver	289	2054	4	0		"WASAPI"
+display/window/handheld/orientation	290	134217734	2	2	Landscape,Portrait,Reverse Landscape,Reverse Portrait,Sensor Landscape,Sensor Portrait,Sensor	0
+display/window/vsync/vsync_mode	291	134217734	2	2	Disabled,Enabled,Adaptive,Mailbox	1
+audio/driver/output_latency	292	2054	2	1	1,100,1	15
+audio/driver/output_latency.web	293	2054	2	1	1,100,1	50
+application/run/frame_delay_msec	294	6	2	1	0,100,1,or_greater	0
+display/window/ios/allow_high_refresh_rate	295	6	1	0		true
+display/window/ios/hide_home_indicator	296	6	1	0		true
+display/window/ios/hide_status_bar	297	6	1	0		true
+display/window/ios/suppress_ui_gesture	298	6	1	0		true
+xr/openxr/enabled	299	134219782	1	0		false
+xr/openxr/target_api_version	300	6	4	0		""
+xr/openxr/default_action_map	301	134217734	4	13	*.tres	"res://openxr_action_map.tres"
+xr/openxr/form_factor	302	134217734	2	2	Head Mounted,Handheld	"0"
+xr/openxr/view_configuration	303	134217734	2	2	Mono,Stereo,Stereo with Foveated Inset	"1"
+xr/openxr/reference_space	304	134217734	2	2	Local,Stage,Local Floor	"1"
+xr/openxr/environment_blend_mode	305	134217734	2	2	Opaque,Additive,Alpha	"0"
+xr/openxr/foveation_level	306	134217734	2	2	Off,Low,Medium,High	"0"
+xr/openxr/foveation_dynamic	307	134217734	1	0		false
+xr/openxr/foveation_eye_tracked	308	134217734	1	0		true
+xr/openxr/foveation_with_subsampled_images	309	134217734	1	0		true
+xr/openxr/create_default_foveated_inset_viewport	310	134217734	1	0		true
+xr/openxr/submit_depth_buffer	311	134217734	1	0		false
+xr/openxr/startup_alert	312	134217734	1	0		true
+xr/openxr/extensions/debug_utils	313	134217734	2	2	Disabled,Error,Warning,Info,Verbose	"0"
+xr/openxr/extensions/debug_message_types	314	134217734	2	6	General,Validation,Performance,Conformance	"15"
+xr/openxr/extensions/frame_synthesis	315	134217734	1	0		false
+xr/openxr/extensions/frame_synthesis/flip_y	316	134217734	1	0		false
+xr/openxr/extensions/hand_tracking	317	134217734	1	0		false
+xr/openxr/extensions/hand_tracking_unobstructed_data_source	318	134217734	1	0		false
+xr/openxr/extensions/hand_tracking_controller_data_source	319	134217734	1	0		false
+xr/openxr/extensions/hand_interaction_profile	320	134219782	1	0		false
+xr/openxr/extensions/spatial_container/enabled	321	134217734	1	0		false
+xr/openxr/extensions/spatial_container/bounds_mode	322	134217734	2	2	Bounded,Immersive	"0"
+xr/openxr/extensions/spatial_container/bounds	323	134217734	9	0		Vector3(0.5, 0.5, 0.5)
+xr/openxr/extensions/spatial_entity/enabled	324	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/enable_spatial_anchors	325	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/enable_persistent_anchors	326	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/enable_builtin_anchor_detection	327	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/enable_plane_tracking	328	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/enable_builtin_plane_detection	329	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/marker_tracking/enable	330	134217734	1	0		false
+xr/openxr/extensions/spatial_entity/marker_tracking/enable_builtin_for_types	331	134217734	2	6	QR codes,Micro QR codes,ArUco markers,April tags	0
+xr/openxr/extensions/spatial_entity/marker_tracking/aruco_dict	332	134217734	2	2	4x4 50 IDs,4x4 100 IDs,4x4 250 IDs,4x4 1000 IDs,5x5 50 IDs,5x5 100 IDs,5x5 250 IDs,5x5 1000 IDs,6x6 50 IDs,6x6 100 IDs,6x6 250 IDs,6x6 1000 IDs,7x7 50 IDs,7x7 100 IDs,7x7 250 IDs,7x7 1000 IDs	"15"
+xr/openxr/extensions/spatial_entity/marker_tracking/april_tag_dict	333	134217734	2	2	4x4H5,5x5H9,6x6H10,6x6H11	"3"
+xr/openxr/extensions/eye_gaze_interaction	334	134219782	1	0		false
+xr/openxr/extensions/render_model	335	134217734	1	0		false
+xr/openxr/extensions/user_presence	336	134217734	1	0		false
+xr/openxr/binding_modifiers/analog_threshold	337	134217734	1	0		false
+xr/openxr/binding_modifiers/dpad_binding	338	134219782	1	0		false
+xr/visionos/enable_hand_tracking	339	134217734	1	0		false
+xr/visionos/enable_controller_tracking	340	134217734	1	0		false
+xr/visionos/dynamic_render_quality/enable	341	134217734	1	0		false
+xr/visionos/dynamic_render_quality/maximum_quality	342	134217734	3	1	0,1,0.01	0.38
+xr/visionos/upper_limb_visibility	343	134217734	2	2	Automatic,Visible,Hidden	0
+xr/visionos/persistent_system_overlays	344	134217734	2	2	Automatic,Visible,Hidden	0
+memory/limits/message_queue/max_size_mb	345	2054	2	1	1,512,1,or_greater	32
+gui/theme/default_font_antialiasing	346	2054	2	2	None,Grayscale,LCD Subpixel	1
+gui/theme/default_font_hinting	347	2054	2	2	None,Light,Normal	1
+gui/theme/default_font_subpixel_positioning	348	2054	2	2	Disabled,Auto,One Half of a Pixel,One Quarter of a Pixel	1
+gui/theme/default_font_multichannel_signed_distance_field	349	2054	1	0		false
+gui/theme/default_font_generate_mipmaps	350	2054	1	0		false
+gui/theme/lcd_subpixel_layout	351	6	2	2	Disabled,Horizontal RGB,Horizontal BGR,Vertical RGB,Vertical BGR	1
+gui/fonts/compatibility/msdf_legacy_scaling	352	2054	1	0		false
+internationalization/locale/include_text_server_data	353	134217734	1	0		false
+internationalization/locale/line_breaking_strictness	354	134217734	2	2	Auto,Loose,Normal,Strict	0
+editor/movie_writer/mix_rate	355	6	2	1	8000,192000,1,suffix:Hz	48000
+editor/movie_writer/speaker_mode	356	6	2	2	Stereo,3.1,5.1,7.1	0
+editor/movie_writer/video_quality	357	6	3	1	0.0,1.0,0.01	0.75
+editor/movie_writer/audio_bit_depth	358	6	2	2	16:16,32:32	16
+editor/movie_writer/ogv/audio_quality	359	6	3	1	-0.1,1.0,0.01	0.5
+editor/movie_writer/ogv/encoding_speed	360	6	2	2	Fastest (Lowest Efficiency):4,Fast (Low Efficiency):3,Slow (High Efficiency):2,Slowest (Highest Efficiency):1	4
+editor/movie_writer/ogv/keyframe_interval	361	6	2	1	1,1024,1	64
+editor/movie_writer/movie_file	362	134217734	4	0		""
+editor/movie_writer/disable_vsync	363	134217734	1	0		false
+editor/movie_writer/fps	364	134217734	2	1	1,300,1,suffix:FPS	60
+navigation/2d/navigation_engine	365	134219782	4	2	DEFAULT,GodotNavigation2D,Dummy	"DEFAULT"
+physics/2d/physics_engine	366	134219782	4	2	DEFAULT,GodotPhysics2D,Dummy	"DEFAULT"
+navigation/3d/navigation_engine	367	134219782	4	2	DEFAULT,GodotNavigation3D,Dummy	"DEFAULT"
+physics/3d/physics_engine	368	134219782	4	2	DEFAULT,Jolt Physics,GodotPhysics3D,Dummy	"DEFAULT"
+debug/settings/gdscript/max_call_stack	369	2054	2	1	512,2047,1	1024
+debug/settings/gdscript/always_track_call_stacks	370	2054	1	0		false
+debug/settings/gdscript/always_track_local_variables	371	2054	1	0		false
+debug/gdscript/warnings/enable	372	6	1	0		true
+debug/gdscript/warnings/directory_rules	373	6	27	23	4/14:;2/2:Exclude,Include	{ "res://addons": 0 }
+debug/gdscript/warnings/unassigned_variable	374	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unassigned_variable_op_assign	375	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unused_variable	376	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unused_local_constant	377	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unused_private_class_variable	378	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unused_parameter	379	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unused_signal	380	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/shadowed_variable	381	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/shadowed_variable_base_class	382	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/shadowed_global_identifier	383	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unreachable_code	384	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/unreachable_pattern	385	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/standalone_expression	386	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/standalone_ternary	387	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/incompatible_ternary	388	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/untyped_declaration	389	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/inferred_declaration	390	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/unsafe_property_access	391	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/unsafe_method_access	392	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/unsafe_cast	393	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/unsafe_call_argument	394	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/unsafe_void_return	395	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/return_value_discarded	396	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/static_called_on_instance	397	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/missing_tool	398	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/redundant_static_unload	399	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/redundant_await	400	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/missing_await	401	6	2	2	Ignore,Warn,Error	0
+debug/gdscript/warnings/assert_always_true	402	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/assert_always_false	403	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/integer_division	404	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/narrowing_conversion	405	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/int_as_enum_without_cast	406	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/int_as_enum_without_match	407	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/enum_variable_without_default	408	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/empty_file	409	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/deprecated_keyword	410	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/confusable_identifier	411	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/confusable_local_declaration	412	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/confusable_local_usage	413	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/confusable_capture_reassignment	414	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/confusable_temporary_modification	415	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/inference_on_variant	416	6	2	2	Ignore,Warn,Error	2
+debug/gdscript/warnings/native_method_override	417	6	2	2	Ignore,Warn,Error	2
+debug/gdscript/warnings/get_node_default_without_onready	418	6	2	2	Ignore,Warn,Error	2
+debug/gdscript/warnings/onready_with_export	419	6	2	2	Ignore,Warn,Error	2
+debug/gdscript/warnings/onready_with_cast	420	6	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/property_used_as_function	421	10	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/constant_used_as_function	422	10	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/function_used_as_property	423	10	2	2	Ignore,Warn,Error	1
+debug/gdscript/warnings/renamed_in_godot_4_hint	424	6	1	0		true
+physics/jolt_physics_3d/simulation/velocity_steps	425	6	2	1	2,16,or_greater	10
+physics/jolt_physics_3d/simulation/position_steps	426	6	2	1	1,16,or_greater	2
+physics/jolt_physics_3d/simulation/use_enhanced_internal_edge_removal	427	6	1	0		true
+physics/jolt_physics_3d/simulation/generate_all_kinematic_contacts	428	6	1	0		false
+physics/jolt_physics_3d/simulation/penetration_slop	429	6	3	1	0,1,0.00001,or_greater,suffix:m	0.019999999552965164
+physics/jolt_physics_3d/simulation/speculative_contact_distance	430	6	3	1	0,1,0.00001,or_greater,suffix:m	0.019999999552965164
+physics/jolt_physics_3d/simulation/baumgarte_stabilization_factor	431	6	3	1	0,1,0.01	0.20000000298023224
+physics/jolt_physics_3d/simulation/soft_body_point_radius	432	6	3	1	0,1,0.001,or_greater,suffix:m	0.009999999776482582
+physics/jolt_physics_3d/simulation/bounce_velocity_threshold	433	6	3	1	0,1,0.001,or_greater,suffix:m/s	1.0
+physics/jolt_physics_3d/simulation/allow_sleep	434	6	1	0		true
+physics/jolt_physics_3d/simulation/sleep_velocity_threshold	435	6	3	1	0,1,0.001,or_greater,suffix:m/s	0.029999999329447746
+physics/jolt_physics_3d/simulation/sleep_time_threshold	436	6	3	1	0,5,0.01,or_greater,suffix:s	0.5
+physics/jolt_physics_3d/simulation/continuous_cd_movement_threshold	437	6	3	1	0,1,0.01	0.75
+physics/jolt_physics_3d/simulation/continuous_cd_max_penetration	438	6	3	1	0,1,0.01	0.25
+physics/jolt_physics_3d/simulation/body_pair_contact_cache_enabled	439	6	1	0		true
+physics/jolt_physics_3d/simulation/body_pair_contact_cache_distance_threshold	440	6	3	1	0,0.01,0.00001,or_greater,suffix:m	0.0010000000474974513
+physics/jolt_physics_3d/simulation/body_pair_contact_cache_angle_threshold	441	6	3	1	0,180,0.01,radians_as_degrees	0.03490658476948738
+physics/jolt_physics_3d/queries/use_enhanced_internal_edge_removal	442	6	1	0		false
+physics/jolt_physics_3d/queries/enable_ray_cast_face_index	443	2054	1	0		false
+physics/jolt_physics_3d/motion_queries/use_enhanced_internal_edge_removal	444	6	1	0		true
+physics/jolt_physics_3d/motion_queries/recovery_iterations	445	6	2	1	1,8,or_greater	4
+physics/jolt_physics_3d/motion_queries/recovery_amount	446	6	3	1	0,1,0.01	0.4000000059604645
+physics/jolt_physics_3d/collisions/collision_margin_fraction	447	6	3	1	0,1,0.00001	0.07999999821186066
+physics/jolt_physics_3d/collisions/active_edge_threshold	448	6	3	1	0,90,0.01,radians_as_degrees	0.8726646304130554
+physics/jolt_physics_3d/joints/world_node	449	6	2	2	Node A,Node B	0
+physics/jolt_physics_3d/limits/temporary_memory_buffer_size	450	6	2	1	1,32,or_greater,suffix:MiB	32
+physics/jolt_physics_3d/limits/world_boundary_shape_size	451	2054	3	1	2,2000,0.1,or_greater,suffix:m	2000.0
+physics/jolt_physics_3d/limits/max_linear_velocity	452	6	3	1	0,500,0.01,or_greater,suffix:m/s	500.0
+physics/jolt_physics_3d/limits/max_angular_velocity	453	6	3	1	0,2700,0.01,or_greater,radians_as_degrees,suffix:°/s	47.1238899230957
+physics/jolt_physics_3d/limits/max_bodies	454	2054	2	1	1,10240,or_greater	10240
+physics/jolt_physics_3d/limits/max_body_pairs	455	6	2	1	8,65536,or_greater	65536
+physics/jolt_physics_3d/limits/max_contact_constraints	456	6	2	1	8,20480,or_greater	20480
+input_devices/compatibility/legacy_just_pressed_behavior	457	6	1	0		false
+input_devices/sensors/enable_accelerometer	458	134219782	1	0		false
+input_devices/sensors/enable_gravity	459	134219782	1	0		false
+input_devices/sensors/enable_gyroscope	460	134219782	1	0		false
+input_devices/sensors/enable_magnetometer	461	134219782	1	0		false
+input_devices/sensors/enable_device_orientation	462	134219782	1	0		false
+input_devices/joypads/ignore_joypad_on_unfocused_application	463	134219782	1	0		false
+application/boot_splash/bg_color	464	134217734	20	0		Color(0.14, 0.14, 0.14, 1)
+input_devices/pen_tablet/driver	465	2054	4	0		""
+input_devices/pen_tablet/driver.windows	466	2054	4	2	auto,winink,wintab,dummy	""
+rendering/textures/vram_compression/import_s3tc_bptc	467	2054	1	0		false
+rendering/textures/vram_compression/import_etc2_astc	468	2054	1	0		false
+rendering/textures/vram_compression/compress_with_gpu	469	6	1	0		true
+rendering/textures/vram_compression/cache_gpu_compressor	470	6	1	0		true
+rendering/textures/lossless_compression/force_png	471	6	1	0		false
+rendering/textures/webp_compression/compression_method	472	6	2	1	0,6,1	2
+rendering/textures/webp_compression/lossless_compression_factor	473	6	3	1	0,100,1	25
+rendering/limits/time/time_rollover_secs	474	6	3	1	1,10000,1,or_greater,suffix:s	3600
+rendering/lights_and_shadows/use_physical_light_units	475	2054	1	0		false
+rendering/lights_and_shadows/contact_shadow/enabled	476	6	1	0		false
+rendering/lights_and_shadows/contact_shadow/shadow_length	477	6	2	2	Short (Fast),Medium (Average),Long (Slow)	1
+rendering/lights_and_shadows/contact_shadow/surface_thickness	478	6	3	1	0.001,0.1,0.001	0.01
+rendering/lights_and_shadows/directional_shadow/size	479	6	2	1	256,16384	4096
+rendering/lights_and_shadows/directional_shadow/size.mobile	480	6	2	1	256,16384	2048
+rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality	481	6	2	2	Hard (Fastest),Soft Very Low (Faster),Soft Low (Fast),Soft Medium (Average),Soft High (Slow),Soft Ultra (Slowest)	2
+rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile	482	6	2	2	Hard (Fastest),Soft Very Low (Faster),Soft Low (Fast),Soft Medium (Average),Soft High (Slow),Soft Ultra (Slowest)	0
+rendering/lights_and_shadows/directional_shadow/16_bits	483	6	1	0		true
+rendering/lights_and_shadows/multi_bounce_occlusion/enabled	484	2054	1	0		false
+rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality	485	6	2	2	Hard (Fastest),Soft Very Low (Faster),Soft Low (Fast),Soft Medium (Average),Soft High (Slow),Soft Ultra (Slowest)	2
+rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile	486	6	2	2	Hard (Fastest),Soft Very Low (Faster),Soft Low (Fast),Soft Medium (Average),Soft High (Slow),Soft Ultra (Slowest)	0
+rendering/lights_and_shadows/positional_shadow/atlas_16_bits	487	6	1	0		true
+rendering/2d/shadow_atlas/size	488	6	2	1	128,16384	2048
+rendering/2d/batching/item_buffer_size	489	2054	2	1	128,1048576,1	16384
+rendering/2d/batching/uniform_set_cache_size	490	2054	2	1	256,1048576,1	4096
+rendering/gl_compatibility/item_buffer_size	491	2054	2	1	128,1048576,1	16384
+rendering/shader_compiler/shader_cache/enabled	492	6	1	0		true
+rendering/shader_compiler/shader_cache/compress	493	6	1	0		true
+rendering/shader_compiler/shader_cache/use_zstd_compression	494	6	1	0		true
+rendering/shader_compiler/shader_cache/strip_debug	495	6	1	0		false
+rendering/shader_compiler/shader_cache/strip_debug.release	496	6	1	0		true
+rendering/reflections/sky_reflections/roughness_layers	497	2054	2	1	1,32,1	8
+rendering/reflections/sky_reflections/texture_array_reflections	498	2054	1	0		true
+rendering/reflections/sky_reflections/texture_array_reflections.mobile	499	6	1	0		false
+rendering/reflections/sky_reflections/ggx_samples	500	2054	2	1	0,256,1	32
+rendering/reflections/sky_reflections/ggx_samples.mobile	501	6	2	1	0,128,1	16
+rendering/reflections/sky_reflections/fast_filter_high_quality	502	6	1	0		false
+rendering/reflections/reflection_atlas/reflection_size	503	2054	2	1	4,4096,1	256
+rendering/reflections/reflection_atlas/reflection_size.mobile	504	6	2	1	4,2048,1	128
+rendering/reflections/reflection_atlas/reflection_count	505	6	2	1	1,256,1	64
+rendering/reflections/specular_occlusion/enabled	506	2054	1	0		true
+rendering/global_illumination/gi/use_half_resolution	507	6	1	0		false
+rendering/global_illumination/voxel_gi/quality	508	6	2	2	Low (4 Cones - Fast),High (6 Cones - Slow)	0
+rendering/shading/overrides/force_vertex_shading	509	2054	1	0		false
+rendering/shading/overrides/force_lambert_over_burley	510	6	1	0		false
+rendering/shading/overrides/force_lambert_over_burley.mobile	511	6	1	0		true
+rendering/driver/depth_prepass/enable	512	2054	1	0		true
+rendering/driver/depth_prepass/disable_for_vendors	513	2054	4	0		"PowerVR,Mali,Adreno,Apple"
+rendering/textures/default_filters/use_nearest_mipmap_filter	514	2054	1	0		false
+rendering/textures/default_filters/anisotropic_filtering_level	515	6	2	2	Disabled (Fastest),2× (Faster),4× (Fast),8× (Average),16× (Slow)	2
+rendering/camera/depth_of_field/depth_of_field_bokeh_shape	516	6	2	2	Box (Fast),Hexagon (Average),Circle (Slowest)	1
+rendering/camera/depth_of_field/depth_of_field_bokeh_quality	517	6	2	2	Very Low (Fastest),Low (Fast),Medium (Average),High (Slow)	1
+rendering/camera/depth_of_field/depth_of_field_use_jitter	518	6	1	0		false
+rendering/environment/ssao/quality	519	6	2	2	Very Low (Fast),Low (Fast),Medium (Average),High (Slow),Ultra (Custom)	2
+rendering/environment/ssao/half_size	520	6	1	0		true
+rendering/environment/ssao/adaptive_target	521	6	3	1	0.0,1.0,0.01	0.5
+rendering/environment/ssao/blur_passes	522	6	2	1	0,6	2
+rendering/environment/ssao/fadeout_from	523	6	3	1	0.0,512,0.1,or_greater	50.0
+rendering/environment/ssao/fadeout_to	524	6	3	1	64,65536,0.1,or_greater	300.0
+rendering/environment/ssil/quality	525	6	2	2	Very Low (Fast),Low (Fast),Medium (Average),High (Slow),Ultra (Custom)	2
+rendering/environment/ssil/half_size	526	6	1	0		true
+rendering/environment/ssil/adaptive_target	527	6	3	1	0.0,1.0,0.01	0.5
+rendering/environment/ssil/blur_passes	528	6	2	1	0,6	4
+rendering/environment/ssil/fadeout_from	529	6	3	1	0.0,512,0.1,or_greater	50.0
+rendering/environment/ssil/fadeout_to	530	6	3	1	64,65536,0.1,or_greater	300.0
+rendering/viewport/hdr_2d	531	134217734	1	0		false
+rendering/anti_aliasing/quality/msaa_2d	532	134217734	2	2	Disabled (Fastest),2× (Average),4× (Slow),8× (Slowest)	0
+rendering/anti_aliasing/quality/msaa_3d	533	134217734	2	2	Disabled (Fastest),2× (Average),4× (Slow),8× (Slowest)	0
+rendering/anti_aliasing/screen_space_roughness_limiter/enabled	534	6	1	0		true
+rendering/anti_aliasing/screen_space_roughness_limiter/amount	535	6	3	1	0.01,4.0,0.01	0.25
+rendering/anti_aliasing/screen_space_roughness_limiter/limit	536	6	3	1	0.01,1.0,0.01	0.18
+rendering/anti_aliasing/quality/smaa_edge_detection_threshold	537	2054	3	1	0.01,0.2,0.01	0.05
+rendering/anti_aliasing/quality/use_debanding	538	6	1	0		false
+rendering/scaling_3d/mode	539	6	2	2	Nearest (Fastest):5,Bilinear (Fastest):0,FSR 1.0 (Fast):1,FSR 2.2 (Slow):2	0
+rendering/scaling_3d/mode.macos	541	6	2	2	Nearest (Fastest):5,Bilinear (Fastest):0,FSR 1.0 (Fast):1,FSR 2.2 (Slow):2,MetalFX (Spatial - Fast):3,MetalFX (Temporal - Slow):4	0
+rendering/scaling_3d/mode.ios	540	6	2	2	Nearest (Fastest):5,Bilinear (Fastest):0,FSR 1.0 (Fast):1,FSR 2.2 (Slow):2,MetalFX (Spatial - Fast):3,MetalFX (Temporal - Slow):4	0
+rendering/scaling_3d/scale	542	6	3	1	0.1,2.0,0.0001	1.0
+rendering/scaling_3d/fsr_sharpness	543	6	3	1	0,2,0.01	0.20000000298023224
+rendering/textures/default_filters/texture_mipmap_bias	544	6	3	1	-2,2,0.001	0.0
+rendering/textures/decals/filter	545	6	2	2	Nearest (Fast),Linear (Fast),Nearest Mipmap (Fast),Linear Mipmap (Fast),Nearest Mipmap Anisotropic (Average),Linear Mipmap Anisotropic (Average)	3
+rendering/textures/light_projectors/filter	546	6	2	2	Nearest (Fast),Linear (Fast),Nearest Mipmap (Fast),Linear Mipmap (Fast),Nearest Mipmap Anisotropic (Average),Linear Mipmap Anisotropic (Average)	3
+rendering/occlusion_culling/occlusion_rays_per_thread	547	2054	2	1	1,2048,1,or_greater	512
+rendering/environment/glow/upscale_mode	548	6	2	2	Linear (Fast),Bicubic (Slow)	1
+rendering/environment/glow/upscale_mode.mobile	549	6	2	2	Linear (Fast),Bicubic (Slow)	0
+rendering/environment/screen_space_reflection/half_size	550	6	1	0		true
+rendering/environment/subsurface_scattering/subsurface_scattering_quality	551	6	2	2	Disabled (Fastest),Low (Fast),Medium (Average),High (Slow)	1
+rendering/environment/subsurface_scattering/subsurface_scattering_scale	552	6	3	1	0.001,1,0.001	0.05
+rendering/environment/subsurface_scattering/subsurface_scattering_depth_scale	553	6	3	1	0.001,1,0.001	0.01
+rendering/limits/global_shader_variables/buffer_size	554	2054	2	1	1024,1048576,1	65536
+rendering/lightmapping/probe_capture/update_speed	555	6	3	1	0.001,256,0.001	15
+rendering/lightmapping/primitive_meshes/texel_size	556	6	3	1	0.001,100,0.001	0.2
+rendering/lightmapping/lightmap_gi/use_bicubic_filter	557	6	1	0		true
+rendering/global_illumination/sdfgi/probe_ray_count	558	6	2	2	8 (Fastest),16,32,64,96,128 (Slowest)	1
+rendering/global_illumination/sdfgi/frames_to_converge	559	6	2	2	5 (Less Latency but Lower Quality),10,15,20,25,30 (More Latency but Higher Quality)	5
+rendering/global_illumination/sdfgi/frames_to_update_lights	560	6	2	2	1 (Slower),2,4,8,16 (Faster)	2
+rendering/environment/fog/use_legacy_blending	561	2054	1	0		false
+rendering/environment/volumetric_fog/volume_size	562	6	2	1	16,512,1	64
+rendering/environment/volumetric_fog/volume_depth	563	6	2	1	16,512,1	64
+rendering/environment/volumetric_fog/use_filter	564	6	2	2	No (Faster),Yes (Higher Quality)	1
+rendering/limits/spatial_indexer/update_iterations_per_frame	565	2054	2	1	0,1024,1	10
+rendering/limits/spatial_indexer/threaded_cull_minimum_instances	566	2054	2	1	32,65536,1	1000
+rendering/limits/cluster_builder/max_clustered_elements	567	6	3	1	32,8192,1	512
+rendering/limits/opengl/max_renderable_elements	568	2054	2	1	1024,65536,1	65536
+rendering/limits/opengl/max_decals	569	2054	2	1	2,512,1	64
+rendering/limits/opengl/max_renderable_lights	570	2054	2	1	2,256,1	32
+rendering/limits/opengl/max_lights_per_object	571	2054	2	1	2,1024,1	8
+xr/shaders/enabled	572	134219782	1	0		false
+debug/shader_language/warnings/enable	573	6	1	0		true
+debug/shader_language/warnings/treat_warnings_as_errors	574	6	1	0		false
+debug/shader_language/warnings/float_comparison	575	6	1	0		true
+debug/shader_language/warnings/unused_constant	576	6	1	0		true
+debug/shader_language/warnings/unused_function	577	6	1	0		true
+debug/shader_language/warnings/unused_struct	578	6	1	0		true
+debug/shader_language/warnings/unused_uniform	579	6	1	0		true
+debug/shader_language/warnings/unused_varying	580	6	1	0		true
+debug/shader_language/warnings/unused_local_variable	581	6	1	0		true
+debug/shader_language/warnings/formatting_error	582	6	1	0		true
+debug/shader_language/warnings/device_limit_exceeded	583	6	1	0		true
+debug/shader_language/warnings/magic_position_write	584	6	1	0		true
+debug/canvas_items/debug_redraw_time	585	6	3	1	0.1,2,0.001,or_greater	1.0
+debug/canvas_items/debug_redraw_color	586	6	20	0		Color(1, 0.2, 0.2, 0.5)
+rendering/lights_and_shadows/tighter_shadow_caster_culling	587	6	1	0		true
+audio/driver/enable_input	588	2054	1	0		false
+audio/driver/mix_rate	589	2054	2	1	11025,192000,1,or_greater,suffix:Hz	44100
+audio/driver/mix_rate.web	590	2054	2	1	0,192000,1,or_greater,suffix:Hz	0
+audio/buses/channel_disable_threshold_db	591	2054	3	1	-80,0,0.1,suffix:dB	-60.0
+audio/buses/channel_disable_time	592	2054	3	1	0,5,0.01,or_greater	2.0
+audio/video/video_delay_compensation_ms	593	2054	2	1	-1000,1000,1,suffix:ms	0
+rendering/environment/defaults/default_clear_color	594	134217734	20	0		Color(0.3, 0.3, 0.3, 1)
+application/boot_splash/show_image	595	134217734	1	0		true
+application/boot_splash/stretch_mode	596	134217734	2	2	Disabled,Keep,Keep Width,Keep Height,Cover,Ignore	1
+application/boot_splash/use_filter	597	134217734	1	0		true
+application/boot_splash/image	598	134217734	4	13	*.png	""
+application/config/icon	599	134217734	4	13	*.png,*.bmp,*.hdr,*.jpg,*.jpeg,*.svg,*.tga,*.exr,*.webp	""
+application/config/macos_native_icon	600	6	4	13	*.icns	""
+application/config/windows_native_icon	601	6	4	13	*.ico	""
+input_devices/buffering/agile_event_flushing	602	6	1	0		false
+input_devices/pointing/emulate_touch_from_mouse	603	134217734	1	0		false
+input_devices/pointing/emulate_mouse_from_touch	604	134217734	1	0		true
+internationalization/locale/test	605	6	4	32		""
+internationalization/locale/fallback	606	6	4	32		"en"
+internationalization/pseudolocalization/use_pseudolocalization	607	6	1	0		false
+internationalization/pseudolocalization/replace_with_accents	608	6	1	0		true
+internationalization/pseudolocalization/double_vowels	609	6	1	0		false
+internationalization/pseudolocalization/fake_bidi	610	6	1	0		false
+internationalization/pseudolocalization/override	611	6	1	0		false
+internationalization/pseudolocalization/expansion_ratio	612	6	3	0		0.0
+internationalization/pseudolocalization/prefix	613	6	4	0		"["
+internationalization/pseudolocalization/suffix	614	6	4	0		"]"
+internationalization/pseudolocalization/skip_placeholders	615	6	1	0		true
+internationalization/rendering/text_driver	616	2054	4	2	ICU / HarfBuzz / Graphite (Built-in)	""
+navigation/3d/default_cell_size	617	134217734	3	1	0.001,100,0.001,or_greater	0.25
+navigation/3d/default_cell_height	618	134217734	3	1	0.001,100,0.001,or_greater	0.25
+navigation/3d/default_up	619	6	9	0		Vector3(0, 1, 0)
+navigation/3d/merge_rasterizer_cell_scale	620	6	3	1	0.001,1,0.001,or_greater	1.0
+navigation/3d/use_edge_connections	621	6	1	0		true
+navigation/3d/default_edge_connection_margin	622	134217734	3	1	0.01,10,0.001,or_greater	0.25
+navigation/3d/default_link_connection_radius	623	134217734	3	1	0.01,10,0.001,or_greater	1.0
+debug/shapes/navigation/3d/edge_connection_color	624	6	20	0		Color(1, 0, 1, 1)
+debug/shapes/navigation/3d/geometry_edge_color	625	6	20	0		Color(0.5, 1, 1, 1)
+debug/shapes/navigation/3d/geometry_face_color	626	6	20	0		Color(0.5, 1, 1, 0.4)
+debug/shapes/navigation/3d/geometry_edge_disabled_color	627	6	20	0		Color(0.5, 0.5, 0.5, 1)
+debug/shapes/navigation/3d/geometry_face_disabled_color	628	6	20	0		Color(0.5, 0.5, 0.5, 0.4)
+debug/shapes/navigation/3d/link_connection_color	629	6	20	0		Color(1, 0.5, 1, 1)
+debug/shapes/navigation/3d/link_connection_disabled_color	630	6	20	0		Color(0.5, 0.5, 0.5, 1)
+debug/shapes/navigation/3d/agent_path_color	631	6	20	0		Color(1, 0, 0, 1)
+debug/shapes/navigation/3d/enable_edge_connections	632	6	1	0		true
+debug/shapes/navigation/3d/enable_edge_connections_xray	633	6	1	0		true
+debug/shapes/navigation/3d/enable_edge_lines	634	6	1	0		true
+debug/shapes/navigation/3d/enable_edge_lines_xray	635	6	1	0		true
+debug/shapes/navigation/3d/enable_geometry_face_random_color	636	6	1	0		true
+debug/shapes/navigation/3d/enable_link_connections	637	6	1	0		true
+debug/shapes/navigation/3d/enable_link_connections_xray	638	6	1	0		true
+debug/shapes/navigation/3d/enable_agent_paths	639	6	1	0		true
+debug/shapes/navigation/3d/enable_agent_paths_xray	640	6	1	0		true
+debug/shapes/navigation/3d/agent_path_point_size	641	6	3	1	0.01,10,0.001,or_greater	4.0
+debug/shapes/avoidance/3d/agents_radius_color	642	6	20	0		Color(1, 1, 0, 0.25)
+debug/shapes/avoidance/3d/obstacles_radius_color	643	6	20	0		Color(1, 0.5, 0, 0.25)
+debug/shapes/avoidance/3d/obstacles_static_face_pushin_color	644	6	20	0		Color(1, 0, 0, 0)
+debug/shapes/avoidance/3d/obstacles_static_edge_pushin_color	645	6	20	0		Color(1, 0, 0, 1)
+debug/shapes/avoidance/3d/obstacles_static_face_pushout_color	646	6	20	0		Color(1, 1, 0, 0.5)
+debug/shapes/avoidance/3d/obstacles_static_edge_pushout_color	647	6	20	0		Color(1, 1, 0, 1)
+debug/shapes/avoidance/3d/enable_agents_radius	648	6	1	0		true
+debug/shapes/avoidance/3d/enable_obstacles_radius	649	6	1	0		true
+debug/shapes/avoidance/3d/enable_obstacles_static	650	6	1	0		true
+navigation/2d/default_cell_size	651	134217734	3	1	0.001,100,0.001,or_greater	1.0
+navigation/2d/use_edge_connections	652	6	1	0		true
+navigation/2d/merge_rasterizer_cell_scale	653	6	3	1	0.001,1,0.001,or_greater	1.0
+navigation/2d/default_edge_connection_margin	654	134217734	3	1	0.01,10,0.001,or_greater	1.0
+navigation/2d/default_link_connection_radius	655	134217734	3	1	0.01,10,0.001,or_greater	4.0
+debug/shapes/navigation/2d/edge_connection_color	656	6	20	0		Color(1, 0, 1, 1)
+debug/shapes/navigation/2d/geometry_edge_color	657	6	20	0		Color(0.5, 1, 1, 1)
+debug/shapes/navigation/2d/geometry_face_color	658	6	20	0		Color(0.5, 1, 1, 0.4)
+debug/shapes/navigation/2d/geometry_edge_disabled_color	659	6	20	0		Color(0.5, 0.5, 0.5, 1)
+debug/shapes/navigation/2d/geometry_face_disabled_color	660	6	20	0		Color(0.5, 0.5, 0.5, 0.4)
+debug/shapes/navigation/2d/link_connection_color	661	6	20	0		Color(1, 0.5, 1, 1)
+debug/shapes/navigation/2d/link_connection_disabled_color	662	6	20	0		Color(0.5, 0.5, 0.5, 1)
+debug/shapes/navigation/2d/agent_path_color	663	6	20	0		Color(1, 0, 0, 1)
+debug/shapes/navigation/2d/enable_edge_connections	664	6	1	0		true
+debug/shapes/navigation/2d/enable_edge_lines	665	6	1	0		true
+debug/shapes/navigation/2d/enable_geometry_face_random_color	666	6	1	0		true
+debug/shapes/navigation/2d/enable_link_connections	667	6	1	0		true
+debug/shapes/navigation/2d/enable_agent_paths	668	6	1	0		true
+debug/shapes/navigation/2d/agent_path_point_size	669	6	3	1	0.01,10,0.001,or_greater	4.0
+debug/shapes/avoidance/2d/agents_radius_color	670	6	20	0		Color(1, 1, 0, 0.25)
+debug/shapes/avoidance/2d/obstacles_radius_color	671	6	20	0		Color(1, 0.5, 0, 0.25)
+debug/shapes/avoidance/2d/obstacles_static_face_pushin_color	672	6	20	0		Color(1, 0, 0, 0)
+debug/shapes/avoidance/2d/obstacles_static_edge_pushin_color	673	6	20	0		Color(1, 0, 0, 1)
+debug/shapes/avoidance/2d/obstacles_static_face_pushout_color	674	6	20	0		Color(1, 1, 0, 0.5)
+debug/shapes/avoidance/2d/obstacles_static_edge_pushout_color	675	6	20	0		Color(1, 1, 0, 1)
+debug/shapes/avoidance/2d/enable_agents_radius	676	6	1	0		true
+debug/shapes/avoidance/2d/enable_obstacles_radius	677	6	1	0		true
+debug/shapes/avoidance/2d/enable_obstacles_static	678	6	1	0		true
+editor/naming/node_name_num_separator	679	6	2	2	None,Space,Underscore,Dash	0
+editor/naming/node_name_casing	680	6	2	2	PascalCase,camelCase,snake_case,kebab-case	0
+gui/timers/button_shortcut_feedback_highlight_time	681	6	3	1	0.01,10,0.01,suffix:s	0.2
+gui/common/default_scroll_deadzone	682	6	2	0		0
+gui/timers/text_edit_idle_detect_sec	683	6	3	1	0,10,0.01,or_greater	3
+gui/common/text_edit_undo_stack_max_size	684	6	2	1	0,10000,1,or_greater	1024
+gui/common/swap_cancel_ok	685	6	2	2	Auto,Cancel First,OK First	0
+layer_names/2d_render/layer_1	686	134217734	4	0		""
+layer_names/3d_render/layer_1	687	134217734	4	0		""
+layer_names/2d_render/layer_2	688	134217734	4	0		""
+layer_names/3d_render/layer_2	689	134217734	4	0		""
+layer_names/2d_render/layer_3	690	134217734	4	0		""
+layer_names/3d_render/layer_3	691	134217734	4	0		""
+layer_names/2d_render/layer_4	692	134217734	4	0		""
+layer_names/3d_render/layer_4	693	134217734	4	0		""
+layer_names/2d_render/layer_5	694	134217734	4	0		""
+layer_names/3d_render/layer_5	695	134217734	4	0		""
+layer_names/2d_render/layer_6	696	134217734	4	0		""
+layer_names/3d_render/layer_6	697	134217734	4	0		""
+layer_names/2d_render/layer_7	698	134217734	4	0		""
+layer_names/3d_render/layer_7	699	134217734	4	0		""
+layer_names/2d_render/layer_8	700	134217734	4	0		""
+layer_names/3d_render/layer_8	701	134217734	4	0		""
+layer_names/2d_render/layer_9	702	134217734	4	0		""
+layer_names/3d_render/layer_9	703	134217734	4	0		""
+layer_names/2d_render/layer_10	704	134217734	4	0		""
+layer_names/3d_render/layer_10	705	134217734	4	0		""
+layer_names/2d_render/layer_11	706	134217734	4	0		""
+layer_names/3d_render/layer_11	707	134217734	4	0		""
+layer_names/2d_render/layer_12	708	134217734	4	0		""
+layer_names/3d_render/layer_12	709	134217734	4	0		""
+layer_names/2d_render/layer_13	710	134217734	4	0		""
+layer_names/3d_render/layer_13	711	134217734	4	0		""
+layer_names/2d_render/layer_14	712	134217734	4	0		""
+layer_names/3d_render/layer_14	713	134217734	4	0		""
+layer_names/2d_render/layer_15	714	134217734	4	0		""
+layer_names/3d_render/layer_15	715	134217734	4	0		""
+layer_names/2d_render/layer_16	716	134217734	4	0		""
+layer_names/3d_render/layer_16	717	134217734	4	0		""
+layer_names/2d_render/layer_17	718	134217734	4	0		""
+layer_names/3d_render/layer_17	719	134217734	4	0		""
+layer_names/2d_render/layer_18	720	134217734	4	0		""
+layer_names/3d_render/layer_18	721	134217734	4	0		""
+layer_names/2d_render/layer_19	722	134217734	4	0		""
+layer_names/3d_render/layer_19	723	134217734	4	0		""
+layer_names/2d_render/layer_20	724	134217734	4	0		""
+layer_names/3d_render/layer_20	725	134217734	4	0		""
+layer_names/2d_physics/layer_1	726	134217734	4	0		""
+layer_names/2d_navigation/layer_1	727	134217734	4	0		""
+layer_names/3d_physics/layer_1	728	134217734	4	0		""
+layer_names/3d_navigation/layer_1	729	134217734	4	0		""
+layer_names/2d_physics/layer_2	730	134217734	4	0		""
+layer_names/2d_navigation/layer_2	731	134217734	4	0		""
+layer_names/3d_physics/layer_2	732	134217734	4	0		""
+layer_names/3d_navigation/layer_2	733	134217734	4	0		""
+layer_names/2d_physics/layer_3	734	134217734	4	0		""
+layer_names/2d_navigation/layer_3	735	134217734	4	0		""
+layer_names/3d_physics/layer_3	736	134217734	4	0		""
+layer_names/3d_navigation/layer_3	737	134217734	4	0		""
+layer_names/2d_physics/layer_4	738	134217734	4	0		""
+layer_names/2d_navigation/layer_4	739	134217734	4	0		""
+layer_names/3d_physics/layer_4	740	134217734	4	0		""
+layer_names/3d_navigation/layer_4	741	134217734	4	0		""
+layer_names/2d_physics/layer_5	742	134217734	4	0		""
+layer_names/2d_navigation/layer_5	743	134217734	4	0		""
+layer_names/3d_physics/layer_5	744	134217734	4	0		""
+layer_names/3d_navigation/layer_5	745	134217734	4	0		""
+layer_names/2d_physics/layer_6	746	134217734	4	0		""
+layer_names/2d_navigation/layer_6	747	134217734	4	0		""
+layer_names/3d_physics/layer_6	748	134217734	4	0		""
+layer_names/3d_navigation/layer_6	749	134217734	4	0		""
+layer_names/2d_physics/layer_7	750	134217734	4	0		""
+layer_names/2d_navigation/layer_7	751	134217734	4	0		""
+layer_names/3d_physics/layer_7	752	134217734	4	0		""
+layer_names/3d_navigation/layer_7	753	134217734	4	0		""
+layer_names/2d_physics/layer_8	754	134217734	4	0		""
+layer_names/2d_navigation/layer_8	755	134217734	4	0		""
+layer_names/3d_physics/layer_8	756	134217734	4	0		""
+layer_names/3d_navigation/layer_8	757	134217734	4	0		""
+layer_names/2d_physics/layer_9	758	134217734	4	0		""
+layer_names/2d_navigation/layer_9	759	134217734	4	0		""
+layer_names/3d_physics/layer_9	760	134217734	4	0		""
+layer_names/3d_navigation/layer_9	761	134217734	4	0		""
+layer_names/2d_physics/layer_10	762	134217734	4	0		""
+layer_names/2d_navigation/layer_10	763	134217734	4	0		""
+layer_names/3d_physics/layer_10	764	134217734	4	0		""
+layer_names/3d_navigation/layer_10	765	134217734	4	0		""
+layer_names/2d_physics/layer_11	766	134217734	4	0		""
+layer_names/2d_navigation/layer_11	767	134217734	4	0		""
+layer_names/3d_physics/layer_11	768	134217734	4	0		""
+layer_names/3d_navigation/layer_11	769	134217734	4	0		""
+layer_names/2d_physics/layer_12	770	134217734	4	0		""
+layer_names/2d_navigation/layer_12	771	134217734	4	0		""
+layer_names/3d_physics/layer_12	772	134217734	4	0		""
+layer_names/3d_navigation/layer_12	773	134217734	4	0		""
+layer_names/2d_physics/layer_13	774	134217734	4	0		""
+layer_names/2d_navigation/layer_13	775	134217734	4	0		""
+layer_names/3d_physics/layer_13	776	134217734	4	0		""
+layer_names/3d_navigation/layer_13	777	134217734	4	0		""
+layer_names/2d_physics/layer_14	778	134217734	4	0		""
+layer_names/2d_navigation/layer_14	779	134217734	4	0		""
+layer_names/3d_physics/layer_14	780	134217734	4	0		""
+layer_names/3d_navigation/layer_14	781	134217734	4	0		""
+layer_names/2d_physics/layer_15	782	134217734	4	0		""
+layer_names/2d_navigation/layer_15	783	134217734	4	0		""
+layer_names/3d_physics/layer_15	784	134217734	4	0		""
+layer_names/3d_navigation/layer_15	785	134217734	4	0		""
+layer_names/2d_physics/layer_16	786	134217734	4	0		""
+layer_names/2d_navigation/layer_16	787	134217734	4	0		""
+layer_names/3d_physics/layer_16	788	134217734	4	0		""
+layer_names/3d_navigation/layer_16	789	134217734	4	0		""
+layer_names/2d_physics/layer_17	790	134217734	4	0		""
+layer_names/2d_navigation/layer_17	791	134217734	4	0		""
+layer_names/3d_physics/layer_17	792	134217734	4	0		""
+layer_names/3d_navigation/layer_17	793	134217734	4	0		""
+layer_names/2d_physics/layer_18	794	134217734	4	0		""
+layer_names/2d_navigation/layer_18	795	134217734	4	0		""
+layer_names/3d_physics/layer_18	796	134217734	4	0		""
+layer_names/3d_navigation/layer_18	797	134217734	4	0		""
+layer_names/2d_physics/layer_19	798	134217734	4	0		""
+layer_names/2d_navigation/layer_19	799	134217734	4	0		""
+layer_names/3d_physics/layer_19	800	134217734	4	0		""
+layer_names/3d_navigation/layer_19	801	134217734	4	0		""
+layer_names/2d_physics/layer_20	802	134217734	4	0		""
+layer_names/2d_navigation/layer_20	803	134217734	4	0		""
+layer_names/3d_physics/layer_20	804	134217734	4	0		""
+layer_names/3d_navigation/layer_20	805	134217734	4	0		""
+layer_names/2d_physics/layer_21	806	134217734	4	0		""
+layer_names/2d_navigation/layer_21	807	134217734	4	0		""
+layer_names/3d_physics/layer_21	808	134217734	4	0		""
+layer_names/3d_navigation/layer_21	809	134217734	4	0		""
+layer_names/2d_physics/layer_22	810	134217734	4	0		""
+layer_names/2d_navigation/layer_22	811	134217734	4	0		""
+layer_names/3d_physics/layer_22	812	134217734	4	0		""
+layer_names/3d_navigation/layer_22	813	134217734	4	0		""
+layer_names/2d_physics/layer_23	814	134217734	4	0		""
+layer_names/2d_navigation/layer_23	815	134217734	4	0		""
+layer_names/3d_physics/layer_23	816	134217734	4	0		""
+layer_names/3d_navigation/layer_23	817	134217734	4	0		""
+layer_names/2d_physics/layer_24	818	134217734	4	0		""
+layer_names/2d_navigation/layer_24	819	134217734	4	0		""
+layer_names/3d_physics/layer_24	820	134217734	4	0		""
+layer_names/3d_navigation/layer_24	821	134217734	4	0		""
+layer_names/2d_physics/layer_25	822	134217734	4	0		""
+layer_names/2d_navigation/layer_25	823	134217734	4	0		""
+layer_names/3d_physics/layer_25	824	134217734	4	0		""
+layer_names/3d_navigation/layer_25	825	134217734	4	0		""
+layer_names/2d_physics/layer_26	826	134217734	4	0		""
+layer_names/2d_navigation/layer_26	827	134217734	4	0		""
+layer_names/3d_physics/layer_26	828	134217734	4	0		""
+layer_names/3d_navigation/layer_26	829	134217734	4	0		""
+layer_names/2d_physics/layer_27	830	134217734	4	0		""
+layer_names/2d_navigation/layer_27	831	134217734	4	0		""
+layer_names/3d_physics/layer_27	832	134217734	4	0		""
+layer_names/3d_navigation/layer_27	833	134217734	4	0		""
+layer_names/2d_physics/layer_28	834	134217734	4	0		""
+layer_names/2d_navigation/layer_28	835	134217734	4	0		""
+layer_names/3d_physics/layer_28	836	134217734	4	0		""
+layer_names/3d_navigation/layer_28	837	134217734	4	0		""
+layer_names/2d_physics/layer_29	838	134217734	4	0		""
+layer_names/2d_navigation/layer_29	839	134217734	4	0		""
+layer_names/3d_physics/layer_29	840	134217734	4	0		""
+layer_names/3d_navigation/layer_29	841	134217734	4	0		""
+layer_names/2d_physics/layer_30	842	134217734	4	0		""
+layer_names/2d_navigation/layer_30	843	134217734	4	0		""
+layer_names/3d_physics/layer_30	844	134217734	4	0		""
+layer_names/3d_navigation/layer_30	845	134217734	4	0		""
+layer_names/2d_physics/layer_31	846	134217734	4	0		""
+layer_names/2d_navigation/layer_31	847	134217734	4	0		""
+layer_names/3d_physics/layer_31	848	134217734	4	0		""
+layer_names/3d_navigation/layer_31	849	134217734	4	0		""
+layer_names/2d_physics/layer_32	850	134217734	4	0		""
+layer_names/2d_navigation/layer_32	851	134217734	4	0		""
+layer_names/3d_physics/layer_32	852	134217734	4	0		""
+layer_names/3d_navigation/layer_32	853	134217734	4	0		""
+layer_names/avoidance/layer_1	854	134217734	4	0		""
+layer_names/avoidance/layer_2	855	134217734	4	0		""
+layer_names/avoidance/layer_3	856	134217734	4	0		""
+layer_names/avoidance/layer_4	857	134217734	4	0		""
+layer_names/avoidance/layer_5	858	134217734	4	0		""
+layer_names/avoidance/layer_6	859	134217734	4	0		""
+layer_names/avoidance/layer_7	860	134217734	4	0		""
+layer_names/avoidance/layer_8	861	134217734	4	0		""
+layer_names/avoidance/layer_9	862	134217734	4	0		""
+layer_names/avoidance/layer_10	863	134217734	4	0		""
+layer_names/avoidance/layer_11	864	134217734	4	0		""
+layer_names/avoidance/layer_12	865	134217734	4	0		""
+layer_names/avoidance/layer_13	866	134217734	4	0		""
+layer_names/avoidance/layer_14	867	134217734	4	0		""
+layer_names/avoidance/layer_15	868	134217734	4	0		""
+layer_names/avoidance/layer_16	869	134217734	4	0		""
+layer_names/avoidance/layer_17	870	134217734	4	0		""
+layer_names/avoidance/layer_18	871	134217734	4	0		""
+layer_names/avoidance/layer_19	872	134217734	4	0		""
+layer_names/avoidance/layer_20	873	134217734	4	0		""
+layer_names/avoidance/layer_21	874	134217734	4	0		""
+layer_names/avoidance/layer_22	875	134217734	4	0		""
+layer_names/avoidance/layer_23	876	134217734	4	0		""
+layer_names/avoidance/layer_24	877	134217734	4	0		""
+layer_names/avoidance/layer_25	878	134217734	4	0		""
+layer_names/avoidance/layer_26	879	134217734	4	0		""
+layer_names/avoidance/layer_27	880	134217734	4	0		""
+layer_names/avoidance/layer_28	881	134217734	4	0		""
+layer_names/avoidance/layer_29	882	134217734	4	0		""
+layer_names/avoidance/layer_30	883	134217734	4	0		""
+layer_names/avoidance/layer_31	884	134217734	4	0		""
+layer_names/avoidance/layer_32	885	134217734	4	0		""
+rendering/textures/basis_universal/rdo_dict_size	886	6	2	1	64,65536,1	1024
+rendering/textures/basis_universal/zstd_supercompression	887	6	1	0		true
+rendering/textures/basis_universal/zstd_supercompression_level	888	6	2	1	1,22,1	6
+rendering/lightmapping/bake_quality/low_quality_ray_count	889	6	2	1	1,4096,1,or_greater	32
+rendering/lightmapping/bake_quality/medium_quality_ray_count	890	6	2	1	1,4096,1,or_greater	128
+rendering/lightmapping/bake_quality/high_quality_ray_count	891	6	2	1	1,4096,1,or_greater	512
+rendering/lightmapping/bake_quality/ultra_quality_ray_count	892	6	2	1	1,4096,1,or_greater	2048
+rendering/lightmapping/bake_performance/max_rays_per_pass	893	6	2	1	1,256,1,or_greater	4
+rendering/lightmapping/bake_performance/region_size	894	6	2	1	1,4096,1,or_greater	512
+rendering/lightmapping/bake_performance/max_transparency_rays	895	6	2	1	1,256,1,or_greater	8
+rendering/lightmapping/bake_quality/low_quality_probe_ray_count	896	6	2	1	1,4096,1,or_greater	64
+rendering/lightmapping/bake_quality/medium_quality_probe_ray_count	897	6	2	1	1,4096,1,or_greater	256
+rendering/lightmapping/bake_quality/high_quality_probe_ray_count	898	6	2	1	1,4096,1,or_greater	512
+rendering/lightmapping/bake_quality/ultra_quality_probe_ray_count	899	6	2	1	1,4096,1,or_greater	2048
+rendering/lightmapping/bake_performance/max_rays_per_probe_pass	900	6	2	1	1,256,1,or_greater	64
+rendering/lightmapping/denoising/denoiser	901	6	2	2	JNLM,OIDN	0
+network/limits/webrtc/max_channel_in_buffer_kb	902	6	2	1	2,4096,1,or_greater	64
+editor/run/main_run_args	903	6	4	0	monospace	""
+editor/script/templates_search_path	904	6	4	14		"res://script_templates"
+editor/naming/default_signal_callback_name	905	6	4	0		"_on_{node_name}_{signal_name}"
+editor/naming/default_signal_callback_to_self_name	906	6	4	0		"_on_{signal_name}"
+editor/naming/scene_name_casing	907	6	2	2	Auto,PascalCase,snake_case,kebab-case,camelCase	2
+editor/naming/script_name_casing	908	6	2	2	Auto,PascalCase,snake_case,kebab-case,camelCase	0
+editor/import/reimport_missing_imported_files	909	6	1	0		true
+editor/import/use_multiple_threads	910	6	1	0		true
+editor/import/atlas_max_width	911	6	2	1	128,8192,1,or_greater	2048
+editor/export/convert_text_resources_to_binary	912	6	1	0		true
+editor/version_control/plugin_name	913	6	4	0		""
+editor/version_control/autoload_on_startup	914	6	1	0		false
+filesystem/import/fbx2gltf/enabled	915	134219782	1	0		true
+filesystem/import/fbx2gltf/enabled.web	917	2054	1	0		false
+filesystem/import/fbx2gltf/enabled.android	916	2054	1	0		false
+filesystem/import/blender/enabled	918	134219782	1	0		true
+filesystem/import/blender/enabled.web	920	2054	1	0		false
+filesystem/import/blender/enabled.android	919	2054	1	0		false
+display/mouse_cursor/custom_image	921	134217734	4	13	*.png,*.bmp,*.hdr,*.jpg,*.jpeg,*.svg,*.tga,*.exr,*.webp	""
+display/mouse_cursor/custom_image_hotspot	922	134217734	5	0		Vector2(0, 0)
+display/mouse_cursor/tooltip_position_offset	923	134217734	5	0		Vector2(10, 10)
+physics/2d/default_gravity	924	134217734	3	1	-4096,4096,0.001,or_less,or_greater,suffix:px/s²	980.0
+physics/2d/default_gravity_vector	925	134217734	5	1	-10,10,0.001,or_less,or_greater	Vector2(0, 1)
+physics/2d/default_linear_damp	926	6	3	1	-1,100,0.001,or_greater	0.1
+physics/2d/default_angular_damp	927	6	3	1	-1,100,0.001,or_greater	1.0
+physics/2d/sleep_threshold_linear	928	6	3	1	0,10,0.001,or_greater,suffix:m/s	2.0
+physics/2d/sleep_threshold_angular	929	6	3	1	0,90,0.1,radians_as_degrees,suffix:°/s	0.13962634015954636
+physics/2d/time_before_sleep	930	6	3	1	0,5,0.01,or_greater,suffix:s	0.5
+physics/2d/solver/solver_iterations	931	6	2	1	1,32,1,or_greater	16
+physics/2d/solver/contact_recycle_radius	932	6	3	1	0,10,0.01,or_greater,suffix:m	1.0
+physics/2d/solver/contact_max_separation	933	6	3	1	0,10,0.01,or_greater,suffix:m	1.5
+physics/2d/solver/contact_max_allowed_penetration	934	6	3	1	0.01,10,0.01,or_greater,suffix:m	0.3
+physics/2d/solver/default_contact_bias	935	6	3	1	0,1,0.01	0.8
+physics/2d/solver/default_constraint_bias	936	6	3	1	0,1,0.01	0.2
+physics/3d/default_gravity	937	134217734	3	1	-32,32,0.001,or_less,or_greater,suffix:m/s²	9.8
+physics/3d/default_gravity_vector	938	134217734	9	1	-10,10,0.001,or_less,or_greater	Vector3(0, -1, 0)
+physics/3d/default_linear_damp	939	6	3	1	0,100,0.001,or_greater	0.1
+physics/3d/default_angular_damp	940	6	3	1	0,100,0.001,or_greater	0.1
+physics/3d/sleep_threshold_linear	941	6	3	1	0,1,0.001,or_greater,suffix:m/s	0.1
+physics/3d/sleep_threshold_angular	942	6	3	1	0,90,0.1,radians_as_degrees,suffix:°/s	0.13962634015954636
+physics/3d/time_before_sleep	943	6	3	1	0,5,0.01,or_greater,suffix:s	0.5
+physics/3d/solver/solver_iterations	944	6	2	1	1,32,1,or_greater	16
+physics/3d/solver/contact_recycle_radius	945	6	3	1	0,0.1,0.001,or_greater,suffix:m	0.01
+physics/3d/solver/contact_max_separation	946	6	3	1	0,0.1,0.001,or_greater,suffix:m	0.05
+physics/3d/solver/contact_max_allowed_penetration	947	6	3	1	0.001,0.1,0.001,or_greater,suffix:m	0.01
+physics/3d/solver/default_contact_bias	948	6	3	1	0,1,0.01	0.8
+gui/theme/default_theme_scale	949	6	3	1	0.5,8,0.01	1.0
+gui/theme/custom	950	134219782	4	13	*.tres,*.res,*.theme	""
+gui/theme/custom_font	951	134219782	4	13	*.tres,*.res,*.otf,*.ttf,*.woff,*.woff2,*.fnt,*.font,*.pfb,*.pfm	""
+application/boot_splash/minimum_display_time	952	6	2	1	0,100,1,or_greater,suffix:ms	0
+physics/3d/physics_interpolation/scene_traversal	953	6	4	2	DEFAULT,Legacy,Debug	"DEFAULT"
+debug/shapes/collision/shape_color	954	6	20	0		Color(0, 0.6, 0.7, 0.42)
+debug/shapes/collision/contact_color	955	6	20	0		Color(1, 0.2, 0.1, 0.8)
+debug/shapes/paths/geometry_color	956	6	20	0		Color(0.1, 1, 0.7, 0.4)
+debug/shapes/paths/geometry_width	957	6	3	1	0.01,10,0.001,or_greater	2.0
+debug/shapes/collision/max_contacts_displayed	958	6	2	1	0,20000,1	10000
+debug/shapes/collision/draw_2d_outlines	959	6	1	0		true
+physics/common/physics_interpolation	960	6	1	0		false
+rendering/viewport/transparent_background	961	6	1	0		false
+rendering/anti_aliasing/quality/screen_space_aa	962	134217734	2	2	Disabled (Fastest),FXAA (Fast),SMAA (Average)	0
+rendering/anti_aliasing/quality/use_taa	963	134217734	1	0		false
+rendering/occlusion_culling/use_occlusion_culling	964	6	1	0		false
+rendering/mesh_lod/lod_change/threshold_pixels	965	6	3	1	0,1024,0.1	1.0
+rendering/2d/snap/snap_2d_transforms_to_pixel	966	134217734	1	0		false
+rendering/2d/snap/snap_2d_vertices_to_pixel	967	6	1	0		false
+rendering/vrs/mode	968	6	2	2	Disabled,Texture,XR	0
+rendering/vrs/texture	969	6	4	13	*.bmp,*.png,*.tga,*.webp	""
+rendering/lights_and_shadows/positional_shadow/atlas_size	970	6	2	1	256,16384	4096
+rendering/lights_and_shadows/positional_shadow/atlas_size.mobile	971	6	2	1	256,16384	2048
+rendering/lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv	972	6	2	2	Disabled,1 Shadow,4 Shadows,16 Shadows,64 Shadows,256 Shadows,1024 Shadows	2
+rendering/lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv	973	6	2	2	Disabled,1 Shadow,4 Shadows,16 Shadows,64 Shadows,256 Shadows,1024 Shadows	2
+rendering/lights_and_shadows/positional_shadow/atlas_quadrant_2_subdiv	974	6	2	2	Disabled,1 Shadow,4 Shadows,16 Shadows,64 Shadows,256 Shadows,1024 Shadows	3
+rendering/lights_and_shadows/positional_shadow/atlas_quadrant_3_subdiv	975	6	2	2	Disabled,1 Shadow,4 Shadows,16 Shadows,64 Shadows,256 Shadows,1024 Shadows	4
+rendering/2d/sdf/oversize	976	6	2	2	100%,120%,150%,200%	1
+rendering/2d/sdf/scale	977	6	2	2	100%,50%,25%	1
+rendering/environment/defaults/default_environment	978	6	4	13	*.tres,*.res	""
+physics/common/enable_object_picking	979	6	1	0		true

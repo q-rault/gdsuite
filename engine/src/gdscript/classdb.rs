@@ -82,7 +82,7 @@ enum Member<'a> {
 
 /// A value of the file, with what resource files leave out: the null object, the
 /// empty values of some types, and the type of the elements of an array.
-fn typed(v: &Written) -> Result<Value> {
+pub fn typed(v: &Written) -> Result<Value> {
     let source = v.syntax().text().to_string();
     let source = source.trim_start();
     match source {
@@ -303,6 +303,15 @@ fn classes() -> Result<&'static Classes> {
     let extended: &Classes = Box::leak(Box::new(extended));
     EXTENDED.set(Some(extended));
     Ok(extended)
+}
+
+/// The property that a method writes, or reads when `side` is 1.
+pub fn property_of(class: &str, method: &str, side: usize) -> Result<Option<&'static str>> {
+    let chain = natives(class)?;
+    Ok(chain.iter().find_map(|(_, native)| {
+        let at = (native.accessors.iter()).position(|accessors| &*accessors[side] == method)?;
+        Some(extension::immortal(&native.properties[at].name))
+    }))
 }
 
 /// The class that has a method with a MethodBind, its hash and its default values.

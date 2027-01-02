@@ -3,7 +3,7 @@ use super::{
     classdb,
     extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    ops, random, saver, system, typing,
+    ops, random, saver, settings, system, typing,
     value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
     vm,
 };
@@ -340,7 +340,7 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             Nil
         }
         ("printraw", args) => {
-            print(&show_all(args, "")?);
+            faults::print(&show_all(args, "")?);
             Nil
         }
         ("printerr", args) => {
@@ -615,7 +615,11 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
         }
-        ("OS", "has_feature", [tag]) => Ok(Value::Bool(extension::has_feature(&tag.to_text()?))),
+        ("OS", "get_user_data_dir", []) => {
+            let folder = system::globalize("user://")?;
+            Ok(text(folder.strip_suffix('/').unwrap_or(&folder)))
+        }
+        ("OS", "has_feature", [tag]) => Ok(Value::Bool(settings::has_feature(&tag.to_text()?))),
         ("ClassDB", ..) => classdb::call(name, &args),
         ("ResourceLoader", "load", [path, rest @ ..]) if rest.len() <= 2 => {
             let hint = rest.first().map_or(Ok("".into()), Value::to_text)?;
@@ -634,20 +638,6 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         ("Resource", "generate_scene_unique_id", []) => Ok(text(super::cache::new_id())),
         ("ResourceLoader", "exists", [path]) => {
             vm::resource_exists(&path.to_text()?).map(Value::Bool)
-        }
-        ("Engine", "has_singleton", [name]) => {
-            Ok(Value::Bool(engine().singletons.contains(&*name.to_text()?)))
-        }
-        ("Engine", "is_editor_hint", []) => Ok(Value::Bool(false)),
-        ("Engine", "get_main_loop", []) => vm::tree().map(Value::Object),
-        ("Engine", "get_process_frames", []) => {
-            Ok(Value::Int(vm::tree()?.scene_tree().process_frames.get()))
-        }
-        ("Engine", "get_physics_frames", []) => {
-            Ok(Value::Int(vm::tree()?.scene_tree().physics_frames.get()))
-        }
-        ("Engine", "is_in_physics_frame", []) => {
-            Ok(Value::Bool(vm::tree()?.scene_tree().in_physics.get()))
         }
         ("Time", "get_ticks_msec", []) => Ok(Value::Int(system::ticks_usec() / 1000)),
         ("Time", "get_ticks_usec", []) => Ok(Value::Int(system::ticks_usec())),
@@ -1816,7 +1806,7 @@ fn arity(c: &Callable) -> Result<i64> {
         },
         Callable::Bind(inner, bound) => inner_arity(inner)? - bound.len() as i64,
         Callable::Unbind(inner, n) => inner_arity(inner)? + *n as i64,
-        Callable::Resume(_) | Callable::Redraw(_) => 0,
+        Callable::Resume(_) | Callable::Redraw(_) | Callable::SettingsChanged => 0,
         Callable::Custom(custom) => custom.arity(),
     })
 }
@@ -1869,7 +1859,7 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => {
                 method(inner, "is_valid", vec![])?.truthy()
             }
-            Callable::Resume(_) | Callable::Redraw(_) => true,
+            Callable::Resume(_) | Callable::Redraw(_) | Callable::SettingsChanged => true,
             Callable::Custom(custom) => custom.is_valid(),
         }),
         ("get_method", []) => Value::Name(match c {
@@ -1878,7 +1868,9 @@ fn callable(v: &Value, c: &Callable, name: &str, args: &[Value]) -> Result<Optio
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => {
                 method(inner, "get_method", vec![])?.to_text()?
             }
-            Callable::Resume(_) | Callable::Redraw(_) => "resume".into(),
+            Callable::Resume(_) | Callable::Redraw(_) | Callable::SettingsChanged => {
+                "resume".into()
+            }
             Callable::Custom(_) => "".into(),
         }),
         ("get_object", []) => match c {

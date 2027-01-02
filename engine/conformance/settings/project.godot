@@ -1,0 +1,47 @@
+config_version=5
+
+[application]
+
+config/name="Settings: a probe"
+config/custom_user_dir_name="gdsuite-probe\\..//settings."
+config/use_custom_user_dir=true
+run/main_scene="res://world.tscn"
+run/max_fps=33
+run/max_fps.windows=44
+run/max_fps.linuxbsd=44
+run/max_fps.macos=44
+
+[autoload]
+
+Early="*res://early.gd"
+quiet="res://early.gd"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height.pc=360
+window/stretch/mode="canvas_items"
+
+[layer_names]
+
+2d_physics/layer_1="ground"
+
+[mine]
+
+a=1
+b.pc=3
+b=2
+a.debug=[1, 2]
+a.pc={
+"x": Vector2(1, 2.5)
+}
+c.web="never"
+color=Color(0.1, 0.2, 0.3, 1)
+over="file"
+path="res://world.gd"
+UPPER="é"
+
+[physics]
+
+common/physics_ticks_per_second=30
+2d/default_gravity=490.0

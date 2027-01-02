@@ -48,7 +48,7 @@ const VIRTUAL_REQUIRED: i64 = 128;
 #[derive(Clone)]
 pub struct Property {
     pub name: Rc<str>,
-    class_name: Rc<str>,
+    pub class_name: Rc<str>,
     pub kind: i64,
     pub hint: i64,
     pub hint_string: Rc<str>,
@@ -331,7 +331,7 @@ pub fn methods<'a>(found: impl IntoIterator<Item = &'a Method>) -> Result<Value>
 
 /// The classes whose lists of properties are known: others can change what ClassDB has
 /// with `_validate_property` and `_get_property_list`, or add to it.
-const LISTED: [&str; 22] = [
+const LISTED: [&str; 23] = [
     "AStar3D",
     "AudioStream",
     "AudioStreamPlayer2D",
@@ -352,6 +352,7 @@ const LISTED: [&str; 22] = [
     "SceneTree",
     "SceneTreeTimer",
     "Script",
+    "ProjectSettings",
     "Shader",
     "WeakRef",
 ];
@@ -1094,7 +1095,13 @@ impl Obj {
     pub fn properties(&self) -> Result<Vec<Property>> {
         let class = self.class_name();
         let check = |property: &mut Property| self.validate_in_script(property);
-        let mut found = native_properties(class, |_, _| Ok(()), check)?;
+        let own = |name: &str, found: &mut Vec<Property>| {
+            if name == "ProjectSettings" {
+                found.extend(super::settings::listed());
+            }
+            Ok(())
+        };
+        let mut found = native_properties(class, own, check)?;
         self.script_properties(&mut found)?;
         for (name, value) in self.metadata() {
             let mut property = Property::new(value.kind(), &format!("metadata/{name}"));

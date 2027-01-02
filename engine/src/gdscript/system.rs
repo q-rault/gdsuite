@@ -1,6 +1,7 @@
 //! Files, arguments and the clock.
 use super::{
     object::{Native, Obj},
+    settings,
     value::Value,
 };
 use crate::project::{Source, Uids, read_bytes as read_source};
@@ -51,8 +52,8 @@ pub fn attach(user: &Path) {
         s.audible.set(true);
     });
 }
-/// Uses the folder that Godot has for `user://`.
-pub fn use_data_folder(project: &str) {
+/// Uses the folder that Godot has for `user://`: `OS::get_user_data_dir`.
+pub fn use_data_folder() -> Result<()> {
     let variable = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     let data = if cfg!(windows) {
         variable("APPDATA").map(PathBuf::from)
@@ -69,27 +70,105 @@ pub fn use_data_folder(project: &str) {
         true => "godot",
         false => "Godot",
     };
-    let folder = data.map(|data| {
-        let folder = data.join(godot).join("app_userdata");
-        folder.join(folder_name(project))
+    let name = folder_name(&settings::string("application/config/name")?, false);
+    let custom = match settings::flag("application/config/use_custom_user_dir")? {
+        true => settings::string("application/config/custom_user_dir_name")?,
+        false => "".into(),
+    };
+    let folder = data.map(|data| match &*name {
+        "" => data.join(godot).join("app_userdata/[unnamed project]"),
+        name if settings::flag("application/config/use_custom_user_dir").unwrap_or(false) => {
+            match folder_name(&custom, true) {
+                custom if custom.is_empty() => data.join(name),
+                custom => data.join(custom),
+            }
+        }
+        name => data.join(godot).join("app_userdata").join(name),
     });
     SYSTEM.with(|s| s.user.replace(folder));
+    Ok(())
 }
 
 /// `OS::get_safe_dir_name`.
-fn folder_name(project: &str) -> String {
-    let name: String = (project.trim_matches(|c: char| c <= ' ').chars())
-        .map(|c| match c {
-            ':' | '*' | '?' | '"' | '<' | '>' | '|' | '/' | '\\' => '-',
-            c => c,
+fn folder_name(project: &str, is_path: bool) -> String {
+    let edges = |c: char| c <= ' ';
+    let name = match is_path {
+        true => project.replace('\\', "/").replace("//", "/"),
+        false => project.into(),
+    };
+    let name = match name.trim_matches(edges) {
+        "." if !is_path => "dot".into(),
+        ".." if !is_path => "twodots".into(),
+        name => name.replace([':', '*', '?', '"', '<', '>', '|'], "-"),
+    };
+    let name = match is_path {
+        true => name.replace("..", "-"),
+        false => name.replace(['/', '\\'], "-"),
+    };
+    name.trim_end_matches('.').into()
+}
+
+/// A path as Godot writes it.
+fn shown(path: &Path) -> String {
+    plain(path).to_string_lossy().replace('\\', "/")
+}
+/// The folder of the project, or nothing when it runs from a pack.
+fn root() -> Result<String> {
+    with_source(|source| {
+        Ok(match source {
+            Source::Directory(root) => shown(root),
+            Source::Pack(..) => String::new(),
         })
-        .collect();
-    match &*name {
-        "" => "[unnamed project]".into(),
-        "." => "dot".into(),
-        ".." => "twodots".into(),
-        name => name.trim_end_matches('.').into(),
+    })
+}
+/// `ProjectSettings::globalize_path`.
+pub fn globalize(path: &str) -> Result<String> {
+    if let Some(name) = path.strip_prefix("user://") {
+        let folder = SYSTEM.with(|s| s.user.borrow().as_deref().map(shown));
+        let folder = folder.context("no folder is known for user://")?;
+        return Ok(format!("{folder}/{name}"));
     }
+    let found = match path.starts_with("uid://") {
+        true => locate(path)?.with_context(|| format!("no file has the UID {path}"))?,
+        false => path.to_owned(),
+    };
+    Ok(match (found.strip_prefix("res://"), root()?) {
+        (None, _) => found,
+        (Some(name), root) if root.is_empty() => name.into(),
+        (Some(name), root) => format!("{root}/{name}"),
+    })
+}
+/// `ProjectSettings::localize_path`.
+pub fn localize(path: &str) -> Result<String> {
+    let path = settings::simplify(path);
+    let root = root()?;
+    if root.is_empty() || (settings::is_absolute(&path) && !path.starts_with(&root)) {
+        return Ok(path);
+    }
+    let scheme = path.split_once("://").map(|(scheme, _)| scheme);
+    if scheme.is_some_and(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric())) {
+        return Ok(path);
+    }
+    // A project runs in its folder.
+    let full = match settings::is_absolute(&path) {
+        true => path.clone(),
+        false => settings::simplify(&format!("{root}/{path}")),
+    };
+    if Path::new(&full).is_dir() {
+        let full = format!("{}/", full.trim_end_matches('/'));
+        return Ok(match full.strip_prefix(&format!("{root}/")) {
+            Some(name) => format!("res://{name}"),
+            None => path,
+        });
+    }
+    let Some((parent, name)) = path.rsplit_once('/') else {
+        return Ok(format!("res://{path}"));
+    };
+    let parent = localize(parent)?;
+    Ok(match parent.ends_with('/') {
+        true => format!("{parent}{name}"),
+        false => format!("{parent}/{name}"),
+    })
 }
 
 pub fn user_args() -> Vec<String> {
@@ -312,12 +391,15 @@ mod tests {
             ("My game", "My game"),
             ("a:b 1", "a-b 1"),
             (" a/b\\c? ", "a-b-c-"),
-            ("", "[unnamed project]"),
+            ("", ""),
             (".", "dot"),
             ("..", "twodots"),
             ("end..", "end"),
         ] {
-            assert_eq!(folder_name(project), expected, "{project}");
+            assert_eq!(folder_name(project, false), expected, "{project}");
+        }
+        for (path, expected) in [("a\\b//c", "a/b/c"), ("../a", "-/a"), ("a.", "a")] {
+            assert_eq!(folder_name(path, true), expected, "{path}");
         }
     }
 
