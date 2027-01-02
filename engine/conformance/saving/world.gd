@@ -4,6 +4,7 @@ const ItemScript = preload("res://item.gd")
 const PartScript = preload("res://part.gd")
 const Show = preload("res://show.gd")
 const More = preload("res://more.gd")
+const Copies = preload("res://copies.gd")
 
 var files: Array[String] = []
 
@@ -300,6 +301,7 @@ func _ready():
 	if OS.get_cmdline_user_args() == PackedStringArray(["reading"]):
 		read()
 		More.read()
+		Copies.read()
 		return
 	save_values()
 	save_items()
@@ -308,4 +310,5 @@ func _ready():
 	load_again()
 	save_scenes()
 	More.save(self)
+	Copies.save(self)
 	print(files.size(), " files")

@@ -218,6 +218,7 @@ impl File {
                 let uid = uid.and_then(|uid| project::uid(uid.strip_prefix("uid://")?));
                 return external("res://", &path, uid);
             }
+            "Object" => return self.object(v),
             "Callable" | "Signal" | "RID" if v.items().is_empty() => {
                 return Ok(Value::Empty(T::from_name(&name).context("unknown type")?));
             }
@@ -275,6 +276,19 @@ impl File {
         }
     }
 
+    /// `Object(Class,"property":value,...)`.
+    fn object(&self, v: &Written) -> Result<Value> {
+        let class = v.type_arguments().into_iter().next();
+        let class = class.context("expected a class in Object(...)")?;
+        let object = create(&class, None).context("unsupported Object(...)")?;
+        for entry in v.entries() {
+            let key = entry.key().context("missing key")?;
+            let key = self.value(&key)?.to_text()?;
+            let value = entry.value().context("missing value")?;
+            assign(&object, &key, self.value(&value)?)?;
+        }
+        Ok(Value::Object(object))
+    }
     fn dictionary(&self, v: &Written) -> Result<Value> {
         let dict = Dict::default();
         for entry in v.entries() {
@@ -554,7 +568,12 @@ pub fn make(
                 object
             }
         }
-        class if class == "Resource" || extension::class(class).is_some() => {
+        class
+            if class == "Resource"
+                || vm::inherits(class, "InputEvent")
+                || vm::inherits(class, "Shortcut")
+                || extension::class(class).is_some() =>
+        {
             create(class, script.as_ref())?
         }
         _ => bail!("the resource class {class} is unsupported"),

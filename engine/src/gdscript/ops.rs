@@ -969,6 +969,22 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
             let (sin, cos) = (f64::from(sin), f64::from(cos));
             return Ok(math(t, [cos, sin, -sin, cos, o[0], o[1]]));
         }
+        (
+            T::Transform2D,
+            [
+                angle,
+                Value::Math(T::Vector2, by),
+                skew,
+                Value::Math(T::Vector2, o),
+            ],
+        ) => {
+            let angle = angle.to_float()? as f32;
+            let (sin, cos) = angle.sin_cos();
+            let (skewed_sin, skewed_cos) = (angle + skew.to_float()? as f32).sin_cos();
+            let (x, y) = (by[0] as f32, by[1] as f32);
+            let axes = [cos * x, sin * x, -skewed_sin * y, skewed_cos * y].map(f64::from);
+            return Ok(math(t, axes.into_iter().chain([o[0], o[1]])));
+        }
         (T::Basis | T::Quaternion, [Value::Math(..), _]) => {
             bail!("{} from an axis and an angle is unsupported", t.name())
         }

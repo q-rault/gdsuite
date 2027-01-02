@@ -3,6 +3,8 @@ use super::{object::Obj, value::Value};
 use anyhow::{Context, Result, ensure};
 
 pub const WIDTH: i64 = 320;
+/// How many pixels of the window show one of the project.
+pub const SCALE: i64 = 3;
 pub const HEIGHT: i64 = 180;
 
 /// The WAV file an AudioStreamWAV resource holds.

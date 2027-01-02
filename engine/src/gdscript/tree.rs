@@ -2,6 +2,7 @@
 //! lists, pause and deletion, in the order `node.cpp` and `scene_tree.cpp`
 //! give them.
 use super::{
+    event::INTERNAL,
     extension,
     faults::{self, failed, refused, report},
     object::{Native, Obj, WeakObj},
@@ -10,6 +11,7 @@ use super::{
     system,
     value::{Callable, Value, array, text},
     vm,
+    window::Window,
 };
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::types::VariantType as T;
@@ -156,6 +158,8 @@ impl NodeData {
 
 pub struct Tree {
     pub root: Obj,
+    /// What the root has as a window.
+    pub window: Window,
     pub current: RefCell<Option<Obj>>,
     /// The scene to show at the end of this frame, and the one it replaces.
     pending: RefCell<Option<Obj>>,
@@ -197,13 +201,14 @@ pub struct Timer {
 }
 
 impl Tree {
-    pub fn create(accepts: [bool; 2]) -> Obj {
+    pub fn create(accepts: [bool; 2], window: Window) -> Obj {
         let root = Obj::new("Window", None);
         *root.data().name.borrow_mut() = "root".into();
         // The root is never Inherit.
         root.data().mode.set(PAUSABLE);
         let tree = Self {
             root,
+            window,
             current: Default::default(),
             pending: Default::default(),
             previous: Default::default(),
@@ -428,23 +433,23 @@ impl Tree {
         Ok(quit)
     }
 
-    /// Sends an event to the nodes that want it, the last in the tree first.
-    pub fn input(&self, event: &Value) -> Result<()> {
-        for (kind, method) in INPUTS.iter().enumerate() {
-            // A key that is no shortcut and has no focused control.
-            let mut nodes = vec![];
-            collect(&self.root, &mut nodes);
-            nodes.retain(|n| n.data().inputs[kind].get());
-            self.guarded(|| {
-                for node in nodes.into_iter().rev() {
-                    if !self.is_gone(&node) && node.can_process() {
-                        node.call_virtual(method, vec![event.clone()])?;
-                    }
+    /// Sends an event to the nodes that want this kind, the last in the tree
+    /// first, until one handles it.
+    pub fn send(&self, kind: usize, event: &Obj) -> Result<()> {
+        let is_internal = event.event_int("device")? == INTERNAL;
+        let mut nodes = self.nodes();
+        nodes.retain(|n| n.data().inputs[kind].get());
+        self.guarded(|| {
+            for node in nodes.into_iter().rev() {
+                if self.window.is_handled() {
+                    break;
                 }
-                Ok(())
-            })?;
-        }
-        Ok(())
+                if !is_internal && !self.is_gone(&node) && node.can_process() {
+                    node.call_virtual(INPUTS[kind], vec![Value::Object(event.clone())])?;
+                }
+            }
+            Ok(())
+        })
     }
 
     /// Every node in tree order.
@@ -606,6 +611,12 @@ fn collect(node: &Obj, found: &mut Vec<Obj>) {
     for child in node.data().children.borrow().iter() {
         collect(child, found);
     }
+}
+
+/// Which of `INPUTS` a method like `set_process_input` is about.
+fn input_kind(method: &str, prefix: &str) -> Option<usize> {
+    let kind = method.strip_prefix(prefix)?;
+    INPUTS.iter().position(|input| *input == kind)
 }
 
 fn object(o: Option<&Obj>) -> Value {
@@ -1730,7 +1741,10 @@ impl Obj {
             "scene_file_path" => text(&*data.scene_path.borrow()),
             "visible" if data.canvas => Value::Bool(!data.hidden.get()),
             "stream" => data.stream.borrow().clone(),
-            _ => return Ok(None),
+            _ => {
+                let tree = self.as_root();
+                return Ok(tree.and_then(|tree| tree.scene_tree().window.property(name)));
+            }
         }))
     }
 
@@ -1766,7 +1780,12 @@ impl Obj {
             "scene_file_path" => *data.scene_path.borrow_mut() = value.to_text()?,
             "visible" if data.canvas => self.set_visible(value.truthy())?,
             "stream" => *data.stream.borrow_mut() = value.clone(),
-            _ => return Ok(false),
+            _ => {
+                let tree = self.as_root();
+                return Ok(
+                    tree.is_some_and(|tree| tree.scene_tree().window.set_property(name, value))
+                );
+            }
         }
         Ok(true)
     }
@@ -1993,11 +2012,13 @@ impl Obj {
             }
             ("is_processing", []) => Value::Bool(data.process.get()),
             ("is_physics_processing", []) => Value::Bool(data.physics.get()),
-            ("set_process_input", [on]) => {
-                data.inputs[0].set(on.truthy());
+            (_, [on]) if let Some(kind) = input_kind(name, "set_process") => {
+                data.inputs[kind].set(on.truthy());
                 Value::Nil
             }
-            ("is_processing_input", []) => Value::Bool(data.inputs[0].get()),
+            (_, []) if let Some(kind) = input_kind(name, "is_processing") => {
+                Value::Bool(data.inputs[kind].get())
+            }
             ("can_process", []) => Value::Bool(self.can_process()),
             ("get_process_delta_time" | "get_physics_process_delta_time", [])
                 if !self.is_inside() =>
@@ -2055,8 +2076,23 @@ impl Obj {
                 system::play_sound(self)?;
                 Value::Nil
             }
-            _ => return property_method(self, name, args),
+            _ => {
+                if let Some(value) = self.call_in_window(name, args)? {
+                    return Ok(Some(value));
+                }
+                if let Some(tree) = self.as_root()
+                    && let Some(value) = tree.scene_tree().window.call(self, name, args)?
+                {
+                    return Ok(Some(value));
+                }
+                return property_method(self, name, args);
+            }
         }))
+    }
+    /// The tree that this window is the root of.
+    fn as_root(&self) -> Option<Obj> {
+        let tree = vm::tree().ok()?;
+        tree.scene_tree().root.is(self).then_some(tree)
     }
 
     pub fn scene_tree(&self) -> &Tree {

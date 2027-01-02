@@ -281,6 +281,16 @@ pub fn num(n: f64, decimals: i32) -> String {
     s
 }
 
+/// `rtos`: `String::num` without a number of decimals.
+pub fn rtos(n: f64) -> String {
+    let digits = if n.abs() > 10. {
+        n.abs().log10().floor() as i32
+    } else {
+        0
+    };
+    num(n, 14 - digits)
+}
+
 /// `String::num_real` of a `double`, or of a `float` when `single`.
 pub fn num_real(n: f64, single: bool, trailing: bool) -> String {
     if !n.is_finite() {
@@ -291,7 +301,10 @@ pub fn num_real(n: f64, single: bool, trailing: bool) -> String {
     }
     let mut decimals = if single { 6 } else { 14 };
     if n.abs() > 10. {
-        decimals -= n.abs().log10().floor() as i32;
+        decimals -= match single {
+            true => (n.abs() as f32).log10().floor() as i32,
+            false => n.abs().log10().floor() as i32,
+        };
     }
     num(n, decimals)
 }

@@ -9,7 +9,7 @@ use anyhow::{Result, bail, ensure};
 use gdanalyzer::types::VariantType as T;
 use std::f32::consts::PI;
 
-type V2 = [f32; 2];
+pub type V2 = [f32; 2];
 type V3 = [f32; 3];
 const EPSILON: f32 = 0.00001;
 
@@ -84,7 +84,10 @@ impl Transform2 {
     fn determinant(&self) -> f32 {
         self.0[0][0] * self.0[1][1] - self.0[0][1] * self.0[1][0]
     }
-    fn basis(&self, v: V2) -> V2 {
+    pub fn new(scale: V2, origin: V2) -> Self {
+        Self([[scale[0], 0.], [0., scale[1]], origin])
+    }
+    pub fn basis(&self, v: V2) -> V2 {
         let m = &self.0;
         [
             m[0][0] * v[0] + m[1][0] * v[1],

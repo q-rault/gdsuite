@@ -2,6 +2,7 @@
 use super::{
     canvas,
     extension::{self, Moment},
+    input,
     object::{Native, Obj},
     resource, settings,
     singletons::{self, ENGINE},
@@ -9,6 +10,7 @@ use super::{
     tree::Tree,
     value::Value,
     vm,
+    window::{self, Window},
 };
 use crate::{desktop, project};
 use anyhow::{Context, Result, bail, ensure};
@@ -19,7 +21,6 @@ use std::{
     time::Duration,
 };
 
-pub const ACTIONS: [&str; 4] = ["ui_left", "ui_right", "ui_up", "ui_down"];
 const CONTROL_STEPS: usize = 12;
 
 pub enum Output {
@@ -64,6 +65,7 @@ impl Options {
         system::open(&self.project, self.args)?;
         system::with_source(settings::load)?;
         singletons::configure()?;
+        input::configure()?;
         extension::start()?;
         let autoloads = autoloads()?;
         let features = settings::get("application/config/features")?.show()?;
@@ -73,10 +75,14 @@ impl Options {
             system::with_source(|source| Ok(project::scripts(source, &features, globals)))?;
         project.set_engine(extension::engine());
         vm::set_project(project);
-        let tree = Tree::create([
+        if !matches!(self.output, Output::Headless) {
+            window::show([canvas::WIDTH, canvas::HEIGHT].map(|v| v * canvas::SCALE));
+        }
+        let accepts = [
             settings::flag("application/config/auto_accept_quit")?,
             settings::flag("application/config/quit_on_go_back")?,
-        ]);
+        ];
+        let tree = Tree::create(accepts, Window::new()?);
         vm::set_tree(tree.clone());
         if let Output::Play(user) | Output::Replay(user) = &self.output {
             ensure!(
@@ -131,11 +137,13 @@ impl Options {
                 save_frame(folder, &canvas::render(&tree.nodes())?)?;
             }
             Output::Play(_) => desktop::play(|event| {
-                if ACTIONS.contains(&event) {
-                    let key = Obj::with("InputEventKey", None, Native::Key(event.into()));
-                    tree.input(&Value::Object(key))?;
+                if let Some(key) = input::arrow(event, true) {
+                    input::parse(&key)?;
                 }
                 let goes_on = frames.step()?;
+                if let Some(key) = input::arrow(event, false) {
+                    input::parse(&key)?;
+                }
                 Ok(goes_on.then_some((canvas::render(&tree.nodes())?, system::take_sound())))
             })?,
         }
@@ -217,6 +225,7 @@ fn save_frame(folder: &Path, pixels: &[u32]) -> Result<()> {
 impl Frames {
     /// `Main::iteration`. Tells whether the project goes on.
     fn step(&mut self) -> Result<bool> {
+        input::flush()?;
         let now = system::ticks_usec();
         let elapsed = (now - self.last) as f64 / 1_000_000.;
         self.last = now;
@@ -235,10 +244,12 @@ impl Frames {
         }
         let tree = self.tree.scene_tree();
         for _ in 0..steps {
+            input::flush_within_frame()?;
             if tree.physics_step(&self.tree, physics_delta * scale)? {
                 break;
             }
         }
+        input::flush_within_frame()?;
         let quit = tree.process_step(&self.tree, delta * scale)?;
         extension::main_loop(&Moment::Frame)?;
         tree.process_frames.set(tree.process_frames.get() + 1);

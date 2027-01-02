@@ -1,7 +1,7 @@
 {
   "engine": "0.1.0",
   "godot": "4.8.stable.official.6b1d9928d",
-  "projects": 27,
+  "projects": 28,
   "gdscript_tests": [
     {
       "suite": "parser/features",
@@ -207,28 +207,28 @@
         "classes": 108,
         "classes_used": 7,
         "members": 1212,
-        "members_verified": 60
+        "members_verified": 64
       },
       {
         "area": "Files and system",
         "classes": 13,
         "classes_used": 4,
         "members": 617,
-        "members_verified": 42
+        "members_verified": 45
       },
       {
         "area": "Nodes and scene tree",
         "classes": 13,
         "classes_used": 4,
         "members": 245,
-        "members_verified": 74
+        "members_verified": 87
       },
       {
         "area": "2D nodes",
         "classes": 31,
         "classes_used": 2,
         "members": 537,
-        "members_verified": 27
+        "members_verified": 31
       },
       {
         "area": "3D nodes",
@@ -240,16 +240,16 @@
       {
         "area": "Rendering and shaders",
         "classes": 215,
-        "classes_used": 1,
+        "classes_used": 2,
         "members": 1855,
-        "members_verified": 1
+        "members_verified": 10
       },
       {
         "area": "Input",
         "classes": 20,
-        "classes_used": 0,
+        "classes_used": 19,
         "members": 187,
-        "members_verified": 0
+        "members_verified": 112
       },
       {
         "area": "Networking",
@@ -289,9 +289,9 @@
       {
         "area": "User interface",
         "classes": 92,
-        "classes_used": 1,
+        "classes_used": 2,
         "members": 2758,
-        "members_verified": 4
+        "members_verified": 6
       },
       {
         "area": "Other services",
@@ -302,7 +302,7 @@
       }
     ],
     "builtin_methods": {
-      "passed": 11,
+      "passed": 12,
       "total": 1000
     },
     "functions": {
