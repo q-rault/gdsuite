@@ -5,6 +5,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    sync::OnceLock,
     thread,
     time::Duration,
 };
@@ -71,8 +72,37 @@ struct Project {
 }
 
 impl Project {
-    /// `None` when Godot is not available.
+    /// An empty project that Godot has opened before. `None` when Godot is not available.
     fn new() -> Option<Self> {
+        static IMPORTED: OnceLock<Option<Project>> = OnceLock::new();
+        Self::copy(&IMPORTED, |_| ())
+    }
+
+    /// The same, with `PLAYER` in `player.gd`.
+    fn with_player() -> Option<Self> {
+        static IMPORTED: OnceLock<Option<Project>> = OnceLock::new();
+        Self::copy(&IMPORTED, |p| p.write("player.gd", PLAYER))
+    }
+
+    /// An import starts the whole editor, and takes most of a check's time: one is
+    /// shared by the tests that are not about it. gdcompile still imports the
+    /// projects where a test adds a class.
+    fn copy(imported: &OnceLock<Option<Self>>, fill: fn(&Self)) -> Option<Self> {
+        let imported = imported
+            .get_or_init(|| {
+                let project = Self::never_opened()?;
+                fill(&project);
+                assert_clean(&project.run(&[]));
+                Some(project)
+            })
+            .as_ref()?;
+        let project = Self::never_opened()?;
+        copy_folder(&imported.root, &project.root);
+        Some(project)
+    }
+
+    /// A fresh checkout.
+    fn never_opened() -> Option<Self> {
         if std::env::var_os("GODOT_EXE").is_none() {
             eprintln!("GODOT_EXE is not set: skipping");
             return None;
@@ -105,6 +135,19 @@ impl Project {
 
     fn run(&self, args: &[&str]) -> Run {
         run_in(&self.root, args)
+    }
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let to = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_folder(&entry.path(), &to);
+        } else {
+            fs::copy(entry.path(), to).unwrap();
+        }
     }
 }
 
@@ -143,7 +186,10 @@ fn run_in(root: &Path, args: &[&str]) -> Run {
 
 macro_rules! project {
     () => {
-        match Project::new() {
+        project!(new)
+    };
+    ($made:ident) => {
+        match Project::$made() {
             Some(project) => project,
             None => return,
         }
@@ -176,7 +222,7 @@ fn assert_clean(run: &Run) {
 
 #[test]
 fn a_correct_project_passes() {
-    let p = project!();
+    let p = project!(never_opened);
     p.write("player.gd", PLAYER);
     p.write("user.gd", "extends Node\n\n\nfunc f() -> void:\n\tvar p := Player.new()\n\tp.hit(1)\n\tp.queue_free()\n");
     assert_clean(&p.run(&[]));
@@ -185,8 +231,7 @@ fn a_correct_project_passes() {
 /// One test per case, so that the cases run in parallel: run one after another,
 /// they made the slowest test by far.
 fn compile_error_is_reported_at(source: &str, expected: &str) {
-    let p = project!();
-    p.write("player.gd", PLAYER);
+    let p = project!(with_player);
     p.write("bad.gd", source);
     assert_reports(&p.run(&[]), expected);
 }
@@ -338,7 +383,7 @@ fn a_signal_connected_to_a_missing_method_is_a_warning_in_both_modes() {
 
 #[test]
 fn a_moved_file_whose_uid_still_resolves_is_not_a_broken_reference() {
-    let p = project!();
+    let p = project!(never_opened);
     p.write("moved.gd", "extends Node\n");
     p.write("moved.gd.uid", "uid://bexamplemoved\n");
     p.write(
@@ -450,7 +495,7 @@ fn folders_godot_ignores_are_skipped() {
 
 #[test]
 fn a_fresh_checkout_and_a_new_class_need_no_manual_import() {
-    let p = project!();
+    let p = project!(never_opened);
     p.write("player.gd", PLAYER);
     p.write("user.gd", "extends Node\nvar p: Player\n");
     assert!(!p.exists(".godot"));
@@ -539,8 +584,7 @@ fn the_strictest_project_settings_do_not_break_the_check() {
 
 #[test]
 fn strict_catches_unknown_members_of_project_classes_only() {
-    let p = project!();
-    p.write("player.gd", PLAYER);
+    let p = project!(with_player);
     p.write(
         "bad.gd",
         "extends Node\nfunc f() -> void:\n\tvar p := Player.new()\n\tp.missing_method()\n\tprint(p.missing_prop)\n",
