@@ -160,23 +160,28 @@ jobs:
       WORKBENCH_STEP: prebuilt
       WORKBENCH_PICTURES: 1
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - &checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       # The project that most tests open a copy of.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - &platformer
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: godotengine/godot-demo-projects
           ref: 64e8cd6dd1495acf1dfa1461d632b9b18abeab0e
           path: demos
           sparse-checkout: 3d/platformer
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - &built
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: workbench-linux
           path: ${{ runner.temp }}/built
-      - run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build && mv .build/debs "$RUNNER_TEMP/"
-      - uses: ./.github/actions/workbench-linux
+      - &unpack
+        run: mkdir -p .build && tar --zstd -xf "$RUNNER_TEMP/built/built.tar.zst" -C .build && mv .build/debs "$RUNNER_TEMP/"
+      - &ready
+        uses: ./.github/actions/workbench-linux
         with:
           phase: test
       # The next step decides: a mode can be known not to pass here.
@@ -200,8 +205,52 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # Every screen of the editor, for texts and controls that are cut, covered or out of
+  # reach. Like a part, it stays green when it finds some: `modes` fails.
+  layout:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/workbench
+    env:
+      WORKBENCH_PATIENCE: 3
+      WORKBENCH_STEP: prebuilt
+    outputs:
+      outcome: ${{ steps.layout.outcome }}
+    steps:
+      - *checkout
+      - *platformer
+      - *built
+      - *unpack
+      - *ready
+      - name: Layout of every screen
+        id: layout
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./check.sh layout 2>&1 | tee "$RUNNER_TEMP/layout.txt" || {
+            { echo '### Layout'; echo '```'; tail -n 100 "$RUNNER_TEMP/layout.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::The modes job will fail: see the problems of layout above"
+            exit 1
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: layout
+          if-no-files-found: error
+          path: |
+            apps/workbench/.build/check/layout*.log
+            apps/workbench/.build/check/layout-found.json
+            apps/workbench/.build/check/layout-screens.json
+            apps/workbench/.build/check/session-*.log
+          retention-days: 7
+          overwrite: true
+
   modes:
-    needs: [plan, build, part]
+    needs: [plan, build, part, layout]
     # Report missing shards and fail if infrastructure failed even when reports exist.
     if: ${{ !cancelled() && needs.plan.outputs.modes != 'false' }}
     runs-on: ubuntu-latest
@@ -221,6 +270,8 @@ jobs:
         env:
           BUILD_RESULT: ${{ needs.build.result }}
           PART_RESULT: ${{ needs.part.result }}
+          LAYOUT_RESULT: ${{ needs.layout.result }}
+          LAYOUT_OUTCOME: ${{ needs.layout.outputs.outcome }}
         run: |
           if [ "$BUILD_RESULT" != success ]; then
             echo "::error::The Workbench E2E build ended with $BUILD_RESULT"
@@ -233,6 +284,10 @@ jobs:
           if [ "$PART_RESULT" != success ]; then
             echo "::error::The Workbench E2E matrix ended with $PART_RESULT"
             exit 1
+          fi
+          if [ "$LAYOUT_RESULT" != success ] || [ "$LAYOUT_OUTCOME" != success ]; then
+            echo "::error::The layout check failed: its job's summary says where, and its files are in the layout artifact"
+            passed=
           fi
           test -n "$passed"
 
