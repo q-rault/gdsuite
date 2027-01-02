@@ -1625,7 +1625,7 @@ impl Obj {
             .as_ref()
             .context("expected a Node3D")?
             .borrow_mut()
-            .local();
+            .local()?;
         Ok(match self.parent_global3()? {
             Some(parent) => parent.times(&local),
             None => local,
@@ -1749,7 +1749,7 @@ impl Obj {
         }
         if let Some(space) = &data.space3 {
             let global = name.starts_with("global_").then(|| self.global3());
-            if let Some(v) = space.borrow_mut().get(name, global.transpose()?) {
+            if let Some(v) = space.borrow_mut().get(name, global.transpose()?)? {
                 return Ok(Some(v));
             }
         }

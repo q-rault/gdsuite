@@ -1,4 +1,5 @@
 //! Godot's global random numbers: PCG32, with its seeds and its conversions.
+use super::libm::{self, Libm};
 use super::value::Value;
 use anyhow::{Result, ensure};
 use std::{cell::RefCell, time::SystemTime};
@@ -117,8 +118,8 @@ pub fn utility(name: &str, args: &[Value]) -> Result<Option<Value>> {
                 if first < 0.00001 {
                     first += 0.00001;
                 }
-                let angle = (std::f64::consts::TAU * random.double()).cos();
-                Value::Float(mean + deviation * (angle * (-2. * first.ln()).sqrt()))
+                let angle = (std::f64::consts::TAU * random.double()).cosine();
+                Value::Float(mean + deviation * (angle * (-2. * libm::logarithm(first)).sqrt()))
             }
             _ => return Ok(None),
         }))

@@ -204,16 +204,28 @@ BUILTIN_METHODS = [
     ("Array", ["assign"], "gdscript/errors/assign.gd"),
     ("Dictionary", ["assign"], "gdscript/errors/assign.gd"),
     ("String", ["to_int"], "node2d/motion.gd"),
+    ("String", ["num"], "maths/rest.gd"),
     ("String", ["similarity"], "input/actions.gd"),
     ("Signal", ["connect", "emit"], "mutations/carrier.gd"),
     ("Callable", ["call_deferred"], "frames/world.gd"),
     ("Array", ["map"], "scenes/world.gd"),
-    ("Rect2", ["has_point"], "relay/relay.gd"),
     ("String", ["hash"], "gdscript/members.gd"),
     ("Array", ["hash"], "gdscript/members.gd"),
     ("Dictionary", ["hash"], "gdscript/members.gd"),
 ]
+# The types whose every method is compared, with ordinary and odd values.
+MATHS = ["Vector2", "Vector2i", "Rect2", "Rect2i", "Vector3", "Vector3i", "Transform2D", "Vector4", "Vector4i", "Plane",
+         "Quaternion", "AABB", "Basis", "Transform3D", "Projection", "Color"]
 FUNCTIONS = [
+    (["sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "atan2", "asinh", "acosh", "atanh", "sqrt",
+      "fmod", "fposmod", "posmod", "floor", "floorf", "floori", "ceil", "ceilf", "ceili", "round", "roundf", "roundi",
+      "abs", "absf", "absi", "sign", "signf", "signi", "snapped", "snappedf", "snappedi", "pow", "log", "exp", "is_nan",
+      "is_inf", "is_equal_approx", "is_zero_approx", "is_finite", "ease", "step_decimals", "lerp", "lerpf",
+      "cubic_interpolate", "cubic_interpolate_angle", "cubic_interpolate_in_time", "cubic_interpolate_angle_in_time",
+      "bezier_interpolate", "bezier_derivative", "angle_difference", "lerp_angle", "inverse_lerp", "remap",
+      "smoothstep", "move_toward", "rotate_toward", "deg_to_rad", "rad_to_deg", "linear_to_db", "db_to_linear", "wrap",
+      "wrapi", "wrapf", "max", "maxf", "min", "minf", "clamp", "clampi", "clampf", "nearest_po2", "pingpong"],
+     "maths/rest.gd"),
     (["print", "var_to_bytes", "bytes_to_var"], "core/values.gd"),
     (["maxi", "mini", "str"], "relay/relay.gd"),
     (["is_instance_valid"], "changes/world.gd"),
@@ -282,6 +294,13 @@ def measure_api(api):
         check_used(used, source)
         if set(used) - builtins[name]:
             raise SystemExit(f"Godot's {name} lacks one of {used}")
+    verified_builtins = sum(len(used) for _, used, _ in BUILTIN_METHODS)
+    for cls in api["builtin_classes"]:
+        if cls["name"] in MATHS:
+            methods = cls["methods"]
+            check_used([f'"{m["name"]}"' for m in methods if not m["is_static"]], "maths/methods.gd")
+            check_used([f'{cls["name"]}.{m["name"]}' for m in methods if m["is_static"]], "maths/rest.gd")
+            verified_builtins += len(methods)
     functions = {f["name"] for f in api["utility_functions"]}
     for used, source in FUNCTIONS:
         check_used(used, source)
@@ -290,7 +309,7 @@ def measure_api(api):
     nodes = sorted(name for name, c in classes.items() if c["is_instantiable"] and "Node" in bases(name))
     return {
         "areas": list(rows.values()),
-        "builtin_methods": {"passed": sum(len(used) for _, used, _ in BUILTIN_METHODS),
+        "builtin_methods": {"passed": verified_builtins,
                             "total": sum(map(len, builtins.values()))},
         "functions": {"passed": sum(len(used) for used, _ in FUNCTIONS), "total": len(functions)},
     }, nodes

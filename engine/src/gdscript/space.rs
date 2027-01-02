@@ -3,29 +3,21 @@
 //! `node_3d.cpp`, so that rounding is the same.
 use super::{
     faults,
-    value::{Value, math},
+    libm::Libm,
+    scalars::single::{acos, asin, is_equal_approx as near, is_zero_approx as none, sign},
+    value::Value,
+    vectors::{self, cross, dot, length, normalized, real, value},
 };
-use anyhow::{Result, bail, ensure};
+use anyhow::Result;
 use gdanalyzer::types::VariantType as T;
 use std::f32::consts::PI;
 
 pub type V2 = [f32; 2];
-type V3 = [f32; 3];
+pub type V3 = [f32; 3];
 const EPSILON: f32 = 0.00001;
 
 fn floats<const N: usize>(value: &Value, t: T) -> Result<[f32; N]> {
-    let Value::Math(_, parts) = value.clone().cast(t)? else {
-        bail!("expected a {}", t.name())
-    };
-    let mut found = [0.; N];
-    ensure!(parts.len() == N, "expected a {}", t.name());
-    for (to, from) in found.iter_mut().zip(parts.iter()) {
-        *to = *from as f32;
-    }
-    Ok(found)
-}
-fn value(t: T, parts: impl IntoIterator<Item = f32>) -> Value {
-    math(t, parts.into_iter().map(f64::from))
+    vectors::parts(&value.clone().cast(t)?)
 }
 pub fn vector2(v: V2) -> Value {
     value(T::Vector2, v)
@@ -39,37 +31,17 @@ pub fn to_vector3(v: &Value) -> Result<V3> {
 pub fn vector3(v: V3) -> Value {
     value(T::Vector3, v)
 }
-fn real(v: f32) -> Value {
-    Value::Float(f64::from(v))
-}
 fn to_degrees(v: f32) -> f32 {
     v * (180. / PI)
 }
 fn to_radians(v: f32) -> f32 {
     v * (PI / 180.)
 }
-/// `SIGN`, which is zero for zero.
-fn sign(v: f32) -> f32 {
-    if v == 0. { 0. } else { v.signum() }
-}
-
 // ---- 2D ----
 
 /// Two columns and an origin.
 #[derive(Clone, Copy, PartialEq)]
-pub struct Transform2([V2; 3]);
-
-fn length(v: V2) -> f32 {
-    (v[0] * v[0] + v[1] * v[1]).sqrt()
-}
-fn normalized(v: V2) -> V2 {
-    let squared = v[0] * v[0] + v[1] * v[1];
-    if squared == 0. {
-        return v;
-    }
-    let length = squared.sqrt();
-    [v[0] / length, v[1] / length]
-}
+pub struct Transform2(pub [V2; 3]);
 
 impl Transform2 {
     pub const IDENTITY: Self = Self([[1., 0.], [0., 1.], [0., 0.]]);
@@ -81,7 +53,7 @@ impl Transform2 {
     pub fn to_value(self) -> Value {
         value(T::Transform2D, self.0.into_iter().flatten())
     }
-    fn determinant(&self) -> f32 {
+    pub fn determinant(&self) -> f32 {
         self.0[0][0] * self.0[1][1] - self.0[0][1] * self.0[1][0]
     }
     pub fn new(scale: V2, origin: V2) -> Self {
@@ -105,6 +77,20 @@ impl Transform2 {
             self.apply(other.0[2]),
         ])
     }
+    /// From the parts a Node2D has.
+    pub fn from_parts(angle: f32, scale: V2, skew: f32, origin: V2) -> Self {
+        let other = angle + skew;
+        Self([
+            [angle.cosine() * scale[0], angle.sine() * scale[0]],
+            [-other.sine() * scale[1], other.cosine() * scale[1]],
+            origin,
+        ])
+    }
+    /// The opposite, for a transform without scale.
+    pub fn apply_inverse(&self, v: V2) -> V2 {
+        let v = vectors::sub(v, self.0[2]);
+        [dot(self.0[0], v), dot(self.0[1], v)]
+    }
     pub fn inverse(&self) -> Result<Self> {
         let determinant = self.determinant();
         if determinant == 0. {
@@ -117,29 +103,29 @@ impl Transform2 {
         inverse.0[2] = inverse.basis([-x, -y]);
         Ok(inverse)
     }
-    fn rotation(&self) -> f32 {
-        self.0[0][1].atan2(self.0[0][0])
+    pub fn rotation(&self) -> f32 {
+        self.0[0][1].arctangent2(self.0[0][0])
     }
-    fn scale(&self) -> V2 {
+    pub fn scale(&self) -> V2 {
         [
             length(self.0[0]),
             sign(self.determinant()) * length(self.0[1]),
         ]
     }
-    fn skew(&self) -> f32 {
+    pub fn skew(&self) -> f32 {
         let (x, y) = (normalized(self.0[0]), normalized(self.0[1]));
         let s = sign(self.determinant());
-        let dot = x[0] * (s * y[0]) + x[1] * (s * y[1]);
-        dot.clamp(-1., 1.).acos() - PI * 0.5
+        let dot = dot(x, y.map(|c| s * c));
+        acos(dot) - PI * 0.5
     }
     fn set_scale(&mut self, scale: V2) {
         for (column, by) in self.0.iter_mut().zip(scale) {
             *column = normalized(*column).map(|v| v * by);
         }
     }
-    fn set_rotation(&mut self, angle: f32) {
+    pub fn set_rotation(&mut self, angle: f32) {
         let scale = self.scale();
-        let (sin, cos) = angle.sin_cos();
+        let (sin, cos) = (angle.sine(), angle.cosine());
         self.0[0] = [cos, sin];
         self.0[1] = [-sin, cos];
         self.set_scale(scale);
@@ -276,12 +262,8 @@ impl Space2 {
         if let Some(scale) = scale {
             self.scale = scale.map(|s| if s.abs() < EPSILON { EPSILON } else { s });
         }
-        let (r, s, k) = (self.rotation, self.scale, self.skew);
-        self.transform = Transform2([
-            [r.cos() * s[0], r.sin() * s[0]],
-            [-(r + k).sin() * s[1], (r + k).cos() * s[1]],
-            self.position,
-        ]);
+        self.transform =
+            Transform2::from_parts(self.rotation, self.scale, self.skew, self.position);
         Ok(true)
     }
 }
@@ -290,34 +272,30 @@ impl Space2 {
 
 /// The rows of a basis.
 #[derive(Clone, Copy, PartialEq)]
-struct Basis([V3; 3]);
+pub struct Basis(pub [V3; 3]);
 
-fn norm(v: V3) -> f32 {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
-}
-fn dot(a: V3, b: V3) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+/// The order of the axes of Euler angles, as scripts number them.
+pub const YXZ: i64 = 2;
 
 impl Basis {
-    const IDENTITY: Self = Self([[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]);
+    pub const IDENTITY: Self = Self([[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]);
 
-    fn diagonal([x, y, z]: V3) -> Self {
+    pub fn diagonal([x, y, z]: V3) -> Self {
         Self([[x, 0., 0.], [0., y, 0.], [0., 0., z]])
     }
-    fn column(&self, c: usize) -> V3 {
+    pub fn column(&self, c: usize) -> V3 {
         [self.0[0][c], self.0[1][c], self.0[2][c]]
     }
-    fn from_columns(c: [V3; 3]) -> Self {
+    pub fn from_columns(c: [V3; 3]) -> Self {
         Self(c).transposed()
     }
-    fn transposed(&self) -> Self {
+    pub fn transposed(&self) -> Self {
         Self([self.column(0), self.column(1), self.column(2)])
     }
-    fn apply(&self, v: V3) -> V3 {
+    pub fn apply(&self, v: V3) -> V3 {
         self.0.map(|row| dot(row, v))
     }
-    fn times(&self, other: &Self) -> Self {
+    pub fn times(&self, other: &Self) -> Self {
         Self(
             self.0
                 .map(|row| [0, 1, 2].map(|c| dot(other.column(c), row))),
@@ -326,13 +304,13 @@ impl Basis {
     fn cofactor(&self, r1: usize, c1: usize, r2: usize, c2: usize) -> f32 {
         self.0[r1][c1] * self.0[r2][c2] - self.0[r1][c2] * self.0[r2][c1]
     }
-    fn determinant(&self) -> f32 {
+    pub fn determinant(&self) -> f32 {
         let m = &self.0;
         m[0][0] * (m[1][1] * m[2][2] - m[2][1] * m[1][2])
             - m[1][0] * (m[0][1] * m[2][2] - m[2][1] * m[0][2])
             + m[2][0] * (m[0][1] * m[1][2] - m[1][1] * m[0][2])
     }
-    fn inverse(&self) -> Result<Self> {
+    pub fn inverse(&self) -> Result<Self> {
         let f = |a, b, c, d| self.cofactor(a, b, c, d);
         let first = [f(1, 1, 2, 2), f(1, 2, 2, 0), f(1, 0, 2, 1)];
         let determinant = dot(self.0[0], first);
@@ -347,52 +325,215 @@ impl Basis {
             [first[2] * s, f(0, 1, 2, 0) * s, f(0, 0, 1, 1) * s],
         ]))
     }
-    fn scale(&self) -> V3 {
+    pub fn scale(&self) -> V3 {
         let s = sign(self.determinant());
-        [0, 1, 2].map(|c| s * norm(self.column(c)))
+        [0, 1, 2].map(|c| s * length(self.column(c)))
     }
-    /// A rotation around Y, then X, then Z.
-    fn from_euler(angles: V3) -> Self {
-        let (sin, cos) = (angles.map(f32::sin), angles.map(f32::cos));
+    /// A rotation around three axes, in one of the six orders.
+    pub fn from_euler(angles: V3, order: i64) -> Result<Self> {
+        let (sin, cos) = (angles.map(f32::sine), angles.map(f32::cosine));
         let x = Self([[1., 0., 0.], [0., cos[0], -sin[0]], [0., sin[0], cos[0]]]);
         let y = Self([[cos[1], 0., sin[1]], [0., 1., 0.], [-sin[1], 0., cos[1]]]);
         let z = Self([[cos[2], -sin[2], 0.], [sin[2], cos[2], 0.], [0., 0., 1.]]);
-        y.times(&x).times(&z)
+        Ok(match order {
+            0 => x.times(&y.times(&z)),
+            1 => x.times(&z).times(&y),
+            2 => y.times(&x).times(&z),
+            3 => y.times(&z).times(&x),
+            4 => z.times(&x).times(&y),
+            5 => z.times(&y).times(&x),
+            _ => {
+                let why = "Invalid Euler order parameter.";
+                return faults::refused(Self::IDENTITY, "Method/function failed.", why);
+            }
+        })
     }
-    fn euler(&self) -> V3 {
-        let unit = |v: V3| {
-            let n = norm(v);
-            if n == 0. { v } else { v.map(|c| c / n) }
-        };
+    /// A rotation around an axis. Godot keeps the identity when it refuses one.
+    pub fn from_axis(axis: V3, angle: f32) -> Result<Self> {
+        if !vectors::is_normalized(axis) {
+            let axis = vectors::show(axis, true);
+            return faults::refused(
+                Self::IDENTITY,
+                "Condition \"!p_axis.is_normalized()\" is true.",
+                &format!("The axis Vector3 {axis} must be normalized."),
+            );
+        }
+        let squared = axis.map(|c| c * c);
+        let (cosine, sine) = (angle.cosine(), angle.sine());
+        let t = 1. - cosine;
+        let mut b = Self::diagonal(squared.map(|s| s + cosine * (1. - s)));
+        for (row, column, other) in [(0, 1, 2), (2, 0, 1), (1, 2, 0)] {
+            let (both, turn) = (
+                axis[row.min(column)] * axis[row.max(column)] * t,
+                axis[other] * sine,
+            );
+            b.0[row][column] = both - turn;
+            b.0[column][row] = both + turn;
+        }
+        Ok(b)
+    }
+    pub fn orthonormalized(&self) -> Self {
         let less = |v: V3, by: V3, d: f32| [0, 1, 2].map(|i| v[i] - by[i] * d);
-        let x = unit(self.column(0));
+        let x = normalized(self.column(0));
         let y = self.column(1);
-        let y = unit(less(y, x, dot(x, y)));
+        let y = normalized(less(y, x, dot(x, y)));
         let z = self.column(2);
         let (dx, dy) = (dot(x, z), dot(y, z));
-        let z = unit(less(less(z, x, dx), y, dy));
-        let mut b = Self::from_columns([x, y, z]);
-        if b.determinant() < 0. {
-            b = Self(b.0.map(|row| row.map(|c| -c)));
-        }
-        let m = &b.0;
-        let m12 = m[1][2];
-        if m12 >= 1. - EPSILON {
-            return [-PI * 0.5, -m[0][1].atan2(m[0][0]), 0.];
-        }
-        if m12 <= -(1. - EPSILON) {
-            return [PI * 0.5, m[0][1].atan2(m[0][0]), 0.];
-        }
-        if m[1][0] == 0. && m[0][1] == 0. && m[0][2] == 0. && m[2][0] == 0. && m[0][0] == 1. {
-            return [(-m12).atan2(m[1][1]), 0., 0.];
-        }
-        [
-            (-m12).asin(),
-            m[0][2].atan2(m[2][2]),
-            m[1][0].atan2(m[1][1]),
-        ]
+        let z = normalized(less(less(z, x, dx), y, dy));
+        Self::from_columns([x, y, z])
     }
-    fn from_value(v: &Value) -> Result<Self> {
+    /// The rotation alone, without scale nor reflection.
+    pub fn rotation(&self) -> Self {
+        let b = self.orthonormalized();
+        match b.determinant() < 0. {
+            true => Self(b.0.map(|row| row.map(|c| -c))),
+            false => b,
+        }
+    }
+    fn euler(&self) -> Result<V3> {
+        self.rotation().to_euler(YXZ)
+    }
+    /// The angles of a basis that is a rotation.
+    pub fn to_euler(self, order: i64) -> Result<V3> {
+        const HALF: f32 = PI / 2.;
+        let m = &self.0;
+        let limit = 1. - 0.000_000_25;
+        // Which side of a half turn an angle is at, if it is at one.
+        let side = |v: f32| match v < limit {
+            true if v > -limit => 0,
+            true => -1,
+            false => 1,
+        };
+        let turn = |a: f32, b: f32| a.arctangent2(b);
+        Ok(match order {
+            0 => match side(m[0][2]) {
+                0 if m[1][0] == 0.
+                    && m[0][1] == 0.
+                    && m[1][2] == 0.
+                    && m[2][1] == 0.
+                    && m[1][1] == 1. =>
+                {
+                    [0., turn(m[0][2], m[0][0]), 0.]
+                }
+                0 => [
+                    turn(-m[1][2], m[2][2]),
+                    asin(m[0][2]),
+                    turn(-m[0][1], m[0][0]),
+                ],
+                s => [turn(m[2][1], m[1][1]), HALF * s as f32, 0.],
+            },
+            1 => match side(m[0][1]) {
+                0 => [
+                    turn(m[2][1], m[1][1]),
+                    turn(m[0][2], m[0][0]),
+                    asin(-m[0][1]),
+                ],
+                s => [-turn(m[1][2], m[2][2]), 0., -HALF * s as f32],
+            },
+            2 => match side(m[1][2]) {
+                0 if m[1][0] == 0.
+                    && m[0][1] == 0.
+                    && m[0][2] == 0.
+                    && m[2][0] == 0.
+                    && m[0][0] == 1. =>
+                {
+                    [turn(-m[1][2], m[1][1]), 0., 0.]
+                }
+                0 => [
+                    (-m[1][2]).arcsine(),
+                    turn(m[0][2], m[2][2]),
+                    turn(m[1][0], m[1][1]),
+                ],
+                -1 => [HALF, turn(m[0][1], m[0][0]), 0.],
+                _ => [-HALF, -turn(m[0][1], m[0][0]), 0.],
+            },
+            3 => match side(m[1][0]) {
+                0 => [
+                    turn(-m[1][2], m[1][1]),
+                    turn(-m[2][0], m[0][0]),
+                    asin(m[1][0]),
+                ],
+                s => [turn(m[2][1], m[2][2]), 0., HALF * s as f32],
+            },
+            4 => match side(m[2][1]) {
+                0 => [
+                    asin(m[2][1]),
+                    turn(-m[2][0], m[2][2]),
+                    turn(-m[0][1], m[1][1]),
+                ],
+                s => [HALF * s as f32, turn(m[0][2], m[0][0]), 0.],
+            },
+            5 => match side(m[2][0]) {
+                0 => [
+                    turn(m[2][1], m[2][2]),
+                    asin(-m[2][0]),
+                    turn(m[1][0], m[0][0]),
+                ],
+                s => [0., -HALF * s as f32, -turn(m[0][1], m[1][1])],
+            },
+            _ => {
+                let why = "Invalid parameter for get_euler(order)";
+                let code = "Method/function failed. Returning: Vector3()";
+                return faults::refused([0.; 3], code, why);
+            }
+        })
+    }
+    /// Multiplies each row, as a scale applied after the rotation does.
+    pub fn scaled(&self, by: V3) -> Self {
+        Self([0, 1, 2].map(|i| self.0[i].map(|c| c * by[i])))
+    }
+    pub fn scaled_local(&self, by: V3) -> Self {
+        Self(self.0.map(|row| [0, 1, 2].map(|i| row[i] * by[i])))
+    }
+    fn skews(&self) -> [f32; 3] {
+        let (x, y, z) = (self.column(0), self.column(1), self.column(2));
+        [dot(x, y), dot(x, z), dot(y, z)]
+    }
+    fn squares(&self) -> [f32; 3] {
+        [0, 1, 2].map(|i| dot(self.column(i), self.column(i)))
+    }
+    pub fn is_conformal(&self) -> bool {
+        let [x, y, z] = self.squares();
+        near(x, y) && near(x, z) && self.skews().iter().all(|s| none(*s))
+    }
+    pub fn is_orthonormal(&self) -> bool {
+        self.squares().iter().all(|s| near(*s, 1.)) && self.skews().iter().all(|s| none(*s))
+    }
+    pub fn is_rotation(&self) -> bool {
+        let determinant = self.determinant();
+        self.is_conformal() && (determinant == 1. || (determinant - 1.).abs() < 0.001)
+    }
+    pub fn looking_at(target: V3, up: V3, model_front: bool) -> Result<Self> {
+        let refuse = |v: &str, name: &str| {
+            faults::refused(
+                Self::IDENTITY,
+                &format!("Condition \"{v}.is_zero_approx()\" is true. Returning: Basis()"),
+                &format!("The {name} vector can't be zero."),
+            )
+        };
+        if vectors::is_zero_approx(target) {
+            return refuse("p_target", "target");
+        }
+        if vectors::is_zero_approx(up) {
+            return refuse("p_up", "up");
+        }
+        let z = normalized(target);
+        let z = if model_front { z } else { z.map(|c| -c) };
+        let mut x = cross(up, z);
+        if vectors::is_zero_approx(x) {
+            faults::warn(
+                "Target and up vectors are colinear. This is not advised as it may cause \
+                 unwanted rotation around local Z axis.",
+            );
+            x = vectors::any_perpendicular(up)?;
+        }
+        let x = normalized(x);
+        Ok(Self::from_columns([x, cross(z, x), z]))
+    }
+    pub fn to_value(self) -> Value {
+        value(T::Basis, self.parts())
+    }
+    pub fn from_value(v: &Value) -> Result<Self> {
         let c: [f32; 9] = floats(v, T::Basis)?;
         Ok(Self::from_columns([
             [c[0], c[1], c[2]],
@@ -407,8 +548,8 @@ impl Basis {
 
 #[derive(Clone, Copy)]
 pub struct Transform3 {
-    basis: Basis,
-    origin: V3,
+    pub basis: Basis,
+    pub origin: V3,
 }
 
 impl Transform3 {
@@ -420,6 +561,10 @@ impl Transform3 {
     pub fn apply(&self, v: V3) -> V3 {
         let p = self.basis.apply(v);
         [0, 1, 2].map(|i| p[i] + self.origin[i])
+    }
+    /// The opposite, for a transform without scale.
+    pub fn apply_inverse(&self, v: V3) -> V3 {
+        self.basis.transposed().apply(vectors::sub(v, self.origin))
     }
     pub fn times(&self, other: &Self) -> Self {
         Self {
@@ -434,7 +579,7 @@ impl Transform3 {
             origin: basis.apply(self.origin.map(|c| -c)),
         })
     }
-    fn from_value(v: &Value) -> Result<Self> {
+    pub fn from_value(v: &Value) -> Result<Self> {
         let c: [f32; 12] = floats(v, T::Transform3D)?;
         Ok(Self {
             basis: Basis::from_columns([
@@ -476,36 +621,39 @@ impl Default for Space3 {
 }
 
 impl Space3 {
-    pub fn local(&mut self) -> Transform3 {
+    pub fn local(&mut self) -> Result<Transform3> {
         if self.stale_basis {
             let scale = Basis::diagonal(self.scale);
-            self.local.basis = Basis::from_euler(self.angles).times(&scale);
+            self.local.basis = Basis::from_euler(self.angles, YXZ)?.times(&scale);
             self.stale_basis = false;
         }
-        self.local
+        Ok(self.local)
     }
 
-    pub fn get(&mut self, name: &str, global: Option<Transform3>) -> Option<Value> {
+    pub fn get(&mut self, name: &str, global: Option<Transform3>) -> Result<Option<Value>> {
         if matches!(name, "rotation" | "rotation_degrees" | "scale") && self.stale_angles {
             self.scale = self.local.basis.scale();
-            self.angles = self.local.basis.euler();
+            self.angles = self.local.basis.euler()?;
             self.stale_angles = false;
         }
-        let basis = |b: Basis| value(T::Basis, b.parts());
-        Some(match name {
+        let world = match global {
+            None if name.starts_with("global_") => return Ok(None),
+            global => global.unwrap_or(Transform3::IDENTITY),
+        };
+        Ok(Some(match name {
             "position" => vector3(self.local.origin),
             "rotation" => vector3(self.angles),
             "rotation_degrees" => vector3(self.angles.map(to_degrees)),
             "scale" => vector3(self.scale),
-            "basis" => basis(self.local().basis),
-            "transform" => self.local().to_value(),
-            "global_transform" => global?.to_value(),
-            "global_basis" => basis(global?.basis),
-            "global_position" => vector3(global?.origin),
-            "global_rotation" => vector3(global?.basis.euler()),
-            "global_rotation_degrees" => vector3(global?.basis.euler().map(to_degrees)),
-            _ => return None,
-        })
+            "basis" => self.local()?.basis.to_value(),
+            "transform" => self.local()?.to_value(),
+            "global_transform" => world.to_value(),
+            "global_basis" => world.basis.to_value(),
+            "global_position" => vector3(world.origin),
+            "global_rotation" => vector3(world.basis.euler()?),
+            "global_rotation_degrees" => vector3(world.basis.euler()?.map(to_degrees)),
+            _ => return Ok(None),
+        }))
     }
 
     /// Writes a property. `parent` is the global transform of a Node3D parent.
@@ -529,7 +677,7 @@ impl Space3 {
             }
             "scale" => {
                 if self.stale_angles {
-                    self.angles = self.local.basis.euler();
+                    self.angles = self.local.basis.euler()?;
                     self.stale_angles = false;
                 }
                 self.scale = floats(v, T::Vector3)?;
@@ -542,7 +690,7 @@ impl Space3 {
             },
             "transform" => Transform3::from_value(v)?,
             _ if name.starts_with("global_") => {
-                let local = self.local();
+                let local = self.local()?;
                 let mut wanted = parent.map_or(local, |p| p.times(&local));
                 match name {
                     "global_transform" => wanted = Transform3::from_value(v)?,
@@ -554,7 +702,7 @@ impl Space3 {
                             angles = angles.map(to_radians);
                         }
                         let scale = Basis::diagonal(wanted.basis.scale());
-                        wanted.basis = Basis::from_euler(angles).times(&scale);
+                        wanted.basis = Basis::from_euler(angles, YXZ)?.times(&scale);
                     }
                     _ => return Ok(false),
                 }

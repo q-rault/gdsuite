@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v19](#conformance-contract-v19)
+`--replay` and `--gdscript-test` all use it. [Contract v20](#conformance-contract-v20)
 describes what projects can do today.
 
 ## Run the project
@@ -536,6 +536,30 @@ Known limits:
 - A captured mouse moves in whole pixels, without the raw input Godot asks Windows for.
 - Input methods, touch screens and pens give nothing.
 
+## Conformance contract v20
+
+The math types have every method, constructor, member, operator and constant that scripts see.
+
+| Area | Supported |
+| --- | --- |
+| Types | `Vector2`, `Vector3`, `Vector4` and their integer forms, `Rect2`, `Rect2i`, `Transform2D`, `Plane`, `Quaternion`, `AABB`, `Basis`, `Transform3D`, `Projection` and `Color` |
+| Functions | Every global function for numbers, including angles, curves, easing and decibels |
+| Precision | The same rounding as Godot, to the last digit, and the same text for a number |
+| Errors | The same messages and results for what Godot refuses, such as a rotation that isn't normalized |
+
+The [maths](conformance/maths) project calls them all with ordinary values, zeros, infinities and NaN.
+Its 22,203 results and 1,424 errors and warnings must be the same.
+
+The last digit of a sine or a logarithm depends on the C library. Godot's Windows build takes a part
+of it from MinGW-w64 and the rest from `msvcrt.dll`, and so does [the engine](src/gdscript/libm.rs)
+there. On other systems both use the system's library.
+
+Known limits:
+
+- Godot repeats the error of a function when its arguments are constants, as it also computes the
+  call while it compiles the script.
+- Strings, arrays, dictionaries and packed arrays still lack a part of their methods.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -556,7 +580,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `binary` and `saving` cases must have a set number of them, the same in both) or a
 15-second process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

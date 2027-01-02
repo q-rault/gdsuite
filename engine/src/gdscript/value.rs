@@ -248,17 +248,60 @@ pub fn math(t: T, parts: impl IntoIterator<Item = f64>) -> Value {
     )
 }
 
-/// C's `"%.*f"`. Godot's Windows build rounds a number halfway between two
-/// others away from zero, where Linux takes the even one, as Rust does.
+/// C's `"%.*f"`. The library of Godot's Windows build makes 17 digits first,
+/// then rounds those, a half away from zero. Others round the exact number, as
+/// Rust does.
 pub fn fixed(n: f64, places: usize) -> String {
-    let halves = n * 2f64.powi(places as i32 + 1);
-    let tie = halves.trunc() == halves && format!("{n:.*}", places + 1).ends_with('5');
-    let n = match tie && cfg!(windows) {
-        true if n > 0. => n.next_up(),
-        true => n.next_down(),
-        false => n,
+    if !cfg!(windows) || !n.is_finite() {
+        return format!("{n:.places$}");
+    }
+    // A number halfway between two with 17 digits takes the one nearer zero.
+    let exact = format!("{:.60e}", n.abs());
+    let (exact, _) = exact.split_once('e').unwrap_or((&exact, "0"));
+    let rounded = format!("{:.16e}", n.abs());
+    let (rounded, power) = rounded.split_once('e').unwrap_or((&rounded, "0"));
+    let known = match exact[18..].trim_end_matches('0') {
+        "5" => &exact[..18],
+        _ => rounded,
     };
-    format!("{n:.places$}")
+    let mut digits: Vec<u8> = known.bytes().filter(|c| *c != b'.').collect();
+    // How many digits are before the point. Those after it are kept or cut.
+    let whole = power.parse().unwrap_or(0) + 1;
+    let kept = whole + places as i32;
+    if let Ok(kept) = usize::try_from(kept)
+        && kept < digits.len()
+    {
+        let up = digits[kept] >= b'5';
+        digits.truncate(kept);
+        digits.insert(0, b'0');
+        let mut carry = up;
+        for digit in digits.iter_mut().rev().take_while(|_| up) {
+            if !carry {
+                break;
+            }
+            carry = *digit == b'9';
+            *digit = if carry { b'0' } else { *digit + 1 };
+        }
+    } else {
+        digits.insert(0, b'0');
+        if kept < 0 {
+            digits.truncate(1);
+        }
+    }
+    // The first digit is now that before the whole ones.
+    let digit = |power: i32| {
+        let at = usize::try_from(whole - power).ok();
+        char::from(at.and_then(|at| digits.get(at)).copied().unwrap_or(b'0'))
+    };
+    let mut out = String::from(if n.is_sign_negative() { "-" } else { "" });
+    let mut above: String = (0..=whole.max(0)).rev().map(digit).collect();
+    above.drain(..above.len() - above.trim_start_matches('0').len().max(1));
+    out += &above;
+    if places > 0 {
+        out.push('.');
+        out.extend((1..=places as i32).map(|place| digit(-place)));
+    }
+    out
 }
 
 /// `String::num`.
@@ -272,6 +315,10 @@ pub fn num(n: f64, decimals: i32) -> String {
     // A negative precision falls back to the six decimals of "%lf".
     let places = if decimals < 0 { 6 } else { decimals.min(32) };
     let mut s = fixed(n, places as usize);
+    // Godot writes it in 324 characters.
+    if s.len() > 324 {
+        s.truncate(if cfg!(windows) { 0 } else { 324 });
+    }
     if s.contains('.') {
         s.truncate(s.trim_end_matches('0').len());
         if s.ends_with('.') {
@@ -383,7 +430,7 @@ impl Value {
     pub fn to_int(&self) -> Result<i64> {
         Ok(match self {
             Self::Int(i) => *i,
-            Self::Float(f) => *f as i64,
+            Self::Float(f) => super::scalars::to_i64(*f),
             Self::Bool(b) => *b as i64,
             _ => bail!("expected a number, found {}", self.kind().name()),
         })
