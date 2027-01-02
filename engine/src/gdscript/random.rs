@@ -216,7 +216,7 @@ impl Generator {
                     first = (f64::from(first) + 0.00001) as f32;
                 }
                 let angle = (std::f32::consts::TAU * random.single()).cosine();
-                let logarithm = libm::logarithm(first.into()) as f32;
+                let logarithm = libm::single_logarithm(first);
                 let far = f64::from(angle) * (-2. * f64::from(logarithm)).sqrt();
                 let value = f64::from(mean) + f64::from(deviation) * far;
                 Value::Float((value as f32).into())
