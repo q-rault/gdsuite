@@ -581,10 +581,11 @@ fn open(path: &str) -> Result<Option<&'static Library>> {
             return refuse(path, true);
         }
     };
-    let Some(file) = locate(&system::global_path(&found.library)?) else {
+    let wanted = system::global_path(&found.library)?;
+    let Some(file) = locate(&wanted) else {
         let why = format!(
             "Can't open dynamic library, file not found: '{}'.",
-            found.library
+            wanted.display()
         );
         match cfg!(windows) {
             true => report(
