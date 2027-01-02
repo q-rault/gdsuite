@@ -797,7 +797,7 @@ pub fn is_expected(path: &str, class: &str) -> Result<bool> {
         (_, "") | ("res", _) | ("scn", "PackedScene" | "Resource") => true,
         ("tscn", class) => class == "PackedScene",
         ("tres", class) => class != "PackedScene",
-        ("gd", "Script" | "GDScript") => true,
+        ("gd" | "gdc", "Script" | "GDScript") => true,
         ("json", class) => class == "JSON",
         _ => bail!("loading {path} as a {class} is unsupported"),
     })

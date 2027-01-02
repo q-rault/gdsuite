@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import re
+import struct
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,7 +19,7 @@ TARGET = HERE.parent / "target"
 LOGS = TARGET / "conformance"
 BUILD = "4.8.stable.official.6b1d9928d"
 ENGINE = TARGET / "debug" / ("gdsuite-engine.exe" if os.name == "nt" else "gdsuite-engine")
-CONTRACT = "v26"
+CONTRACT = "v27"
 CASES = {
     "positive": "startup", "negative": "startup", "edited": "scene and script edits",
     "mutations-3": "tree", "mutations--5": "tree", "mutations-edited": "signal order",
@@ -40,6 +41,9 @@ CASES = {
     "data": "configuration files, JSON, base64, hashes and encryption",
     "regex": "regular expressions and random numbers",
     "export-settings": "project settings that an export made binary",
+    "game-exported": "compiled scripts of an exported game", "game-tokens": "compiled scripts without compression",
+    "game-old": "the first PCK format of Godot 4", "game-program": "a PCK at the end of a program",
+    "game-scenes": "scenes and scripts of an exported game", "game-errors": "runtime errors of an exported game",
     "saving": "resources and scenes that scripts save", "reading": "the files that each runtime saved",
 }
 # How long the cases that need frames run. A fixed frame rate makes the
@@ -58,7 +62,7 @@ FRAMES = {
 # The cases that must report errors, and how many. Windows has more to say about the names and attributes of files.
 ERRORS = {"errors": 41, "binary": 7, "settings": 10, "pack-settings": 11, "input": 32, "maths": 1424, "strings": 2189,
           "containers": 3708, "bytes": 2371, "files": 89 if os.name == "nt" else 76, "pack-files": 5, "data": 1555, "regex": 316,
-          "export-settings": 10}
+          "export-settings": 10, "game-exported": 5, "game-tokens": 5, "game-old": 5, "game-program": 5, "game-errors": 41}
 # The long cases, which share no file and run at the same time as the others.
 APART = ["spatial", "maths", "strings", "containers", "bytes", "files", "data", "regex"]
 # What frames/world.gd gives to quit().
@@ -135,12 +139,13 @@ def written(name, script, tmp, env, errors=0):
 
 
 def compare(label, project, value, env):
-    frames = FRAMES.get(label.removeprefix("export-"), [])
+    frames = FRAMES.get(re.sub("^(export|game)-", "", label), [])
     code = EXIT_CODES.get(label, 0)
     errors = ERRORS.get(label, 0)
     args = ["--path", project, *frames, "--", value]
     quit = [] if frames else ["--quit"]
-    godot = [env["GODOT_EXE"], "--headless", "--no-header", *quit, *args]
+    place = ["--main-pack", *args[1:]] if Path(project).is_file() else args
+    godot = [env["GODOT_EXE"], "--headless", "--no-header", *quit, *place]
     # Every difference is told at once: a system that only CI has takes one run to fix.
     expected = run(f"godot-{label}", godot, env, checked=False)
     actual = run(f"engine-{label}", [ENGINE, *args], env, checked=False)
@@ -169,6 +174,55 @@ def compare(label, project, value, env):
     print(f"{label}: matched {len(expected.splitlines())} lines and {errors} errors")
     passed[label] = len(expected.splitlines())
     return expected
+
+
+def game(name, tmp, env, mode=2):
+    """The PCK that Godot's editor exports, with scripts compressed (2) or not (1)."""
+    project = tmp / f"game-{name}"
+    if not project.exists():
+        shutil.copytree(HERE / name, project, ignore=shutil.ignore_patterns(".godot"))
+    (project / "export_presets.cfg").write_text(f"""[preset.0]
+name="pack"
+platform="Linux"
+runnable=false
+export_filter="all_resources"
+include_filter=""
+exclude_filter=""
+export_path=""
+script_export_mode={mode}
+[preset.0.options]
+""", encoding="utf-8")
+    pack = tmp / f"{name}-{mode}.pck"
+    # The editor says what it thinks of scripts that are wrong on purpose.
+    run(f"godot-export-{name}-{mode}", [env["GODOT_EXE"], "--headless", "--path", project, "--export-pack", "pack", pack],
+        env, checked=False)
+    if not pack.is_file():
+        raise SystemExit(f"{name}: Godot exported nothing")
+    return pack
+
+
+def games(tmp, env):
+    """Both runtimes run what Godot exports, as its first versions did and as part of a program."""
+    exported = game("exported", tmp, env)
+    compare("game-exported", exported, "0", env)
+    compare("game-tokens", game("exported", tmp, env, 1), "0", env)
+    for name in ("scenes", "errors"):
+        compare(f"game-{name}", game(name, tmp, env), "0", env)
+    contents = exported.read_bytes()
+    base, directory = struct.unpack_from("<QQ", contents, 24)
+    # The directory came first, and its paths had their scheme.
+    names, at = bytearray(contents[directory:directory + 4]), directory + 4
+    while at < len(contents):
+        size = struct.unpack_from("<I", contents, at)[0]
+        path = b"res://" + contents[at + 4:at + 4 + size].rstrip(b"\0")
+        names += struct.pack("<I", len(path)) + path + contents[at + 4 + size:at + 40 + size]
+        at += 40 + size
+    old = tmp / "old.pck"
+    old.write_bytes(struct.pack("<4s5IQ64x", b"GDPC", 2, 4, 0, 0, 0, 96 + len(names)) + names + contents[base:directory])
+    compare("game-old", old, "0", env)
+    program = tmp / "program.exe"
+    program.write_bytes(b"not a real program" + contents + struct.pack("<Q4s", len(contents), b"GDPC"))
+    compare("game-program", program, "0", env)
 
 
 def saving(tmp, env):
@@ -274,7 +328,8 @@ def main():
         build = run("godot-version", [env["GODOT_EXE"], "--version"], env).strip()
         if build != BUILD:
             raise SystemExit(f"expected {BUILD}, got {build!r}")
-        apart = [pool.submit(compare, name, HERE / name, "0", env) for name in APART]
+        apart = [pool.submit(games, Path(tmp), env)]
+        apart += [pool.submit(compare, name, HERE / name, "0", env) for name in APART]
         project = HERE / "node2d"
         positive = compare("positive", project, "3", env)
         negative = compare("negative", project, "-5", env)

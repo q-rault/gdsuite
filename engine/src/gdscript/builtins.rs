@@ -402,7 +402,32 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             }
             array(items)
         }
-        ("get_stack", []) => array(vec![]),
+        ("get_stack", []) => {
+            let frames = vm::stack().into_iter().map(|(path, function, line)| {
+                let frame = super::value::Dict::default();
+                frame.set(text("source"), text(path))?;
+                frame.set(text("function"), text(function))?;
+                frame.set(text("line"), Int(line.into()))?;
+                Ok(Value::Dict(frame.into()))
+            });
+            array(frames.collect::<Result<_>>()?)
+        }
+        ("print_stack", []) => {
+            for (i, (path, function, line)) in vm::stack().into_iter().enumerate() {
+                print(&format!(
+                    "Frame {i} - {path}:{line} in function '{function}'\n"
+                ));
+            }
+            Nil
+        }
+        ("print_debug", args) => {
+            let mut shown = show_all(args, "")?;
+            if let Some((path, function, line)) = vm::stack().first() {
+                shown += &format!("\n   At: {path}:{line}:{function}()");
+            }
+            print(&(shown + "\n"));
+            Nil
+        }
         ("typeof", [v]) => Int(v.kind() as i64),
         ("type_string", [v]) => {
             let at = v.to_int()? as i32;

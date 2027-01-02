@@ -10,6 +10,7 @@ mod canvas;
 mod chars;
 mod classdb;
 mod colors;
+mod compiled;
 mod compression;
 mod config;
 mod container;
@@ -59,6 +60,7 @@ mod window;
 mod writer;
 
 pub use builtins::bytes;
+pub use compiled::source as compiled_source;
 pub use main_loop::{Options, Output, run};
 #[cfg(test)]
 pub use value::text;

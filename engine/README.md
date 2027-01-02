@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v26](#conformance-contract-v26)
+`--replay` and `--gdscript-test` all use it. [Contract v27](#conformance-contract-v27)
 describes what projects can do today.
 
 ## Run the project
@@ -655,7 +655,7 @@ Known limits:
 - Pipes (`pipe://`) are unsupported.
 - Reading bytes from a closed file with `get_buffer()`, a compressed file with a broken FastLZ or Zstandard block, and `eof_reached()` on a closed file stop the engine with an error: Godot gives memory that was never written, or crashes.
 - An initialization vector must have 16 bytes or none.
-- An export also compiles scripts to `.gdc` files, which the engine can't read yet.
+- An export also compiles scripts to `.gdc` files, which the engine reads since v27.
 
 ## Conformance contract v25
 
@@ -703,6 +703,28 @@ Known limits, which stop with an error:
 
 A pattern that calls itself without end and holds `(*ACCEPT)` can report that in `sub()` where Godot finds nothing.
 
+## Conformance contract v27
+
+The engine runs the PCK that Godot's editor exports, as it is.
+
+| Area | Supported |
+| --- | --- |
+| Compiled scripts | The `.gdc` files of an export, compressed or not. Errors name the lines of the source |
+| PCK | The formats 2, 3 and 4, a PCK at the end of a game's program, and files that a PCK removes |
+| Running functions | `get_stack()`, `print_stack()` and `print_debug()` |
+
+An export keeps the tokens of a script and the line of each, without its comments. The engine writes
+[a source that has the same tokens](src/gdscript/compiled.rs) on the same lines, and runs it as any other.
+
+Godot exports the [exported](conformance/exported), [scenes](conformance/scenes) and
+[errors](conformance/errors) projects, and both engines run the result. Their output and errors must be the same.
+
+Known limits, which stop with an error:
+
+- Scripts compiled in the format of another version, which Godot 4.8 refuses too, and scripts whose source had an error.
+- Loading a `.gdc` file by its own path rather than the one of the `.gd` file.
+- Encrypted PCKs, patches and ZIP files.
+
 ## Reproduce the comparison
 
 Set `GODOT_EXE` to the absolute path of the pinned executable. Use Python 3.10+
@@ -723,7 +745,7 @@ in a temporary copy. Godot runs with `--headless --no-header`, and with `--quit`
 or the same frame options as the engine. The runner compares all
 stdout in order, normalizing line endings only. It fails on an empty trace,
 a difference, unchanged input behavior, an unexpected exit code, an error diagnostic
-(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `data`, `regex`, `binary` and `saving` cases must have a set number of them, the same in both) or a
+(the `errors`, `input`, `maths`, `strings`, `containers`, `bytes`, `files`, `data`, `regex`, `binary`, `saving` and `game` cases must have a set number of them, the same in both) or a
 three-minute process timeout. It ignores the Windows sandbox's certificate
 store error and keeps the original stderr.
 

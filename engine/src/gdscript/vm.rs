@@ -2,6 +2,7 @@
 use super::{
     builtins,
     cache::{self, Mode},
+    compiled,
     extension::{self, engine},
     faults::{self, CallFaultKind, Fault, demand, fault, report},
     object::{Native, Obj, WeakObj},
@@ -59,8 +60,10 @@ struct Runtime {
     error: RefCell<Option<anyhow::Error>>,
     yielders: RefCell<Vec<*const Yielder<Value, Value>>>,
     stack_limit: Cell<usize>,
-    /// How many functions of scripts are running.
-    depth: Cell<usize>,
+    /// The functions of scripts that are running.
+    levels: RefCell<Vec<Level>>,
+    /// The line that runs in the last one.
+    line: Cell<i32>,
     tree: RefCell<Option<Obj>>,
     autoloads: RefCell<HashMap<String, Obj>>,
     /// Those of the engine a script asked for, and those scripts registered.
@@ -272,7 +275,11 @@ impl Class {
         Ok(Some(match &written {
             // Godot doesn't convert this one.
             Value::Array(_) if is_packed => written,
-            _ => class.frame(None).initializer(initializer, &node.datatype)?,
+            _ => {
+                let mut frame = class.frame(None);
+                let _depth = frame.enter();
+                frame.initializer(initializer, &node.datatype)?
+            }
         }))
     }
     pub fn arity(self: &Rc<Self>, name: &str) -> i64 {
@@ -441,6 +448,7 @@ impl Class {
             self.statics.borrow_mut().insert(&m.name, value);
         }
         frame.function = "@static_initializer";
+        let depth = frame.enter();
         let result = variables.iter().try_for_each(|(m, a)| {
             if let Some(init) = a.initializer {
                 let value = frame.initializer(init, &tree[m.node].datatype)?;
@@ -449,6 +457,7 @@ impl Class {
             Ok(())
         });
         frame.ended(result)?;
+        drop(depth);
         if let Some(f) = self.own_function("_static_init") {
             call_function(self, f, None, vec![], &[])?;
         }
@@ -541,9 +550,13 @@ fn load_script(path: &str) -> Result<Script> {
     if let Some(script) = RT.with(|rt| rt.scripts.borrow().get(path).copied()) {
         return Ok(script);
     }
-    let script = project()?
-        .analyzed_whole(path)
-        .with_context(|| format!("can't load {path}"))?;
+    let Some(script) = project()?.analyzed_whole(path) else {
+        let file = system::remapped(path)?;
+        if file.ends_with(".gdc") {
+            compiled::source(&system::read_bytes(&file)?).with_context(|| file)?;
+        }
+        bail!("can't load {path}");
+    };
     if let Some(e) = script.errors.first() {
         bail!("{path}:{}: {}", e.start_line, e.message);
     }
@@ -650,10 +663,7 @@ pub fn resource_exists(path: &str, hint: &str) -> Result<bool> {
 fn local(path: &str) -> Result<Option<String>> {
     let absolute = path.contains(':') || path.starts_with('/');
     let Some(path) = system::locate(path)? else {
-        // Without the editor's cache, Godot says nothing of it.
-        if system::knows_uids() {
-            report(&format!("Unrecognized UID: \"{path}\"."), "");
-        }
+        system::unknown_uid(path);
         return Ok(None);
     };
     Ok(Some(match absolute && !path.starts_with("res://") {
@@ -886,6 +896,7 @@ impl Class {
         } else {
             "@implicit_new"
         };
+        let _depth = frame.enter();
         let result = self.fields().try_for_each(|(m, a)| {
             let late = matches!(tree[m.node].kind, Kind::Variable { onready: true, .. });
             if let Some(init) = a.initializer
@@ -973,6 +984,8 @@ pub struct Task {
     limit: usize,
     /// The object whose function this is.
     this: Option<WeakObj>,
+    path: &'static str,
+    function: &'static str,
 }
 
 impl Task {
@@ -1019,18 +1032,50 @@ fn enter_stack(size: usize) {
     });
 }
 
+#[derive(Clone, Copy)]
+struct Level {
+    path: &'static str,
+    function: &'static str,
+    /// The line of the function that called it.
+    caller: i32,
+}
+
 /// A function of a script that runs, until this is dropped.
 struct Depth;
 impl Depth {
-    fn enter() -> Self {
-        RT.with(|rt| rt.depth.set(rt.depth.get() + 1));
+    fn enter(path: &'static str, function: &'static str, line: i32) -> Self {
+        RT.with(|rt| {
+            let caller = rt.line.replace(line);
+            rt.levels.borrow_mut().push(Level {
+                path,
+                function,
+                caller,
+            });
+        });
         Self
     }
 }
 impl Drop for Depth {
     fn drop(&mut self) {
-        RT.with(|rt| rt.depth.set(rt.depth.get() - 1));
+        RT.with(|rt| {
+            if let Some(level) = rt.levels.borrow_mut().pop() {
+                rt.line.set(level.caller);
+            }
+        });
     }
+}
+
+/// The path, the name and the line of each function that runs, the last one first.
+pub fn stack() -> Vec<(&'static str, &'static str, i32)> {
+    RT.with(|rt| {
+        let mut line = rt.line.get();
+        let levels = rt.levels.borrow();
+        let told = levels.iter().rev().map(|level| {
+            let at = std::mem::replace(&mut line, level.caller);
+            (level.path, level.function, at)
+        });
+        told.collect()
+    })
 }
 
 pub fn call_function(
@@ -1062,7 +1107,7 @@ pub fn call_function(
     frame.function = f.identifier.map_or("<anonymous lambda>", |id| {
         tree[id].identifier_name().unwrap_or_default()
     });
-    if RT.with(|rt| rt.depth.get()) >= MAX_DEPTH {
+    if RT.with(|rt| rt.levels.borrow().len()) >= MAX_DEPTH {
         frame.tell("Stack overflow. Check for infinite recursion in your script.");
         return Ok(typing::empty(&tree[function].datatype));
     }
@@ -1072,10 +1117,11 @@ pub fn call_function(
         "{} calls too many functions: the stack of a coroutine is full",
         frame.function
     );
-    let _depth = Depth::enter();
+    let _depth = frame.enter();
     if !f.is_coroutine {
         return frame.run(function, args);
     }
+    let name = frame.function;
     let this = frame.this.as_ref().map(Obj::downgrade);
     let stack = DefaultStack::new(TASK_STACK).context("no memory for a coroutine")?;
     let limit = stack.limit().get() + STACK_RESERVE;
@@ -1090,6 +1136,8 @@ pub fn call_function(
         state: Obj::new("GDScriptFunctionState", None),
         limit,
         this,
+        path: &class.script.script_path,
+        function: name,
     });
     match resume(&task, routine, Value::Nil)? {
         Some(value) => Ok(value),
@@ -1102,7 +1150,7 @@ pub fn call_function(
 
 /// Runs a coroutine until it returns (`Some`) or awaits again.
 fn resume(task: &Rc<Task>, mut routine: Routine, input: Value) -> Result<Option<Value>> {
-    let _depth = Depth::enter();
+    let _depth = Depth::enter(task.path, task.function, 0);
     let result = with_stack_limit(task.limit, || routine.resume(input));
     match result {
         CoroutineResult::Return(value) => value.map(Some),
@@ -1670,6 +1718,14 @@ impl Frame {
             .context("expected a name")
     }
 
+    fn enter(&self) -> Depth {
+        Depth::enter(&self.script.script_path, self.function, self.line)
+    }
+    fn at(&mut self, line: i32) {
+        self.line = line;
+        RT.with(|rt| rt.line.set(line));
+    }
+
     /// Reports an error at the line that runs.
     fn tell(&self, text: &str) {
         let (class, path) = (self.class.name(), &self.script.script_path);
@@ -1701,7 +1757,7 @@ impl Frame {
     }
     /// The value a variable of a class starts with.
     fn initializer(&mut self, init: NodeId, ty: &DataType) -> Result<Value> {
-        self.line = self.script.tree[init].start_line;
+        self.at(self.script.tree[init].start_line);
         let checked = !self.proven(init);
         self.eval(init)?.assigned(ty, checked)
     }
@@ -1786,7 +1842,7 @@ impl Frame {
         let mut flow = Flow::Next;
         for stmt in &suite.statements {
             let line = self.script.tree[*stmt].start_line;
-            self.line = line;
+            self.at(line);
             flow = self.statement(*stmt).map_err(|e| self.located(e, line))?;
             if let Some(e) = RT.with(|rt| rt.error.borrow_mut().take()) {
                 return Err(e);
@@ -1883,7 +1939,7 @@ impl Frame {
                     else {
                         bail!("expected a match branch")
                     };
-                    self.line = self.script.tree[*branch].start_line;
+                    self.at(self.script.tree[*branch].start_line);
                     let mut matched = false;
                     for pattern in patterns {
                         self.locals.truncate(scope);
@@ -2375,6 +2431,7 @@ impl Frame {
                 // A suspended call does not keep its object alive.
                 let this = self.this.take().map(|this| this.downgrade());
                 let value = wait(signal)?;
+                self.at(self.line);
                 if let Some(this) = this {
                     self.this = Some(
                         this.upgrade()

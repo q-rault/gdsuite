@@ -1,4 +1,5 @@
 //! Where a project's files are.
+use crate::gdscript;
 use std::{collections::HashMap, fs, path::Path};
 
 use anyhow::{Context, Result, ensure};
@@ -158,7 +159,7 @@ pub fn scripts<'a>(
     source: &Source,
     features: &str,
     globals: impl Iterator<Item = (&'a str, &'a str)>,
-) -> Project {
+) -> Result<Project> {
     let mut project = match source {
         Source::Directory(root) => Project::open(root),
         Source::Pack(files, _) => {
@@ -181,8 +182,39 @@ pub fn scripts<'a>(
             project
         }
     };
+    for (path, file) in compiled(source)? {
+        // One that can't be read stops a project that loads it, and only that one.
+        if let Ok(text) = gdscript::compiled_source(&read_bytes(source, &file)?) {
+            project.add_script(&path, &text);
+        }
+    }
     for (name, path) in globals {
         project.add_autoload(name, path);
     }
-    project
+    Ok(project)
+}
+
+/// The scripts that an export compiled, and where it put them.
+fn compiled(source: &Source) -> Result<Vec<(String, String)>> {
+    const REMAP: &str = ".remap";
+    let mut found = vec![];
+    for told in source.find(&format!(".gd{REMAP}"))? {
+        let file = remap(&told, &read_bytes(source, &told)?)?;
+        if file.ends_with(".gdc") && source.has(&file) {
+            found.push((told.trim_end_matches(REMAP).to_owned(), file));
+        }
+    }
+    Ok(found)
+}
+
+/// The path that a `.remap` or an `.import` gives.
+pub fn remap(told: &str, text: &[u8]) -> Result<String> {
+    let text = std::str::from_utf8(text).with_context(|| format!("invalid {told}"))?;
+    let config = gdsyntax::resource::parse_config(text.to_owned());
+    ensure!(!config.has_errors(), "invalid {told}");
+    let found = config.file().section("remap");
+    let found = found
+        .and_then(|s| s.property("path"))
+        .and_then(|v| v.as_str());
+    found.with_context(|| format!("{told} gives no path: unsupported"))
 }

@@ -1,10 +1,11 @@
 //! Files, arguments and the clock.
 use super::{
+    faults::report,
     object::{Native, Obj},
     settings,
     value::Value,
 };
-use crate::project::{Source, Uids, read_bytes as read_source};
+use crate::project::{Source, Uids, read_bytes as read_source, remap};
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     cell::{Cell, RefCell},
@@ -323,8 +324,11 @@ pub fn uid_of(path: &str) -> Result<Option<String>> {
         .and_then(|(_, uid)| uid.split_once('"'));
     Ok(uid.map(|(uid, _)| uid.into()))
 }
-pub fn knows_uids() -> bool {
-    SYSTEM.with(|s| s.uids.borrow().are_known())
+/// The error for a UID that no file has. Without the editor's cache, Godot says nothing.
+pub fn unknown_uid(path: &str) {
+    if SYSTEM.with(|s| s.uids.borrow().are_known()) {
+        report(&format!("Unrecognized UID: \"{path}\"."), "");
+    }
 }
 /// The path of the file with this UID.
 pub fn with_uid(id: u64) -> Option<String> {
@@ -341,13 +345,7 @@ pub fn remapped(path: &str) -> Result<String> {
         if !path.starts_with("res://") || read_itself || !file_exists(&told)? {
             continue;
         }
-        let config = gdsyntax::resource::parse_config(read_text(&told)?);
-        ensure!(!config.has_errors(), "invalid {told}");
-        let found = config.file().section("remap");
-        let found = found
-            .and_then(|s| s.property("path"))
-            .and_then(|v| v.as_str());
-        return found.with_context(|| format!("{told} gives no path: unsupported"));
+        return remap(&told, &read_bytes(&told)?);
     }
     Ok(path.to_owned())
 }

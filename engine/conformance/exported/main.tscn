@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Script" path="res://inside/part.gd" id="2"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1")
+
+[node name="Left" type="Node" parent="."]
+script = ExtResource("2")
+level = 3
+
+[node name="if" type="Node" parent="Left"]
+unique_name_in_owner = true
+
+[node name="Two words" type="Node" parent="Left/if"]
