@@ -1,7 +1,8 @@
 //! Godot's global random numbers: PCG32, with its seeds and its conversions.
 use super::libm::{self, Libm};
-use super::value::Value;
+use super::value::{Arr, Value};
 use anyhow::{Result, ensure};
+use gdanalyzer::types::VariantType as T;
 use std::{cell::RefCell, time::SystemTime};
 
 const INCREMENT: u64 = 1_442_695_040_888_963_407;
@@ -100,6 +101,14 @@ pub fn utility(name: &str, args: &[Value]) -> Result<Option<Value>> {
             ("seed", [seed]) => {
                 *random = Random::new(seed.to_int()? as u64);
                 Value::Nil
+            }
+            ("rand_from_seed", [seed]) => {
+                let first = Random::new(seed.to_int()? as u64).bits();
+                let pair = Arr {
+                    items: vec![Value::Int(first.into()), seed.clone()].into(),
+                    ..Default::default()
+                };
+                Value::Packed(T::PackedInt64Array, pair.into())
             }
             ("randi", []) => Value::Int(random.bits().into()),
             // One draw, unlike `RandomNumberGenerator.randf`.

@@ -13,7 +13,9 @@ publish = false
 anyhow = "1"
 libloading = "0.8"
 libc = "0.2"
-ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+ruzstd = { version = "0.9", default-features = false, features = ["hash", "std"] }
+flate2 = { version = "1.2", default-features = false, features = ["zlib-rs", "runtime_detection"] }
+brotli-decompressor = "6.4"
 gdsyntax = { path = "../crates/gdsyntax" }
 gdanalyzer = { path = "../crates/gdanalyzer" }
 indexmap = "2"

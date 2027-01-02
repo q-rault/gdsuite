@@ -1,13 +1,14 @@
-//! Text in the encodings of the system, for `to_multibyte_char_buffer`.
+//! Text in the encodings of the system, for `to_multibyte_char_buffer` and
+//! `get_string_from_multibyte_char`.
 use super::faults::report;
 use anyhow::Result;
 
-fn failed(why: &str, condition: &str) -> Result<Vec<u8>> {
+fn failed<V: Default>(why: &str, condition: &str, returning: &str) -> Result<V> {
     report(
-        &format!("{condition} Returning: PackedByteArray()"),
+        &format!("{condition} Returning: {returning}"),
         &format!("Conversion failed: {why}"),
     );
-    Ok(vec![])
+    Ok(V::default())
 }
 
 /// The code pages of Windows by the names that Godot gives them.
@@ -42,6 +43,65 @@ GB18030 54936 X-ISCII-DE 57002 X-ISCII-BE 57003 X-ISCII-TA 57004 X-ISCII-TE 5700
 X-ISCII-AS 57006 X-ISCII-OR 57007 X-ISCII-KA 57008 X-ISCII-MA 57009 X-ISCII-GU 57010 \
 X-ISCII-PA 57011 UTF-7 65000 UTF-8 65001";
 
+const BYTES: &str = "PackedByteArray()";
+const TEXT: &str = "String()";
+
+#[cfg(windows)]
+fn code_page(encoding: &str) -> Option<u32> {
+    let encoding = super::strings::upper(encoding);
+    if encoding.is_empty() {
+        return Some(0);
+    }
+    let mut pages = CODE_PAGES.split(' ');
+    pages.find(|name| *name == encoding)?;
+    pages.next()?.parse().ok()
+}
+/// What the last call to the system that failed tells.
+#[cfg(windows)]
+fn system_error() -> String {
+    let error = std::io::Error::last_os_error();
+    let code = error.raw_os_error().unwrap_or_default();
+    let why = error.to_string();
+    let why = why.split(" (os error").next().unwrap_or_default();
+    format!("Error {code}: {why}")
+}
+
+/// The text of some bytes.
+#[cfg(windows)]
+pub fn decode(encoding: &str, bytes: &[u8]) -> Result<String> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn MultiByteToWideChar(
+            page: u32,
+            flags: u32,
+            bytes: *const u8,
+            size: i32,
+            text: *mut u16,
+            length: i32,
+        ) -> i32;
+    }
+    let Some(page) = code_page(encoding) else {
+        return failed("Unknown encoding", "Parameter \"encoding\" is null.", TEXT);
+    };
+    let size = i32::try_from(bytes.len())?;
+    let convert = |text: *mut u16, length: i32| unsafe {
+        MultiByteToWideChar(page, 0, bytes.as_ptr(), size, text, length)
+    };
+    let length = convert(std::ptr::null_mut(), 0);
+    let mut wide = vec![0; usize::try_from(length)?];
+    if length == 0 || convert(wide.as_mut_ptr(), length) == 0 {
+        return failed(&system_error(), "Method/function failed.", TEXT);
+    }
+    super::strings::from_utf16(&wide)
+}
+/// The text of some bytes.
+#[cfg(not(windows))]
+pub fn decode(encoding: &str, bytes: &[u8]) -> Result<String> {
+    Ok(super::strings::from_utf8(&convert(
+        "UTF-8", encoding, bytes, TEXT,
+    )?))
+}
+
 /// The bytes of a text, which end with a zero when it isn't empty.
 #[cfg(windows)]
 pub fn encode(encoding: &str, s: &str) -> Result<Vec<u8>> {
@@ -58,16 +118,8 @@ pub fn encode(encoding: &str, s: &str) -> Result<Vec<u8>> {
             used: *mut i32,
         ) -> i32;
     }
-    let encoding = super::strings::upper(encoding);
-    let mut pages = CODE_PAGES.split(' ');
-    let page = match encoding.is_empty() {
-        true => Some(0),
-        false => pages
-            .find(|name| *name == encoding)
-            .and_then(|_| pages.next()?.parse().ok()),
-    };
-    let Some(page) = page else {
-        return failed("Unknown encoding", "Parameter \"encoding\" is null.");
+    let Some(page) = code_page(encoding) else {
+        return failed("Unknown encoding", "Parameter \"encoding\" is null.", BYTES);
     };
     let mut wide: Vec<u16> = s.encode_utf16().collect();
     if !wide.is_empty() {
@@ -89,11 +141,7 @@ pub fn encode(encoding: &str, s: &str) -> Result<Vec<u8>> {
     let size = convert(std::ptr::null_mut(), 0);
     let mut bytes = vec![0; usize::try_from(size)?];
     if size == 0 || convert(bytes.as_mut_ptr(), size) == 0 {
-        let error = std::io::Error::last_os_error();
-        let code = error.raw_os_error().unwrap_or_default();
-        let why = error.to_string();
-        let why = why.split(" (os error").next().unwrap_or_default();
-        return failed(&format!("Error {code}: {why}"), "Method/function failed.");
+        return failed(&system_error(), "Method/function failed.", BYTES);
     }
     Ok(bytes)
 }
@@ -101,20 +149,27 @@ pub fn encode(encoding: &str, s: &str) -> Result<Vec<u8>> {
 /// The bytes of a text, which end with a zero when it isn't empty.
 #[cfg(not(windows))]
 pub fn encode(encoding: &str, s: &str) -> Result<Vec<u8>> {
-    use std::ffi::CString;
-    anyhow::ensure!(
-        !encoding.is_empty(),
-        "to_multibyte_char_buffer() in the encoding of the system is unsupported on this platform"
-    );
     let mut input = s.as_bytes().to_vec();
     if !input.is_empty() {
         input.push(0);
     }
-    let name = CString::new(encoding)?;
-    let context = unsafe { libc::iconv_open(name.as_ptr(), c"UTF-8".as_ptr()) };
+    convert(encoding, "UTF-8", &input, BYTES)
+}
+
+/// Bytes of one encoding in another one.
+#[cfg(not(windows))]
+fn convert(to: &str, from: &str, bytes: &[u8], returning: &str) -> Result<Vec<u8>> {
+    use std::ffi::CString;
+    anyhow::ensure!(
+        !to.is_empty() && !from.is_empty(),
+        "text in the encoding of the system is unsupported on this platform"
+    );
+    let mut input = bytes.to_vec();
+    let (to, from) = (CString::new(to)?, CString::new(from)?);
+    let context = unsafe { libc::iconv_open(to.as_ptr(), from.as_ptr()) };
     if context as isize == -1 {
         let condition = "Condition \"ctx == (gd_iconv_t)(-1)\" is true.";
-        return failed("Unknown encoding", condition);
+        return failed("Unknown encoding", condition, returning);
     }
     let mut bytes = vec![0u8; input.len()];
     let mut from = input.as_mut_ptr().cast::<libc::c_char>();
@@ -138,7 +193,11 @@ pub fn encode(encoding: &str, s: &str) -> Result<Vec<u8>> {
         let code = error.raw_os_error().unwrap_or_default();
         let why = error.to_string();
         let why = why.split(" (os error").next().unwrap_or_default();
-        return failed(&format!("{code} - {why}"), "Method/function failed.");
+        return failed(
+            &format!("{code} - {why}"),
+            "Method/function failed.",
+            returning,
+        );
     }
     bytes.truncate(written);
     Ok(bytes)

@@ -801,6 +801,24 @@ pub fn instantiate_as(native: &str, class: &Rc<Class>, args: Vec<Value>) -> Resu
         }
         None => Obj::new(native, Some(class.clone())),
     };
+    begin(class, &obj, args)?;
+    Ok(obj)
+}
+
+/// `Object::set_script`, of an object that has none.
+pub fn give_script(obj: &Obj, class: &Rc<Class>) -> Result<()> {
+    ensure!(
+        inherits(&obj.native, &class.native()) && !class.data().is_abstract,
+        "giving {} to an object of type {} is unsupported",
+        class.file(),
+        obj.native
+    );
+    obj.class.attach(class)?;
+    begin(class, obj, vec![])
+}
+
+/// Gives an object the variables of its script, and runs `_init`.
+fn begin(class: &Rc<Class>, obj: &Obj, args: Vec<Value>) -> Result<()> {
     let mut chain = class.chain();
     chain.reverse();
     for class in &chain {
@@ -810,10 +828,9 @@ pub fn instantiate_as(native: &str, class: &Rc<Class>, args: Vec<Value>) -> Resu
         }
     }
     for class in &chain {
-        class.initialize_fields(&obj, false)?;
+        class.initialize_fields(obj, false)?;
     }
-    construct(class, &obj, args)?;
-    Ok(obj)
+    construct(class, obj, args)
 }
 
 /// Runs `_init`, after that of the base unless it calls it itself.

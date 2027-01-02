@@ -52,7 +52,12 @@ impl Writer<'_> {
 
     fn container(&self, ty: &DataType) -> Result<String> {
         if !matches!(ty.kind, TypeKind::Script | TypeKind::Class) {
-            return Ok(type_name(ty));
+            let name = type_name(ty);
+            return Ok(if name.is_empty() {
+                "Object".into()
+            } else {
+                name
+            });
         }
         let class = vm::class_of(ty)?;
         if let Some(encode) = self.encode {
@@ -167,6 +172,7 @@ impl Writer<'_> {
                 }
             }
             Value::Empty(T::Object) => out.push_str("null"),
+            Value::Rid(_) => *out += &value.show()?,
             Value::Empty(t) => *out += &format!("{}()", t.name()),
             Value::Callable(_) => out.push_str("Callable()"),
             Value::Signal(..) => out.push_str("Signal()"),

@@ -216,6 +216,7 @@ impl Value {
                 finish(h)
             }
             Self::Empty(T::Object | T::Rid) => integer(0),
+            Self::Rid(id) => integer(*id),
             // That of the empty name, then the object it doesn't have.
             Self::Empty(T::Callable) => finish(long(0, string(""))),
             Self::Empty(T::Signal) => long(0, string("")),

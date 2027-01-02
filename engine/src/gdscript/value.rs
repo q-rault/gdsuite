@@ -29,6 +29,8 @@ pub enum Value {
     /// The default value of RID, Callable and Signal, or the null an engine
     /// method returns for an object.
     Empty(T),
+    /// The identifier of a RID, which is never zero.
+    Rid(u64),
     Object(Obj),
     Class(Rc<vm::Class>),
     /// The name of an engine class, singleton or built-in type.
@@ -196,6 +198,11 @@ impl Dict {
             Some(ty) => (key.convert(&ty[0])?, value.convert(&ty[1])?),
             None => (key, value),
         };
+        self.insert(key, value);
+        Ok(())
+    }
+    /// Writes a pair without looking at the types of the dictionary.
+    pub fn insert(&self, key: Value, value: Value) {
         let hash = key.key();
         let mut map = self.map.borrow_mut();
         // The first key stays: its type does not follow later writes.
@@ -205,7 +212,6 @@ impl Dict {
         };
         drop(map);
         drop(old);
-        Ok(())
     }
 }
 
@@ -405,6 +411,7 @@ impl Value {
     pub fn kind(&self) -> T {
         match self {
             Self::Nil => T::Nil,
+            Self::Rid(_) => T::Rid,
             Self::Bool(_) => T::Bool,
             Self::Int(_) => T::Int,
             Self::Float(_) => T::Float,
@@ -417,6 +424,14 @@ impl Value {
             Self::Callable(_) => T::Callable,
             Self::Signal(..) => T::Signal,
             Self::Object(_) | Self::Class(_) | Self::Native(_) => T::Object,
+        }
+    }
+
+    /// A RID of this identifier.
+    pub fn rid(id: u64) -> Self {
+        match id {
+            0 => Self::Empty(T::Rid),
+            id => Self::Rid(id),
         }
     }
 
@@ -507,6 +522,7 @@ impl Value {
         match self {
             Self::Nil | Self::Empty(T::Object) => Key::Nil,
             Self::Empty(t) => Key::Pointer(0, t.name().into()),
+            Self::Rid(id) => Key::Pointer(*id as usize, T::Rid.name().into()),
             Self::Bool(b) => Key::Bool(*b),
             Self::Int(i) => Key::Int(*i),
             Self::Float(f) => Key::Float(bits(*f)),
@@ -748,6 +764,7 @@ impl Value {
                 }
             }
             Self::Empty(T::Rid) => "RID(0)".into(),
+            Self::Rid(id) => format!("RID({})", *id as i64),
             Self::Empty(T::Object) => "<Object#null>".into(),
             Self::Empty(T::Callable) => "null::null".into(),
             Self::Empty(_) => "null::[signal]".into(),
@@ -845,6 +862,17 @@ impl Value {
             }
             (T::Projection, Self::Math(T::Basis | T::Quaternion | T::Transform2D, _)) => {
                 self.lenient(T::Transform3D)?.lenient(t)?
+            }
+            (T::Object, _) => Self::Empty(t),
+            (T::Rid, Self::Object(o)) => {
+                let has = o.call_native("has_method", &[text("get_rid")])?;
+                match has.is_some_and(|has| has.truthy()) {
+                    true => super::vm::call_method(self, "get_rid", vec![])?.lenient(t)?,
+                    false => Self::Empty(t),
+                }
+            }
+            (_, Self::Packed(_, a)) if packed_element(t).0 != T::Nil => {
+                Self::Array(a.clone()).cast(t)?
             }
             _ if typing::convertible(self.kind(), t) => self.clone().cast(t)?,
             _ => super::ops::default(t),

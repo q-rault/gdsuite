@@ -208,6 +208,9 @@ impl File {
                     _ => bail!("expected {count} types of elements"),
                 };
             }
+            "RID" if let [id] = v.items().as_slice() => {
+                return Ok(Value::rid(self.value(id)?.to_int()? as u64));
+            }
             "Resource" => {
                 let parts = values(v.items())?;
                 let (uid, path) = match parts.as_slice() {

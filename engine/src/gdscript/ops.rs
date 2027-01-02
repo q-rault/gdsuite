@@ -375,6 +375,14 @@ fn contains(container: &Value, item: &Value) -> Result<Option<bool>> {
     }))
 }
 
+/// The identifier of a RID.
+pub fn id_of(rid: &Value) -> u64 {
+    match rid {
+        Value::Rid(id) => *id,
+        _ => 0,
+    }
+}
+
 /// `<` and its relatives. `None` when the types have no order.
 pub fn compare(a: &Value, b: &Value) -> Option<Option<Ordering>> {
     use Value::*;
@@ -387,7 +395,7 @@ pub fn compare(a: &Value, b: &Value) -> Option<Option<Ordering>> {
         // Godot orders names by their address, which no script can know.
         (Str(a), Str(b)) | (Name(a), Name(b)) => Some(a.chars().cmp(b.chars())),
         (Math(t, a), Math(u, b)) if t == u && vector(*t) => a.iter().partial_cmp(b.iter()),
-        (Empty(T::Rid), Empty(T::Rid)) => Some(Ordering::Equal),
+        (Empty(T::Rid) | Rid(_), Empty(T::Rid) | Rid(_)) => Some(id_of(a).cmp(&id_of(b))),
         (Array(a), Array(b)) => {
             let (a, b) = (a.items.borrow(), b.items.borrow());
             for (a, b) in a.iter().zip(b.iter()) {
@@ -774,7 +782,7 @@ fn hex_color(hex: u32) -> Value {
 }
 
 /// The element type the long constructors of containers describe.
-fn element(kind: &Value, class: &Value, script: &Value) -> Result<DataType> {
+pub fn element(kind: &Value, class: &Value, script: &Value) -> Result<DataType> {
     let source = TypeSource::AnnotatedExplicit;
     if let Value::Class(class) = script {
         return Ok(class.instance_type());

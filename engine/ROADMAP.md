@@ -53,7 +53,8 @@ resources and packs scenes. [v16](README.md#conformance-contract-v16) runs proje
 their native extensions. [v20](README.md#conformance-contract-v20) completes the math types and
 the functions for numbers, [v21](README.md#conformance-contract-v21) strings and node paths, and
 [v22](README.md#conformance-contract-v22) arrays, dictionaries, callables and signals.
-Packed arrays as bytes, Variants as bytes, an extension made with godot-cpp, the rest of the interface
+[v23](README.md#conformance-contract-v23) turns values into bytes and text and back, which completes
+the built-in types but for remote calls. An extension made with godot-cpp, the rest of the interface
 and threads of extensions remain open.
 
 ## 3. Run a playable 2D project
