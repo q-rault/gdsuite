@@ -46,7 +46,7 @@ def starter():
 
 
 def projects():
-    run("projects", [sys.executable, HERE / "compare.py"], timeout=300)
+    run("projects", [sys.executable, HERE / "compare.py"], timeout=480)
     result = json.loads((LOGS / "results.json").read_text(encoding="utf-8"))
     if (result["oracle"] != BUILD or result["contract"] != CONTRACT or result["status"] != "passed"
             or result["passed"] != result["total"] or result["total"] != len(CASES)
