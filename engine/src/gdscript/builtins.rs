@@ -1,20 +1,22 @@
 //! Global functions, and the methods of the built-in types.
 use super::{
-    classdb,
+    classdb, colors,
     extension::{self, engine},
     faults::{self, CallFaultKind, print, print_error, refused, report, warn},
-    input, keys, ops, random, saver, settings, system, typing,
-    value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, text},
+    input, keys,
+    libm::{self, Libm},
+    ops, random, saver, scalars, settings, spatial, system, typing,
+    value::{Arr, Callable, Dict, Value, array, escape, math, num, packed_ints, rtos, text},
+    vectors::{self, Args},
     vm,
 };
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
     ast::BinaryOp as Op,
+    engine::Method,
     types::{ALL_VARIANT_TYPES, DataType, TypeKind, VariantType as T},
 };
 use std::rc::Rc;
-
-const EPSILON: f64 = 0.00001;
 
 pub fn is_gdscript_utility(name: &str) -> bool {
     matches!(
@@ -34,10 +36,6 @@ pub fn is_gdscript_utility(name: &str) -> bool {
             | "range"
             | "type_exists"
     )
-}
-
-fn approx(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() < (EPSILON * a.abs()).max(EPSILON)
 }
 
 fn show_all(args: &[Value], separator: &str) -> Result<String> {
@@ -257,43 +255,21 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
     check_utility(name, &args)?;
     let float = |i: usize| -> Result<f64> { args.get(i).context("missing argument")?.to_float() };
     let int = |i: usize| -> Result<i64> { args.get(i).context("missing argument")?.to_int() };
-    let wrap = |n: i64, low: i64, high: i64| {
-        if high == low {
-            low
-        } else {
-            low + (n - low).rem_euclid(high - low)
-        }
-    };
-    let wrapf = |n: f64, low: f64, high: f64| {
-        let range = high - low;
-        if range.abs() < EPSILON {
-            low
-        } else {
-            n - range * ((n - low) / range).floor()
-        }
-    };
-    let snap = |n: f64, step: f64| {
-        if step == 0. {
-            n
-        } else {
-            (n / step + 0.5).floor() * step
-        }
-    };
     // Functions of one real number.
     let real: Option<fn(f64) -> f64> = 'real: {
         Some(match name {
-            "sin" => f64::sin,
-            "cos" => f64::cos,
-            "tan" => f64::tan,
-            "sinh" => f64::sinh,
-            "cosh" => f64::cosh,
-            "tanh" => f64::tanh,
-            "asin" => |x: f64| x.clamp(-1., 1.).asin(),
-            "acos" => |x: f64| x.clamp(-1., 1.).acos(),
-            "atan" => f64::atan,
+            "sin" => f64::sine,
+            "cos" => f64::cosine,
+            "tan" => f64::tangent,
+            "sinh" => libm::sinh,
+            "cosh" => libm::cosh,
+            "tanh" => libm::tanh,
+            "asin" => scalars::double::asin,
+            "acos" => scalars::double::acos,
+            "atan" => libm::arctangent,
             "sqrt" => f64::sqrt,
-            "exp" => f64::exp,
-            "log" => f64::ln,
+            "exp" => libm::exponential,
+            "log" => libm::logarithm,
             "deg_to_rad" => f64::to_radians,
             "rad_to_deg" => f64::to_degrees,
             "absf" => f64::abs,
@@ -308,6 +284,16 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
     }
     if let Some(v) = random::utility(name, &args)? {
         return Ok(v);
+    }
+    let numbers = args.iter().map(|v| match v {
+        Int(_) | Float(_) => v.to_float().ok(),
+        _ => None,
+    });
+    let numbers: Option<Vec<f64>> = numbers.collect();
+    if let Some(v) = numbers.and_then(|v| scalars::real_function(name, &v))
+        && !(name == "wrap" && args.iter().all(|v| matches!(v, Int(_))))
+    {
+        return Ok(Float(v));
     }
     Ok(match (name, args.as_slice()) {
         ("var_to_bytes", [Int(n)]) => {
@@ -459,8 +445,8 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         },
         ("sign", [v]) => match v {
             Int(i) => Int(i.signum()),
-            Float(f) => Float(if *f == 0. { 0. } else { f.signum() }),
-            Math(t, c) => math(*t, c.iter().map(|c| if *c == 0. { 0. } else { c.signum() })),
+            Float(f) => Float(scalars::double::sign(*f)),
+            Math(t, c) => math(*t, c.iter().map(|c| scalars::double::sign(*c))),
             _ => bail!("sign() needs a number or a vector"),
         },
         ("floor" | "ceil" | "round", [v]) => {
@@ -478,43 +464,22 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
         }
         ("absi", [_]) => Int(int(0)?.wrapping_abs()),
         ("signi", [_]) => Int(int(0)?.signum()),
-        ("signf", [_]) => {
-            let f = float(0)?;
-            Float(if f == 0. { 0. } else { f.signum() })
-        }
-        ("floori", [_]) => Int(float(0)?.floor() as i64),
-        ("ceili", [_]) => Int(float(0)?.ceil() as i64),
-        ("roundi", [_]) => Int(float(0)?.round() as i64),
+        ("floori", [_]) => Int(scalars::to_i64(float(0)?.floor())),
+        ("ceili", [_]) => Int(scalars::to_i64(float(0)?.ceil())),
+        ("roundi", [_]) => Int(scalars::to_i64(float(0)?.round())),
         ("min" | "max", items) => extreme(name, items)?,
         ("mini", [_, _]) => Int(int(0)?.min(int(1)?)),
         ("maxi", [_, _]) => Int(int(0)?.max(int(1)?)),
-        ("minf", [_, _]) => Float(float(0)?.min(float(1)?)),
-        ("maxf", [_, _]) => Float(float(0)?.max(float(1)?)),
         ("clamp", [v, low, high]) => {
-            if ops::binary(Op::CompLess, v, low)?.truthy() {
-                low.clone()
-            } else if ops::binary(Op::CompGreater, v, high)?.truthy() {
-                high.clone()
-            } else {
-                v.clone()
-            }
+            let below = ops::binary(Op::CompLess, v, low)?.truthy();
+            let v = if below { low } else { v };
+            let above = ops::binary(Op::CompGreater, v, high)?.truthy();
+            if above { high.clone() } else { v.clone() }
         }
         ("clampi", [_, _, _]) => Int(int(0)?.min(int(2)?).max(int(1)?)),
-        ("clampf", [_, _, _]) => Float(float(0)?.min(float(2)?).max(float(1)?)),
-        ("pow", [_, _]) => Float(float(0)?.powf(float(1)?)),
-        ("atan2", [_, _]) => Float(float(0)?.atan2(float(1)?)),
+        ("pow", [_, _]) => Float(float(0)?.power(float(1)?)),
+        ("atan2", [_, _]) => Float(float(0)?.arctangent2(float(1)?)),
         ("fmod", [_, _]) => Float(float(0)? % float(1)?),
-        ("fposmod", [_, _]) => {
-            let (x, y) = (float(0)?, float(1)?);
-            let m = x % y;
-            Float(
-                if (m < 0. && y > 0.) || (m > 0. && y < 0.) {
-                    m + y
-                } else {
-                    m
-                } + 0.,
-            )
-        }
         ("posmod", [_, _]) => {
             let (x, y) = (int(0)?, int(1)?);
             if y == 0 {
@@ -531,20 +496,29 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
                 m
             })
         }
-        ("wrap", [Int(n), Int(low), Int(high)]) | ("wrapi", [Int(n), Int(low), Int(high)]) => {
-            Int(wrap(*n, *low, *high))
+        ("wrap", [Int(n), Int(low), Int(high)]) => {
+            let [n, low, high] = [*n, *low, *high].map(|n| i64::from(n as i32));
+            Int(scalars::wrapi(n, low, high))
         }
-        ("wrap" | "wrapf", [_, _, _]) => Float(wrapf(float(0)?, float(1)?, float(2)?)),
-        ("snapped", [Int(_), Int(_)]) | ("snappedi", [_, _]) => {
-            Int(snap(float(0)?, float(1)?) as i64)
+        ("wrapi", [_, _, _]) => Int(scalars::wrapi(int(0)?, int(1)?, int(2)?)),
+        ("snapped", [Int(_) | Float(_), Int(_)]) | ("snappedi", [_, _]) => {
+            Int(scalars::to_i64(scalars::snapped(float(0)?, int(1)? as f64)))
         }
-        ("snapped" | "snappedf", [Int(_) | Float(_), _]) => Float(snap(float(0)?, float(1)?)),
+        ("snapped", [Int(_) | Float(_), _]) => Float(scalars::snapped(float(0)?, float(1)?)),
+        ("snapped", [v @ Math(..), step]) => maths(v, name, std::slice::from_ref(step))?,
+        ("nearest_po2", [_]) => Int(scalars::nearest_po2(int(0)?)),
+        ("step_decimals", [_]) => Int(scalars::step_decimals(float(0)?)),
         ("lerp" | "lerpf", [Int(_) | Float(_), Int(_) | Float(_), _]) => {
             let (a, b) = (float(0)?, float(1)?);
             Float(a + (b - a) * float(2)?)
         }
-        ("lerp", [v @ Math(..), to, weight]) => {
-            method(v, "lerp", vec![to.clone(), weight.clone()])?
+        ("lerp", [v @ Math(t, _), to, weight]) => {
+            let name = match t {
+                T::Quaternion | T::Basis => "slerp",
+                T::Transform2D | T::Transform3D => "interpolate_with",
+                _ => "lerp",
+            };
+            maths(v, name, &[to.clone(), weight.clone()])?
         }
         ("inverse_lerp", [_, _, _]) => {
             let a = float(0)?;
@@ -555,25 +529,8 @@ pub fn utility(name: &str, args: Vec<Value>) -> Result<Value> {
             let weight = (float(0)? - from) / (float(2)? - from);
             Float(to + (float(4)? - to) * weight)
         }
-        ("move_toward", [_, _, _]) => {
-            let (from, to, by) = (float(0)?, float(1)?, float(2)?);
-            Float(if (to - from).abs() <= by {
-                to
-            } else {
-                from + (to - from).signum() * by
-            })
-        }
-        ("smoothstep", [_, _, _]) => {
-            let (from, to, x) = (float(0)?, float(1)?, float(2)?);
-            let s = if approx(from, to) {
-                f64::from(u8::from(x > from))
-            } else {
-                ((x - from) / (to - from)).clamp(0., 1.)
-            };
-            Float(s * s * (3. - 2. * s))
-        }
-        ("is_equal_approx", [_, _]) => Bool(approx(float(0)?, float(1)?)),
-        ("is_zero_approx", [_]) => Bool(float(0)?.abs() < EPSILON),
+        ("is_equal_approx", [_, _]) => Bool(scalars::double::is_equal_approx(float(0)?, float(1)?)),
+        ("is_zero_approx", [_]) => Bool(scalars::double::is_zero_approx(float(0)?)),
         ("is_nan", [_]) => Bool(float(0)?.is_nan()),
         ("is_inf", [_]) => Bool(float(0)?.is_infinite()),
         ("is_finite", [_]) => Bool(float(0)?.is_finite()),
@@ -587,15 +544,28 @@ thread_local! {
 }
 
 pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value> {
+    if let Some(known) = engine()
+        .builtins
+        .get(class)
+        .and_then(|b| b.methods.get(name))
+    {
+        let args = typed(known, &args)?;
+        let found = match class {
+            "Color" => colors::static_method(name, Args(&args))?,
+            _ => spatial::static_method(class, name, Args(&args))?,
+        };
+        if let Some(found) = found {
+            return Ok(found);
+        }
+    }
     match (class, name, args.as_slice()) {
-        ("Vector2", "from_angle", [angle]) => {
-            let (sin, cos) = angle.to_float()?.sin_cos();
-            Ok(math(T::Vector2, [cos, sin]))
+        ("String", "num", [n, rest @ ..]) => {
+            let n = n.to_float()?;
+            Ok(text(match rest.first().map_or(Ok(-1), Value::to_int)? {
+                ..0 => rtos(n),
+                decimals => num(n, decimals.min(32) as i32),
+            }))
         }
-        ("Basis", "from_euler", [Value::Math(T::Vector3, v)]) if v.iter().all(|c| *c == 0.) => {
-            Ok(ops::default(T::Basis))
-        }
-        ("Color", "from_rgba8", _) => utility("Color8", args),
         ("String", "chr", _) => utility("char", args),
         ("Callable", "create", [receiver, name]) => Ok(Value::Callable(Rc::new(Callable::Method(
             receiver.clone(),
@@ -603,14 +573,6 @@ pub fn static_method(class: &str, name: &str, args: Vec<Value>) -> Result<Value>
         )))),
         ("JSON", "stringify", [v]) => json(v).map(text),
         ("JSON", "parse_string", [v]) => json_parse(&v.to_text()?),
-        ("Color", "html_is_valid", [v]) => {
-            let s = v.to_text()?;
-            let digits = s.strip_prefix('#').unwrap_or(&s);
-            Ok(Value::Bool(
-                matches!(digits.len(), 3 | 4 | 6 | 8)
-                    && digits.chars().all(|c| c.is_ascii_hexdigit()),
-            ))
-        }
         ("FileAccess", "open", [path, mode]) => system::open_file(&path.to_text()?, mode.to_int()?),
         ("OS", "get_cmdline_user_args", []) => {
             array(system::user_args().iter().map(text).collect()).cast(T::PackedStringArray)
@@ -884,7 +846,33 @@ pub fn method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
     let Some(known) = known else {
         return Err(faults::call(CallFaultKind::NoMethod, args.len()));
     };
-    typing::bound(known, &args, |args| run_method(v, name, args.to_vec()))
+    typing::bound(known, &args, |args| match v {
+        Value::Math(..) => maths(v, name, &typed(known, args)?),
+        _ => run_method(v, name, args.to_vec()),
+    })
+}
+/// Arguments in the types a method declares.
+fn typed(method: &Method, args: &[Value]) -> Result<Vec<Value>> {
+    let types = method.args.iter().map(|ty| T::from_name(ty));
+    let types = types.chain(std::iter::repeat(None));
+    args.iter()
+        .zip(types)
+        .map(|(v, t)| match t {
+            Some(t) if t != T::Nil => v.clone().cast(t),
+            _ => Ok(v.clone()),
+        })
+        .collect()
+}
+/// The methods of vectors, colors and transforms.
+fn maths(v: &Value, name: &str, args: &[Value]) -> Result<Value> {
+    let found = match v.kind() {
+        T::Color => colors::method(v, name, Args(args))?,
+        _ => match vectors::method(v, name, Args(args))? {
+            None => spatial::method(v, name, Args(args))?,
+            found => found,
+        },
+    };
+    found.with_context(|| format!("{}.{name}() is unsupported", v.kind().name()))
 }
 /// The names of a path are those before the first ":", and its subnames those after.
 fn node_path(path: &Rc<str>, method: &str, args: &[Value]) -> Result<Option<Value>> {
@@ -997,7 +985,6 @@ fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
             ("callv", [_]) if v.kind() == T::Callable => Some(Value::Nil),
             _ => None,
         },
-        Value::Math(t, c) => vector(*t, c, name, &args)?,
         _ => None,
     };
     found.with_context(|| {
@@ -1006,122 +993,6 @@ fn run_method(v: &Value, name: &str, args: Vec<Value>) -> Result<Value> {
             v.kind().name(),
             args.len()
         )
-    })
-}
-
-fn vector(t: T, c: &[f64], name: &str, args: &[Value]) -> Result<Option<Value>> {
-    if let (T::Rect2 | T::Rect2i, "has_point", [_]) = (t, name, args) {
-        let point = match t {
-            T::Rect2 => T::Vector2,
-            _ => T::Vector2i,
-        };
-        let Value::Math(_, p) = args[0].clone().cast(point)? else {
-            bail!("expected a {}", point.name())
-        };
-        let inside = |i: usize| p[i] >= c[i] && p[i] < f64::from((c[i] + c[i + 2]) as f32);
-        return Ok(Some(Value::Bool(inside(0) && inside(1))));
-    }
-    if !matches!(
-        t,
-        T::Vector2 | T::Vector2i | T::Vector3 | T::Vector3i | T::Vector4 | T::Vector4i | T::Color
-    ) {
-        return Ok(None);
-    }
-    let other = match args.first() {
-        Some(Value::Math(u, o)) if *u == t => Some(o.clone()),
-        _ => None,
-    };
-    let map = |f: fn(f64) -> f64| Some(math(t, c.iter().map(|c| f(*c))));
-    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
-    let single = |f: f64| Some(Value::Float(f as f32 as f64));
-    let integers = super::value::components(t).is_some_and(|c| c.1);
-    Ok(match (name, args) {
-        ("lerp", [_, weight]) if let Some(o) = &other => {
-            let w = weight.to_float()? as f32 as f64;
-            Some(math(
-                t,
-                c.iter().zip(o.iter()).map(|(a, b)| a + (b - a) * w),
-            ))
-        }
-        _ if t == T::Color => None,
-        ("abs", []) => map(f64::abs),
-        ("sign", []) => map(|c| if c == 0. { 0. } else { c.signum() }),
-        ("length", []) => single(dot(c, c).sqrt()),
-        ("length_squared", []) if integers => Some(Value::Int(dot(c, c) as i64)),
-        ("length_squared", []) => single(dot(c, c)),
-        ("distance_to" | "distance_squared_to" | "direction_to", [_]) if let Some(o) = &other => {
-            let by: Vec<_> = o.iter().zip(c).map(|(b, a)| b - a).collect();
-            return vector(
-                t,
-                &by,
-                match name {
-                    "distance_to" => "length",
-                    "distance_squared_to" => "length_squared",
-                    _ => "normalized",
-                },
-                &[],
-            );
-        }
-        ("min" | "max", [_]) if let Some(o) = &other => {
-            let f = if name == "min" { f64::min } else { f64::max };
-            Some(math(t, c.iter().zip(o.iter()).map(|(a, b)| f(*a, *b))))
-        }
-        _ if integers => None,
-        ("floor", []) => map(f64::floor),
-        ("ceil", []) => map(f64::ceil),
-        ("round", []) => map(f64::round),
-        ("dot", [_]) if let Some(o) = &other => single(dot(c, o)),
-        ("normalized", []) => {
-            let length = dot(c, c).sqrt();
-            Some(math(
-                t,
-                c.iter().map(|c| if length == 0. { 0. } else { c / length }),
-            ))
-        }
-        ("is_zero_approx", []) => Some(Value::Bool(c.iter().all(|c| c.abs() < EPSILON))),
-        ("is_equal_approx", [_]) if let Some(o) = &other => Some(Value::Bool(
-            c.iter().zip(o.iter()).all(|(a, b)| approx(*a, *b)),
-        )),
-        ("is_finite", []) => Some(Value::Bool(c.iter().all(|c| c.is_finite()))),
-        ("angle", []) if t == T::Vector2 => single(c[1].atan2(c[0])),
-        ("orthogonal", []) if t == T::Vector2 => Some(math(t, [c[1], -c[0]])),
-        ("rotated", [angle]) if t == T::Vector2 => {
-            let (sin, cos) = (angle.to_float()? as f32).sin_cos();
-            let (sin, cos) = (f64::from(sin), f64::from(cos));
-            Some(math(t, [c[0] * cos - c[1] * sin, c[0] * sin + c[1] * cos]))
-        }
-        ("cross", [_]) if let Some(o) = &other => match t {
-            T::Vector2 => single(c[0] * o[1] - c[1] * o[0]),
-            T::Vector3 => Some(math(
-                t,
-                [
-                    c[1] * o[2] - c[2] * o[1],
-                    c[2] * o[0] - c[0] * o[2],
-                    c[0] * o[1] - c[1] * o[0],
-                ],
-            )),
-            _ => None,
-        },
-        ("limit_length", rest @ ([] | [_])) => {
-            let length = dot(c, c).sqrt();
-            let limit = rest.first().map_or(Ok(1.), Value::to_float)?;
-            Some(if length > 0. && limit < length {
-                math(t, c.iter().map(|c| c / length * limit))
-            } else {
-                math(t, c.iter().copied())
-            })
-        }
-        ("move_toward", [_, by]) if let Some(o) = &other => {
-            let by = by.to_float()?;
-            let gap: Vec<_> = o.iter().zip(c).map(|(b, a)| b - a).collect();
-            let length = dot(&gap, &gap).sqrt();
-            Some(if length <= by || length < EPSILON {
-                math(t, o.iter().copied())
-            } else {
-                math(t, c.iter().zip(&gap).map(|(a, g)| a + g / length * by))
-            })
-        }
-        _ => None,
     })
 }
 

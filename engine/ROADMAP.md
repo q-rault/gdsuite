@@ -50,7 +50,8 @@ methods, signals and constants of objects and scripts. [v13](README.md#conforman
 answers what scripts ask `ClassDB`, for every class. [v14](README.md#conformance-contract-v14)
 loads binary scenes and resources, and [v15](README.md#conformance-contract-v15) saves
 resources and packs scenes. [v16](README.md#conformance-contract-v16) runs projects with
-their native extensions. An extension made with godot-cpp, the rest of the interface
+their native extensions. [v20](README.md#conformance-contract-v20) completes the math types and
+the functions for numbers. The rest of the built-in types, an extension made with godot-cpp, the rest of the interface
 and threads of extensions remain open.
 
 ## 3. Run a playable 2D project

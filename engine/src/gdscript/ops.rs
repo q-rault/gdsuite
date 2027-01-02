@@ -1,10 +1,15 @@
 //! Operators and constructors of the built-in types.
 use super::{
+    colors,
     extension::engine,
     faults::{self, CallFaultKind, demand, fault},
+    libm::Libm,
     object::Native,
+    space::{self, Basis, Transform2},
+    spatial,
     typing::convertible,
     value::{Arr, Dict, Value, array, components, math, packed_element, text},
+    vectors,
 };
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
@@ -183,7 +188,7 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
                     x.wrapping_rem(*y)
                 }
             }
-            Op::Power => (*x as f64).powf(*y as f64) as i64,
+            Op::Power => (*x as f64).power(*y as f64) as i64,
             Op::BitLeftShift | Op::BitRightShift => {
                 // Godot only refuses these when the operator saw other types
                 // before. Otherwise it does what the processor does.
@@ -201,7 +206,7 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
         (Int(_) | Float(_), Int(_) | Float(_)) => {
             let (x, y) = (a.to_float()?, b.to_float()?);
             Float(match op {
-                Op::Power => x.powf(y),
+                Op::Power => x.power(y),
                 _ => arithmetic(op, x, y).ok_or_else(invalid)?,
             })
         }
@@ -228,83 +233,99 @@ pub fn binary(op: Op, a: &Value, b: &Value) -> Result<Value> {
                 }),
             )
         }
-        (Math(t, x), Math(u, y)) if op == Op::Multiplication && *t != *u => {
-            transform(*t, x, *u, y).ok_or_else(invalid)?
+        (Math(..) | Packed(..), Math(..) | Packed(..))
+            if op == Op::Multiplication
+                && let Some(product) = spatial::product(a, b)? =>
+        {
+            product
         }
-        (Math(t, x), Math(u, y)) if t == u => match t {
-            T::Basis | T::Transform2D | T::Transform3D | T::Projection
-                if op == Op::Multiplication =>
-            {
-                transform(*t, x, *u, y).ok_or_else(invalid)?
+        (Math(t, x), Math(u, y)) if t == u && by_parts(*t) => {
+            if !vector(*t) && op == Op::Modulo {
+                return Err(invalid());
             }
-            T::Color | T::Quaternion if op == Op::Modulo => return Err(invalid()),
-            T::Quaternion if op == Op::Multiplication => {
-                let (x, y) = (x, y);
-                math(
-                    *t,
-                    [
-                        x[3] * y[0] + x[0] * y[3] + x[1] * y[2] - x[2] * y[1],
-                        x[3] * y[1] + x[1] * y[3] + x[2] * y[0] - x[0] * y[2],
-                        x[3] * y[2] + x[2] * y[3] + x[0] * y[1] - x[1] * y[0],
-                        x[3] * y[3] - x[0] * y[0] - x[1] * y[1] - x[2] * y[2],
-                    ],
-                )
-            }
-            _ if vector(*t) || *t == T::Color || *t == T::Quaternion => {
-                let integers = components(*t).is_some_and(|c| c.1);
-                let mut parts = Vec::new();
-                for (x, y) in x.iter().zip(y.iter()) {
-                    parts.push(match op {
-                        Op::Division | Op::Modulo if integers => {
-                            by_zero(op, *y)?;
-                            if op == Op::Division {
-                                (x / y).trunc()
-                            } else {
-                                x % y
-                            }
-                        }
-                        _ => arithmetic(op, *x, *y).ok_or_else(invalid)?,
-                    });
-                }
-                math(*t, parts)
-            }
-            _ => return Err(invalid()),
-        },
+            let integers = components(*t).is_some_and(|c| c.1);
+            let pairs = x.iter().zip(y.iter());
+            let parts: Option<Result<Vec<_>>> = pairs
+                .map(|(x, y)| match integers {
+                    true => whole(op, *x as i32, *y as i64),
+                    false => arithmetic(op, *x, *y).map(Ok),
+                })
+                .collect();
+            math(*t, parts.ok_or_else(invalid)??)
+        }
         (Math(t, x), Int(_) | Float(_))
             if matches!(op, Op::Multiplication | Op::Division | Op::Modulo) =>
         {
-            let y = b.to_float()?;
-            let integers = components(*t).is_some_and(|c| c.1) && matches!(b, Int(_));
-            if integers && op != Op::Multiplication {
-                by_zero(op, y)?;
-                return Ok(math(
-                    *t,
-                    x.iter().map(|x| {
-                        if op == Op::Division {
-                            (x / y).trunc()
-                        } else {
-                            x % y
-                        }
-                    }),
-                ));
+            let integers = components(*t).is_some_and(|c| c.1);
+            if let (true, Int(y)) = (integers, b) {
+                let parts = x.iter().map(|x| whole(op, *x as i32, *y));
+                let parts: Option<Result<Vec<_>>> = parts.collect();
+                return Ok(math(*t, parts.ok_or_else(invalid)??));
             }
-            if op == Op::Modulo {
+            if op == Op::Modulo
+                || matches!(t, T::Plane | T::Aabb | T::Rect2 | T::Rect2i | T::Projection)
+            {
                 return Err(invalid());
             }
-            let t = if integers { *t } else { real(*t) };
             // Godot first rounds the scalar to the vector's precision.
-            let y = if integers { y } else { y as f32 as f64 };
+            let y = match b {
+                Int(y) => *y as f32,
+                b => b.to_float()? as f32,
+            };
+            let y = match op {
+                Op::Division => {
+                    if integers {
+                        by_zero(op, b.to_float()?)?;
+                    }
+                    y
+                }
+                _ => y,
+            };
             math(
-                t,
-                x.iter()
-                    .map(|x| if op == Op::Division { x / y } else { x * y }),
+                real(*t),
+                x.iter().map(|x| {
+                    let x = *x as f32;
+                    f64::from(match op {
+                        // By the inverse, and not by the number.
+                        Op::Division if *t == T::Quaternion => x * (1. / y),
+                        Op::Division => x / y,
+                        _ => x * y,
+                    })
+                }),
             )
         }
-        (Int(_) | Float(_), Math(t, _)) if op == Op::Multiplication && *t != T::Transform3D => {
+        (Int(_) | Float(_), Math(t, _)) if op == Op::Multiplication && by_parts(*t) => {
             binary(op, b, a)?
         }
         _ => return Err(invalid()),
     })
+}
+
+/// The types whose sums and products go component by component.
+fn by_parts(t: T) -> bool {
+    vector(t) || matches!(t, T::Color | T::Quaternion)
+}
+/// An operation on a component of an integer vector. `None` without it.
+fn whole(op: Op, x: i32, y: i64) -> Option<Result<f64>> {
+    let by = y as i32;
+    Some(Ok(f64::from(match op {
+        Op::Addition => x.wrapping_add(by),
+        Op::Subtraction => x.wrapping_sub(by),
+        Op::Multiplication => x.wrapping_mul(by),
+        Op::Division | Op::Modulo => {
+            if let Err(e) = by_zero(op, y as f64) {
+                return Some(Err(e));
+            }
+            if by == 0 {
+                return Some(Err(anyhow::anyhow!("dividing by {y} is unsupported")));
+            }
+            match op {
+                Op::Division => x.wrapping_div(by),
+                _ => x.wrapping_rem(by),
+            }
+        }
+        _ => return None,
+    })))
 }
 
 fn by_zero(op: Op, by: f64) -> Result<()> {
@@ -319,45 +340,6 @@ fn by_zero(op: Op, by: f64) -> Result<()> {
         symbol(op)
     );
     Ok(())
-}
-
-/// Products of transforms, and of a transform and a vector.
-fn transform(t: T, a: &[f64], u: T, b: &[f64]) -> Option<Value> {
-    // Columns of `size` components, applied to a vector.
-    let apply = |a: &[f64], v: &[f64], size: usize| -> Vec<f64> {
-        (0..size)
-            .map(|r| v.iter().enumerate().map(|(c, v)| a[c * size + r] * v).sum())
-            .collect()
-    };
-    let (size, affine) = match t {
-        T::Transform2D => (2, true),
-        T::Basis => (3, false),
-        T::Transform3D => (3, true),
-        T::Projection => (4, false),
-        _ => return None,
-    };
-    let origin = |mut v: Vec<f64>| {
-        if affine {
-            for (v, o) in v.iter_mut().zip(&a[size * size..]) {
-                *v += o;
-            }
-        }
-        v
-    };
-    Some(match (t, u) {
-        (T::Transform2D, T::Vector2)
-        | (T::Basis | T::Transform3D, T::Vector3)
-        | (T::Projection, T::Vector4) => math(u, origin(apply(a, b, size))),
-        _ if t == u => {
-            let mut parts = Vec::new();
-            for (i, column) in b.chunks(size).enumerate() {
-                let v = apply(a, column, size);
-                parts.extend(if i == size { origin(v) } else { v });
-            }
-            math(t, parts)
-        }
-        _ => return None,
-    })
 }
 
 pub fn negate(v: &Value) -> Result<Value> {
@@ -520,11 +502,10 @@ pub fn get_part(t: T, c: &[f64], name: &str) -> Option<Value> {
         let (_, _, sub) = member(t, "size")?;
         return Some(math(sub, (0..half).map(|i| c[i] + c[i + half])));
     }
-    if t == T::Color && name.len() == 2 && name.ends_with('8') {
-        let (at, ..) = member(t, &name[..1])?;
-        return Some(Value::Int((c[at].clamp(0., 1.) * 255.).round() as i64));
-    }
-    let (at, len, sub) = member(t, name)?;
+    let Some((at, len, sub)) = member(t, name) else {
+        let parts = (t == T::Color).then(|| std::array::from_fn(|i| c[i] as f32));
+        return colors::get(parts?, name);
+    };
     Some(match len {
         1 => scalar(t, c[at]),
         _ => math(sub, c[at..at + len].iter().copied()),
@@ -533,14 +514,22 @@ pub fn get_part(t: T, c: &[f64], name: &str) -> Option<Value> {
 
 /// Writes a member. `None` when there is none, or for a value of another type.
 pub fn set_part(t: T, c: &[f64], name: &str, value: Value) -> Result<Option<Value>> {
+    if let ("end", T::Rect2 | T::Rect2i | T::Aabb) = (name, t) {
+        let half = c.len() / 2;
+        return Ok(match &value {
+            Value::Math(given, end) if member(t, "size").is_some_and(|m| m.2 == *given) => {
+                let size = (0..half).map(|i| end[i] - c[i]);
+                Some(math(t, c[..half].iter().copied().chain(size)))
+            }
+            _ => None,
+        });
+    }
     let Some((at, len, sub)) = member(t, name) else {
-        let known = engine().builtins.get(t.name());
-        ensure!(
-            known.is_none_or(|b| !b.members.contains_key(name)),
-            "setting {}.{name} is unsupported",
-            t.name()
-        );
-        return Ok(None);
+        if t != T::Color || !matches!(value, Value::Int(_) | Value::Float(_)) {
+            return Ok(None);
+        }
+        let set = colors::set(std::array::from_fn(|i| c[i] as f32), name, &value)?;
+        return Ok(set.map(|c| vectors::value(t, c)));
     };
     let mut parts = c.to_vec();
     match value {
@@ -749,6 +738,22 @@ pub fn constant(t: T, name: &str) -> Option<Value> {
             T::Transform2D | T::Transform3D | T::Basis | T::Projection | T::Quaternion,
             "IDENTITY",
         ) => Some(default(t)),
+        (T::Projection, "ZERO") => direction(&[0.; 16]),
+        (T::Basis | T::Transform3D, "FLIP_X" | "FLIP_Y" | "FLIP_Z") => {
+            let Value::Math(_, whole) = default(t) else {
+                return None;
+            };
+            let flipped = match name {
+                "FLIP_X" => 0,
+                "FLIP_Y" => 4,
+                _ => 8,
+            };
+            let parts = whole.iter().enumerate();
+            Some(math(
+                t,
+                parts.map(|(i, c)| if i == flipped { -1. } else { *c }),
+            ))
+        }
         (T::Plane, "PLANE_YZ") => direction(&[1., 0., 0., 0.]),
         (T::Plane, "PLANE_XZ") => direction(&[0., 1., 0., 0.]),
         (T::Plane, "PLANE_XY") => direction(&[0., 0., 1., 0.]),
@@ -758,40 +763,28 @@ pub fn constant(t: T, name: &str) -> Option<Value> {
         (T::Vector2 | T::Vector2i, "RIGHT") => direction(&[1., 0.]),
         (T::Vector2 | T::Vector2i, "UP") => direction(&[0., -1.]),
         (T::Vector2 | T::Vector2i, "DOWN") => direction(&[0., 1.]),
-        (T::Vector3 | T::Vector3i, "LEFT") => direction(&[-1., 0., 0.]),
-        (T::Vector3 | T::Vector3i, "RIGHT") => direction(&[1., 0., 0.]),
-        (T::Vector3 | T::Vector3i, "UP") => direction(&[0., 1., 0.]),
-        (T::Vector3 | T::Vector3i, "DOWN") => direction(&[0., -1., 0.]),
-        (T::Vector3 | T::Vector3i, "FORWARD") => direction(&[0., 0., -1.]),
-        (T::Vector3 | T::Vector3i, "BACK") => direction(&[0., 0., 1.]),
+        (T::Vector3, "MODEL_RIGHT") | (T::Vector3 | T::Vector3i, "LEFT") => {
+            direction(&[-1., 0., 0.])
+        }
+        (T::Vector3, "MODEL_LEFT") | (T::Vector3 | T::Vector3i, "RIGHT") => {
+            direction(&[1., 0., 0.])
+        }
+        (T::Vector3, "MODEL_TOP") | (T::Vector3 | T::Vector3i, "UP") => direction(&[0., 1., 0.]),
+        (T::Vector3, "MODEL_BOTTOM") | (T::Vector3 | T::Vector3i, "DOWN") => {
+            direction(&[0., -1., 0.])
+        }
+        (T::Vector3, "MODEL_REAR") | (T::Vector3 | T::Vector3i, "FORWARD") => {
+            direction(&[0., 0., -1.])
+        }
+        (T::Vector3, "MODEL_FRONT") | (T::Vector3 | T::Vector3i, "BACK") => {
+            direction(&[0., 0., 1.])
+        }
         _ => None,
     }
 }
 
 fn hex_color(hex: u32) -> Value {
-    math(
-        T::Color,
-        hex.to_be_bytes().map(|b| f64::from(b as f32 / 255.)),
-    )
-}
-
-/// An HTML color or a color name.
-fn parse_color(s: &str) -> Result<Value> {
-    let digits = s.trim_start_matches('#');
-    let full = match digits.len() {
-        3 | 4 => digits.chars().flat_map(|c| [c, c]).collect(),
-        _ => digits.to_string(),
-    };
-    let full = if full.len() == 6 { full + "ff" } else { full };
-    if full.len() == 8
-        && let Ok(hex) = u32::from_str_radix(&full, 16)
-    {
-        return Ok(hex_color(hex));
-    }
-    let name = s.to_uppercase().replace([' ', '-', '_', '\'', '.'], "");
-    super::colors::find(&name)
-        .map(hex_color)
-        .with_context(|| format!("Invalid color name: {s}."))
+    vectors::value(T::Color, colors::hex(hex.to_be_bytes()))
 }
 
 /// The element type the long constructors of containers describe.
@@ -860,25 +853,19 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
             }
             (T::Int, Value::Str(s)) => return Ok(Value::Int(super::builtins::to_int(s))),
             (T::Float, Value::Str(s)) => return Ok(Value::Float(super::builtins::to_float(s))),
-            (T::Color, Value::Str(s)) => return parse_color(s),
+            (T::Color, Value::Str(s)) => {
+                return Ok(vectors::value(t, colors::from_text(s)?));
+            }
             (T::Rid, Value::Object(_) | Value::Nil) => return Ok(Value::Empty(T::Rid)),
-            (T::Basis, Value::Math(T::Quaternion, q)) => {
-                let (x, y, z, w) = (q[0], q[1], q[2], q[3]);
-                let s = 2. / (x * x + y * y + z * z + w * w);
-                return Ok(math(
-                    t,
-                    [
-                        1. - s * (y * y + z * z),
-                        s * (x * y + w * z),
-                        s * (x * z - w * y),
-                        s * (x * y - w * z),
-                        1. - s * (x * x + z * z),
-                        s * (y * z + w * x),
-                        s * (x * z + w * y),
-                        s * (y * z - w * x),
-                        1. - s * (x * x + y * y),
-                    ],
-                ));
+            (T::Basis, Value::Math(T::Quaternion, _)) => {
+                return Ok(spatial::basis_of(vectors::parts(v)?).to_value());
+            }
+            (T::Quaternion, Value::Math(T::Basis, _)) => {
+                let basis = Basis::from_value(v)?;
+                return Ok(vectors::value(t, spatial::quaternion_of(&basis)));
+            }
+            (T::Plane, Value::Math(T::Vector3, n)) => {
+                return Ok(math(t, [n[0], n[1], n[2], 0.]));
             }
             (T::Transform3D, Value::Math(T::Quaternion, _)) => {
                 let basis = construct(T::Basis, args)?;
@@ -959,34 +946,41 @@ pub fn construct(t: T, args: Vec<Value>) -> Result<Value> {
             return Ok(math(t, [c[0], c[1], c[2], a.to_float()?]));
         }
         (T::Color, [Value::Str(s), a]) => {
-            let Value::Math(_, c) = parse_color(s)? else {
-                bail!("expected a color")
-            };
-            return Ok(math(t, [c[0], c[1], c[2], a.to_float()?]));
+            let [r, g, b, _] = colors::from_text(s)?;
+            return Ok(vectors::value(t, [r, g, b, a.to_float()? as f32]));
         }
         (T::Transform2D, [angle, Value::Math(T::Vector2, o)]) => {
-            let (sin, cos) = (angle.to_float()? as f32).sin_cos();
-            let (sin, cos) = (f64::from(sin), f64::from(cos));
+            let angle = angle.to_float()? as f32;
+            let (sin, cos) = (f64::from(angle.sine()), f64::from(angle.cosine()));
             return Ok(math(t, [cos, sin, -sin, cos, o[0], o[1]]));
         }
-        (
-            T::Transform2D,
-            [
-                angle,
-                Value::Math(T::Vector2, by),
-                skew,
-                Value::Math(T::Vector2, o),
-            ],
-        ) => {
-            let angle = angle.to_float()? as f32;
-            let (sin, cos) = angle.sin_cos();
-            let (skewed_sin, skewed_cos) = (angle + skew.to_float()? as f32).sin_cos();
-            let (x, y) = (by[0] as f32, by[1] as f32);
-            let axes = [cos * x, sin * x, -skewed_sin * y, skewed_cos * y].map(f64::from);
-            return Ok(math(t, axes.into_iter().chain([o[0], o[1]])));
+        (T::Transform2D, [angle, scale @ Value::Math(..), skew, origin]) => {
+            let (angle, skew) = (angle.to_float()? as f32, skew.to_float()? as f32);
+            let (scale, origin) = (space::to_vector2(scale)?, space::to_vector2(origin)?);
+            return Ok(Transform2::from_parts(angle, scale, skew, origin).to_value());
         }
-        (T::Basis | T::Quaternion, [Value::Math(..), _]) => {
-            bail!("{} from an axis and an angle is unsupported", t.name())
+        (T::Basis, [axis, angle]) => {
+            let angle = angle.to_float()? as f32;
+            return Ok(Basis::from_axis(space::to_vector3(axis)?, angle)?.to_value());
+        }
+        (T::Quaternion, [from, to @ Value::Math(..)]) => {
+            let (from, to) = (space::to_vector3(from)?, space::to_vector3(to)?);
+            return Ok(vectors::value(t, spatial::quaternion_between(from, to)?));
+        }
+        (T::Quaternion, [axis, angle]) => {
+            let (axis, angle) = (space::to_vector3(axis)?, angle.to_float()? as f32);
+            return Ok(vectors::value(
+                t,
+                spatial::quaternion_from_axis(axis, angle),
+            ));
+        }
+        (T::Plane, [normal, point @ Value::Math(..)]) => {
+            let (normal, point) = (space::to_vector3(normal)?, space::to_vector3(point)?);
+            return Ok(vectors::value(t, spatial::plane_through(normal, point)));
+        }
+        (T::Plane, [a, b, c]) => {
+            let [a, b, c] = [a, b, c].map(space::to_vector3);
+            return Ok(vectors::value(t, spatial::plane_of_points(a?, b?, c?)));
         }
         _ => {}
     }
