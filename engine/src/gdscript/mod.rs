@@ -14,7 +14,7 @@ mod faults;
 mod grisu;
 mod hash;
 mod input;
-mod keys;
+pub mod keys;
 mod main_loop;
 mod members;
 mod object;

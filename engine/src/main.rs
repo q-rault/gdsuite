@@ -1,5 +1,6 @@
 mod desktop;
 mod gdscript;
+mod keymap;
 mod navigation;
 mod pack;
 mod project;

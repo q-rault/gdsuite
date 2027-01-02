@@ -9,7 +9,7 @@ and CI. It has no release integration with the CLI or Workbench. The binary
 uses the repository's gdsyntax parser for project settings, scenes and resources.
 An [interpreter](src/gdscript) runs the typed tree of gdanalyzer, with its types
 and engine API database, without Godot. Projects, PCK files, `--play`,
-`--replay` and `--gdscript-test` all use it. [Contract v18](#conformance-contract-v18)
+`--replay` and `--gdscript-test` all use it. [Contract v19](#conformance-contract-v19)
 describes what projects can do today.
 
 ## Run the project
@@ -84,7 +84,7 @@ They don't contribute to the six project comparisons.
 ## Conformance contract v4
 
 The seventh case runs [Lantern Relay](conformance/relay). On Windows x86-64
-play with the arrow keys and press Escape to exit. Walk around the middle
+play with the arrow keys and close the window to exit. Walk around the middle
 barrier to reach the amber lantern. Each delivery fills a segment of the bar
 and moves the target to the other side. Use a dedicated output directory.
 
@@ -513,8 +513,28 @@ writes and reads events.
 
 Known limits:
 
-- The desktop hosts only know the arrow keys, which they now send as key events. Other keys
-  and the mouse come next.
+- The desktop hosts only know the arrow keys. [v19](#conformance-contract-v19) replaces them.
+
+## Conformance contract v19
+
+`--play` gives the project what the keyboard and the mouse do.
+
+| Area | Supported | Unsupported, and an error |
+| --- | --- | --- |
+| Keys | Code, place, label, character and location of every key Godot knows, modifiers, echoes and releases | |
+| Mouse | Five buttons with double clicks, both wheels, motion, `warp_mouse`, the shapes of the cursor and the five mouse modes | Images as cursors |
+| Window | Focus, and the mouse entering and leaving, with their notifications and signals. Closing asks the project first, which can refuse | Full screen, also from its shortcut |
+| Losing the focus | Releases the keys and the actions, and the joypads if the project ignores them then | |
+
+The [input](conformance/input) project compares what losing the focus releases, and the
+notifications of `SceneTree` that go to nodes. Headless Godot has no window, so unit tests check how
+the messages of Windows and SDL become events. Their tables come from Godot's source.
+
+Known limits:
+
+- On Windows, frames stop while the title bar is dragged.
+- A captured mouse moves in whole pixels, without the raw input Godot asks Windows for.
+- Input methods, touch screens and pens give nothing.
 
 ## Reproduce the comparison
 

@@ -3,7 +3,6 @@
 use super::{
     event::{EMULATION, INTERNAL, Kind, Status, given, required},
     faults::{failed, refused, report, warn},
-    keys,
     object::Obj,
     settings,
     space::{self, V2},
@@ -11,6 +10,7 @@ use super::{
     value::{Dict, Value, array, math, packed_ints, text},
     vm, window,
 };
+use crate::desktop::{CAPTURED, Event, Modifiers, Mouse};
 use anyhow::Result;
 use gdanalyzer::types::VariantType as T;
 use indexmap::IndexMap;
@@ -26,6 +26,14 @@ const MOST_EVENTS: usize = 32;
 const MOUSE_MODES: i64 = 5;
 const CURSORS: i64 = 17;
 const LEFT: i64 = 1;
+
+const MOUSE_ENTER: i64 = 1002;
+const MOUSE_EXIT: i64 = 1003;
+const WINDOW_FOCUS_IN: i64 = 1004;
+const WINDOW_FOCUS_OUT: i64 = 1005;
+const CLOSE_REQUEST: i64 = 1006;
+pub const APPLICATION_FOCUS_IN: i64 = 2016;
+pub const APPLICATION_FOCUS_OUT: i64 = 2017;
 
 // ---- InputMap ----
 
@@ -343,8 +351,8 @@ struct State {
     exact: bool,
     /// What a script presses it with.
     called: Option<f32>,
-    /// What each event of each device does.
-    devices: BTreeMap<(i64, usize), Status>,
+    /// What each event of each device does, and whether it is of a joypad.
+    devices: BTreeMap<(i64, usize), (Status, bool)>,
     cache: Status,
 }
 impl Default for State {
@@ -365,7 +373,7 @@ impl State {
         let mut cache = UP;
         // One more for the events that are actions.
         let known = self.devices.iter().filter(|((_, i), _)| *i <= events);
-        for status in known.map(|(_, status)| status) {
+        for status in known.map(|(_, (status, _))| status) {
             cache.pressed |= status.pressed;
             cache.strength = cache.strength.max(status.strength);
             cache.raw = cache.raw.max(status.raw);
@@ -435,7 +443,10 @@ struct Input {
     touch_tracks: RefCell<BTreeMap<i64, Track>>,
     /// The finger that moves the emulated mouse.
     finger: Cell<Option<i64>>,
-    cursor: Cell<i64>,
+    /// The mode and the shape of the mouse.
+    wanted: Cell<Mouse>,
+    warp: Cell<Option<V2>>,
+    unfocused: Cell<bool>,
     waiting: RefCell<VecDeque<Obj>>,
     /// The events given in one frame.
     parsed: RefCell<Vec<Obj>>,
@@ -788,9 +799,13 @@ fn deliver(event: &Obj, emulated: bool) -> Result<()> {
         let exact = find_status(event, &name, true)?.is_some();
         let events = events_of(&name).len();
         let now = Change::now(event.show_id());
+        let is_joypad = matches!(
+            event.event_kind(),
+            Some(Kind::JoypadButton | Kind::JoypadMotion)
+        );
         INPUT.with(|input| {
             input.change(&name, |state| {
-                state.devices.insert((device, i), status);
+                state.devices.insert((device, i), (status, is_joypad));
                 if !status.pressed {
                     state.called = None;
                 }
@@ -825,8 +840,7 @@ pub fn mouse_position() -> V2 {
 pub fn property(name: &str) -> Option<Value> {
     INPUT.with(|input| {
         Some(Value::Bool(match name {
-            // Any other mode is refused with a window, and ignored without one.
-            "mouse_mode" => return Some(Value::Int(0)),
+            "mouse_mode" => return Some(Value::Int(input.wanted.get().mode)),
             "use_accumulated_input" => input.accumulates.get(),
             "emulate_mouse_from_touch" => input.mouse_from_touch.get(),
             "emulate_touch_from_mouse" => input.touch_from_mouse.get(),
@@ -836,14 +850,21 @@ pub fn property(name: &str) -> Option<Value> {
     })
 }
 pub fn set_property(name: &str, value: &Value) -> Result<bool> {
-    INPUT.with(|input| {
+    let is_known = INPUT.with(|input| {
         let cell = match name {
             "mouse_mode" => {
                 let mode = value.to_int()?;
-                if in_range(mode, "p_mode", MOUSE_MODES, "MouseMode::MOUSE_MODE_MAX") && mode != 0 {
-                    window::needs_none("this mouse mode")?;
+                // Without a window, the mode stays as it is.
+                if in_range(mode, "p_mode", MOUSE_MODES, "MouseMode::MOUSE_MODE_MAX")
+                    && let Some(size) = window::shown()
+                {
+                    let mouse = input.wanted.get();
+                    if mode == CAPTURED && mouse.mode != mode {
+                        input.mouse.set(size.map(|v| (v / 2) as f32));
+                    }
+                    input.wanted.set(Mouse { mode, ..mouse });
                 }
-                return Ok(true);
+                return anyhow::Ok(true);
             }
             "use_accumulated_input" => &input.accumulates,
             "emulate_mouse_from_touch" => &input.mouse_from_touch,
@@ -853,7 +874,12 @@ pub fn set_property(name: &str, value: &Value) -> Result<bool> {
         };
         cell.set(value.truthy());
         Ok(true)
-    })
+    })?;
+    // `set_ignore_joypad_on_unfocused_application`
+    if name == "ignore_joypad_on_unfocused_application" && value.truthy() {
+        release_pressed()?;
+    }
+    Ok(is_known)
 }
 /// `ERR_FAIL_INDEX`.
 fn in_range(index: i64, name: &str, size: i64, size_name: &str) -> bool {
@@ -905,15 +931,23 @@ pub fn call(method: &str, args: &[Value]) -> Result<Option<Value>> {
             flush()?;
             Value::Nil
         }
-        ("warp_mouse", [_]) => {
-            window::needs_none("moving the mouse")?;
+        ("warp_mouse", [at]) => {
+            if window::shown().is_some() {
+                let at = space::to_vector2(at)?;
+                INPUT.with(|input| input.warp.set(Some(at)));
+            }
             Value::Nil
         }
-        ("get_current_cursor_shape", []) => Value::Int(0),
+        ("get_current_cursor_shape", []) => Value::Int(match window::shown() {
+            Some(_) => INPUT.with(|input| input.wanted.get().cursor),
+            None => 0,
+        }),
         ("set_default_cursor_shape", shape) => {
             let shape = shape.first().map_or(Ok(0), Value::to_int)?;
-            if INPUT.with(|input| input.cursor.replace(shape)) != shape {
-                window::needs_none("another shape of the mouse cursor")?;
+            let mouse = INPUT.with(|input| input.wanted.get());
+            if mouse.cursor != shape {
+                let cursor = shape;
+                INPUT.with(|input| input.wanted.set(Mouse { cursor, ..mouse }));
                 let motion = Obj::new("InputEventMouseMotion", None);
                 let at = space::vector2(mouse_position());
                 motion.keep_property("position", at.clone());
@@ -1180,13 +1214,166 @@ fn call_joypad(method: &str, args: &[Value]) -> Result<Option<Value>> {
     }))
 }
 
-/// An arrow key, for the hosts that only know these.
-pub fn arrow(action: &str, pressed: bool) -> Option<Obj> {
-    let key = keys::find(action.strip_prefix("ui_")?);
-    let event = Obj::new("InputEventKey", None);
-    for name in ["keycode", "physical_keycode", "key_label"] {
-        event.keep_property(name, Value::Int(key));
+// ---- What the window of the system tells ----
+
+fn modified(event: &Obj, modifiers: Modifiers) {
+    for (name, held) in [
+        ("shift_pressed", modifiers.shift),
+        ("alt_pressed", modifiers.alt),
+        ("ctrl_pressed", modifiers.ctrl),
+        ("meta_pressed", modifiers.meta),
+    ] {
+        event.keep_property(name, Value::Bool(held));
     }
-    event.keep_property("pressed", Value::Bool(pressed));
-    (key != 0).then_some(event)
+}
+fn placed(event: &Obj, at: V2) {
+    event.keep_property("position", space::vector2(at));
+    event.keep_property("global_position", space::vector2(at));
+}
+
+pub fn receive(event: &Event) -> Result<()> {
+    let event = match event {
+        Event::Key(key) => {
+            let event = Obj::new("InputEventKey", None);
+            for (name, value) in [
+                ("keycode", key.code),
+                ("physical_keycode", key.place),
+                ("key_label", key.label),
+                ("unicode", key.unicode),
+                ("location", key.location),
+            ] {
+                event.keep_property(name, Value::Int(value));
+            }
+            event.keep_property("pressed", Value::Bool(key.pressed));
+            event.keep_property("echo", Value::Bool(key.echo));
+            modified(&event, key.modifiers);
+            event
+        }
+        Event::Button {
+            button,
+            pressed,
+            double,
+            mask,
+            factor,
+            at,
+            modifiers,
+        } => {
+            let event = Obj::new("InputEventMouseButton", None);
+            event.keep_property("button_index", Value::Int(*button));
+            event.keep_property("button_mask", Value::Int(*mask));
+            event.keep_property("pressed", Value::Bool(*pressed));
+            event.keep_property("double_click", Value::Bool(*double));
+            event.keep_property("factor", Value::Float((*factor).into()));
+            placed(&event, *at);
+            modified(&event, *modifiers);
+            event
+        }
+        Event::Motion {
+            at,
+            by,
+            mask,
+            modifiers,
+        } => {
+            let event = Obj::new("InputEventMouseMotion", None);
+            let pressure = if mask & LEFT != 0 { 1. } else { 0. };
+            event.keep_property("button_mask", Value::Int(*mask));
+            event.keep_property("pressure", Value::Float(pressure));
+            placed(&event, *at);
+            let velocity = match INPUT.with(|input| input.wanted.get().mode) {
+                CAPTURED => [0.; 2],
+                _ => mouse_velocity()[0],
+            };
+            for (name, value) in [
+                ("relative", *by),
+                ("screen_relative", *by),
+                ("velocity", velocity),
+                ("screen_velocity", velocity),
+            ] {
+                event.keep_property(name, space::vector2(value));
+            }
+            modified(&event, *modifiers);
+            event
+        }
+        Event::Hover(is_over) => {
+            if !is_over {
+                flush()?;
+            }
+            return window::tell(if *is_over { MOUSE_ENTER } else { MOUSE_EXIT });
+        }
+        Event::Focus(is_focused) => {
+            let (app, own, signal) = match is_focused {
+                true => (APPLICATION_FOCUS_IN, WINDOW_FOCUS_IN, "focus_entered"),
+                false => (APPLICATION_FOCUS_OUT, WINDOW_FOCUS_OUT, "focus_exited"),
+            };
+            let tree = vm::tree()?;
+            tree.scene_tree().system_notification(app)?;
+            window::tell(own)?;
+            if *is_focused {
+                raise_finger()?;
+            }
+            return tree.scene_tree().root.emit(signal, vec![]);
+        }
+        Event::Close => {
+            let tree = vm::tree()?;
+            window::tell(CLOSE_REQUEST)?;
+            tree.scene_tree().close();
+            return tree.scene_tree().root.emit("close_requested", vec![]);
+        }
+    };
+    parse(&event)
+}
+
+/// What the project wants of the mouse, and where to move it.
+pub fn wanted() -> (Mouse, Option<V2>) {
+    INPUT.with(|input| (input.wanted.get(), input.warp.take()))
+}
+
+/// `SceneTree::_notification`, when the application gets or loses the focus.
+pub fn focus(is_focused: bool) -> Result<()> {
+    INPUT.with(|input| input.unfocused.set(!is_focused));
+    release_pressed()
+}
+/// `release_pressed_events`. Does nothing in an application with the focus.
+fn release_pressed() -> Result<()> {
+    if !INPUT.with(|input| input.unfocused.get()) {
+        return Ok(());
+    }
+    flush()?;
+    let names = INPUT.with(|input| {
+        input.keys.iter().for_each(|keys| keys.borrow_mut().clear());
+        let with_joypads = input.ignores_joypads.get();
+        if with_joypads {
+            input.joy_buttons.borrow_mut().clear();
+            input.joy_axes.borrow_mut().clear();
+        }
+        let actions = input.actions.borrow();
+        let pressed = actions.iter().filter(|(name, state)| {
+            let events = events_of(name).len();
+            let mut others = state
+                .devices
+                .iter()
+                .filter(|((_, i), (status, is_joypad))| {
+                    *i <= events && !is_joypad && status.strength > 0.
+                });
+            state.cache.pressed && (with_joypads || others.next().is_some())
+        });
+        let names: Vec<_> = pressed.map(|(name, _)| name.clone()).collect();
+        names
+    });
+    names.iter().for_each(|name| release(name));
+    Ok(())
+}
+
+/// `ensure_touch_mouse_raised`.
+fn raise_finger() -> Result<()> {
+    if INPUT.with(|input| input.finger.take()).is_none() {
+        return Ok(());
+    }
+    let click = Obj::new("InputEventMouseButton", None);
+    click.keep_property("device", Value::Int(EMULATION));
+    placed(&click, mouse_position());
+    click.keep_property("button_index", Value::Int(LEFT));
+    let held = INPUT.with(|input| input.buttons.get());
+    click.keep_property("button_mask", Value::Int(held & !LEFT));
+    deliver(&click, true)
 }
