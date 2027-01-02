@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "probe_init"
+compatibility_minimum = "4.8"
+
+[libraries]
+
+windows.x86_64 = "none.dll"
+linux.x86_64 = "libnone.so"

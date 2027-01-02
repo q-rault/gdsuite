@@ -36,6 +36,7 @@ pub enum MethodKind {
     Unbound,
 }
 
+#[derive(Clone, Default)]
 pub struct NativeClass {
     pub inherits: String,
     pub instantiable: bool,
@@ -58,7 +59,7 @@ pub struct NativeClass {
 /// A native class's members that only ClassDB has, not the extension API:
 /// `Control._set_position`. Scripts can use them, so they count wherever Godot
 /// asks ClassDB, but nothing should suggest them. Their names start with "_".
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct InternalMembers {
     pub methods: HashMap<String, Method>,
     /// name -> (type, read-only)
@@ -113,6 +114,7 @@ impl NativeClass {
     }
 }
 
+#[derive(Clone)]
 pub struct BuiltinClass {
     pub methods: HashMap<String, Method>,
     pub members: HashMap<String, String>,
@@ -124,6 +126,7 @@ pub struct BuiltinClass {
     pub constructors: Vec<Vec<String>>,
 }
 
+#[derive(Clone)]
 pub struct Engine {
     /// (left type, operator, right type) -> return type. "Variant" as right
     /// type means any type; "" means a unary operator.

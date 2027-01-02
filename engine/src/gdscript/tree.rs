@@ -2,6 +2,7 @@
 //! lists, pause and deletion, in the order `node.cpp` and `scene_tree.cpp`
 //! give them.
 use super::{
+    extension,
     faults::{self, failed, refused, report},
     object::{Native, Obj, WeakObj},
     space::{self, Space2, Space3, Transform2, Transform3},
@@ -62,6 +63,14 @@ const INPUTS: [&str; 4] = [
 /// an error instead of a node that does nothing. The root is a Window, but
 /// other windows are unsupported.
 const CLASSES: [&str; 4] = ["Node", "Node2D", "Node3D", "AudioStreamPlayer2D"];
+
+/// Whether the engine has this class or the one an extension made it from.
+fn is_supported(class: &str) -> bool {
+    match extension::class(class) {
+        Some(class) => is_supported(&class.parent),
+        None => CLASSES.contains(&class),
+    }
+}
 
 pub struct Rect {
     pub at: [i64; 2],
@@ -718,8 +727,14 @@ impl Obj {
         }
         if self.script_function(name) {
             vm::call_method(&Value::Object(self.clone()), name, args)?;
+        } else {
+            self.extension_virtual(name, &args)?;
         }
         Ok(())
+    }
+    /// Whether the script or an extension defines this virtual method.
+    fn overrides(&self, method: &str) -> bool {
+        self.script_function(method) || self.extension_has(method)
     }
 
     fn blocking<R>(&self, f: impl FnOnce() -> Result<R>) -> Result<R> {
@@ -829,14 +844,14 @@ impl Obj {
             }
             READY => {
                 for (input, method) in data.inputs.iter().zip(INPUTS) {
-                    if self.script_function(method) {
+                    if self.overrides(method) {
                         input.set(true);
                     }
                 }
-                if self.script_function("_process") {
+                if self.overrides("_process") {
                     self.set_processing(false, true)?;
                 }
-                if self.script_function("_physics_process") {
+                if self.overrides("_physics_process") {
                     self.set_processing(true, true)?;
                 }
                 self.call_virtual("_ready", vec![])?;
@@ -903,7 +918,7 @@ impl Obj {
     fn propagate_enter(&self) -> Result<()> {
         let data = self.data();
         ensure!(
-            CLASSES.contains(&&*self.native) || self.parent().is_none(),
+            is_supported(&self.native) || self.parent().is_none(),
             "the node class {} is unsupported",
             self.native
         );

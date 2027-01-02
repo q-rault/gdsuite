@@ -1,10 +1,10 @@
 //! Variant values, with Godot's equality, text and conversion rules.
-use super::{object::Obj, typing, vm};
+use super::{extension, object::Obj, typing, vm};
 use anyhow::{Result, bail, ensure};
 use gdanalyzer::types::{DataType, TypeKind, VariantType as T};
 use indexmap::IndexMap;
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, Ref, RefCell, RefMut},
     rc::Rc,
 };
 
@@ -35,16 +35,70 @@ pub enum Value {
     Native(Rc<str>),
 }
 
+/// The elements of a container. An extension can hold pointers to some of them: what
+/// it wrote there is taken back before anything else looks.
+#[derive(Default)]
+pub struct Shared<C> {
+    content: RefCell<C>,
+    lent: Cell<bool>,
+}
+
+impl<C: Default> Shared<C> {
+    fn settle(&self) {
+        if self.lent.get() {
+            extension::settle(self.address());
+        }
+    }
+    /// What tells this container from the others.
+    pub fn address(&self) -> usize {
+        std::ptr::from_ref(self) as usize
+    }
+    pub fn set_lent(&self, lent: bool) {
+        self.lent.set(lent);
+    }
+    /// The elements without what an extension wrote since.
+    pub fn content(&self) -> &RefCell<C> {
+        &self.content
+    }
+
+    pub fn borrow(&self) -> Ref<'_, C> {
+        self.settle();
+        self.content.borrow()
+    }
+    pub fn borrow_mut(&self) -> RefMut<'_, C> {
+        if self.lent.get() {
+            self.settle();
+            extension::take_back(self.address());
+            self.lent.set(false);
+        }
+        self.content.borrow_mut()
+    }
+    pub fn replace(&self, content: C) -> C {
+        std::mem::replace(&mut *self.borrow_mut(), content)
+    }
+    pub fn take(&self) -> C {
+        self.replace(C::default())
+    }
+}
+impl<C> From<C> for Shared<C> {
+    fn from(content: C) -> Self {
+        Self {
+            content: content.into(),
+            lent: Cell::new(false),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Arr {
-    pub items: RefCell<Vec<Value>>,
+    pub items: Shared<Vec<Value>>,
     pub ty: Option<Rc<DataType>>,
     pub readonly: Cell<bool>,
 }
 
 #[derive(Default)]
 pub struct Dict {
-    pub map: RefCell<IndexMap<Key, (Value, Value)>>,
+    pub map: Shared<IndexMap<Key, (Value, Value)>>,
     pub ty: Option<Rc<[DataType; 2]>>,
     pub readonly: Cell<bool>,
 }
@@ -58,6 +112,8 @@ pub enum Callable {
     Resume(Rc<vm::Task>),
     /// Calls `_draw` of a CanvasItem again.
     Redraw(Obj),
+    /// One an extension made.
+    Custom(extension::Custom),
 }
 
 /// What Godot hashes: `String` and `StringName` with the same text are one key.
@@ -72,6 +128,7 @@ pub enum Key {
     Math(T, Vec<u64>),
     List(T, Vec<Key>),
     Pointer(usize, Rc<str>),
+    Custom(extension::CustomKey),
 }
 
 pub fn text(s: impl AsRef<str>) -> Value {
@@ -333,6 +390,7 @@ impl Value {
             Callable::Lambda(l) => l.is_alive(),
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.is_alive(),
             Callable::Resume(task) => task.is_waiting(),
+            Callable::Custom(custom) => custom.is_valid(),
             _ => true,
         }
     }
@@ -386,6 +444,7 @@ impl Value {
                     Key::Pointer(Rc::as_ptr(c) as usize, name.clone())
                 }
                 Callable::Utility(name) => Key::Pointer(0, name.clone()),
+                Callable::Custom(_) => Key::Custom(extension::CustomKey(c.clone())),
                 _ => pointer(Rc::as_ptr(c) as *const u8 as usize),
             },
             Self::Class(c) => pointer(Rc::as_ptr(c) as usize),
@@ -537,6 +596,7 @@ impl Value {
                 Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.show()?,
                 Callable::Resume(_) => "GDScriptFunctionState::resume".into(),
                 Callable::Redraw(_) => "CanvasItem::_redraw_callback".into(),
+                Callable::Custom(custom) => custom.show().to_string(),
             },
         })
     }
@@ -579,9 +639,12 @@ impl Value {
             {
                 math(t, c.iter().copied())
             }
-            (T::Basis, Self::Math(T::Quaternion, _))
-            | (T::Transform3D | T::Transform2D | T::Projection, Self::Math(..))
-            | (T::Color, Self::Str(_)) => super::ops::construct(t, vec![self])?,
+            (T::Basis | T::Transform3D | T::Transform2D | T::Projection, Self::Math(from, _))
+                if typing::convertible(*from, t) =>
+            {
+                super::ops::construct(t, vec![self])?
+            }
+            (T::Color, Self::Str(_)) => super::ops::construct(t, vec![self])?,
             (T::Array, Self::Packed(_, a)) => array(a.items.borrow().clone()),
             (_, Self::Array(a)) if packed_element(t).0 != T::Nil => {
                 let target = Arr::default();

@@ -106,6 +106,27 @@ pub fn ticks_usec() -> i64 {
 pub fn with_source<R>(f: impl FnOnce(&Source) -> Result<R>) -> Result<R> {
     SYSTEM.with(|s| f(s.source.borrow().as_ref().context("no project")?))
 }
+/// Where a file is for the system. A library next to a PCK is out of it, as an export leaves it.
+pub fn global_path(path: &str) -> Result<PathBuf> {
+    let Some(relative) = path.strip_prefix("res://") else {
+        ensure!(!path.contains("://"), "a library in {path} is unsupported");
+        return Ok(path.into());
+    };
+    with_source(|source| {
+        Ok(match source {
+            Source::Directory(root) => plain(root).join(relative),
+            Source::Pack(_, folder) => plain(folder).join(path.rsplit('/').next().unwrap_or("")),
+        })
+    })
+}
+/// A path without the prefix of Windows, which libraries don't expect.
+fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(short) if !short.starts_with("UNC") => short.into(),
+        _ => path.into(),
+    }
+}
 pub fn read_bytes(path: &str) -> Result<Vec<u8>> {
     if let Some(name) = path.strip_prefix("user://") {
         return fs::read(user_path(name)?).with_context(|| format!("read {path}"));
@@ -193,7 +214,7 @@ pub fn to_write(path: &str) -> Result<Result<PathBuf, i64>> {
         Some(name) => user_path(name)?,
         None => with_source(|source| match source {
             Source::Directory(root) => Ok(root.join(&local["res://".len()..])),
-            Source::Pack(_) => bail!("writing {local} in an exported project is unsupported"),
+            Source::Pack(..) => bail!("writing {local} in an exported project is unsupported"),
         })?,
     };
     Ok(match file.parent() {

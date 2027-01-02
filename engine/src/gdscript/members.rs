@@ -2,6 +2,7 @@
 //! script have, in Godot's order.
 use super::{
     classdb::{native_methods, native_signals, natives},
+    extension::{self, engine},
     faults::{Fault, failed, report},
     hash::{finish, mix, start, string},
     object::Obj,
@@ -12,10 +13,15 @@ use super::{
 use anyhow::{Context, Result, bail, ensure};
 use gdanalyzer::{
     ast::{Kind, MemberKind, NodeId, PropertyStyle},
-    engine::engine,
+    engine::MethodKind,
     types::{DataType, TypeKind, TypeSource, VariantType as T},
 };
 use std::{cell::Cell, rc::Rc};
+
+// PropertyHint.
+const RESOURCE_TYPE: i64 = 17;
+const ARRAY_TYPE: i64 = 23;
+const DICTIONARY_TYPE: i64 = 38;
 
 // PropertyUsageFlags.
 pub const STORAGE: i64 = 2;
@@ -27,6 +33,7 @@ const CATEGORY: i64 = 128;
 const SUBGROUP: i64 = 256;
 const SCRIPT_VARIABLE: i64 = 4096;
 const CLASS_IS_ENUM: i64 = 65536;
+const CLASS_IS_BITFIELD: i64 = 512;
 const NIL_IS_VARIANT: i64 = 131_072;
 const NEVER_DUPLICATE: i64 = 1 << 20;
 
@@ -48,7 +55,68 @@ pub struct Property {
     pub usage: i64,
 }
 
+/// What an extension says of an argument or a property.
+pub struct ArgumentInfo {
+    pub kind: i64,
+    pub name: Rc<str>,
+    pub class_name: Rc<str>,
+    pub hint: i64,
+    pub hint_string: Rc<str>,
+    pub usage: i64,
+}
+
 impl Property {
+    pub fn described(info: ArgumentInfo) -> Self {
+        // `PropertyInfo` names the class of a resource after its hint.
+        let class_name = match info.hint == RESOURCE_TYPE && info.class_name.is_empty() {
+            true => info.hint_string.clone(),
+            false => info.class_name,
+        };
+        Self {
+            name: info.name,
+            class_name,
+            kind: info.kind,
+            hint: info.hint,
+            hint_string: info.hint_string,
+            usage: info.usage,
+        }
+    }
+    /// What a method without a result returns.
+    pub fn nothing() -> Self {
+        Self::new(T::Nil, "")
+    }
+    /// The name of a group of properties.
+    pub fn group(name: &str, prefix: &str, is_sub: bool) -> Self {
+        Self {
+            hint_string: prefix.into(),
+            usage: if is_sub { SUBGROUP } else { GROUP },
+            ..Self::new(T::Nil, name)
+        }
+    }
+    /// Its type as the extension API writes it.
+    pub fn type_name(&self) -> String {
+        // The type of an element can have a hint of its own: `24/17:Texture2D`.
+        let element = |name: &str| match name.split_once(':') {
+            Some((_, class)) => class.to_owned(),
+            None => name.to_owned(),
+        };
+        let class = &*self.class_name;
+        match T::from_index(self.kind) {
+            T::Int if self.usage & CLASS_IS_ENUM != 0 => format!("enum::{class}"),
+            T::Int if self.usage & CLASS_IS_BITFIELD != 0 => format!("bitfield::{class}"),
+            T::Object if !class.is_empty() => class.to_owned(),
+            T::Array if self.hint == ARRAY_TYPE => {
+                format!("typedarray::{}", element(&self.hint_string))
+            }
+            T::Dictionary if self.hint == DICTIONARY_TYPE => {
+                let sides: Vec<_> = self.hint_string.split(';').map(element).collect();
+                format!("typeddictionary::{}", sides.join(";"))
+            }
+            T::Nil => "Variant".into(),
+            t => t.name().to_owned(),
+        }
+    }
+
     fn new(kind: T, name: &str) -> Self {
         Self {
             name: name.into(),
@@ -143,6 +211,39 @@ pub struct Method {
 }
 
 impl Method {
+    /// A method or a signal of an extension.
+    pub fn registered(
+        name: &str,
+        args: Vec<Property>,
+        defaults: Vec<Value>,
+        flags: i64,
+        returns: Property,
+    ) -> Result<Self> {
+        Self::new(name, args, defaults, flags, returns)
+    }
+    /// What the analyzer knows of it.
+    pub fn described(&self, kind: MethodKind) -> gdanalyzer::engine::Method {
+        gdanalyzer::engine::Method {
+            ret: match self.returns.is_something() {
+                true => self.returns.type_name(),
+                false => "void".into(),
+            },
+            is_static: self.flags & STATIC != 0,
+            args: self.args.iter().map(Property::type_name).collect(),
+            arg_names: self.args.iter().map(|a| a.name.to_string()).collect(),
+            defaults: self.defaults.len(),
+            is_vararg: self.flags & VARARG != 0,
+            kind,
+            is_const: self.flags & CONST != 0,
+        }
+    }
+    pub fn hash_id(&self) -> i64 {
+        self.hash
+    }
+    pub fn defaults(&self) -> &[Value] {
+        &self.defaults
+    }
+
     fn new(
         name: &str,
         args: Vec<Property>,
@@ -254,6 +355,17 @@ const LISTED: [&str; 22] = [
     "Shader",
     "WeakRef",
 ];
+/// A class of an extension changes the list with functions the engine doesn't call.
+fn is_listed(class: &str) -> bool {
+    match extension::class(class) {
+        Some(class) => {
+            class.info.get_property_list.is_none()
+                && class.info.validate_property.is_none()
+                && is_listed(&class.parent)
+        }
+        None => LISTED.contains(&class),
+    }
+}
 
 /// What `_validate_property` of the engine's classes changes. It depends on
 /// properties the engine doesn't have, and that keep their default value.
@@ -277,7 +389,7 @@ fn native_properties(
     check: impl Fn(&mut Property) -> Result<()>,
 ) -> Result<Vec<Property>> {
     ensure!(
-        LISTED.contains(&class),
+        is_listed(class),
         "the list of properties of {class} is unsupported"
     );
     let chain = natives(class)?;
@@ -874,7 +986,7 @@ impl Class {
 impl Obj {
     /// `GDScriptInstance::validate_property`.
     fn validate_in_script(&self, property: &mut Property) -> Result<()> {
-        for class in self.class.iter().flat_map(Class::chain) {
+        for class in self.class.as_ref().into_iter().flat_map(Class::chain) {
             let Some(f) = class.own_function("_validate_property") else {
                 continue;
             };
@@ -965,7 +1077,7 @@ impl Obj {
 
     /// `GDScriptInstance::get_property_list`.
     fn script_properties(&self, found: &mut Vec<Property>) -> Result<()> {
-        for class in self.class.iter().flat_map(Class::chain) {
+        for class in self.class.as_ref().into_iter().flat_map(Class::chain) {
             let Some(dynamic) = self.dynamic_properties(&class)? else {
                 break;
             };
@@ -1008,13 +1120,13 @@ impl Obj {
             "get_property_list" => properties(&self.properties()?)?,
             "get_method_list" => {
                 let mut found = native_methods(class)?;
-                if let Some(class) = &self.class {
+                if let Some(class) = self.class.as_ref() {
                     found.extend(class.methods()?);
                 }
                 methods(&found)?
             }
             "get_signal_list" => {
-                let mut found = match &self.class {
+                let mut found = match self.class.as_ref() {
                     Some(class) => class.signals()?,
                     None => vec![],
                 };

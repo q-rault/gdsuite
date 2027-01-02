@@ -2,6 +2,7 @@
 use super::{
     builtins,
     cache::{self, Mode},
+    extension::{self, engine},
     faults::{self, CallFaultKind, Fault, demand, fault, report},
     object::{Native, Obj, WeakObj},
     ops, resource, saver, system, typing,
@@ -17,7 +18,7 @@ use gdanalyzer::{
         AssignOp, Assignable, BinaryOp, Kind, Member, MemberKind, NodeId, PatternKind,
         PropertyStyle, UnaryOp,
     },
-    engine::{Method, NativeClass, engine},
+    engine::{Method, NativeClass},
     project::{Project, resolve_path},
     script::ParsedScript,
     types::{DataType, TypeKind, VariantType as T},
@@ -120,7 +121,7 @@ pub fn flush() -> Result<()> {
     }
     take_error()
 }
-fn take_error() -> Result<()> {
+pub fn take_error() -> Result<()> {
     RT.with(|rt| rt.error.borrow_mut().take())
         .map_or(Ok(()), Err)
 }
@@ -737,6 +738,29 @@ pub fn instantiate(class: &Rc<Class>, args: Vec<Value>) -> Result<Value> {
     instantiate_as(&class.native(), class, args).map(Value::Object)
 }
 
+/// An object of an engine class, or of one that an extension registered.
+pub fn create(native: &str) -> Result<Obj> {
+    match extension::class(native) {
+        Some(class) => extension::instantiate(&class),
+        None => Ok(Obj::new(native, None)),
+    }
+}
+
+/// Lets go of what the engine holds, before the extensions stop.
+pub fn forget_objects() {
+    RT.with(|rt| {
+        drop(rt.tree.take());
+        drop(rt.autoloads.take());
+        drop(rt.deferred.take());
+        drop(rt.preloaded.take());
+        let classes: Vec<_> = rt.classes.borrow().values().cloned().collect();
+        for class in classes {
+            drop(class.statics.take());
+            drop(class.constants.take());
+        }
+    });
+}
+
 /// An object of an engine class that has a script made for it or a base of it.
 pub fn instantiate_as(native: &str, class: &Rc<Class>, args: Vec<Value>) -> Result<Obj> {
     ensure!(
@@ -748,7 +772,14 @@ pub fn instantiate_as(native: &str, class: &Rc<Class>, args: Vec<Value>) -> Resu
         let why = "Can't instantiate an abstract class.";
         return Err(faults::explained(CallFaultKind::NoMethod, args.len(), why));
     }
-    let obj = Obj::new(native, Some(class.clone()));
+    let obj = match extension::class(native) {
+        Some(extended) => {
+            let obj = extension::instantiate(&extended)?;
+            obj.class.attach(class)?;
+            obj
+        }
+        None => Obj::new(native, Some(class.clone())),
+    };
     let mut chain = class.chain();
     chain.reverse();
     for class in &chain {
@@ -837,7 +868,7 @@ impl Class {
 
 /// `@onready` variables are set by the first call to `_ready`.
 pub fn make_ready(obj: &Obj) -> Result<()> {
-    if let Some(class) = &obj.class
+    if let Some(class) = obj.class.as_ref()
         && !obj.ready.replace(true)
     {
         for class in class.chain().iter().rev() {
@@ -1091,6 +1122,7 @@ pub fn call_value(callable: &Value, mut args: Vec<Value>) -> Result<Value> {
             args.truncate(args.len() - n);
             call_value(inner, args)
         }
+        Callable::Custom(custom) => custom.call(&args),
         Callable::Redraw(item) => item.redraw().map(|()| Value::Nil),
         Callable::Resume(task) => {
             let input = match args.len() {
@@ -1202,7 +1234,7 @@ pub fn call_method(receiver: &Value, name: &str, args: Vec<Value>) -> Result<Val
                 if !args.is_empty() {
                     return Err(faults::call(CallFaultKind::TooMany(0), args.len()));
                 }
-                return Ok(Value::Object(Obj::new(class, None)));
+                return create(class).map(Value::Object);
             }
             let builtin = engine().builtins.get(&**class);
             let method = match builtin {
@@ -1231,6 +1263,9 @@ pub fn native_method(class: &str, name: &str) -> Option<&'static Method> {
     None
 }
 pub fn static_call(class: &str, method: &Method, name: &str, args: Vec<Value>) -> Result<Value> {
+    if let Some((_, bound)) = extension::method(class, name) {
+        return extension::call(&bound, std::ptr::null_mut(), &args);
+    }
     typing::check_arguments(method, &args)?;
     let result = builtins::static_method(class, name, args)?;
     typing::engine_result(method, result)

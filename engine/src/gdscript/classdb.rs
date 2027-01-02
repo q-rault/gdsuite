@@ -1,21 +1,18 @@
 //! `ClassDB`: what scripts can ask about the classes of Godot.
 use super::{
+    extension::{self, engine},
     faults::{self, CallFaultKind, refused, report},
     members::{Method, Property, list, methods, properties},
-    object::Obj,
     resource::written,
     value::{Arr, Callable, Dict, Value, array, text},
     vm,
 };
 use anyhow::{Context, Result, bail, ensure};
-use gdanalyzer::{
-    engine::engine,
-    types::{DataType, TypeSource, VariantType as T},
-};
+use gdanalyzer::types::{DataType, TypeSource, VariantType as T};
 use gdsyntax::resource::{AstNode, Value as Written};
 use indexmap::IndexMap;
 use std::{
-    cell::{OnceCell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::HashSet,
     rc::Rc,
 };
@@ -27,6 +24,8 @@ const RENAMED: &str = include_str!("renamed.txt");
 
 const API_NONE: i64 = 4;
 const API_EDITOR: i64 = 1;
+const API_EXTENSION: i64 = 2;
+const API_EDITOR_EXTENSION: i64 = 3;
 
 /// A class, in the order Godot registers them. Its members are only read when asked for.
 struct Class {
@@ -118,6 +117,51 @@ fn typed(v: &Written) -> Result<Value> {
 }
 
 impl Native {
+    /// What an extension registered in a class.
+    pub fn extension(
+        methods: Vec<Method>,
+        virtuals: Vec<Method>,
+        signals: Vec<Method>,
+        properties: &[extension::Exposed],
+        constants: &[extension::Constant],
+    ) -> Self {
+        let mut class = Self {
+            methods,
+            virtuals,
+            signals,
+            ..Self::default()
+        };
+        for exposed in properties {
+            class
+                .accessors
+                .push([exposed.setter.clone(), exposed.getter.clone()]);
+            class.properties.push(exposed.property.clone());
+        }
+        for constant in constants {
+            class.constants.push(Constant {
+                name: constant.name.clone(),
+                value: constant.value,
+                of: constant.of.clone(),
+            });
+            if constant.of.is_empty() {
+                continue;
+            }
+            let known = class.enums.iter().position(|e| e.name == constant.of);
+            let known = known.unwrap_or_else(|| {
+                class.enums.push(Enum {
+                    name: constant.of.clone(),
+                    is_bitfield: constant.is_bitfield,
+                    constants: vec![],
+                });
+                class.enums.len() - 1
+            });
+            class.enums[known]
+                .constants
+                .push(Value::Name(constant.name.clone()));
+        }
+        class
+    }
+
     fn read(section: &str) -> Result<Self> {
         let parsed = gdsyntax::resource::parse_config(format!("[class]\n{section}"));
         ensure!(!parsed.has_errors(), "invalid members.tres");
@@ -200,20 +244,81 @@ fn read_class(section: &'static str) -> Option<(&'static str, Class)> {
     Some((name, class))
 }
 
-fn classes() -> Result<&'static IndexMap<&'static str, Class>> {
-    thread_local! {
-        static KNOWN: OnceCell<&'static IndexMap<&'static str, Class>> = const { OnceCell::new() };
+type Classes = IndexMap<&'static str, &'static Class>;
+thread_local! {
+    /// Godot's classes, and those with the ones of the extensions.
+    static KNOWN: OnceCell<&'static Classes> = const { OnceCell::new() };
+    static EXTENDED: Cell<Option<&'static Classes>> = const { Cell::new(None) };
+}
+
+/// The extensions changed what they registered.
+pub fn forget_extensions() {
+    EXTENDED.set(None);
+}
+
+fn classes() -> Result<&'static Classes> {
+    if let Some(known) = EXTENDED.get() {
+        return Ok(known);
     }
-    KNOWN.with(|known| {
+    let known = KNOWN.with(|known| {
         if let Some(known) = known.get() {
             return Ok(*known);
         }
         let sections = CLASSES.split("\n[").skip(1);
-        let read: Option<IndexMap<_, _>> = sections.map(read_class).collect();
         // They last as long as the program.
-        let read = Box::leak(Box::new(read.context("invalid members.tres")?));
-        Ok(*known.get_or_init(|| read))
-    })
+        let read = |section| read_class(section).map(|(name, c)| (name, &*Box::leak(c.into())));
+        let read: Option<Classes> = sections.map(read).collect();
+        let read: &Classes = Box::leak(Box::new(read.context("invalid members.tres")?));
+        anyhow::Ok(*known.get_or_init(|| read))
+    })?;
+    let added = extension::classes();
+    if added.is_empty() {
+        return Ok(known);
+    }
+    // Godot registers the classes of the editor after those of the SCENE level.
+    let editor = known.values().position(|c| c.api == API_EDITOR);
+    let editor = editor.unwrap_or(known.len());
+    let mut extended = Classes::with_capacity(known.len() + added.len());
+    extended.extend(known.iter().take(editor));
+    let (last, first): (Vec<_>, Vec<_>) = added.into_iter().partition(|c| c.is_editor);
+    let describe = |class: std::rc::Rc<extension::Class>| {
+        let described = Class {
+            parent: extension::immortal(&class.parent),
+            can_instantiate: class.info.create.is_some()
+                && class.info.is_virtual == 0
+                && class.info.is_abstract == 0,
+            api: match class.is_editor {
+                true => API_EDITOR_EXTENSION,
+                false => API_EXTENSION,
+            },
+            is_exposed: class.info.is_exposed != 0,
+            section: "",
+            native: OnceCell::from(Rc::new(class.members())),
+        };
+        (class.name, &*Box::leak(described.into()))
+    };
+    extended.extend(first.into_iter().map(describe));
+    extended.extend(known.iter().skip(editor));
+    extended.extend(last.into_iter().map(describe));
+    let extended: &Classes = Box::leak(Box::new(extended));
+    EXTENDED.set(Some(extended));
+    Ok(extended)
+}
+
+/// The class that has a method with a MethodBind, its hash and its default values.
+pub fn bound_method(class: &str, name: &str) -> Result<Option<(&'static str, i64, Vec<Value>)>> {
+    Ok(natives(class)?.into_iter().find_map(|(owner, native)| {
+        let found = native.methods.iter().find(|m| &*m.name == name)?;
+        Some((owner, found.hash_id(), found.defaults().to_vec()))
+    }))
+}
+/// The hash of a virtual method, or 0.
+pub fn virtual_hash(class: &str, name: &str) -> i64 {
+    let chain = natives(class).unwrap_or_default();
+    let found = chain
+        .iter()
+        .find_map(|(_, c)| c.virtuals.iter().find(|m| &*m.name == name));
+    found.map_or(0, Method::hash_id)
 }
 
 /// A class and those it inherits, nearest first. Empty when there is no such class.
@@ -287,7 +392,9 @@ pub fn call(method: &str, args: &[Value]) -> Result<Value> {
             return names(found);
         }
         ("class_call_static", _) => return call_static(&name, &about(1)?, &args[2..]),
-        ("class_get_property_default_value", _) => return default_value(&name, class, &about(1)?),
+        ("class_get_property_default_value", _) => {
+            return default_value(&name, class.copied(), &about(1)?);
+        }
         ("class_get_signal", None) => return Ok(Value::Dict(Rc::new(Dict::default()))),
         ("class_get_enum_list", None) => return names([]),
         ("class_get_property_list", None) => return list([].into_iter()),
@@ -464,7 +571,7 @@ fn instantiate(name: &str, today: &str, class: &Class) -> Result<Value> {
         chain.first().is_some_and(|(_, c)| c.has_defaults),
         "ClassDB.instantiate(\"{name}\") is unsupported"
     );
-    Ok(Value::Object(Obj::new(today, None)))
+    vm::create(today).map(Value::Object)
 }
 
 /// The value a property has in a new object of the class, if Godot knows it.

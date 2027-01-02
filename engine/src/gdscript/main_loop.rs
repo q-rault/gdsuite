@@ -1,6 +1,7 @@
 //! Starts a project and runs its frames, as `main.cpp` does.
 use super::{
     canvas,
+    extension::{self, Moment},
     object::{Native, Obj},
     resource, system,
     tree::Tree,
@@ -54,7 +55,10 @@ impl Options {
         let last = system::ticks_usec();
         system::open(&self.project, self.args)?;
         let settings = system::with_source(Settings::read)?;
-        vm::set_project(system::with_source(|s| settings.project(s))?);
+        extension::start()?;
+        let mut project = system::with_source(|s| settings.project(s))?;
+        project.set_engine(extension::engine());
+        vm::set_project(project);
         let tree = Tree::create();
         vm::set_tree(tree.clone());
         if let Output::Play(user) | Output::Replay(user) = &self.output {
@@ -74,6 +78,7 @@ impl Options {
         };
         let tree = frames.tree.clone();
         let tree = tree.scene_tree();
+        extension::main_loop(&Moment::Startup)?;
         tree.start()?;
         match &self.output {
             Output::Headless => {
@@ -96,7 +101,11 @@ impl Options {
             })?,
         }
         tree.finish()?;
-        Ok(tree.quit.get().unwrap_or(0))
+        extension::main_loop(&Moment::Shutdown)?;
+        let code = tree.quit.get().unwrap_or(0);
+        drop(frames);
+        extension::finish()?;
+        Ok(code)
     }
 }
 
@@ -165,6 +174,7 @@ impl Frames {
             }
         }
         let quit = tree.process_step(&self.tree, delta)?;
+        extension::main_loop(&Moment::Frame)?;
         tree.process_frames.set(tree.process_frames.get() + 1);
         Ok(!quit)
     }

@@ -41,8 +41,7 @@ execution and run upstream language and runtime tests. Trial a minimal
 GDExtension early, before committing to the native interface.
 
 Partial coverage is listed in [v3](README.md#conformance-contract-v3).
-Two upstream scripts and a standalone Windows extension probe exercise
-specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
+Two upstream scripts exercise specific paths. [v9](README.md#conformance-contract-v9) runs the upstream
 `features` suites on an interpreter of gdanalyzer's typed tree, and since
 [v10](README.md#conformance-contract-v10) projects run on it too. Since
 [v11](README.md#conformance-contract-v11) a runtime error leaves its function and
@@ -50,7 +49,9 @@ lets the caller go on. [v12](README.md#conformance-contract-v12) lists the prope
 methods, signals and constants of objects and scripts. [v13](README.md#conformance-contract-v13)
 answers what scripts ask `ClassDB`, for every class. [v14](README.md#conformance-contract-v14)
 loads binary scenes and resources, and [v15](README.md#conformance-contract-v15) saves
-resources and packs scenes. Extension integration remains open.
+resources and packs scenes. [v16](README.md#conformance-contract-v16) runs projects with
+their native extensions. An extension made with godot-cpp, the rest of the interface
+and threads of extensions remain open.
 
 ## 3. Run a playable 2D project
 
@@ -77,8 +78,8 @@ and validation of third-party native extensions remain open.
 [v7](README.md#conformance-contract-v7) exercises Node3D translation, shader
 mode metadata, AStar3D routes and one UDP loopback datagram. Rendering,
 shader execution, navigation meshes and multiplayer remain open.
-The [native trial](extension) adds explicit descriptor handling for one
-trusted probe. Normal runtime extension discovery is still outstanding.
+Since [v16](README.md#conformance-contract-v16) normal runs load the native extensions of
+a project. Those published for Godot are still to be tried.
 
 ## 5. Close remaining discrepancies
 

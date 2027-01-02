@@ -131,6 +131,7 @@ VERIFIED = [
                  "get_parent_class", "instantiate", "is_class_enabled", "is_class_enum_bitfield",
                  "is_class_exposed"], "gdscript/classdb.gd"),
     ("OS", ["get_cmdline_user_args"], "node2d/motion.gd"),
+    ("OS", ["has_feature"], "gdscript/values.gd"),
     ("FileAccess", ["open", "store_string"], "relay/relay.gd"),
     ("Shader", ["get_mode"], "spatial/route.gd"),
     ("AStar3D", ["add_point", "connect_points", "get_id_path"], "spatial/route.gd"),

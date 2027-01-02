@@ -2,6 +2,7 @@
 use super::{
     cache::{self, Place},
     container::Packed,
+    extension::{self, Extended},
     faults::{self, CallFaultKind, Fault, failed, refused, report},
     ops,
     resource::{self, Scene},
@@ -20,7 +21,7 @@ use gdanalyzer::{
 };
 use indexmap::IndexMap;
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::HashSet,
     ops::Deref,
     rc::{Rc, Weak},
@@ -46,14 +47,57 @@ pub enum Native {
     Packed(RefCell<Option<Rc<Packed>>>),
     Peer(RefCell<Peer>),
     File(system::OpenFile),
+    /// What an extension knows by an address, and the engine without an object.
+    Proxy(Value),
     /// A key pressed for an action.
     Key(Rc<str>),
 }
 
+/// The engine class of an object, or the one an extension made of it.
+pub struct ClassName(Cell<&'static str>);
+impl Deref for ClassName {
+    type Target = str;
+    fn deref(&self) -> &str {
+        self.0.get()
+    }
+}
+impl std::fmt::Display for ClassName {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(self)
+    }
+}
+impl ClassName {
+    pub fn get(&self) -> &'static str {
+        self.0.get()
+    }
+    pub fn set(&self, name: &'static str) {
+        self.0.set(name);
+    }
+}
+
+/// The script of an object, which it gets once.
+pub struct Script(OnceCell<Rc<Class>>);
+impl Script {
+    pub fn as_ref(&self) -> Option<&Rc<Class>> {
+        self.0.get()
+    }
+    pub fn is_some(&self) -> bool {
+        self.as_ref().is_some()
+    }
+    pub fn is_none(&self) -> bool {
+        self.as_ref().is_none()
+    }
+    /// Gives a script to an object that has none.
+    pub fn attach(&self, class: &Rc<Class>) -> Result<()> {
+        let attached = self.0.set(class.clone());
+        attached.map_err(|_| anyhow::anyhow!("replacing the script of an object is unsupported"))
+    }
+}
+
 pub struct Object {
     pub id: u64,
-    pub native: Rc<str>,
-    pub class: Option<Rc<Class>>,
+    pub native: ClassName,
+    pub class: Script,
     pub fields: RefCell<IndexMap<&'static str, Value>>,
     /// Engine properties written so far.
     props: RefCell<IndexMap<Rc<str>, Value>>,
@@ -76,6 +120,8 @@ pub struct Object {
     target: RefCell<Weak<Object>>,
     /// What a GDScript object compiled.
     compiled: RefCell<Option<Rc<Class>>>,
+    /// What extensions attached to it.
+    pub extended: Extended,
 }
 
 /// A reference to an object. Dropping the last one to a RefCounted object
@@ -119,7 +165,7 @@ impl Clone for Obj {
 impl Drop for Obj {
     fn drop(&mut self) {
         if Rc::strong_count(&self.0) == 1
-            && self.class.is_some()
+            && (self.class.is_some() || !self.extended.is_empty())
             && !self.dying.replace(true)
             && self.is_refcounted()
         {
@@ -127,6 +173,10 @@ impl Drop for Obj {
                 vm::record_error(e);
             }
             self.forget_waiting();
+            self.leave_extension();
+        }
+        if Rc::strong_count(&self.0) == 1 {
+            self.unidentify();
         }
     }
 }
@@ -140,6 +190,39 @@ fn slot(callable: &Value) -> Key {
         return slot(inner);
     }
     callable.key()
+}
+
+/// For extensions, an object is its address.
+impl Obj {
+    pub fn address(&self) -> *const Object {
+        Rc::as_ptr(&self.0)
+    }
+    /// A new reference to the object at this address.
+    ///
+    /// # Safety
+    /// There has to be one.
+    pub unsafe fn at(address: *const Object) -> Self {
+        unsafe {
+            Rc::increment_strong_count(address);
+            Self(Rc::from_raw(address))
+        }
+    }
+    /// The address of the object, with this reference to it.
+    pub fn into_raw(self) -> *const Object {
+        let address = self.address();
+        std::mem::forget(self);
+        address
+    }
+    /// The reference that `into_raw` gave.
+    ///
+    /// # Safety
+    /// It can only be taken once.
+    pub unsafe fn from_raw(address: *const Object) -> Self {
+        Self(unsafe { Rc::from_raw(address) })
+    }
+    pub fn references(&self) -> usize {
+        Rc::strong_count(&self.0)
+    }
 }
 
 impl Obj {
@@ -158,8 +241,8 @@ impl Obj {
     pub fn with(native: &str, class: Option<Rc<Class>>, data: Native) -> Self {
         Self(Rc::new(Object {
             id: vm::next_id(),
-            native: native.into(),
-            class,
+            native: ClassName(Cell::new(extension::immortal(native))),
+            class: Script(class.map_or_else(OnceCell::new, OnceCell::from)),
             fields: Default::default(),
             props: Default::default(),
             meta: Default::default(),
@@ -175,6 +258,7 @@ impl Obj {
             task: Default::default(),
             target: Default::default(),
             compiled: Default::default(),
+            extended: Default::default(),
         }))
     }
 
@@ -209,8 +293,21 @@ impl Obj {
     /// Sends a notification to the script, from the base class down, or the
     /// other way when `reversed`.
     pub fn notify(&self, what: i64, reversed: bool) -> Result<()> {
-        // Each class of the chain that defines _notification gets the call.
-        let Some(class) = &self.class else {
+        if !reversed {
+            self.notify_extension(what, false);
+        }
+        self.notify_script(what, reversed)?;
+        if reversed {
+            self.notify_extension(what, true);
+        }
+        match self.extended.is_empty() {
+            true => Ok(()),
+            false => vm::take_error(),
+        }
+    }
+    /// Each class of the chain that defines _notification gets the call.
+    fn notify_script(&self, what: i64, reversed: bool) -> Result<()> {
+        let Some(class) = self.class.as_ref() else {
             return Ok(());
         };
         let chain = class.chain();
@@ -238,6 +335,9 @@ impl Obj {
                     .to_string(),
             );
         }
+        if let Some(text) = self.extension_text() {
+            return Ok(text.to_string());
+        }
         let id = self.show_id();
         let name = match &self.native_data {
             Native::Node(_) => self.node_name(),
@@ -247,7 +347,7 @@ impl Obj {
         Ok(format!("{name}{colon}<{}#{id}>", self.native))
     }
 
-    fn show_id(&self) -> i64 {
+    pub fn show_id(&self) -> i64 {
         // RefCounted identifiers have their highest bit set.
         if self.is_refcounted() {
             self.id as i64 | i64::MIN
@@ -266,6 +366,7 @@ impl Obj {
         drop(self.connections.take());
         // Fields can hold the last references to other objects.
         drop(self.fields.take());
+        self.leave_extension();
     }
 
     pub fn wait(&self, task: &Rc<Task>) {
@@ -327,10 +428,16 @@ impl Obj {
             return Ok(self.meta.borrow().get(name).cloned());
         }
         if name == "script" {
-            return Ok(Some(match &self.class {
+            return Ok(Some(match self.class.as_ref() {
                 Some(class) => Value::Class(class.clone()),
                 None => Value::Nil,
             }));
+        }
+        if let Some(value) = self.extension_get(name) {
+            return Ok(Some(value));
+        }
+        if let Some(value) = self.exposed_property(name)? {
+            return Ok(Some(value));
         }
         let Some((ty, _)) = vm::native_member(&self.native, |c| c.property(name).cloned()) else {
             return Ok(None);
@@ -414,6 +521,9 @@ impl Obj {
         if let Some(name) = name.strip_prefix("metadata/") {
             return self.set_meta(name, value).map(|()| true);
         }
+        if self.extension_set(name, &value) {
+            return Ok(true);
+        }
         let Some((ty, readonly)) = vm::native_member(&self.native, |c| c.property(name).cloned())
         else {
             return Ok(false);
@@ -424,6 +534,9 @@ impl Obj {
         if !typing::fits_engine(&ty, &value) {
             let forced = typing::forced_to_engine(&ty, &value)?;
             return self.set_native_property(name, forced).map(|_| false);
+        }
+        if typing::engine_type(&ty).0 != T::Nil && self.set_exposed_property(name, &value)? {
+            return Ok(true);
         }
         let value = value.cast(typing::engine_type(&ty).0)?;
         let handled = match &self.native_data {
@@ -573,7 +686,7 @@ impl Obj {
 
     /// The type of this object, as errors write it.
     pub fn described(&self) -> String {
-        match &self.class {
+        match self.class.as_ref() {
             _ if self.freed.get() => "previously freed".into(),
             Some(class) => format!("{} ({})", self.native, class.short_name()),
             None => self.native.to_string(),
@@ -584,6 +697,9 @@ impl Obj {
     pub fn call_native(&self, name: &str, args: &[Value]) -> Result<Option<Value>> {
         if self.task.borrow().strong_count() > 0 && name == "is_valid" {
             return Ok(Some(Value::Bool(true)));
+        }
+        if let Some((_, bound)) = extension::method(&self.native, name) {
+            return self.extended_call(&bound, args).map(Some);
         }
         let known = name == "free"
             || vm::native_member(&self.native, |c| c.has_method(name).then_some(())).is_some();
@@ -646,7 +762,7 @@ impl Obj {
                 vm::instantiate(&class.context("the script isn't compiled")?, args.to_vec())?
             }
             ("is_class", [class]) => Value::Bool(self.is_native(&class.to_text()?)),
-            ("get_instance_id", []) => Value::Int(self.show_id()),
+            ("get_instance_id", []) => Value::Int(self.identify()),
             ("get_script", []) => self
                 .class
                 .as_ref()
@@ -752,7 +868,10 @@ impl Obj {
                 Value::Nil
             }
             ("notification", [what, ..]) => {
-                self.user_notification(what.to_int()?)?;
+                match args.get(1).is_some_and(Value::truthy) {
+                    true => self.notify(what.to_int()?, true)?,
+                    false => self.user_notification(what.to_int()?)?,
+                }
                 Value::Nil
             }
             // The receiver's own reference is not one a script holds.
@@ -904,7 +1023,7 @@ impl Obj {
 
     /// `Resource.duplicate`, for the fields scripts export.
     fn copy(&self, deep: bool) -> Result<Value> {
-        let copy = match &self.class {
+        let copy = match self.class.as_ref() {
             Some(class) => match vm::instantiate(class, vec![])? {
                 Value::Object(copy) => copy,
                 _ => bail!("expected an object"),

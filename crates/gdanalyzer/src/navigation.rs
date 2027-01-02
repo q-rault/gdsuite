@@ -7,7 +7,7 @@ use gdsyntax::SyntaxKind::*;
 use gdsyntax::lexer::{is_identifier_continue, is_identifier_start};
 
 use crate::ast::{Kind, LocalKind, MemberKind, NodeId, TextSize};
-use crate::engine::{Engine, Method, engine_for};
+use crate::engine::{Engine, Method};
 use crate::project::Project;
 use crate::rename::{self, Symbol};
 use crate::script::ParsedScript;
@@ -76,7 +76,7 @@ pub fn complete(project: &Project, path: &str, source: &str, offset: usize) -> O
         return None;
     }
     let script = project.analyze_for_editor(&syntax, path);
-    let engine = engine_for(project.godot_version());
+    let engine = project.engine();
     let mut items = Vec::new();
     let before_word = source[..start].trim_end_matches([' ', '\t']);
     if let Some(dot) = before_word

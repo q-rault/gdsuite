@@ -99,6 +99,14 @@ impl VariantType {
 
     /// `GDScriptParser::get_builtin_type`: the type a name stands for, except
     /// Object, which is a native class there.
+    /// The type Godot gives this number, or `Nil`.
+    pub fn from_index(index: i64) -> VariantType {
+        let found = usize::try_from(index).ok();
+        found
+            .and_then(|i| ALL_VARIANT_TYPES.get(i))
+            .map_or(VariantType::Nil, |(t, _)| *t)
+    }
+
     pub fn from_name(name: &str) -> Option<VariantType> {
         ALL_VARIANT_TYPES
             .iter()

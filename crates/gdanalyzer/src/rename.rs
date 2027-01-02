@@ -447,7 +447,7 @@ fn main_class_member(project: &Project, path: &str, name: &str) -> bool {
 
 /// Whether an engine class or one of its bases has a member `name`.
 fn native_has(project: &Project, class: &str, name: &str) -> bool {
-    let engine = crate::engine::engine_for(project.godot_version());
+    let engine = project.engine();
     engine
         .owner(class, |c| {
             c.method_info(name).is_some()
@@ -470,7 +470,7 @@ fn member_name_free(project: &Project, path: &str, new_name: &str) -> Result<(),
             "{owner} has a member \"{new_name}\""
         )));
     }
-    let engine = crate::engine::engine_for(project.godot_version());
+    let engine = project.engine();
     if let Some(native) = &native
         && (native_has(project, native, new_name)
             || engine.owner(native, |c| c.has_enum(new_name)).is_some())

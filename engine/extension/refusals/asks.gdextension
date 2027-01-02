@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "probe_asks"
+compatibility_minimum = "4.8"
+
+[libraries]
+
+windows.x86_64 = "probe.dll"
+linux.x86_64 = "libprobe.so"

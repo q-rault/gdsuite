@@ -3,6 +3,7 @@
 use super::{
     binary,
     cache::{self, Mode},
+    extension::{self, engine},
     faults::refused,
     object::{Native, Obj},
     ops, saver,
@@ -14,10 +15,7 @@ use super::{
 };
 use crate::project;
 use anyhow::{Context, Result, bail, ensure};
-use gdanalyzer::{
-    engine::engine,
-    types::{DataType, TypeSource, VariantType as T},
-};
+use gdanalyzer::types::{DataType, TypeSource, VariantType as T};
 use gdsyntax::resource::{self, AstNode, Section, Value as Written};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -511,7 +509,7 @@ pub fn inside(
 fn create(class: &str, script: Option<&Value>) -> Result<Obj> {
     match script {
         Some(Value::Class(script)) => vm::instantiate_as(class, script, vec![]),
-        Some(Value::Nil) | None => Ok(Obj::new(class, None)),
+        Some(Value::Nil) | None => vm::create(class),
         _ => bail!("expected a script"),
     }
 }
@@ -556,7 +554,9 @@ pub fn make(
                 object
             }
         }
-        "Resource" => create(class, script.as_ref())?,
+        class if class == "Resource" || extension::class(class).is_some() => {
+            create(class, script.as_ref())?
+        }
         _ => bail!("the resource class {class} is unsupported"),
     };
     place(&object)?;

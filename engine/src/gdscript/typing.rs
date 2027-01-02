@@ -207,6 +207,7 @@ impl Value {
             Callable::Bind(inner, _) | Callable::Unbind(inner, _) => inner.target(),
             Callable::Resume(_) => "GDScriptFunctionState::_signal_callback".into(),
             Callable::Redraw(_) => "_redraw_callback".into(),
+            Callable::Custom(custom) => custom.show().to_string(),
         }
     }
 
@@ -245,7 +246,7 @@ impl Value {
             "Trying to assign a non-object value to a variable of type '{wanted}'."
         );
         let given = match &self {
-            Self::Object(o) => match &o.class {
+            Self::Object(o) => match o.class.as_ref() {
                 Some(class) if is_script => class.file().to_string(),
                 _ => o.native.to_string(),
             },
