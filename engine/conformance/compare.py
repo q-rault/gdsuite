@@ -305,7 +305,7 @@ def main():
         compare("core", HERE / "core", "0", env)
         replay(tmp, env, HERE / "relay", "relay")
         imported_replay(Path(tmp) / "import", env)
-        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES if label != "binary"}
+        traces = {label: compare(label, HERE / label, "0", env) for label in FRAMES if label not in ("binary", "input")}
         compare("binary", written("binary", HERE / "binary/make.gd", Path(tmp), env), "0", env)
         # What Godot's export does to text scenes changes nothing for a project.
         exported = {name: written(name, HERE / "binary/export.gd", Path(tmp), env, None) for name in ("scenes", "changing")}
@@ -341,6 +341,8 @@ def main():
         saving(Path(tmp), env)
         for case in apart:
             case.result()
+        # Last and alone: Godot measures the velocity of the mouse with the real time.
+        compare("input", HERE / "input", "0", env)
         if passed.keys() != CASES.keys():
             raise SystemExit("incomplete case inventory")
 
