@@ -1416,7 +1416,7 @@ impl Obj {
     fn find(&self, pattern: &str, recursive: bool, owned: bool, found: &mut Vec<Obj>) {
         for child in self.data().children.borrow().iter() {
             if (!owned || child.owner().is_some())
-                && super::builtins::matches_glob(&child.node_name(), pattern)
+                && super::strings::matches(&child.node_name(), pattern, false)
             {
                 found.push(child.clone());
             }

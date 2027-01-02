@@ -18,6 +18,9 @@ gdsyntax = { path = "../crates/gdsyntax" }
 gdanalyzer = { path = "../crates/gdanalyzer" }
 indexmap = "2"
 corosensei = "0.2"
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
 
 # The analyzer reads the engine API at every start.
 [profile.dev.package."*"]

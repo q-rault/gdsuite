@@ -3017,7 +3017,7 @@ fn literal(value: &Variant) -> Value {
         Variant::Float(f) => Value::Float(*f),
         Variant::String(s) => text(s),
         Variant::StringName(s) => Value::Name(s.as_str().into()),
-        Variant::NodePath(s) => Value::Path(s.as_str().into()),
+        Variant::NodePath(s) => super::strings::path(s),
         Variant::Array(items) => array(items.iter().map(literal).collect()),
     }
 }

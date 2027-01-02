@@ -178,7 +178,10 @@ fn digits(low: Parts, number: Parts, high: Parts, mut exponent: i32) -> (Vec<u8>
 
 /// The text of a finite number, as a `float` when it is exactly one.
 pub fn text(n: f64) -> String {
-    let single = f64::from(n as f32) == n;
+    text_of(n, f64::from(n as f32) == n)
+}
+/// The text of a finite number, as a `float` or as a `double`.
+pub fn text_of(n: f64, single: bool) -> String {
     // The bits of the mantissa that are written, and the bias of the exponent.
     let (bits, size, bias) = match single {
         true => (u64::from((n as f32).abs().to_bits()), 23, 127 + 23),
